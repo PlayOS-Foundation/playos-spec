@@ -145,7 +145,7 @@ osk-demo/manifest.json          # com.playos.sample-osk
 | S17-T5 | Overlay OSK UI + layout + tap-to-type | `playos-overlay` | not started | raylib component |
 | S17-T6 | Overlay ↔ compositor OSK commit protocol | `playos-runtime` | not started | extend `playos_overlay_v1` |
 | S17-T7 | Shell text-field integration (Wi-Fi passphrase) | `playos-shell` | not started | first consumer |
-| S17-T8 | OSK sample game + end-to-end validation | `playos-samples` | not started | `com.playos.sample-osk` |
+| S17-T8 | OSK sample game + end-to-end validation | `playos-samples` | **sample built; on-device matrix pending** | `com.playos.sample-osk` (ships in the image); touch + d-pad raise the OSK, text echoes |
 
 ### S17-T1 — Pointer + touch seat forwarding in compositor
 
@@ -395,8 +395,10 @@ Ordered, and each step leaves something runnable:
 5. **Consumers.** The shell's Wi-Fi passphrase field first.  **Done 2026-09-27:** `screen_network.c`
    raises the system OSK for a secured network, mirrors `changed` into its masked field, connects on
    `committed` and reports a cancel; the shell suspends its own input while the request is in flight
-   (the OSK owns the controller). The hand-rolled keyboard is removed. A sample that echoes typed
-   text (S17-T8) is still to come.
+   (the OSK owns the controller). The hand-rolled keyboard is removed.
+   **T8 (2026-09-27):** `com.playos.sample-osk` (`playos-samples/osk-demo/`) raises the OSK from a
+   game — tap the field or press A — and echoes `changed`/`committed` into its own field, drawing no
+   keyboard itself. Built and installed by `playos-samples.mk`; on-device acceptance matrix pending.
 
 Open items recorded elsewhere: partial-upload rendering (Sprint 22 result), and the shell's own ~8 fps
 UI pacing, which is pre-existing and should be resolved before judging anything against 60 fps.
