@@ -22,7 +22,7 @@ locked unless a device measurement says otherwise; do not re-litigate it.
 
 ### Where things stand
 
-- **T1 done, T2 done (2026-09-27).** The spike is promoted to
+- **T1 done, T2 done, T3 done (2026-09-27).** The spike is promoted to
   `playos-shell/src/shell_lvgl.c/.h` (ARGB8888 + `LV_DISPLAY_RENDER_MODE_PARTIAL`,
   sub-rect `flush_cb` with B,G,R,A→R,G,B,A swap, tick pump, keypad indev on
   held-level `shell_input_button_held()`, pointer indev from
@@ -32,8 +32,17 @@ locked unless a device measurement says otherwise; do not re-litigate it.
   idle `busy` expression. `lv_conf.h` enables the Sprint 18 widget set
   (tabview/dropdown/switch/roller/spinbox/spinner/msgbox/buttonmatrix) plus
   Montserrat 24/28/40.
-- **T2 validated in QEMU** (dev image, marker disk): shell log shows
+- **T3 (`theme.c/.h`)**: `playos_theme` palette struct with Blue (default) and
+  Dark instances; shared LVGL style bundle (`screen/surface/panel/text/
+  text_secondary/button/focus`) that screens add **by reference**; live
+  re-apply via `playos_theme_set()` = rebuild styles + persist +
+  `lv_obj_report_style_change()` per style; `/data/config/theme` persistence
+  (`blue`|`dark`, missing file = blue). The placeholder screen is themed end to
+  end, so the two palettes are visibly different on the first converted frame.
+- **T2/T3 validated in QEMU** (dev image, marker disk): shell log shows
   `LVGL shell enabled (marker /data/config/lvgl-shell)` →
+  `theme: dark (config /data/config/theme)` (with the file) or
+  `theme: blue (config /data/config/theme)` (missing file) →
   `LVGL: display 1920x1080, ARGB8888, PARTIAL render` →
   `LVGL: 1 flush rects, avg 8100.0 KiB each`. Host build with
   `PLAYOS_SHELL_EXPERIMENTAL_LVGL=ON` is clean. On-device checks are parked
@@ -44,7 +53,7 @@ locked unless a device measurement says otherwise; do not re-litigate it.
 - The MVP is **19/19 PASS**. Do not break `rcore_playos.c`, the game ABI, the
   overlay/OSK, or the trusted IPC.
 
-### Parked on-device verification (T2)
+### Parked on-device verification (T2 + T3)
 
 Repro when the Ally is available (exact steps; expected evidence in brackets):
 
@@ -53,14 +62,22 @@ Repro when the Ally is available (exact steps; expected evidence in brackets):
    [shell log: `LVGL shell enabled (marker /data/config/lvgl-shell)` +
    `LVGL: display 1920x1080, ARGB8888, PARTIAL render`]
 2. Screenshot the placeholder on Home: expect dark background, the title
-   "PlayOS shell - LVGL (Sprint 18 T2)", the subtitle `screen "home" not
+   "PlayOS shell - LVGL (Sprint 18)", the subtitle `screen "home" not
    converted yet`, and four focusable "Item N" buttons.
-3. Byte-order proof: the focus border is amber `#E8B45A` and the buttons blue
-   `#3E6FA8`; a red/blue swatch check stays on the S18-T12 list if any doubt.
-4. Input: d-pad moves focus across the four items (rollover), A logs
+3. Theme matrix: with no `/data/config/theme` the shell logs `theme: blue`
+   and the accent button is blue `#4C9AFF` with a blue `#3B82F6` focus ring;
+   write `dark` to `/data/config/theme` and reboot → `theme: dark`, accent
+   amber `#E8B45A`, focus ring amber `#F2A93B`. Screenshot each.
+4. Byte-order proof: red/blue swatches render in the right order (same check
+   the spike used; if a third theme ever adds a red swatch, verify it then).
+5. Input: d-pad moves focus across the four items (rollover), A logs
    `LVGL: button "Item N" activated`, B is ESC (no effect on the placeholder),
    touch presses activate the button under the finger.
-5. Marker off (`rm /data/config/lvgl-shell` + reboot): the raylib shell boots
+6. Live re-apply (API-level, until the Settings → Appearance selector lands in
+   T5): from a debug hook or a future test, `playos_theme_set("blue")` then
+   `playos_theme_set("dark")` restyles the visible placeholder in one frame and
+   persists `dark` to `/data/config/theme` (verify by rebooting).
+7. Marker off (`rm /data/config/lvgl-shell` + reboot): the raylib shell boots
    unchanged (regression check).
 
 ### First action (mandatory)
@@ -322,7 +339,7 @@ raylib regression check for the *not yet converted* screens).
 |---|---|---|---|
 | S18-T1 | Sprint doc + roadmap/post-mvp wiring; record Path 1 port decision (ADR-0006 note) | `playos-spec` | done |
 | S18-T2 | `shell_lvgl.c` core module: ARGB8888 + PARTIAL display, flush_cb, tick pump, indevs, marker gate | `playos-shell` | done |
-| S18-T3 | Theme subsystem: palette struct, Dark + Blue style sets, live re-apply, `/data/config/theme` persistence | `playos-shell` | not started |
+| S18-T3 | Theme subsystem: palette struct, Dark + Blue style sets, live re-apply, `/data/config/theme` persistence | `playos-shell` | done |
 | S18-T4 | Convert Home screen | `playos-shell` | not started |
 | S18-T5 | Convert Settings + add Appearance tab with theme selector | `playos-shell` | not started |
 | S18-T6 | Convert Library (list/scroll + game icons) | `playos-shell` | not started |
