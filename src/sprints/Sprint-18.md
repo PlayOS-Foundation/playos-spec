@@ -61,7 +61,12 @@ locked unless a device measurement says otherwise; do not re-litigate it.
   copies); games without an icon get a themed "?" placeholder. Empty state
   has a Back row. A opens Game Detail via `shell_switch_screen()`, B returns
   Home.
-- **T2–T6 validated in QEMU** (dev image, marker disk): shell log shows
+- **T7 (`lv_screen_game_detail.c`)**: Game Detail is converted — title,
+  version, icon (lodepng or "?" placeholder), wrapped description and an
+  accent **Launch** CTA. A launches through `playos_trusted_launch_game()`;
+  B terminates a running game and returns to the Library (the raylib screen's
+  safety path, preserved).
+- **T2–T7 validated in QEMU** (dev image, marker disk): shell log shows
   `LVGL shell enabled (marker /data/config/lvgl-shell)` →
   `theme: dark (config /data/config/theme)` (with the file) or
   `theme: blue (config /data/config/theme)` (missing file) →
@@ -148,6 +153,20 @@ QEMU cannot enter the Library (no gamepad), so the list pass is the Ally check:
 5. Touch: tapping a row focuses and activates it (pointer indev).
 6. Empty state (delete `/data/games/*` and reboot): "No games installed." +
    the hint line, a focusable Back row, B returns Home.
+
+### Parked on-device verification (T7 — Game Detail)
+
+QEMU cannot navigate into Game Detail (no gamepad), so the Ally check is:
+
+1. Library → A on a game: `LVGL game detail: screen built (<name>)` in the
+   log; screenshot the title, version, icon/placeholder, description and the
+   Launch CTA.
+2. A on Launch: `game_detail: launching '<id>' via IPC` + `launch accepted`;
+   the game runs foreground; on exit the shell returns to Game Detail.
+3. B returns to the Library; if B is pressed while the game is still
+   foreground-adjacent, the running game is terminated first (same safety
+   path as the raylib screen).
+4. Touch: tapping Launch activates it; tapping anywhere else does nothing.
 
 ### First action (mandatory)
 
@@ -412,7 +431,7 @@ raylib regression check for the *not yet converted* screens).
 | S18-T4 | Convert Home screen | `playos-shell` | done |
 | S18-T5 | Convert Settings + add Appearance tab with theme selector | `playos-shell` | done |
 | S18-T6 | Convert Library (list/scroll + game icons) | `playos-shell` | done |
-| S18-T7 | Convert Game Detail | `playos-shell` | not started |
+| S18-T7 | Convert Game Detail | `playos-shell` | done |
 | S18-T8 | Convert Network (AP list + OSK passphrase flow) | `playos-shell` | not started |
 | S18-T9 | Convert Recovery | `playos-shell` | not started |
 | S18-T10 | Convert Installer (progress/errors) | `playos-shell` | not started |
