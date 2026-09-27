@@ -80,7 +80,15 @@ locked unless a device measurement says otherwise; do not re-litigate it.
   Reset, the log file list and the log tail content view. Trusted actions and
   the log readers reuse `recovery_log_load/tail` + `recovery_rollback`
   exported from `screen_recovery.c`.
-- **T2–T9 validated in QEMU** (dev image, marker disk): shell log shows
+- **T10 (`lv_screen_installer.c`)**: the installer front-end is converted —
+  disk picker, destructive confirm (hold A for three seconds with a live
+  hold bar), the worker's progress bar + step labels, the success card
+  (Reboot now / Stay) and the error card (Back to picker). The trusted
+  handoff is the shared `installer_confirm_start()`; progress events keep
+  arriving through the main-loop IPC pump. All per-screen LVGL timers
+  (Settings Input/Network, installer) now guard on `current_screen` so they
+  cannot touch widgets after leaving their screen.
+- **T2–T10 validated in QEMU** (dev image, marker disk): shell log shows
   `LVGL shell enabled (marker /data/config/lvgl-shell)` →
   `theme: dark (config /data/config/theme)` (with the file) or
   `theme: blue (config /data/config/theme)` (missing file) →
@@ -220,6 +228,28 @@ The recovery menu itself is QEMU-verified (`playos.recovery` cmdline →
    moves focus; A opens a file showing its tail (last ~16 lines, wrapped);
    B returns to the list; B again returns to the menu.
 5. Touch: tapping rows/buttons works everywhere.
+
+### Parked on-device verification (T10 — Installer)
+
+QEMU has no internal disk (only the live medium), so the picker will show
+"No suitable internal disk found" headlessly; the full flow is the Ally check:
+
+1. Settings → System → Install PlayOS: `LVGL installer: screen built` in the
+   log; screenshot the picker with candidate disks (path + model + GB) and
+   the warning.
+2. d-pad moves focus through the disks; A opens "Install to /dev/…?" with
+   the warning and a 0% hold bar; B cancels back to the picker.
+3. Hold A on Confirm: the bar fills over three seconds, then the trusted
+   handoff runs (prepare + start worker) and the progress view appears
+   ("Installing PlayOS", step X of 8, step name, percentage) with no input
+   accepted mid-install.
+4. Completion: "Installation complete" card with "Remove the USB stick…",
+   A reboots, B returns to the picker; the card ignores input for the first
+   second (hold-off).
+5. Failure path: a rejected target shows the error card with the reason and
+   "Back to the disk picker".
+6. Leaving the installer (B) returns to Settings; the installer timer goes
+   dormant (current_screen guard) — no stale-widget touches.
 
 ### First action (mandatory)
 
@@ -487,7 +517,7 @@ raylib regression check for the *not yet converted* screens).
 | S18-T7 | Convert Game Detail | `playos-shell` | done |
 | S18-T8 | Convert Network (AP list + OSK passphrase flow) | `playos-shell` | done |
 | S18-T9 | Convert Recovery | `playos-shell` | done |
-| S18-T10 | Convert Installer (progress/errors) | `playos-shell` | not started |
+| S18-T10 | Convert Installer (progress/errors) | `playos-shell` | done |
 | S18-T11 | Retire the raylib shell path + marker; final on-device acceptance | `playos-shell` | not started |
 | S18-T12 | Frame-budget measurement + Path 1/2 decision recorded; spec/pins updated | `playos-spec`, `playos-refdistro` | not started |
 
