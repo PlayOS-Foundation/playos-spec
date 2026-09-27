@@ -361,24 +361,42 @@ raylib mapping and the sample all shipped together - nothing depended on a devel
 
 ---
 
-## OSK work list (2026-09-26) — the half still to do
+## OSK work list (2026-09-26; steps 3-5 implemented 2026-09-27)
 
 Ordered, and each step leaves something runnable:
 
 1. **Text-entry API design.** The messages (request text, commit, cancel), who may request, and the
    trust boundary: the OSK is overlay-rendered so a game cannot fake it, and a game receives only the
    committed string. Short spec, before code.  **Done 2026-09-26:** see `runtime-ipc.md` §Text entry / OSK.
+   **Transport corrected 2026-09-27:** the compositor brokers *both* classes of client. The shell is
+   an SDK-built raylib client that already owns a Wayland connection, so it uses the same
+   `playos_text_v1` path as games; `playos-init` is not in the flow (it is not the focus authority,
+   and text entry carries no system privilege).
 2. **`playos-lvgl` package.** The spike builds LVGL inside the shell; the overlay needs it too, so this
    becomes a shared library package mirroring `playos-raylib`, and the shell's gate switches to it.  **Done 2026-09-26** (`refdistro 447baf9`, `shell 505866c`): built as a shared library with
    headers, the shell links it, and the package-built shell was verified running on the Ally with
    `liblvgl.so` loaded from the package. Note for deployment: the image is what carries the library -
    a hand-staged shell needs its whole dependency closure, `liblvgl_thorvg.so.9` included.
-3. **The API itself**: `libplayos` entry points plus the IPC types, brokered through `control.sock`.
-4. **The overlay OSK**: LVGL keyboard + textarea in `playos-overlay`, shown and hidden on request.
+3. **The API itself.** `libplayos` entry points plus the wire types, over the compositor broker.
+   **Done 2026-09-27:** `playos_input_request_text()` / `playos_input_poll_text()` +
+   `PlayOSTextRequest`/`PlayOSTextEvent` in `playos-platform-api`. The transport lives in the raylib
+   PlayOS backend (`rcore_playos.c` binds `playos_text_v1`); `libplayos` reaches it through weak
+   hooks, so the SDK gains no Wayland dependency and one process keeps one connection. The
+   `src/playos-*` protocol copies are kept identical by `playos-tools/tools/sync-playos-protocol.sh`
+   (canonical: `playos-runtime/protocols/playos-v1.xml`).
+4. **The overlay OSK.** LVGL keyboard + textarea in `playos-overlay`, raised by the compositor's
+   `osk_show` and publishing `osk_changed`/`osk_commit`/`osk_cancel`.  **Done 2026-09-27:**
+   `playos-overlay/osk.c` uses the Path 1 render path (RGB888 flush_cb, B,G,R->R,G,B swap), touch via
+   libplayos for the pointer indev and the overlay's own controller decode for the keypad indev. The
+   compositor's `src/text_input.c` accepts a request only from the foreground game or the shell
+   (pid match via `wl_client_get_credentials`) and relays only to the requester.
    Note: the shell's idle policy redraws at a low rate unless something is busy, so the OSK
    must mark itself busy while visible (or the overlay must, if the OSK lives there) - otherwise typing looks like stutter.
-5. **Consumers**: the shell's Wi-Fi passphrase field first — it replaces the hand-rolled keyboard from
-   Sprint 16 with the widget layer the spike validated — then a sample that echoes typed text.
+5. **Consumers.** The shell's Wi-Fi passphrase field first.  **Done 2026-09-27:** `screen_network.c`
+   raises the system OSK for a secured network, mirrors `changed` into its masked field, connects on
+   `committed` and reports a cancel; the shell suspends its own input while the request is in flight
+   (the OSK owns the controller). The hand-rolled keyboard is removed. A sample that echoes typed
+   text (S17-T8) is still to come.
 
 Open items recorded elsewhere: partial-upload rendering (Sprint 22 result), and the shell's own ~8 fps
 UI pacing, which is pre-existing and should be resolved before judging anything against 60 fps.
