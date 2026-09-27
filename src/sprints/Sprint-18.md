@@ -75,17 +75,24 @@ locked unless a device measurement says otherwise; do not re-litigate it.
   text, commits on Done). A 200ms LVGL timer drives the panel only while the
   tab is active, and `shell_lvgl.c` gates both indevs while the OSK owns the
   controller.
-- **T2–T8 validated in QEMU** (dev image, marker disk): shell log shows
+- **T9 (`lv_screen_recovery.c`)**: Recovery is converted — the menu (Reboot /
+  Shutdown / Factory Reset / Rollback / View Logs), a confirm view for Factory
+  Reset, the log file list and the log tail content view. Trusted actions and
+  the log readers reuse `recovery_log_load/tail` + `recovery_rollback`
+  exported from `screen_recovery.c`.
+- **T2–T9 validated in QEMU** (dev image, marker disk): shell log shows
   `LVGL shell enabled (marker /data/config/lvgl-shell)` →
   `theme: dark (config /data/config/theme)` (with the file) or
   `theme: blue (config /data/config/theme)` (missing file) →
   `LVGL: display 1920x1080, ARGB8888, PARTIAL render` →
   `LVGL home: screen built` →
-  `LVGL: 1 flush rects, avg 8100.0 KiB each`. Host builds clean with
+  `LVGL: 1 flush rects, avg 8100.0 KiB each`. **Recovery was exercised end to
+  end** by booting with `playos.recovery` on the kernel cmdline:
+  `LVGL recovery: screen built` in the log. Host builds clean with
   `PLAYOS_SHELL_EXPERIMENTAL_LVGL` ON and OFF. QEMU has no gamepad, so the
   interactive Settings/Library passes are parked below (the new binary boots
-  and renders Home end to end). On-device checks are parked (Ally not in
-  session).
+  and renders Home/Recovery end to end). On-device checks are parked (Ally not
+  in session).
 - Sprint 22 recorded **GO for Path 1**; the OSK
   (`playos-refdistro/src/playos-overlay/osk.c`, Sprint 17) remains the
   production reference for the same machinery.
@@ -197,6 +204,22 @@ check is:
 5. Rescan and Disconnect rows trigger their actions; the message line shows
    "N network(s)", connect failures, or the passphrase prompt.
 6. Touch: tapping a row focuses and activates it; the list scrolls by drag.
+
+### Parked on-device verification (T9 — Recovery)
+
+The recovery menu itself is QEMU-verified (`playos.recovery` cmdline →
+`LVGL recovery: screen built`); the interactive passes are the Ally check:
+
+1. Boot into recovery (hold the recovery button, or `playos.recovery`):
+   screenshot the five-row menu with the first row focused.
+2. A on Reboot and Shutdown act immediately; A on Rollback calls the same
+   `recovery_rollback()` logic and toasts "Rolling back — rebooting".
+3. A on Factory Reset opens the confirm view; A confirms (factory reset
+   IPC), B cancels back to the menu.
+4. A on View Logs lists `/data/log` files (or "No logs available"); d-pad
+   moves focus; A opens a file showing its tail (last ~16 lines, wrapped);
+   B returns to the list; B again returns to the menu.
+5. Touch: tapping rows/buttons works everywhere.
 
 ### First action (mandatory)
 
@@ -463,7 +486,7 @@ raylib regression check for the *not yet converted* screens).
 | S18-T6 | Convert Library (list/scroll + game icons) | `playos-shell` | done |
 | S18-T7 | Convert Game Detail | `playos-shell` | done |
 | S18-T8 | Convert Network (AP list + OSK passphrase flow) | `playos-shell` | done |
-| S18-T9 | Convert Recovery | `playos-shell` | not started |
+| S18-T9 | Convert Recovery | `playos-shell` | done |
 | S18-T10 | Convert Installer (progress/errors) | `playos-shell` | not started |
 | S18-T11 | Retire the raylib shell path + marker; final on-device acceptance | `playos-shell` | not started |
 | S18-T12 | Frame-budget measurement + Path 1/2 decision recorded; spec/pins updated | `playos-spec`, `playos-refdistro` | not started |
