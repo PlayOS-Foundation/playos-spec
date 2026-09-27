@@ -69,6 +69,43 @@ removes. Analytics: GoatCounter. Local preview:
 
 ---
 
+## Paste-ready agent prompt
+
+Copy the block below to start an agent on this sprint. It is **parallel-safe
+with Sprint 18** (LVGL shell): the two sprints touch disjoint repositories.
+
+```text
+You are implementing Sprint 26 — Public Website Rewrite (product-focused) + SignUp/SignIn.
+
+START HERE: read /home/nikmes/playos/playos-spec/src/sprints/Sprint-26.md — it is the
+complete, agent-ready spec (handover, decisions, tasks S26-T1..T8, acceptance criteria).
+Also read /home/nikmes/playos/playos-foundation/AGENTS.md (golden rules — especially
+"accuracy over hype" and "no platform behavior here"), and for the auth contract read
+/home/nikmes/playos/playos-spec/src/identity-backbone.md (Part XVI) and
+/home/nikmes/playos/playos-spec/src/playosuniverse.md (Part XV).
+
+WORK ISOLATED: implement only in /home/nikmes/playos/playos-foundation. Do not modify any
+other repository; all other repos are read-only reference. The close-out task S26-T8
+(spec write-up + pins) is coordinator-owned — do NOT do it.
+
+DELIVERABLE: rewrite site/index.html into a product-focused site with NO sprint/progress/
+roadmap content (what PlayOS is, what players get today, and a "Coming to PlayOS" vision
+section); add site/signup.html and site/signin.html with social-login buttons
+(Google/GitHub/Discord; Facebook if approved) + email/password forms, client-side
+validation, and an honest "accounts are not live yet" submit state (no network requests,
+no stored secrets). Keep the site static and dependency-free (no build step, GitHub Pages
+deploy unchanged), keep the existing dark teal branding, and use the name
+"PlayOSUniverse" for accounts. Follow the spec's page map, form behaviour, and the
+acceptance criteria exactly.
+
+FIRST ACTIONS: cd /home/nikmes/playos/playos-foundation && git status -sb && git log --oneline -3,
+then read the current site (site/index.html, site/assets/style.css, site/404.html,
+.github/workflows/deploy.yml). Commit per task with clear messages. Validate with
+python3 -m http.server -d site before finishing.
+```
+
+---
+
 ## Decisions locked
 
 1. **Static, dependency-free, GitHub Pages** — the existing deploy pipeline is

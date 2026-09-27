@@ -60,6 +60,44 @@ authorization grant** and **identity-provider linking**.
 
 ---
 
+## Paste-ready agent prompt
+
+Copy the block below to start an agent on this sprint. It is **parallel-safe
+with Sprint 18** (LVGL shell) and **Sprint 26** (website): the three sprints
+touch disjoint repositories.
+
+```text
+You are implementing Sprint 27 — Identity Backbone (OIDC / Keycloak reference).
+
+START HERE: read /home/nikmes/playos/playos-spec/src/sprints/Sprint-27.md — it is the
+complete, agent-ready spec (handover, decisions, tasks S27-T1..T8, acceptance criteria).
+Also read /home/nikmes/playos/playos-spec/src/identity-backbone.md (Part XVI — the OIDC
+contract you implement), /home/nikmes/playos/playos-cloud/AGENTS.md (golden rules:
+self-hostable, multi-tenant, spec-first, local-first, security/privacy), and skim
+/home/nikmes/playos/playos-spec/src/sprints/Sprint-25.md and Sprint-26.md (the consumers
+whose contracts you are providing).
+
+WORK ISOLATED: implement only in /home/nikmes/playos/playos-cloud. Do not modify any
+other repository; all other repos are read-only reference. The close-out task S27-T8
+(spec write-up + pins) is coordinator-owned — do NOT do it.
+
+DELIVERABLE: a self-hostable Keycloak (reference) + PostgreSQL docker-compose deployment
+behind an HTTPS reverse proxy; the 'playos' realm stored as code (export in the repo,
+applied by CI with a drift check); roles admin/player/publisher with self-registration and
+social first-login creating player only; clients playos-web (authorization code + PKCE,
+public) and playos-device (OAuth2 device grant, public, interval >= 5 s), both with the
+realm-roles claim mapper; social IdPs Google, GitHub, Discord (Facebook when its app
+review is approved) with verified-email account linking; token claims sub/email/
+email_verified/roles; a self-host guide covering every env secret (never commit secrets);
+and contract validation tests (web PKCE flow, device-grant flow, roles-claim assertions).
+
+FIRST ACTIONS: cd /home/nikmes/playos && git -C playos-cloud status -sb && git -C playos-cloud log --oneline -3,
+then read playos-cloud/AGENTS.md and the existing repo tree. Commit per task with clear
+messages. Run the self-host guide from scratch on a clean host before finishing.
+```
+
+---
+
 ## Decisions locked
 
 1. **OIDC contract + Keycloak reference** (Part XVI) — swappable, not
