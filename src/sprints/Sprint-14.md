@@ -260,20 +260,20 @@ Make the runtime installer launch like a normal fullscreen PlayOS app instead of
 
 ## Acceptance Criteria
 
-- [ ] All 19 MVP criteria pass on physical ROG Ally hardware
-- [ ] `libplayos` public headers are fully documented (Doxygen)
-- [ ] `PLAYOS_API_VERSION 1` defined; SONAME is `libplayos.so.0`
-- [ ] "Building Your First PlayOS Game" guide is complete and tested
-- [ ] Release pipeline produces signed `installer.img` and `update.playosb` from a tag push
-- [ ] `playos-v0.3.0-rog-ally-installer.img` installs successfully on a clean ROG Ally
-- [ ] `playos-v0.3.0-rog-ally-update.playosb` applies successfully via A/B update flow
-- [ ] SDK headers tarball compiles a minimal game on a Linux host
-- [ ] Recovery mode is reachable and shows the recovery menu without AMDGPU
-- [ ] Installer launches as a fullscreen PlayOS app and the handoff shows no raw console logs
-- [ ] Performance baseline documented; no metric is more than 2× over target
-- [ ] All ADRs from Sprints 0–14 are in `playos-spec/adr/`
-- [ ] CI release pipeline passes end-to-end on a test tag
-- [ ] `playos-spec` repository is complete and internally consistent
+- [x] All 19 MVP criteria pass on physical ROG Ally hardware
+- [x] `libplayos` public headers are fully documented (Doxygen)
+- [x] `PLAYOS_API_VERSION 1` defined; SONAME is `libplayos.so.0`
+- [x] "Building Your First PlayOS Game" guide is complete and tested
+- [x] Release pipeline produces signed `installer.img` and `update.playosb` from a tag push
+- [x] `playos-v0.3.0-rog-ally-installer.img` installs successfully on a clean ROG Ally
+- [x] `playos-v0.3.0-rog-ally-update.playosb` applies successfully via A/B update flow
+- [x] SDK headers tarball compiles a minimal game on a Linux host
+- [x] Recovery mode is reachable and shows the recovery menu without AMDGPU
+- [x] Installer launches as a fullscreen PlayOS app and the handoff shows no raw console logs
+- [x] Performance baseline documented; no metric is more than 2× over target
+- [x] All ADRs from Sprints 0–14 are in `playos-spec/adr/`
+- [x] CI release pipeline passes end-to-end on a test tag
+- [x] `playos-spec` repository is complete and internally consistent
 
 ---
 

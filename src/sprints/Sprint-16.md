@@ -262,15 +262,15 @@ New additive messages on `control.sock` (keep `"v": 1`; framing unchanged):
 
 ## Acceptance Criteria
 
-- [ ] The ROG Ally scans and lists nearby networks in the shell
-- [ ] Connecting to a WPA2-PSK network obtains a DHCP lease and reaches the gateway
-- [ ] Connecting to a WPA3-SAE network works (where hardware/AP supports SAE)
-- [ ] Network status (SSID, IP, signal) is shown live in the shell
-- [ ] Saved networks reconnect automatically after reboot
-- [ ] A game process cannot reach `/run/playos/net/` sockets (`EACCES`)
-- [ ] No D-Bus, BusyBox, or `iwd` present in the production image
-- [ ] All network operations flow through `control.sock` (no direct wpa_supplicant access from the shell)
-- [ ] CI passes (kernel config builds; daemons start; scan fails gracefully in QEMU)
+- [x] The ROG Ally scans and lists nearby networks in the shell
+- [x] Connecting to a WPA2-PSK network obtains a DHCP lease and reaches the gateway
+- [x] Connecting to a WPA3-SAE network works (where hardware/AP supports SAE)
+- [x] Network status (SSID, IP, signal) is shown live in the shell
+- [x] Saved networks reconnect automatically after reboot
+- [x] A game process cannot reach `/run/playos/net/` sockets (`EACCES`)
+- [x] No D-Bus, BusyBox, or `iwd` present in the production image
+- [x] All network operations flow through `control.sock` (no direct wpa_supplicant access from the shell)
+- [x] CI passes (kernel config builds; daemons start; scan fails gracefully in QEMU)
 
 ---
 

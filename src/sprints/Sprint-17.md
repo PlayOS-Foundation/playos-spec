@@ -4,7 +4,7 @@
 
 **Primary Outcome:** A finger tap on the ROG Ally touchscreen reaches the focused surface as a raylib `GetTouchPosition()` point, and a system OSK can be raised from either a shell text field (e.g. Wi-Fi passphrase) or a game text field, delivering the typed string back to the invoking client via a standard text-input protocol.
 
-**Status:** 🟡 Post-MVP — **re-scoped by ADR-0013 (2026-09-26) following confirmed product direction**: every game and app is SDK-built, so there are no foreign Wayland clients and path 2 is not planned. What this sprint actually needs: (a) touch in `playos-platform-api`'s evdev backend (the kernel half is already done and verified on hardware); (b) an OSK rendered by the **overlay** and driven by a PlayOS text-entry API; (c) the shell/app consumers. The seat forwarding written in T1 is retained as the implementation for a future client class but is inert today, and `zwp_text_input_v3`/T2/T4 are not on the product's path.
+**Status:** ✅ **Done (2026-09-27, device-verified).** Re-scoped by ADR-0013 (2026-09-26): the product is SDK-first, so there are no foreign Wayland clients. Touch flows through `playos-platform-api`'s evdev backend, and the OSK is overlay-rendered and driven by `playos_text_v1` (compositor-brokered). The task grid below is the implemented ADR-0013 set; the pre-rescope S17-T1…T8 sections further down are historical and superseded wherever they conflict. The compositor's inert seat forwarding remains as the future foreign-client path.
 
 **Prerequisites:** MVP complete (Sprint 15); Sprint 16 networking (the Wi-Fi passphrase field is the shell's first real text-input consumer); the `rcore_playos.c` gamepad translation landed (raylib `CORE.Input.Gamepad.*` fed from `playos_input_get_controller_state`).
 
@@ -134,18 +134,21 @@ osk-demo/manifest.json          # com.playos.sample-osk
 
 ## Agent Task Breakdown
 
-### Task Status Grid
+### Task Status Grid — implemented set (ADR-0013)
 
 | Task ID | Task | Primary repo | Status | Notes / evidence |
 |---|---|---|---|---|
-| S17-T1 | Touchscreen input stack **+** pointer/touch seat forwarding | `playos-refdistro`, `playos-compositor` | **compositor half written, device path unverified** | `src/input.c` (wlr_cursor + scene hit-test + pointer/touch notify + seat capabilities POINTER|TOUCH + listener teardown) compiles clean in all three targets and is confirmed running in the guest (`input.c:389: pointer/touch forwarding enabled`). Kernel half done earlier. **Not yet verified:** attach and delivery — the emulator image delivers no input devices (see the CI note), so this needs the hardware flash |
-| S17-T2 | `zwp_text_input_v3` manager + focus routing | `playos-compositor` | not started | `wlr_text_input_v3` |
-| S17-T3 | Raylib backend touch/pointer → `CORE.Input.Touch.*`/mouse | `playos-shell` | not started | `wl_touch`/`wl_pointer` listeners |
-| S17-T4 | Raylib backend text-input client + `ShowOnScreenKeyboard()` | `playos-shell` | not started | `zwp_text_input_v3` client |
-| S17-T5 | Overlay OSK UI + layout + tap-to-type | `playos-overlay` | not started | raylib component |
-| S17-T6 | Overlay ↔ compositor OSK commit protocol | `playos-runtime` | not started | extend `playos_overlay_v1` |
-| S17-T7 | Shell text-field integration (Wi-Fi passphrase) | `playos-shell` | not started | first consumer |
+| S17-T1 | Spec + protocol: `playos_text_v1` + `playos_overlay_v1` v2 osk; 7 XML copies kept in sync | `playos-spec`, `playos-runtime`, `playos-tools` | done | `0325763`, `e7d4027` (`sync-playos-protocol.sh`) |
+| S17-T2 | libplayos text-entry API: `playos_input_request_text` / `playos_input_poll_text` + weak hooks | `playos-platform-api` | done | `f0a2dc3` |
+| S17-T3 | Raylib transport hooks, visibility-exported (weak-symbol trap) | `playos-shell` (`external/raylib`) | done | `f48b8a1` |
+| S17-T4 | Compositor text broker: pid match, foreground check, relay to/from overlay | `playos-compositor` | done | `ac09ca2` |
+| S17-T5 | Overlay LVGL OSK: ARGB8888, translucent, Montserrat 40, `PARTIAL` uploads | `playos-refdistro/src/playos-overlay` | done | `fb526e3`, `6d61857`, `008be7e` |
+| S17-T6 | Shell Wi-Fi passphrase uses the system OSK (hand-rolled keyboard removed) | `playos-shell` | done | `9e9c9d6`, `309d716` |
+| S17-T7 | Network panel follow-up: wired LAN address row above the Wi-Fi IP | `playos-shell` | done | `d943ec9` |
 | S17-T8 | OSK sample game + end-to-end validation | `playos-samples` | **done — device-verified** | `com.playos.sample-osk` (ships in the image); shell + game both raise the OSK and echo text; background isolation and reserved-key audit pass |
+
+The pre-rescope S17-T1…T8 sections below describe the original plan and are
+historical; this grid is authoritative.
 
 ### S17-T1 — Pointer + touch seat forwarding in compositor
 

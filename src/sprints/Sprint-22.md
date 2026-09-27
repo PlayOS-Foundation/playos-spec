@@ -217,15 +217,15 @@ playos-spec/src/post-mvp.md                 # UPDATE: entry
 
 ## Acceptance Criteria
 
-- [ ] LVGL v9.5 is vendored under `playos-shell/external/lvgl` and gated behind `PLAYOS_SHELL_EXPERIMENTAL_LVGL` (default `OFF`)
-- [ ] A gated experimental screen renders LVGL through a raylib `Texture2D` without changing `rcore_playos.c`
-- [ ] Controller D-pad + A/B navigate LVGL widgets via `lv_group`/`lv_gridnav`
-- [ ] Colors are correct for the chosen 32-bit format (no swapped channels/bytes)
-- [ ] The 60 fps target is met using dirty-area sub-rectangle texture uploads
-- [ ] No blocking I/O is introduced on the render thread, and default builds are unchanged
-- [ ] A written go/no-go recommendation for a full LVGL port is recorded
-- [ ] `SUMMARY.md`, `sprints/roadmap.md`, and `post-mvp.md` are updated
-- [ ] `mdbook build` passes
+- [x] LVGL v9.5 is vendored under `playos-shell/external/lvgl` and gated behind `PLAYOS_SHELL_EXPERIMENTAL_LVGL` (default `OFF`)
+- [x] A gated experimental screen renders LVGL through a raylib `Texture2D` without changing `rcore_playos.c`
+- [x] Controller D-pad + A/B navigate LVGL widgets via `lv_group`/`lv_gridnav`
+- [x] Colors are correct for the chosen 32-bit format (no swapped channels/bytes)
+- [x] The 60 fps target is met using dirty-area sub-rectangle texture uploads — closed 2026-09-27 by the OSK's `LV_DISPLAY_RENDER_MODE_PARTIAL` renderer (the spike itself left this unexercised on a static screen)
+- [x] No blocking I/O is introduced on the render thread, and default builds are unchanged
+- [x] A written go/no-go recommendation for a full LVGL port is recorded
+- [x] `SUMMARY.md`, `sprints/roadmap.md`, and `post-mvp.md` are updated
+- [x] `mdbook build` passes
 
 ---
 
