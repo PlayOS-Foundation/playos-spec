@@ -16,12 +16,13 @@
 
 ---
 
-# Content & Marketplace
+# Content, Marketplace & Online
 
 - [Part X — Package Format (`.gpk`)](package-format.md)
 - [Part XI — Cloud and Marketplace](marketplace.md)
 - [Part XII — Store Client Surface](store-client.md)
 - [Part XIII — Store Tooling & Publishing](store-tooling.md)
+- [Part XV — PlayOSUniverse (Online Identity & Cloud Services)](playosuniverse.md)
 
 ---
 
@@ -95,6 +96,7 @@
 - [Sprint 22 — LVGL Shell UI Spike (Post-MVP)](sprints/Sprint-22.md)
 - [Sprint 23 — Internet Update Delivery (GitHub Releases)](sprints/Sprint-23.md)
 - [Sprint 24 — Marketplace v1 (P1 + P2)](sprints/Sprint-24.md)
+- [Sprint 25 — PlayOSUniverse P1 (accounts, registration, linking)](sprints/Sprint-25.md)
 - [Post-MVP Features](post-mvp.md)
 - [Networking Options — Wi-Fi & Bluetooth](sprints/network-options.md)
 - [ROG Ally Input Handling](sprints/input-handling.md)

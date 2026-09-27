@@ -1,0 +1,120 @@
+# Part XV — PlayOSUniverse (Online Identity & Cloud Services)
+
+> **Status:** v1 draft — spec-first. Defines the online identity layer and the
+> service contracts implemented by `playos-cloud`. **Local-first:** every
+> capability here is optional; a device without an account remains fully
+> functional. Contracts for the marketplace itself are Part XI; this chapter
+> covers accounts, linking, and the online gaming services.
+
+## 1. Identity model
+
+```
+local profile (device) ──0..1──▶ PlayOSUniverse account
+  Sprint 21, offline                 playos-cloud, online
+  PLAYOS_PROFILE_ID                  account_id (nullable in profiles.json)
+```
+
+- A local profile may be linked to **at most one** PlayOSUniverse account.
+- A PlayOSUniverse account may be linked on **many devices/profiles**.
+- Unlinked profiles keep all local features (saves, settings, screenshots,
+  offline play, free marketplace content).
+- Linking is always user-initiated; unlinking revokes the device's tokens and
+  returns the profile to the local-only state.
+
+## 2. Registration and linking
+
+Two paths; **device-code is primary**.
+
+### 2.1 Device-code flow (primary)
+
+1. Shell → "Link account" → requests a code from `playos-cloud`.
+2. Device displays `ABCD-EFGH` and `playosuniverse.com/activate`.
+3. The user registers or signs in on any phone/PC browser.
+4. The device polls the auth endpoint; on completion it receives a
+   **refresh token**, stores it per-profile, and marks the link active.
+
+### 2.2 On-device email/password (secondary)
+
+- Email + password typed on the device using the system OSK (Sprint 17).
+- Allowed only over HTTPS; the client sends the password once and never stores
+  it — it is exchanged for the same refresh-token pair as §2.1.
+- `playos-cloud` enforces the same rate limits/2FA as the web flow.
+
+### 2.3 Link state
+
+- `profiles.json` gains `linked_account_id` (nullable) — reserved in Sprint 21,
+  written here.
+- Token storage: `/data/profiles/<pid>/auth/refresh_token` (0600, owned by the
+  trusted layer, **outside** the game Landlock allowlist; sealed with the
+  per-device key as the security model prescribes).
+
+## 3. Token model — scoped, not shared
+
+The platform never hands a game raw account credentials:
+
+- **Refresh token** — long-lived, device+profile scoped, held only by the
+  trusted account service (`playos-account`, part of `playos-cloud` client
+  tooling running as a trusted process on-device).
+- **Session tickets** — short-lived, scoped to `(account, title, service)`,
+  minted by the account service and handed to a game via libplayos on launch.
+- Games call `playos_account_*()` (Part §5) and receive tickets/claims; they
+  never see the refresh token.
+
+Trust chain: TLS for transport privacy; tickets signed by `playos-cloud`;
+account data only in the trusted layer; the game sandbox is unchanged — a
+linked account does **not** make a game trusted.
+
+## 4. Service roadmap (each with an offline path)
+
+| Phase | Service | Contract sketch | Offline path |
+|---|---|---|---|
+| P1 | Accounts + linking | register, device-code, token exchange, link/unlink | none needed (linking is online by definition) |
+| P2 | Account entitlements | entitlements service: list grants for account; bridges Part XI marketplace items | device-local free entitlements (Part XI §6) |
+| P3 | Cloud saves | manifest upload/download on game launch/exit; conflict = newest-wins + user choice | local saves (Sprint 21) |
+| P4 | Leaderboards / high scores | submit score, read top-N around player | local best times |
+| P5 | Achievements / trophies | definitions shipped signed in the `.gpk` (Part X) or catalog (Part XI); unlock events; progress | local unlock list |
+| P6 | Friends / presence / matchmaking / online play | roster, presence, invites, match tickets | local multiplayer only |
+
+P1 is specified in Sprint 25; P2–P6 are future sprints. `playos-cloud` remains
+the implementing repo; every service must document a self-hosted deployment
+(its own golden rule) and must be multi-tenant from the start.
+
+## 5. Platform API surface (to be added with P1)
+
+```c
+/* libplayos — playos_account.h (future; weak hooks like playos_input.h) */
+int  playos_account_supported(void);
+int  playos_account_link_start(char *code_out, size_t code_len,
+                              char *url_out, size_t url_len);
+int  playos_account_link_poll(int *linked);          /* 0 pending, 1 linked */
+int  playos_account_link_state(int *linked, char *account_name, size_t n);
+int  playos_account_unlink(void);
+int  playos_account_ticket(const char *service, char *ticket_out, size_t n);
+```
+
+Games call only `playos_account_ticket()` (scoped) and read claims; everything
+else is shell/trusted-layer surface.
+
+## 6. Self-hosting and tenancy
+
+- Every endpoint under `/api/v1/...` with an OpenAPI definition in
+  `playos-cloud`; a documented single-binary/docker-compose deployment.
+- Tenancy: a tenant is an org/OEM/community; account data is tenant-scoped;
+  the official PlayOSUniverse instance is just the default tenant.
+
+## 7. Privacy and security rules
+
+1. Passwords are never logged, cached, or written to disk (exchange-only).
+2. Refresh tokens are sealed with the per-device key and never leave the
+   trusted layer.
+3. Games receive only scoped, short-lived tickets; revocation propagates by
+   ticket expiry + unlink.
+4. Account data (email, profile name) is shown only in trusted shell UI.
+5. Offline always works: no cloud call may block game launch (timeout +
+   local fallback).
+
+## 8. Out of scope (v1)
+
+- Payments/billing (marketplace commerce stays out until entitlements P2+).
+- Real-time voice, anti-cheat, cross-play federations.
+- Parental controls on account content (follows local-profile PIN work).

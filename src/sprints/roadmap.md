@@ -67,10 +67,11 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [18](Sprint-18.md) | LVGL Shell UI (themed) | Full LVGL widget-layer shell UI with Dark/Blue themes; raylib drawing path retired after on-device validation |
 | [19](Sprint-19.md) | Marketplace Assessment (Post-MVP) | Assessment and spec-first sequencing only — no marketplace code |
 | [20](Sprint-20.md) | Native Media & Browser Client Strategy (Post-MVP) | Assessment of native Spotify/YouTube/YouTube Music/browser clients — Netflix out of scope |
-| [21](Sprint-21.md) | Multiple Local User Profiles (Post-MVP) | Assessment/design of console-style local profiles with per-profile isolated saves/settings — no implementation |
+| [21](Sprint-21.md) | Multiple Local User Profiles | Path-scoped console profiles: per-profile saves/settings/screenshots, shared games, `PLAYOS_PROFILE_ID` + profile-scoped Landlock |
 | [22](Sprint-22.md) | LVGL Shell UI Spike (Post-MVP) | Gated LVGL-via-raylib texture spike with controller navigation + go/no-go — no shell port |
 | [23](Sprint-23.md) | Internet Update Delivery (GitHub Releases) | Signed manifest + HTTPS download into the existing A/B engine; manual check, `playos-init`-owned |
 | [24](Sprint-24.md) | Marketplace v1 (P1 + P2) | Packaging/publishing tools + on-device store client per Parts X–XIII; LAN + GitHub Pages stores |
+| [25](Sprint-25.md) | PlayOSUniverse P1 (accounts, registration, linking) | Device-code + on-device account linking, sealed tokens, scoped session tickets per Part XV |
 
 ---
 

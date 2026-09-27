@@ -138,10 +138,11 @@ then retire the raylib drawing path after on-device validation.
 
 ### Cloud Saves and User Accounts
 **Motivation:** Save portability across devices; online game library; a single platform identity for Marketplace access and Online Gaming Services.  
-**Identity model:** Local profiles ([Sprint 21](sprints/Sprint-21.md)) are the offline identity; each can be linked to a **PlayOS Network account** (`playos-cloud`) that unlocks Marketplace and Online Gaming Services (matchmaking, multiplayer, friends, cloud saves).  
-**Scope:** Account authentication (OAuth2 or PlayOS account service); per-profile account linking; save sync on game launch/exit; scoped session tickets so games never receive raw account credentials.  
+**Identity model:** Local profiles ([Sprint 21](sprints/Sprint-21.md)) are the offline identity; each can be linked to a **PlayOSUniverse account** (`playos-cloud`) that unlocks Marketplace and Online Gaming Services (matchmaking, multiplayer, friends, cloud saves).  
+**Contract:** [Part XV — PlayOSUniverse](playosuniverse.md): device-code registration (primary) + on-device login (secondary), sealed refresh tokens per profile, scoped session tickets so games never receive raw account credentials.  
+**Implementation:** [Sprint 25](sprints/Sprint-25.md) — P1 accounts/linking; cloud saves (P3), leaderboards (P4), achievements (P5), online play (P6) follow.  
 **Depends on:** Wi-Fi (`playos-net`, Sprint 16), local profiles (Sprint 21), `playos-cloud` backend, and the Sprint 12 game sandbox.  
-**Self-hosting:** PlayOS Network / `playos-cloud` services are **self-hostable by design** — every hosted feature has a documented self-hosted deployment, and no feature may require a single central provider (accounts, cloud saves, matchmaking included).
+**Self-hosting:** PlayOSUniverse / `playos-cloud` services are **self-hostable by design** — every hosted feature has a documented self-hosted deployment, and no feature may require a single central provider (accounts, cloud saves, matchmaking included).
 
 ### Store Integration and Download Manager
 **Motivation:** Users install games from a store without manual file transfer  
@@ -177,9 +178,8 @@ then retire the raylib drawing path after on-device validation.
 
 ### Multiple Local User Profiles
 **Motivation:** Family devices; per-user settings, saves, screenshots, and progress — isolated from each other like PlayStation console profiles.  
-**Assessment:** See [Sprint 21 — Multiple Local User Profiles (Post-MVP)](sprints/Sprint-21.md). Verdict: **feasible post-MVP** via **path-scoped profiles** — a single `playos-game` Linux identity plus a `PLAYOS_PROFILE_ID` env and profile-scoped Landlock allowlist.  
-**Scope:** Profile selection at boot or via shell; per-profile `/data/profiles/<profile-id>/{saves,cache,screenshots,settings}/<game-id>/`; game installs (`/data/games`) stay shared.  
-**Depends on:** Storage layout stable (MVP), Sprint 12 sandbox (data-driven path policy), and the post-MVP profile work deferred to Sprint 21.
+**Spec:** [Sprint 21 — Multiple Local User Profiles](sprints/Sprint-21.md) — now a full implementation spec: **path-scoped profiles** (single `playos-game` Linux identity + `PLAYOS_PROFILE_ID` env + profile-scoped Landlock), per-profile `/data/profiles/<profile-id>/{saves,cache,screenshots,settings}/`, shared `/data/games`, one-time migration from `/data/saves`, reserved `linked_account_id`.  
+**Depends on:** Storage layout stable (MVP), Sprint 12 sandbox (data-driven path policy).
 
 ### External Display Profiles
 **Motivation:** Docking station or TV output; ROG Ally supports USB-C DisplayPort  
