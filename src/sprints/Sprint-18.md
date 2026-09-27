@@ -54,7 +54,14 @@ locked unless a device measurement says otherwise; do not re-litigate it.
   placeholder until T8. **Appearance** shows Blue/Dark theme cards with colour
   swatches — A applies through `playos_theme_set()` (instant restyle +
   `/data/config/theme` persistence) and the Active tag follows the switch.
-- **T2–T5 validated in QEMU** (dev image, marker disk): shell log shows
+- **T6 (`lv_screen_library.c`)**: the Library is converted — a scrolling,
+  focusable game list (icon + name + version per row) built from the same
+  game arrays `screen_library_enter()` fills. PNG icons decode through LVGL's
+  bundled lodepng (`LV_USE_LODEPNG=1`, enabled in all three `lv_conf.h`
+  copies); games without an icon get a themed "?" placeholder. Empty state
+  has a Back row. A opens Game Detail via `shell_switch_screen()`, B returns
+  Home.
+- **T2–T6 validated in QEMU** (dev image, marker disk): shell log shows
   `LVGL shell enabled (marker /data/config/lvgl-shell)` →
   `theme: dark (config /data/config/theme)` (with the file) or
   `theme: blue (config /data/config/theme)` (missing file) →
@@ -62,7 +69,7 @@ locked unless a device measurement says otherwise; do not re-litigate it.
   `LVGL home: screen built` →
   `LVGL: 1 flush rects, avg 8100.0 KiB each`. Host builds clean with
   `PLAYOS_SHELL_EXPERIMENTAL_LVGL` ON and OFF. QEMU has no gamepad, so the
-  interactive Settings/Appearance pass is parked below (the new binary boots
+  interactive Settings/Library passes are parked below (the new binary boots
   and renders Home end to end). On-device checks are parked (Ally not in
   session).
 - Sprint 22 recorded **GO for Path 1**; the OSK
@@ -124,6 +131,23 @@ Ally check:
    triggers; the tab runs at full rate while active and the shell settles
    back to ~8 fps idle after leaving it.
 7. Network tab: placeholder text "Wi-Fi panel arrives in T8" (until T8).
+
+### Parked on-device verification (T6 — Library)
+
+QEMU cannot enter the Library (no gamepad), so the list pass is the Ally check:
+
+1. Home → Library (A on "Library"): `LVGL library: screen built (N games)` in
+   the log; screenshot the list with the first row focused.
+2. Scroll: d-pad UP/DOWN moves focus through the rows and the list scrolls the
+   focused row into view; long lists stay reachable (scroll-on-focus).
+3. Icons: games with `assets/icon.png` show their PNG icon (lodepng path);
+   games without one show the themed "?" placeholder; no decoder errors in the
+   log.
+4. A on a row logs `LVGL library: <name> selected` and opens Game Detail
+   (which is still the placeholder until T7); B returns Home.
+5. Touch: tapping a row focuses and activates it (pointer indev).
+6. Empty state (delete `/data/games/*` and reboot): "No games installed." +
+   the hint line, a focusable Back row, B returns Home.
 
 ### First action (mandatory)
 
@@ -387,7 +411,7 @@ raylib regression check for the *not yet converted* screens).
 | S18-T3 | Theme subsystem: palette struct, Dark + Blue style sets, live re-apply, `/data/config/theme` persistence | `playos-shell` | done |
 | S18-T4 | Convert Home screen | `playos-shell` | done |
 | S18-T5 | Convert Settings + add Appearance tab with theme selector | `playos-shell` | done |
-| S18-T6 | Convert Library (list/scroll + game icons) | `playos-shell` | not started |
+| S18-T6 | Convert Library (list/scroll + game icons) | `playos-shell` | done |
 | S18-T7 | Convert Game Detail | `playos-shell` | not started |
 | S18-T8 | Convert Network (AP list + OSK passphrase flow) | `playos-shell` | not started |
 | S18-T9 | Convert Recovery | `playos-shell` | not started |
