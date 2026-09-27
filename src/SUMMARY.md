@@ -84,6 +84,7 @@
 - [Sprint 20 — Native Media & Browser Client Strategy (Post-MVP)](sprints/Sprint-20.md)
 - [Sprint 21 — Multiple Local User Profiles (Post-MVP)](sprints/Sprint-21.md)
 - [Sprint 22 — LVGL Shell UI Spike (Post-MVP)](sprints/Sprint-22.md)
+- [Sprint 23 — Internet Update Delivery (GitHub Releases)](sprints/Sprint-23.md)
 - [Post-MVP Features](post-mvp.md)
 - [Networking Options — Wi-Fi & Bluetooth](sprints/network-options.md)
 - [ROG Ally Input Handling](sprints/input-handling.md)

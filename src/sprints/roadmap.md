@@ -69,6 +69,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [20](Sprint-20.md) | Native Media & Browser Client Strategy (Post-MVP) | Assessment of native Spotify/YouTube/YouTube Music/browser clients — Netflix out of scope |
 | [21](Sprint-21.md) | Multiple Local User Profiles (Post-MVP) | Assessment/design of console-style local profiles with per-profile isolated saves/settings — no implementation |
 | [22](Sprint-22.md) | LVGL Shell UI Spike (Post-MVP) | Gated LVGL-via-raylib texture spike with controller navigation + go/no-go — no shell port |
+| [23](Sprint-23.md) | Internet Update Delivery (GitHub Releases) | Signed manifest + HTTPS download into the existing A/B engine; manual check, `playos-init`-owned |
 
 ---
 
@@ -90,7 +91,7 @@ Add only after the core console lifecycle is stable:
 - Dropbear SSH — explicit Developer Mode only (minimal wired slice pulled forward in [Sprint 11.6](Sprint-11.6.md); full Wi-Fi remains [Sprint 16](Sprint-16.md))
 - LVGL shell UI + themes — [Sprint 18](Sprint-18.md) ports the shell to an LVGL widget layer with Dark/Blue themes
 - `playos-update` — PlayOS wrapper around the update engine
-- OTA update delivery — `playos-tools` host helper (download + verify + stage to USB/SD) first, then on-device download after Sprint 16 (`playos-net`)
+- OTA update delivery — on-device internet delivery allocated to [Sprint 23](Sprint-23.md) (GitHub Releases + `playos-init` download); `playos-tools` host helper (download + verify + stage to USB/SD) remains available for sneakernet
 - `playos-input` service — remapping, virtual gamepads, gyro, haptics
 - Dedicated audio service — mixing, notifications over games
 - Bluetooth

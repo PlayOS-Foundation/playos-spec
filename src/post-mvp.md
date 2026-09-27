@@ -38,7 +38,7 @@ then retire the raylib drawing path after on-device validation.
 1. **`playos-tools` host helper (works now, no on-device Wi-Fi):** a workstation CLI that downloads a signed `.playosb`, verifies its signature, and stages it to USB/SD for copy into `/data/updates/`. This closes the delivery gap immediately after Sprint 11 without touching the Ally's network stack.
 2. **On-device download (after `playos-net`):** the shell's "Check for Update" downloads the bundle over Wi-Fi directly into `/data/updates/`, reusing Sprint 11's `ApplyUpdate` IPC and `boot.json` contract unchanged — the update engine itself needs no modification.
 **Depends on:** Sprint 11 (A/B update engine + `/data/updates/*.playosb` contract — MVP); phase 2 additionally depends on Wi-Fi (`playos-net`).
-**Sprint:** not yet allocated (post-MVP). Phase 1 is a standalone `playos-tools` task; phase 2 is a follow-up to [Sprint 16](sprints/Sprint-16.md) (`playos-net`).
+**Sprint:** Phase 2 (on-device download) is allocated to [Sprint 23](sprints/Sprint-23.md) — GitHub Releases as the source, discovery + download in `playos-init`, manual check only. Phase 1 remains an optional standalone `playos-tools` host-helper task for sneakernet staging.
 
 ### Touch + On-Screen Keyboard (OSK)
 **Motivation:** The ROG Ally touchscreen is currently inert (no `wl_touch` forwarding), and every text-entry flow (Wi-Fi passphrase, search, save naming, profiles) needs a keyboard.  
