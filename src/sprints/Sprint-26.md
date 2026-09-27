@@ -17,6 +17,12 @@ forms that honestly state accounts are not live yet.
 
 ## Handover for a new agent — start here
 
+**Isolation:** this sprint is implementable **entirely within
+`playos-foundation`**. Every other repository is read-only reference material
+(`playos-spec` docs for copy accuracy and the Part XV/XVI contracts). The
+close-out task S26-T8 (spec result write-up + pins) is coordinator-owned —
+the implementing agent does not need to commit outside `playos-foundation`.
+
 ### First action (mandatory)
 
 ```sh
@@ -158,7 +164,7 @@ No other repos change. No backend is built.
 | S26-T5 | Nav, footer, 404, OG/title/description updates; keep GoatCounter + deploy workflow | `playos-foundation` | not started |
 | S26-T6 | Responsive + accessibility pass (keyboard, labels, contrast); local preview | `playos-foundation` | not started |
 | S26-T7 | Accuracy review vs spec (Part XV naming, no overclaims) + deploy to GitHub Pages | `playos-foundation`, `playos-spec` | not started |
-| S26-T8 | Result write-up, pins | `playos-spec`, `playos-refdistro` | not started |
+| S26-T8 | Result write-up, pins (coordinator-owned — the implementing agent stays in `playos-foundation`) | `playos-spec`, `playos-refdistro` | not started |
 
 ---
 
