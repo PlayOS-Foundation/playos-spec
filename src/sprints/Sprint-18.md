@@ -288,7 +288,7 @@ raylib regression check for the *not yet converted* screens).
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S18-T1 | Sprint doc + roadmap/post-mvp wiring; record Path 1 port decision (ADR-0006 note) | `playos-spec` | not started |
+| S18-T1 | Sprint doc + roadmap/post-mvp wiring; record Path 1 port decision (ADR-0006 note) | `playos-spec` | done |
 | S18-T2 | `shell_lvgl.c` core module: ARGB8888 + PARTIAL display, flush_cb, tick pump, indevs, marker gate | `playos-shell` | not started |
 | S18-T3 | Theme subsystem: palette struct, Dark + Blue style sets, live re-apply, `/data/config/theme` persistence | `playos-shell` | not started |
 | S18-T4 | Convert Home screen | `playos-shell` | not started |
