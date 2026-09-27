@@ -4,14 +4,86 @@
 widget-layer UI — the direction Sprint 22's go/no-go was chartered to enable —
 while keeping `rcore_playos.c`, the Wayland/EGL lifecycle, the game ABI, and the
 trusted control plane untouched. The port ships with a real theme subsystem and
-its first two themes, **Dark** and **Blue**, selectable live from Settings and
-persisted across boots.
+its first two themes — **Blue** (default) and **Dark** — selectable live from
+Settings and persisted across boots.
 
 **Primary outcome:** every shell screen (Home, Library, Game Detail, Settings,
 Recovery, Installer) renders through LVGL at the shell's frame budget, is fully
 controller- and touch-navigable, and restyles instantly when the user switches
 theme — with the raylib drawing path retired only after all screens are
 converted and validated on the ROG Ally.
+
+---
+
+## Handover for a new agent — start here
+
+This is a spec-first, already-started sprint. Everything in this document is
+locked unless a device measurement says otherwise; do not re-litigate it.
+
+### Where things stand
+
+- Sprint 22 recorded **GO for Path 1**, and `lvgl_spike.c` already renders an
+  LVGL test screen inside the shell behind a runtime marker.
+- The **OSK** (`playos-refdistro/src/playos-overlay/osk.c`, Sprint 17) is the
+  production reference for the exact same machinery: ARGB8888 buffer, B,G,R,A
+  swap in `flush_cb`, `LV_DISPLAY_RENDER_MODE_PARTIAL`, LVGL indevs fed from
+  libplayos touch + held gamepad state.
+- The MVP is **19/19 PASS**. Do not break `rcore_playos.c`, the game ABI, the
+  overlay/OSK, or the trusted IPC.
+
+### First action (mandatory)
+
+```sh
+cd ~/playos && for d in playos-spec playos-shell playos-refdistro; do
+  git -C "$d" status -sb && git -C "$d" log --oneline -3; done
+```
+
+Then read: this doc, `sprints/Sprint-22.md` (the Result §), the OSK reference
+(`playos-refdistro/src/playos-overlay/osk.c`), and the spike
+(`playos-shell/src/lvgl_spike.c` + its marker logic).
+
+### Key files
+
+| What | Where |
+|---|---|
+| Spike to promote | `playos-shell/src/lvgl_spike.c` / `.h` → new `src/shell_lvgl.c` / `.h` |
+| Shell state machine | `playos-shell/src/main.c` (screens, idle policy, IPC) — do not re-architect |
+| Screens to convert | `playos-shell/src/screen_{home,settings,library,game_detail,network,recovery,installer}.c` |
+| LVGL config | `playos-shell/external/lvgl/lv_conf.h` — mirror in `playos-refdistro/src/playos-lvgl/lv_conf.h`, keep byte-identical |
+| Renderer reference | `playos-refdistro/src/playos-overlay/osk.c` |
+
+### Implementation order (do not skip, do not reorder)
+
+T2 core module → T3 theme subsystem → T4 Home → **device check** → T5 Settings
++ Appearance → T6 Library → T7 Game Detail → T8 Network → T9 Recovery →
+T10 Installer → T11 retire the raylib path. Validate on the Ally after each
+step (marker on = LVGL, marker off = raylib fallback).
+
+### Rules that will cost you hours if ignored
+
+1. **LVGL built-in widgets only** — compose and theme; never draw custom controls.
+2. **The marker is a file** (`/data/config/lvgl-shell`), not an env var — init
+   spawns the shell, and a file survives reboots.
+3. **Input is held-level, not edge** — sample `shell_input_button_held()`;
+   edge sampling drops d-pad taps (Sprint 22 finding).
+4. **Byte order** — LVGL ARGB8888 is B,G,R,A in memory; swap bytes 0↔2 in
+   `flush_cb` and keep alpha. Prove it with red/blue swatches on device.
+5. **Idle policy** — LVGL animations/timers must mark the shell busy or they
+   stutter at the 8 fps idle pace.
+6. **Blue is the default theme**; `/data/config/theme` values are `blue` and
+   `dark`; a missing file means `blue`.
+7. **Path 2 trigger** — any screen over 12 ms/frame median while busy stops the
+   port; record the decision here, do not silently ship Path 1.
+8. **The OSK stays in the overlay** — the shell's Network screen calls
+   `playos_input_request_text()` exactly like today.
+
+### How to validate each step
+
+Cross-build: `make -C buildroot BR2_EXTERNAL=… O=output/ally playos-shell` in
+`playos-refdistro`; hot-swap by bind-mounting the new `playos-shell` over
+`/usr/bin/playos-shell` and restarting it (init supervises). On the Ally:
+screenshot each theme × screen, verify d-pad/A/B + touch, and read the shell
+frame-time log lines. Commit per task; keep `versions.lock` pins honest.
 
 ---
 
@@ -58,7 +130,8 @@ LVGL style layer makes Dark/Blue a data change, not a per-screen drawing change.
 4. **The OSK is out of scope** — it already is LVGL and already lives in the
    overlay. This sprint does not move it, merge it, or change its protocol.
 5. **Themes are palette-driven** — a single `playos_theme` struct with two
-   instances (Dark, Blue). Adding a third theme later is data, not code.
+   instances (Blue primary, Dark secondary). Adding a third theme later is
+   data, not code.
 6. **Path 3 (`LV_USE_WAYLAND`) is not on the table** for this sprint. If a real
    screen busts the Path 1 frame budget, the sprint switches to **Path 2**
    (LVGL GPU draw unit) and re-opens ADR-0006 with measurements.
@@ -165,15 +238,15 @@ struct playos_theme {
 };
 ```
 
-| Token | Dark (default, today's look) | Blue |
+| Token | Blue (primary, default) | Dark (secondary, today's look) |
 |---|---|---|
-| `bg` | `#0B0B0F` | `#0A0E1A` |
-| `surface` | `#14141B` | `#111729` |
-| `panel` | `#1B1B24` | `#182035` |
-| `text` | `#F2F2F5` | `#EDF2FF` |
-| `text_secondary` | `#9BA0AC` | `#8FA0C0` |
-| `accent` | `#E8B45A` (amber, current) | `#4C9AFF` |
-| `accent_focus` | `#F2A93B` | `#3B82F6` |
+| `bg` | `#0A0E1A` | `#0B0B0F` |
+| `surface` | `#111729` | `#14141B` |
+| `panel` | `#182035` | `#1B1B24` |
+| `text` | `#EDF2FF` | `#F2F2F5` |
+| `text_secondary` | `#8FA0C0` | `#9BA0AC` |
+| `accent` | `#4C9AFF` | `#E8B45A` (amber, current) |
+| `accent_focus` | `#3B82F6` | `#F2A93B` |
 | `danger` | `#E5484D` | `#E5484D` |
 
 - Applied as LVGL styles on the active screen's objects plus a base style on
@@ -187,10 +260,10 @@ struct playos_theme {
 ### Settings → Appearance
 
 - New **Appearance** tab in Settings (alongside System/Input/Network): two
-  selectable cards, **Dark** and **Blue**, each with a live colour swatch; A
-  selects, applies instantly, writes `/data/config/theme` (single line
-  `dark` or `blue`), and marks the shell busy for the restyle.
-- Boot: shell reads `/data/config/theme` at startup; missing file = `dark`.
+  selectable cards, **Blue** (default) and **Dark**, each with a live colour
+  swatch; A selects, applies instantly, writes `/data/config/theme` (single
+  line `blue` or `dark`), and marks the shell busy for the restyle.
+- Boot: shell reads `/data/config/theme` at startup; missing file = `blue`.
 
 ---
 
@@ -236,7 +309,7 @@ raylib regression check for the *not yet converted* screens).
    shell for every screen not yet converted (until S18-T11 removes it).
 2. All six screens render and are fully navigable by controller (d-pad + A/B)
    and touch.
-3. **Themes:** Dark (default) and Blue are selectable in Settings → Appearance;
+3. **Themes:** Blue (default) and Dark are selectable in Settings → Appearance;
    the switch restyles the current screen instantly and every other screen on
    entry; the choice survives reboot via `/data/config/theme`.
 4. **Frame budget:** while busy, median frame time ≤ 12 ms on the Ally; any

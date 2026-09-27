@@ -18,7 +18,7 @@ screen needs custom drawing code. Sprint 22's spike recorded **GO for Path 1**
 (LVGL as a widget layer over raylib, 7.3–8.0 ms/frame on-device), and Sprint 17
 already ships the same machinery in the OSK.
 **Scope:** Convert all six shell screens to LVGL behind a runtime marker, add a
-palette-driven theme subsystem with **Dark** (default) and **Blue** themes
+palette-driven theme subsystem with **Blue** (default) and **Dark** themes
 selectable live from Settings → Appearance and persisted to `/data/config/theme`,
 then retire the raylib drawing path after on-device validation.
 **Depends on:** Sprint 22 (Path 1 GO), `playos-lvgl`, the Sprint 17 OSK renderer.
