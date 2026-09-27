@@ -101,6 +101,13 @@ locked unless a device measurement says otherwise; do not re-litigate it.
   interactive Settings/Library passes are parked below (the new binary boots
   and renders Home/Recovery end to end). On-device checks are parked (Ally not
   in session).
+- **First on-device feedback (Ally, SSH):** Library → Game Detail launch/quit
+  works. The raylib Settings switched tabs with the shoulder buttons, but the
+  LVGL tabview only had d-pad LEFT/RIGHT + A on the tab bar — L1/R1 did
+  nothing. Fixed: `shell_lvgl_frame()` forwards L1/R1 to
+  `lv_screen_settings_shoulder(±1)` (wraps the strip, same side effects as the
+  tab-bar path). Dev USB image rebuilt with the fix and the `/data/config/
+  lvgl-shell` marker re-seeded.
 - Sprint 22 recorded **GO for Path 1**; the OSK
   (`playos-refdistro/src/playos-overlay/osk.c`, Sprint 17) remains the
   production reference for the same machinery.
