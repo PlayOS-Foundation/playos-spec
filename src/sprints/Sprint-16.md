@@ -339,3 +339,20 @@ prompt per boot and store nothing — which T7's auto-connect requirement rules
 out for a console device. Not done here because it is a cross-cutting
 secrets-at-rest decision affecting anything else that stores credentials, not a
 Wi-Fi feature. Tracked in [`security-model.md`](../security-model.md) §12.
+
+---
+
+## Update (2026-09-27) — the wired LAN address in the Settings panel
+
+The Network panel showed only the Wi-Fi address, from `NetworkStatus`
+(`playos-net`). The wired dock link is managed by `dhcpcd`, not `playos-net`, so
+`playos-net` cannot report it. Because an interface address is kernel state that
+any trusted process can read, the shell reads it directly with `getifaddrs()` and
+shows a **LAN** row above the Wi-Fi **IP** row, only when a wired address exists
+(a non-loopback, `IFF_UP` interface with an IPv4 whose name is not `wl*`).
+
+This keeps `playos-net` the authority for Wi-Fi state (SSID, security, signal,
+Wi-Fi IP) without adding a second source of truth for a link it does not own.
+The wired link keeps `metric 2000` in `/etc/dhcpcd.conf`, so Wi-Fi still wins the
+default route when both are up — which is why the panel can legitimately show two
+addresses at once.
