@@ -1,0 +1,90 @@
+# Part XVI — Identity Backbone (OIDC / Keycloak reference)
+
+> **Status:** v1 draft — spec-first. Defines the **OIDC contracts** for the
+> single identity backbone that serves the PlayOS website, PlayOSUniverse
+> (device accounts), and future publisher tooling. **Keycloak is the reference
+> deployment**, not the product contract — the OIDC shapes below are what the
+> platform depends on, and the reference may be swapped as long as they hold.
+> Implementation lives in `playos-cloud` (self-hostable, multi-tenant).
+
+## 1. Purpose
+
+One identity system, three consumers:
+
+| Consumer | Client | Grant |
+|---|---|---|
+| Website SignUp/SignIn (Sprint 26) | `playos-web` | Authorization code + PKCE (public client) |
+| PlayOS device linking (Sprint 25) | `playos-device` | OAuth2 device authorization grant |
+| Publisher/SDK tooling (future) | `playos-sdk` | Client credentials (machine-to-machine) |
+
+## 2. Realm and roles
+
+- Single realm: **`playos`** (the reference deployment; realm-per-tenant is the
+  documented scaling path).
+- Realm roles: **`admin`**, **`player`**, **`publisher`**.
+  - `player` — default for every self-registration and social login.
+  - `publisher` — granted by an admin (later automated by marketplace
+    publisher onboarding, Sprint 24+).
+  - `admin` — bootstrapped out-of-band; never self-assignable.
+- Role claims: access tokens carry a `roles` claim (realm roles) so platform
+  services authorize without extra calls.
+
+## 3. Registration policy
+
+- **Self-registration creates `player` only.** No path from a public form to
+  `admin` or `publisher`.
+- **Social login auto-provisions `player`** on first sign-in.
+- **Account linking by email:** signing in with a second IdP that asserts the
+  same verified email merges into the existing account (reference: Keycloak
+  identity-provider linking). Unverified-email IdPs must not auto-merge.
+
+## 4. Identity providers (v1)
+
+| Provider | Status |
+|---|---|
+| Email + password | Base, always enabled |
+| Google | Enabled |
+| GitHub | Enabled |
+| Discord | Enabled |
+| Facebook | **Enabled when app review is approved; may lag the others** |
+
+Each social provider is brokered through the reference (Keycloak identity
+provider), with scopes limited to `openid profile email`.
+
+## 5. Token contracts
+
+- ID token and access token are JWTs with: `sub` (stable account id),
+  `email`, `email_verified`, `preferred_username`, `roles`, `tenant`
+  (attribute; v1 default `playos`).
+- **Device authorization grant** (for `playos-device`) follows RFC 8628:
+  `device_code`, `user_code` (short, e.g. `ABCD-EFGH`), `verification_uri`,
+  `verification_uri_complete`, `interval` (≥ 5 s), `expires_in`.
+- Refresh tokens are long-lived and revocable; the on-device daemon
+  (Sprint 25) stores them sealed, per Part XV §3.
+
+## 6. Tenancy and self-hosting
+
+- v1: one realm, `tenant` attribute/group per org/OEM/community.
+- Scaling path: realm-per-tenant, documented in the self-host guide.
+- Deployment: docker-compose (Keycloak + PostgreSQL) behind an HTTPS reverse
+  proxy (Caddy or nginx); all secrets via environment, never in the repo.
+- Realm configuration is **code**: the realm export lives in `playos-cloud`
+  and is applied by CI; drift between the export and a live realm is a test
+  failure.
+
+## 7. Integration rules
+
+1. Sprint 25 (PlayOSUniverse P1) uses the `playos-device` client and the
+   device grant; its daemon is a *consumer* of this backbone, not an owner of
+   credentials.
+2. Sprint 26 (website) uses the `playos-web` client: social buttons redirect
+   through the backbone; email/password is the fallback; the forms never see
+   tokens, only the redirect.
+3. No service other than the backbone stores passwords; the backbone itself
+   never logs them.
+4. IdP callbacks require HTTPS except on localhost.
+
+## 8. Out of scope (v1)
+
+- Payments/billing, MFA (TOTP later), passkeys (later), custom admin UI,
+  SCIM provisioning, federation protocols beyond OIDC/OAuth2.

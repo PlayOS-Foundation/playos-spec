@@ -35,6 +35,9 @@ rules), and the Sprint 12 sandbox notes.
 
 - Sprint 21 local profiles (the `linked_account_id` field and per-profile
   storage this sprint fills in) — **must land first**.
+- **Sprint 27 identity backbone (Part XVI)** — provides the OAuth2 device
+  authorization grant (`playos-device` client) and the password grant the
+  daemon exchanges against; **must land before S25-T3/T7**.
 - Sprint 23's libcurl + CA bundle in the dev image for HTTPS.
 - A `playos-cloud` reference backend (T2) for anything beyond unit tests.
 
@@ -58,10 +61,11 @@ rules), and the Sprint 12 sandbox notes.
 
 ## Decisions locked
 
-1. Auth uses the **OAuth2 device authorization grant** for the primary path,
-   with the on-device password grant as the fallback; `playos-cloud` may front
-   a reference auth server (Keycloak/Authentik per its suggested stack) or
-   implement the endpoints natively — the wire contract is Part XV §2.
+1. Auth uses the **Sprint 27 identity backbone (Part XVI)**: the OAuth2 device
+   authorization grant against the `playos-device` client for the primary path,
+   with the on-device password grant against the same backbone as the fallback.
+   `playos-cloud` P1 layers account linking, tickets, and the account profile
+   API on top of that backbone — the wire contract is Part XVI §5 + Part XV §2.
 2. On-device account state lives in a **trusted `playos-account` daemon**
    (source in `playos-cloud`, packaged by `playos-refdistro`), supervised by
    `playos-init`; it owns token storage, minting, and the link lifecycle.

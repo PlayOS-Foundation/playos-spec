@@ -73,6 +73,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [24](Sprint-24.md) | Marketplace v1 (P1 + P2) | Packaging/publishing tools + on-device store client per Parts X–XIII; LAN + GitHub Pages stores |
 | [25](Sprint-25.md) | PlayOSUniverse P1 (accounts, registration, linking) | Device-code + on-device account linking, sealed tokens, scoped session tickets per Part XV |
 | [26](Sprint-26.md) | Public Website Rewrite + SignUp/SignIn | Product-focused `playos-foundation` site (no sprint content) + frontend-only auth pages |
+| [27](Sprint-27.md) | Identity Backbone (OIDC / Keycloak reference) | Self-hosted Keycloak reference: `playos` realm, Admin/Player/Publisher roles, social IdPs, `playos-web` + `playos-device` clients |
 
 ---
 

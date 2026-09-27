@@ -82,19 +82,25 @@ removes. Analytics: GoatCounter. Local preview:
 3. **Removed entirely:** the Roadmap section, "Sprints implemented", "Up
    next", repository-count framing as progress ("Thirteen repositories" → keep
    only if presented as open platform, not status).
-4. **SignUp/SignIn are frontend-only for now.** Two pages (or one auth page
-   with tabs): email + password + confirm (signup), client-side validation
-   (email format, min password length, match), password visibility toggle,
-   accessible labels. Submit shows the honest status: *"PlayOSUniverse
-   accounts are not live yet — this will connect to the account backend when
-   it ships."* No network request is made.
+4. **SignUp/SignIn are frontend-only for now, and the auth contract is
+   Sprint 27 / Part XVI.** Two pages (or one auth page with tabs) offering:
+   **social buttons** (Google, GitHub, Discord; Facebook when its app review
+   is approved) that would redirect through the `playos-web` client of the
+   identity backbone, plus **email + password** as the fallback with
+   client-side validation (email format, min password length, match on
+   signup), password visibility toggle, accessible labels. Submit shows the
+   honest status: *"PlayOSUniverse accounts are not live yet — this will
+   connect to the identity backend when it ships."* No network request is
+   made in this sprint.
 5. **The forms are backend-ready.** They call a single documented
-   `submitAuth()` stub whose endpoints match Part XV (`POST /api/v1/device/code`
-   / `POST /api/v1/token` shape); wiring the real backend later is a one-line
-   URL change, not a page rewrite.
+   `submitAuth()` stub whose OIDC flows mirror Part XVI (authorization code +
+   PKCE against the `playos-web` client; field names `email`, `password`);
+   wiring the Sprint 27 backbone later is a URL change, not a page rewrite.
+   Self-registration may only produce **player** accounts (Part XVI §3) —
+   the website never offers Admin or Publisher sign-up.
 6. **Navigation:** add **Sign in** (secondary) and **Sign up** (CTA) links; the
-   auth page includes a link to `playosuniverse.com/activate` placeholder text
-   matching Part XV's device-code flow for future use.
+   auth page mentions `playosuniverse.com/activate` as the future device-link
+   entry point (Part XV).
 
 ---
 
@@ -105,8 +111,8 @@ removes. Analytics: GoatCounter. Local preview:
 | Page | Content |
 |---|---|
 | `index.html` | Hero, what PlayOS is, player features (today), screenshots, coming-to-PlayOS vision, docs/GitHub, footer |
-| `signup.html` | Account creation form (email, password, confirm) + honest not-live notice |
-| `signin.html` | Sign-in form (email, password) + not-live notice + "forgot password" as disabled hint |
+| `signup.html` | Account creation: social buttons (Google/GitHub/Discord/Facebook-when-approved) + email/password/confirm form + honest not-live notice |
+| `signin.html` | Sign-in: social buttons + email/password form + not-live notice + "forgot password" as disabled hint |
 | `404.html` | Existing, nav-updated |
 
 Shared: `assets/style.css` (extend, keep the dark teal theme), new
@@ -114,12 +120,15 @@ Shared: `assets/style.css` (extend, keep the dark teal theme), new
 
 ### SignUp/SignIn behaviour
 
-- Validation on submit + inline errors (email regex, password ≥ 10 chars,
-  confirm matches for signup).
+- Social buttons render per Part XVI §4 (Google, GitHub, Discord; Facebook if
+  approved) and are wired to the `playos-web` client redirect URLs as stubs —
+  clicking shows the same honest "not live yet" state.
+- Email/password validation on submit + inline errors (email regex,
+  password ≥ 10 chars, confirm matches for signup).
 - Submit → client-side "not live yet" message (no request, no storage).
 - Success/failure styling is prepared but never faked.
-- The stub keeps the exact Part XV field names (`email`, `password`) so the
-  future backend needs no form changes.
+- The stub keeps the exact Part XVI field names (`email`, `password`) and the
+  OIDC client id `playos-web` so the Sprint 27 wiring needs no form changes.
 
 ### Copy rules
 
