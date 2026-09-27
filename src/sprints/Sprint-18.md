@@ -132,6 +132,23 @@ main.c event loop ── (unchanged) ── trusted IPC, lifecycle, idle policy
 Level (held) sampling, not edge sampling — Sprint 22's finding that
 `shell_input_button_pressed()` sampling drops taps.
 
+### Widgets — LVGL's set, themed, not re-invented
+
+The shell uses **only LVGL's built-in widget set**, composed and styled — we do
+not write custom widget implementations:
+
+- structure/layout: `lv_obj` containers, flex/grid layouts
+- text: `lv_label`; images/icons: `lv_image`
+- actions: `lv_button`, `lv_buttonmatrix`; rows/lists: `lv_list`/`lv_list_btn`
+- forms: `lv_tabview`, `lv_dropdown`, `lv_switch`, `lv_textarea`, `lv_roll`
+- feedback: `lv_bar` (progress/install), `lv_spinner`, `lv_msgbox`
+
+"Nice and slick" is achieved entirely through the theme/style layer: palettes,
+fonts, radii, spacing, focus glow and short transitions applied to those
+widgets. If a widget does not exist in LVGL, we compose it from `lv_obj` +
+styles — we never draw our own controls. The OSK (overlay) already follows this
+rule and is the reference for how the shell should look and behave.
+
 ### Theme subsystem
 
 ```c
