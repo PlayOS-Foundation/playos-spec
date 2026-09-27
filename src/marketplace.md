@@ -168,3 +168,53 @@ com.example.game-icon.png
 | P1 | `pkg package/verify/inspect`, `publish`, static-store layout | `playos-sdk`, `playos-tools` |
 | P2 | On-device client: worker, `playos_store.h`, shell Store screen | `playos-marketplace`, `playos-shell`, `playos-platform-api` |
 | P3 | Hosted catalog service (accounts, moderation) | `playos-marketplace` |
+
+## 11. Hosting
+
+The marketplace is **static files over HTTPS**: a signed `catalog.json` plus
+`.gpk` packages and icons. Because trust comes from signatures (§2), not from
+the server, hosting is an **availability** problem, never a trust problem — any
+static host, CDN, or mirror may serve the bytes, and the device still verifies
+them against the store key and the platform key.
+
+### Official store
+
+| Stage | Catalog | Packages | Notes |
+|---|---|---|---|
+| **v1 (dev, zero-cost)** | GitHub Pages (`https://store.playos.foundation/catalog.json` via a custom domain) | GitHub Releases assets — the same place `.playosb` system updates already land (Sprint 23) | Catalog entries carry absolute package URLs; signing happens in CI with the official store key held as a secret |
+| **v2 (production)** | Cloudflare Pages (or any static host) | Cloudflare R2 behind the Cloudflare CDN | R2 has no egress fees, which matters once packages are hundreds of MB; the only change is the URL prefix in the catalog generator |
+
+A catalog update is "add the item, re-sign, push" — automated by the `publish`
+command (Part XIII). The catalog stays tiny and cacheable; only the packages are
+large.
+
+### Community / OEM / private / LAN stores
+
+Any store is just the static layout:
+
+```
+catalog.json              (signed with that store's key)
+com.example.game.gpk
+com.example.game-icon.png
+```
+
+- **Community** — GitHub Pages, nginx, or any static host.
+- **OEM** — the OEM's own CDN.
+- **Private/LAN** — any HTTP server on the local network (PC, NAS, or a
+  `playos store serve` command); v1 adds the store by URL + public key, with
+  mDNS/DNS-SD discovery deferred.
+
+### P3 hosted service
+
+Only when accounts, moderation, and purchases exist does `playos-marketplace`
+grow a real backend. **Even then the bytes stay on the CDN/bucket** — the
+service handles metadata and policy, not package delivery — so a service outage
+never blocks downloads from the CDN.
+
+### Consequences
+
+1. The device trusts store *keys*, never store *hosts* (Part X/XI).
+2. A mirrored or compromised catalog cannot inject content the platform key did
+   not sign.
+3. The official store can move hosts (Pages → Cloudflare → anything) with no
+   client change beyond the baked-in `catalog_url`.

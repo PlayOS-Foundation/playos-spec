@@ -70,6 +70,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [21](Sprint-21.md) | Multiple Local User Profiles (Post-MVP) | Assessment/design of console-style local profiles with per-profile isolated saves/settings — no implementation |
 | [22](Sprint-22.md) | LVGL Shell UI Spike (Post-MVP) | Gated LVGL-via-raylib texture spike with controller navigation + go/no-go — no shell port |
 | [23](Sprint-23.md) | Internet Update Delivery (GitHub Releases) | Signed manifest + HTTPS download into the existing A/B engine; manual check, `playos-init`-owned |
+| [24](Sprint-24.md) | Marketplace v1 (P1 + P2) | Packaging/publishing tools + on-device store client per Parts X–XIII; LAN + GitHub Pages stores |
 
 ---
 
