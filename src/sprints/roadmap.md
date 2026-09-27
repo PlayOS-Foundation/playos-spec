@@ -77,6 +77,61 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 
 ---
 
+## Implementation Order (dependency-based)
+
+The numeric table above is the historical sprint sequence. **Remaining work
+executes in the order below** — within each lane, earlier items gate later
+ones, and the diagram at the end is authoritative.
+
+### Done — foundation, do not re-open
+
+Sprints 0–17 (MVP through touch + OSK), 19 (marketplace assessment) and
+22 (LVGL spike) are complete. Only small device-verification closes remain for
+13 / 13.6 / 13.7 / 14.5 / 9.5 — see Housekeeping.
+
+### Lane A — Shell modernization (in progress)
+
+| Order | Sprint | Status | Gates |
+|---|---|---|---|
+| A1 | [18](Sprint-18.md) — LVGL Shell UI (themed) | **in progress** (T2 core + T3 themes landed) | the shell screens used by S24/S25/S26 |
+
+### Lane B — Identity & accounts (the critical path)
+
+| Order | Sprint | Status | Depends on |
+|---|---|---|---|
+| B1 | [27](Sprint-27.md) — Identity Backbone (Keycloak) | ready | — |
+| B2 | [25](Sprint-25.md) — PlayOSUniverse P1 (device linking) | ready | **B1** + S21 + S23 |
+| B3 | [26](Sprint-26.md) — Website backend wiring (social login) | frontend may start early | **B1** (frontend consumes its contract) |
+
+### Lane C — Content & delivery (parallel to Lane B)
+
+| Order | Sprint | Status | Depends on |
+|---|---|---|---|
+| C1 | [21](Sprint-21.md) — Local User Profiles | ready | — (foundation for S25's `linked_account_id`) |
+| C2 | [23](Sprint-23.md) — Internet Update Delivery | ready | — (HTTPS/verify patterns reused by S24/S25) |
+| C3 | [24](Sprint-24.md) — Marketplace v1 (P1 + P2) | ready | C2 + S18 (Store screen); later P2 entitlements consume B1's roles |
+
+### Dependency diagram
+
+```text
+Lane A   S18 LVGL shell ─────────────┐
+Lane C   S21 local profiles ─────────┤
+         S23 internet updates ───────┼──▶ S25 PlayOSUniverse P1 (device)
+Lane B   S27 identity backbone ──────┤          ▲
+             │                        └──────────┘
+             └──▶ S26 website backend (social login via playos-web)
+         S24 marketplace v1 ──▶ entitlements P2 later (consumes S27 roles)
+```
+
+### Housekeeping / later
+
+- [20](Sprint-20.md) — media/browser assessment (not started)
+- Device-verification closes: 13, 13.6, 13.7, 14.5, 9.5
+- 15 — parked check (desktop profile windowed run)
+- Release/CI housekeeping (T9 run, samples' BACKGROUND ack, P5/P6/P7)
+
+---
+
 ## Execution Rules
 
 1. Sprints follow dependency order unless an ADR explicitly changes the sequence.
