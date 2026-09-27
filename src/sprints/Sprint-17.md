@@ -145,7 +145,7 @@ osk-demo/manifest.json          # com.playos.sample-osk
 | S17-T5 | Overlay OSK UI + layout + tap-to-type | `playos-overlay` | not started | raylib component |
 | S17-T6 | Overlay ↔ compositor OSK commit protocol | `playos-runtime` | not started | extend `playos_overlay_v1` |
 | S17-T7 | Shell text-field integration (Wi-Fi passphrase) | `playos-shell` | not started | first consumer |
-| S17-T8 | OSK sample game + end-to-end validation | `playos-samples` | **sample built; on-device matrix pending** | `com.playos.sample-osk` (ships in the image); touch + d-pad raise the OSK, text echoes |
+| S17-T8 | OSK sample game + end-to-end validation | `playos-samples` | **done — device-verified** | `com.playos.sample-osk` (ships in the image); shell + game both raise the OSK and echo text; background isolation and reserved-key audit pass |
 
 ### S17-T1 — Pointer + touch seat forwarding in compositor
 
@@ -398,7 +398,24 @@ Ordered, and each step leaves something runnable:
    (the OSK owns the controller). The hand-rolled keyboard is removed.
    **T8 (2026-09-27):** `com.playos.sample-osk` (`playos-samples/osk-demo/`) raises the OSK from a
    game — tap the field or press A — and echoes `changed`/`committed` into its own field, drawing no
-   keyboard itself. Built and installed by `playos-samples.mk`; on-device acceptance matrix pending.
+   keyboard itself. Built and installed by `playos-samples.mk`.
+
+**S17-T8 result (2026-09-27, device-verified on the ROG Ally).** The exit gate
+— one system keyboard serving the shell and games — is met:
+
+- **Shell**: Settings → Network → a secured SSID raises the translucent OSK; the
+  masked passphrase is typed on it and `Enter` commits; the shell connects.
+- **Game**: `com.playos.sample-osk` raises the same OSK from a tap on the field or
+  the A button, echoes `changed` and the committed string, and draws no keyboard
+  of its own.
+- **Background isolation**: a Wayland client that is neither the shell nor the
+  foreground game (a probe, pid 483) was refused — it received `cancelled` with
+  `changed=0 committed=0`, and the compositor logged
+  `playos_text: request refused (pid 483 is not the foreground client)`.
+- **Reserved keys**: the OSK path has no key injection at all. `playos_text_v1`
+  carries only text, the overlay's OSK messages are `osk_changed`/`osk_commit`/
+  `osk_cancel`, and the overlay has no `uinput`/evdev write or reserved keycode
+  anywhere — so it cannot synthesize `SYSTEM`/`QUICK_MENU`.
 
 Open items recorded elsewhere: partial-upload rendering (Sprint 22 result), and the shell's own ~8 fps
 UI pacing, which is pre-existing and should be resolved before judging anything against 60 fps.
