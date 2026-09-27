@@ -57,9 +57,9 @@ PlayOS boots directly from UEFI into a controller-first shell. A custom composit
 
 | Document | Description |
 |---|---|
-| [roadmap.md](roadmap.md) | MVP criteria and sprint plan (Sprints 0–19) |
+| [roadmap.md](sprints/roadmap.md) | MVP criteria and sprint plan (Sprints 0–23) |
 | [post-mvp.md](post-mvp.md) | Post-MVP feature roadmap |
-| [Sprint-N.md](Sprint-0.md) | Sprint 0–19 work packages |
+| [Sprint-N.md](sprints/Sprint-0.md) | Sprint 0–23 work packages |
 
 ### Architecture Decision Records
 

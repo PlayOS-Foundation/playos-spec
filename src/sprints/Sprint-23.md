@@ -11,13 +11,22 @@ shows the newest published version and size, the user confirms, a progress bar
 tracks the download, and Restart to Apply performs the existing atomic A/B
 update with automatic rollback still intact.
 
+**Status:** Specified — implementation not started (2026-09-27). S23-T1 (spec
+wiring) is done; T2–T10 are pending.
+
+**Prerequisites:** Sprint 11 (A/B update engine, `.playosb` format, `ApplyUpdate`
+IPC), Sprint 12 (Ed25519 key infrastructure), Sprint 16 (`playos-net` Wi-Fi for
+on-device validation), and the tag-triggered release pipeline
+(`playos-refdistro/.github/workflows/release.yml`).
+
 ---
 
 ## Handover for a new agent — start here
 
-This sprint is specified but not started. Everything below is locked by
-decision (2026-09-27): **GitHub Releases as the update source, discovery +
-download inside `playos-init`, manual check only.** Do not re-litigate; raise a
+This sprint is specified; implementation has not started. S23-T1 (spec wiring)
+is done — see the task grid. Everything below is locked by decision
+(2026-09-27): **GitHub Releases as the update source, discovery + download
+inside `playos-init`, manual check only.** Do not re-litigate; raise a
 measurement or a contradiction if you find one.
 
 ### First action (mandatory)
@@ -97,7 +106,7 @@ Published as a GitHub Release asset, signed with the same Ed25519 dev key:
 
 | Message | Direction | Purpose |
 |---|---|---|
-| `CheckForUpdate { url }` | shell → init | Fetch manifest, verify signature, compare version |
+| `CheckForUpdate { url? }` | shell → init | Fetch manifest, verify signature, compare version. `url` is optional; when absent init uses `/data/config/update-url` if present, else the baked-in default |
 | `UpdateCheckResult { status: up_to_date\|update_available\|error, version, size, reason? }` | init → shell | Check outcome |
 | `StartDownload { url, sha256, version }` | shell → init | Download the bundle |
 | `UpdateProgress { step: "download", percent }` | init → shell | Existing event, reused |
@@ -105,6 +114,11 @@ Published as a GitHub Release asset, signed with the same Ed25519 dev key:
 | `UpdateError { step, reason }` | init → shell | Extended reasons: `manifest_fetch_failed`, `manifest_signature_invalid`, `channel_mismatch`, `same_or_older_version`, `download_failed`, `checksum_mismatch`, `insufficient_space` |
 
 `ApplyUpdate` and the rest of the engine are unchanged.
+
+> **Field-name note:** the S11 `UpdateProgress` event is documented (Sprint 11,
+> `runtime-ipc.md`) as `{step, percent}`, but the current emit site in
+> `playos-init/src/ipc_handler.c` writes `"stage"`. S23 standardizes on **`step`**;
+> T5/T6 align the emit site while adding the download step.
 
 ### Download and staging
 
@@ -169,7 +183,7 @@ rollback
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S23-T1 | This spec + roadmap/post-mvp/SUMMARY wiring | `playos-spec` | not started |
+| S23-T1 | This spec + roadmap/post-mvp/SUMMARY wiring | `playos-spec` | done | `4dae738`: doc authored + roadmap/post-mvp/SUMMARY wired; links verified |
 | S23-T2 | Bundle v2 (`PBS2`): Ed25519 signature in `create-update-bundle.sh` + init verifier | `playos-refdistro`, `playos-init` | not started |
 | S23-T3 | Manifest format + signing; `release.yml` publishes signed `playos-update.json` | `playos-refdistro` | not started |
 | S23-T4 | `libcurl` + `ca-certificates` in defconfigs; update URL + channel baked in | `playos-refdistro` | not started |
