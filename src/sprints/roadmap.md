@@ -64,6 +64,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [15](Sprint-15.md) | Game Developer SDK | Self-contained `playos-sdk` (musl toolchain + `libplayos`/`libraylib`) with device/desktop/emulator testing |
 | [16](Sprint-16.md) | `playos-net` (Wi-Fi) | D-Bus-free Wi-Fi (`wpa_supplicant` + `dhcpcd` + `playos-net` bridge) driven through `playos-runtime` |
 | [17](Sprint-17.md) | Touch Input + On-Screen Keyboard (OSK) | Touch end-to-end (compositor → raylib backend) plus a reusable system OSK |
+| [18](Sprint-18.md) | LVGL Shell UI (themed) | Full LVGL widget-layer shell UI with Dark/Blue themes; raylib drawing path retired after on-device validation |
 | [19](Sprint-19.md) | Marketplace Assessment (Post-MVP) | Assessment and spec-first sequencing only — no marketplace code |
 | [20](Sprint-20.md) | Native Media & Browser Client Strategy (Post-MVP) | Assessment of native Spotify/YouTube/YouTube Music/browser clients — Netflix out of scope |
 | [21](Sprint-21.md) | Multiple Local User Profiles (Post-MVP) | Assessment/design of console-style local profiles with per-profile isolated saves/settings — no implementation |
@@ -87,6 +88,7 @@ Add only after the core console lifecycle is stable:
 
 - `playos-device` — hardware and power policy service
 - Dropbear SSH — explicit Developer Mode only (minimal wired slice pulled forward in [Sprint 11.6](Sprint-11.6.md); full Wi-Fi remains [Sprint 16](Sprint-16.md))
+- LVGL shell UI + themes — [Sprint 18](Sprint-18.md) ports the shell to an LVGL widget layer with Dark/Blue themes
 - `playos-update` — PlayOS wrapper around the update engine
 - OTA update delivery — `playos-tools` host helper (download + verify + stage to USB/SD) first, then on-device download after Sprint 16 (`playos-net`)
 - `playos-input` service — remapping, virtual gamepads, gyro, haptics

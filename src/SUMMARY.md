@@ -79,6 +79,7 @@
 - [Sprint 15 — Game Developer SDK](sprints/Sprint-15.md)
 - [Sprint 16 — `playos-net` (Wi-Fi)](sprints/Sprint-16.md)
 - [Sprint 17 — Touch Input + On-Screen Keyboard (OSK)](sprints/Sprint-17.md)
+- [Sprint 18 — LVGL Shell UI (themed)](sprints/Sprint-18.md)
 - [Sprint 19 — Marketplace Assessment (Post-MVP)](sprints/Sprint-19.md)
 - [Sprint 20 — Native Media & Browser Client Strategy (Post-MVP)](sprints/Sprint-20.md)
 - [Sprint 21 — Multiple Local User Profiles (Post-MVP)](sprints/Sprint-21.md)

@@ -11,6 +11,19 @@ Each item is listed with its motivation, dependencies, and rough priority tier.
 
 These features are most commonly requested and have direct dependencies on shipped MVP components.
 
+### LVGL Shell UI + Themes
+**Sprint:** [Sprint 18](sprints/Sprint-18.md)
+**Motivation:** The hand-drawn raylib shell is laborious to extend, and every new
+screen needs custom drawing code. Sprint 22's spike recorded **GO for Path 1**
+(LVGL as a widget layer over raylib, 7.3–8.0 ms/frame on-device), and Sprint 17
+already ships the same machinery in the OSK.
+**Scope:** Convert all six shell screens to LVGL behind a runtime marker, add a
+palette-driven theme subsystem with **Dark** (default) and **Blue** themes
+selectable live from Settings → Appearance and persisted to `/data/config/theme`,
+then retire the raylib drawing path after on-device validation.
+**Depends on:** Sprint 22 (Path 1 GO), `playos-lvgl`, the Sprint 17 OSK renderer.
+**Out of scope:** the OSK (stays in the overlay), `rcore_playos.c`, the game ABI.
+
 ### Wi-Fi (`playos-net`)
 **Sprint:** [Sprint 16](sprints/Sprint-16.md) (`playos-net`)
 **Motivation:** Users need network access for future store downloads, cloud saves, and updates.  
