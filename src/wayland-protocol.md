@@ -16,6 +16,7 @@ Standard Wayland protocols are used wherever possible. The private PlayOS protoc
 - Surface readiness signals
 - Foreground/background transition notifications
 - PlayOS-specific output information
+- Text entry (OSK) requests from the foreground client
 
 **Out of scope (handled by control IPC, not Wayland):**
 - Game installation and management
@@ -136,7 +137,7 @@ Located at: `playos-runtime/protocols/playos-v1.xml`
   <!-- Interface given to the registered trusted overlay        -->
   <!-- ─────────────────────────────────────────────────────── -->
 
-  <interface name="playos_overlay_v1" version="1">
+  <interface name="playos_overlay_v1" version="2">
     <description summary="Interface for the trusted PlayOS overlay"/>
 
     <!-- Overlay → compositor -->
@@ -169,6 +170,75 @@ Located at: `playos-runtime/protocols/playos-v1.xml`
       <arg name="refresh_mhz" type="uint" summary="Refresh rate in mHz, e.g. 60000 = 60Hz"/>
       <arg name="scale_100"   type="uint" summary="Scale factor × 100, e.g. 100 = 1.0×"/>
     </event>
+
+    <!-- Sprint 17 (v2): OSK edit-buffer updates. The overlay owns the buffer and
+         publishes every change and the final commit; the compositor relays them
+         to the requester and nowhere else. -->
+    <request name="osk_changed" since="2">
+      <description summary="OSK edit buffer changed"/>
+      <arg name="text" type="string"/>
+    </request>
+
+    <request name="osk_commit" since="2">
+      <description summary="OSK committed the text (Enter/done)"/>
+      <arg name="text" type="string"/>
+    </request>
+
+    <request name="osk_cancel" since="2">
+      <description summary="OSK was dismissed without committing"/>
+    </request>
+
+    <!-- Sprint 17: the compositor asks the overlay to raise its OSK (v2). This is
+         how the keyboard appears above a foreground game or the shell. -->
+    <event name="osk_show" since="2">
+      <description summary="Raise the on-screen keyboard"/>
+      <arg name="prompt"  type="string"/>
+      <arg name="max_len" type="uint"/>
+      <arg name="masked"  type="uint" summary="1 = render as dots, 0 = plain"/>
+    </event>
+
+    <event name="osk_hide" since="2">
+      <description summary="Dismiss the on-screen keyboard"/>
+    </event>
+  </interface>
+
+  <!-- ─────────────────────────────────────────────────────── -->
+  <!-- playos_text_v1                                           -->
+  <!-- Global for any client that needs text entry (v1)         -->
+  <!-- ─────────────────────────────────────────────────────── -->
+
+  <interface name="playos_text_v1" version="1">
+    <description summary="Text-entry request interface (OSK)">
+      Bound by any first-party client that needs text. The compositor accepts
+      request_text only from the foreground game or the shell (matched by the
+      connection's pid via wl_client_get_credentials), then raises the overlay
+      OSK. Only the committed string is returned, to the requester.
+    </description>
+
+    <request name="request_text">
+      <description summary="Ask the overlay to raise the OSK for this client"/>
+      <arg name="prompt"  type="string"/>
+      <arg name="max_len" type="uint"/>
+      <arg name="masked"  type="uint" summary="1 = render as dots, 0 = plain"/>
+    </request>
+
+    <request name="dismiss">
+      <description summary="Requester aborts the request (e.g. field lost focus)"/>
+    </request>
+
+    <event name="changed">
+      <description summary="Edit buffer changed; the requester mirrors it"/>
+      <arg name="text" type="string"/>
+    </event>
+
+    <event name="committed">
+      <description summary="Text committed; the request is over"/>
+      <arg name="text" type="string"/>
+    </event>
+
+    <event name="cancelled">
+      <description summary="Request dismissed without a commit"/>
+    </event>
   </interface>
 
 </protocol>
@@ -178,15 +248,21 @@ Located at: `playos-runtime/protocols/playos-v1.xml`
 
 ## Client Trust Model
 
-The compositor enforces trust at connection time, not through Wayland protocol negotiation:
+The compositor enforces trust per request, not through Wayland protocol negotiation:
 
 | Client type | Trust check | Interfaces available |
 |---|---|---|
-| Trusted shell | `PLAYOS_TRUSTED_SHELL=1` in env | `playos_manager_v1`, `playos_shell_v1`, standard Wayland |
-| Trusted overlay | `PLAYOS_TRUSTED_OVERLAY=1` in env | `playos_manager_v1`, `playos_overlay_v1`, standard Wayland |
-| Active game | No trust flag | Standard Wayland only (`wl_compositor`, `wl_seat`, `xdg_wm_base`) |
+| Trusted shell | claims `register_shell` (first client wins) | `playos_manager_v1`, `playos_shell_v1`, `playos_text_v1`, standard Wayland |
+| Trusted overlay | claims `register_overlay` (first client wins) | `playos_manager_v1`, `playos_overlay_v1`, standard Wayland |
+| First-party client (game/app) | none at bind time | `playos_text_v1`, standard Wayland (`wl_compositor`, `wl_seat`, `xdg_wm_base`) |
 
-The compositor does **not** advertise `playos_manager_v1` in the global registry. Trusted clients must explicitly bind by name. Untrusted clients that attempt to bind privileged interfaces receive a `wl_display.error` and are disconnected.
+- `register_shell` / `register_overlay` accept only the first client to claim each role; a
+  second claim is rejected with `role_already_taken`.
+- Every `playos_overlay_v1` request checks the calling client against the registered overlay.
+- `playos_text_v1` is deliberately bindable by any client (a game needs it), but
+  `request_text` is accepted only when the connection's pid matches the **foreground game**
+  or the **shell** (`wl_client_get_credentials`), so a background client cannot steal the
+  keyboard or the focus. Only the committed string is returned, to the requester.
 
 ---
 

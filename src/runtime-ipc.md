@@ -496,36 +496,50 @@ which assumed Wayland surfaces that first-party clients do not have.
 **Flow.** requester → compositor (broker) → overlay renders the keyboard and owns the edit buffer →
 compositor → requester.
 
-**Transport (corrected 2026-09-26 after reading the code).** The first draft said games would
-request over their lifecycle fd. They cannot: that fd is a one-byte, init-to-game channel
-(`FOREGROUND/BACKGROUND/SUSPEND/RESUME/TERMINATE`) with no way back. A game's only outbound channel
-is its Wayland connection, carrying the **`playos-v1`** PlayOS protocol - which is exactly the
-"explicit PlayOS API" ADR-0013 calls for, and is our own protocol rather than a foreign one.
+**Transport (corrected twice).** The first draft said games would request over their lifecycle fd.
+They cannot: that fd is a one-byte, init-to-game channel
+(`FOREGROUND/BACKGROUND/SUSPEND/RESUME/TERMINATE`) with no way back. The second draft routed
+*trusted* clients (the shell) through `control.sock` -> `playos-init` -> compositor while games used
+`playos-v1`. Both are wrong for the same reason, and the 2026-09-27 review settled it: **every
+first-party client is an SDK-built raylib app.** The shell and games each already own a Wayland
+connection and link `libplayos`, so they take the same path, and the compositor — which owns the
+overlay and is the only component that knows the foreground client — brokers all of it:
 
-So the two paths converge on the **compositor**, which owns the overlay and already tracks which
-client is foreground:
+- **requester → compositor** over the `playos_text_v1` global on the client's existing Wayland
+  connection (`request_text`).
+- **compositor → overlay** over `playos_overlay_v1` (`osk_show` / `osk_hide`); the compositor raises
+  the overlay, which is how the OSK appears above a running game *or* the shell.
+- **text back**: overlay → compositor (`osk_changed` / `osk_commit` / `osk_cancel`) → the requester,
+  and nowhere else.
 
-- **trusted clients** (shell) -> `control.sock` -> `playos-init` -> compositor
-- **games** -> `playos-v1` on their existing Wayland connection -> compositor
-- **compositor** -> overlay (`ShowKeyboard`, via the existing overlay coordination) -> OSK
-- text back: overlay -> compositor -> the requester, and nowhere else
+`playos-init` is **not** in this path at all. Two reasons, not one:
 
-`playos-init` therefore relays for trusted clients only (as it does for the network control plane);
-it is not in the game path at all.
+1. **Text entry is focus-routed.** Only the compositor authoritatively knows the foreground client,
+   so an init relay would make init hold a second, mirrored copy of focus state to keep in sync.
+2. **Text entry carries no system privilege.** `control.sock` brokers capabilities an untrusted
+   client must not have (install, A/B update, power, networking). Typing into a field is not one of
+   them, and the shell already holds a compositor role — the relay would add no trust boundary, only
+   latency and a second implementation of the same feature.
 
-| type | direction | body |
+**Who may request.** Any client may bind `playos_text_v1`; the compositor accepts `request_text`
+only when the requester's **pid matches the foreground game's pid, or the shell's pid**. The pid
+comes from the Wayland connection (`wl_client_get_credentials`), so it is unforgeable. `libplayos`
+uses its own Wayland connection for this (not raylib's), which is exactly why the match is by pid
+rather than by `wl_client` pointer.
+
+| message | direction | body |
 |---|---|---|
-| `RequestText` | client → init | `{prompt, max_len, masked}` |
-| `TextRequestState` | init → client | `{state: "open" \| "closed"}` |
-| `TextChanged` | init → client | `{text}` — the requester mirrors what is typed |
-| `TextCommitted` | init → client | `{text}` |
-| `TextCancelled` | init → client | `{}` |
-| `ShowKeyboard` | init → compositor | `{prompt, max_len, masked}` — the compositor raises the overlay, which is how the OSK appears above a running game |
+| `RequestText` | requester → compositor | `{prompt, max_len, masked}` |
+| `TextRequestState` | compositor → requester | `{state: "open" \| "closed"}` |
+| `TextChanged` | compositor → requester | `{text}` — the requester mirrors what is typed |
+| `TextCommitted` | compositor → requester | `{text}` |
+| `TextCancelled` | compositor → requester | `{}` |
+| `ShowKeyboard` | compositor → overlay | `{prompt, max_len, masked}` — raises the overlay OSK |
 
 **Rules**
 
-- **Only the foreground client may hold a request.** `playos-init` checks it against the state
-  machine, so a background game cannot steal the keyboard or the focus.
+- **Only the foreground client may hold a request.** The compositor checks the requester's pid
+  against the foreground game / the shell, so a background game cannot steal the keyboard or focus.
 - **The text goes to the requester and nowhere else.** With `masked` set the requester still receives
   the characters — it is the one who asked — but the overlay renders them masked and no other client
   sees them. That is what makes the Wi-Fi passphrase field safe to serve with the same mechanism.
@@ -539,4 +553,8 @@ it is not in the game path at all.
 
 **`libplayos` surface (to implement):** `playos_input_request_text(const PlayOSTextRequest *)` and
 `playos_input_poll_text(PlayOSTextEvent *)`, following the existing poll-based lifecycle pattern.
+The transport lives in the raylib PlayOS backend (`rcore_playos.c`), which already owns the client's
+Wayland connection and the generated `playos-v1` bindings; `libplayos` keeps the public API and a
+poll queue and calls the backend through a weak hook, so the SDK gains no new Wayland dependency and
+one process keeps one Wayland connection.
 
