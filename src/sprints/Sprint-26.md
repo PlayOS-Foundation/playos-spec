@@ -1,0 +1,190 @@
+# Sprint 26 — Public Website Rewrite (product-focused) + SignUp/SignIn
+
+**Goal:** Rewrite the PlayOS Foundation website from a development-status site
+into a **product site**: what PlayOS is, and what it will provide to
+players/users — with **no sprint or progress content** — and add **Sign Up** and
+**Sign In** pages (frontend only) that will later connect to the PlayOSUniverse
+backend (Part XV / Sprint 25).
+
+**Primary outcome:** a visitor understands PlayOS as a product in under a
+minute (what it is, what it gives players today, and where it is going as a
+platform), and can reach Sign Up / Sign In pages with complete, validated
+forms that honestly state accounts are not live yet.
+
+**Status:** 🟡 Specified (2026-09-27) — implementation not started.
+
+---
+
+## Handover for a new agent — start here
+
+### First action (mandatory)
+
+```sh
+cd ~/playos/playos-foundation && git status -sb && git log --oneline -3
+cd ~/playos/playos-spec     && git status -sb && git log --oneline -3
+```
+
+Then read: this doc, `playos-foundation/AGENTS.md` (golden rules — especially
+**accuracy over hype** and **no platform behavior here**), the current site
+(`site/index.html`, `site/assets/style.css`, `site/404.html`,
+`.github/workflows/deploy.yml`), and [Part XV — PlayOSUniverse](../playosuniverse.md)
+for the account terminology and the endpoint contract the forms will target.
+
+### Existing site review (what you are replacing)
+
+`playos-foundation/site/` is a static, dependency-free site (hand-written
+HTML/CSS, no build step), deployed to GitHub Pages on every push to `main`
+(`.github/workflows/deploy.yml`). Live at <https://playos.dev/>. Current
+sections: status bar, nav (Features / Screenshots / Architecture /
+Repositories / Roadmap / Docs), feature grid, ROG Ally screenshots,
+architecture, ecosystem (13 repositories), and a **Roadmap section with sprint
+status, "Sprints implemented" and "Up next"** — the progress content this sprint
+removes. Analytics: GoatCounter. Local preview:
+`python3 -m http.server -d site`.
+
+### Gotchas that will cost hours
+
+1. **Foundation golden rule #4 — accuracy over hype.** Unshipped features use
+   "will", never "now". No fake account success: the forms must say accounts
+   are not live yet.
+2. **Golden rule #1 — no platform behavior here.** The website must not invent
+   API contracts; it may only mirror Part XV's endpoints.
+3. **Keep it dependency-free and deployable.** No build step, no framework
+   unless you re-spec it here; the GitHub Pages workflow must keep working
+   unchanged.
+4. **Branding** — keep the existing play-mark/teal identity; the account
+   system is called **PlayOSUniverse** (Part XV), not "PlayOS Network" or any
+   new name.
+5. **No secrets in the frontend.** Client-side validation only; no password is
+   ever stored, logged, or sent anywhere in this sprint.
+6. **The roadmap must die as *progress*, not as *vision*.** Player-facing
+   future capabilities are fine as a "coming to PlayOS" section with no sprint
+   numbers, no percentages, no task lists.
+
+---
+
+## Decisions locked
+
+1. **Static, dependency-free, GitHub Pages** — the existing deploy pipeline is
+   unchanged.
+2. **Product narrative replaces progress content.** The site becomes:
+   - Hero — what PlayOS is (a fast, open, controller-first console OS for
+     handheld gaming PCs)
+   - What players get **today** — controller-first shell, native compositor,
+     immutable system, ALSA audio, engine-agnostic SDK (the existing feature
+     grid, copy-tuned for players, not developers)
+   - Screenshots (reuse existing ROG Ally shots)
+   - **Coming to PlayOS** — player-facing platform vision: game library &
+     local profiles, PlayOS Marketplace (`.gpk`), PlayOSUniverse accounts,
+     cloud saves, achievements/trophies, leaderboards, online play — no sprint
+     references
+   - Docs + GitHub links + footer
+3. **Removed entirely:** the Roadmap section, "Sprints implemented", "Up
+   next", repository-count framing as progress ("Thirteen repositories" → keep
+   only if presented as open platform, not status).
+4. **SignUp/SignIn are frontend-only for now.** Two pages (or one auth page
+   with tabs): email + password + confirm (signup), client-side validation
+   (email format, min password length, match), password visibility toggle,
+   accessible labels. Submit shows the honest status: *"PlayOSUniverse
+   accounts are not live yet — this will connect to the account backend when
+   it ships."* No network request is made.
+5. **The forms are backend-ready.** They call a single documented
+   `submitAuth()` stub whose endpoints match Part XV (`POST /api/v1/device/code`
+   / `POST /api/v1/token` shape); wiring the real backend later is a one-line
+   URL change, not a page rewrite.
+6. **Navigation:** add **Sign in** (secondary) and **Sign up** (CTA) links; the
+   auth page includes a link to `playosuniverse.com/activate` placeholder text
+   matching Part XV's device-code flow for future use.
+
+---
+
+## Design
+
+### Page map
+
+| Page | Content |
+|---|---|
+| `index.html` | Hero, what PlayOS is, player features (today), screenshots, coming-to-PlayOS vision, docs/GitHub, footer |
+| `signup.html` | Account creation form (email, password, confirm) + honest not-live notice |
+| `signin.html` | Sign-in form (email, password) + not-live notice + "forgot password" as disabled hint |
+| `404.html` | Existing, nav-updated |
+
+Shared: `assets/style.css` (extend, keep the dark teal theme), new
+`assets/auth.css` + `assets/auth.js` if needed (dependency-free vanilla JS).
+
+### SignUp/SignIn behaviour
+
+- Validation on submit + inline errors (email regex, password ≥ 10 chars,
+  confirm matches for signup).
+- Submit → client-side "not live yet" message (no request, no storage).
+- Success/failure styling is prepared but never faked.
+- The stub keeps the exact Part XV field names (`email`, `password`) so the
+  future backend needs no form changes.
+
+### Copy rules
+
+- Present tense only for shipped capabilities; "coming" for everything else.
+- No sprint numbers, no dates on the product page, no repo progress counters.
+- "PlayOSUniverse" is the account brand; Marketplace is "PlayOS Marketplace".
+
+---
+
+## Required Repository Changes
+
+| Repo | Work |
+|---|---|
+| `playos-foundation` | Rewritten `site/index.html`, new `signup.html`/`signin.html`, styles, nav/404/OG updates |
+| `playos-spec` | This sprint doc + roadmap/SUMMARY wiring |
+
+No other repos change. No backend is built.
+
+## Agent Task Breakdown
+
+| Task ID | Task | Primary repo | Status |
+|---|---|---|---|
+| S26-T1 | This spec + wiring | `playos-spec` | not started |
+| S26-T2 | Product copy draft (hero, today, coming-to-PlayOS) — reviewed against accuracy rule | `playos-foundation` | not started |
+| S26-T3 | Rewrite `index.html`: remove roadmap/progress sections, add player vision | `playos-foundation` | not started |
+| S26-T4 | `signup.html` + `signin.html` with validation and the honest not-live state | `playos-foundation` | not started |
+| S26-T5 | Nav, footer, 404, OG/title/description updates; keep GoatCounter + deploy workflow | `playos-foundation` | not started |
+| S26-T6 | Responsive + accessibility pass (keyboard, labels, contrast); local preview | `playos-foundation` | not started |
+| S26-T7 | Accuracy review vs spec (Part XV naming, no overclaims) + deploy to GitHub Pages | `playos-foundation`, `playos-spec` | not started |
+| S26-T8 | Result write-up, pins | `playos-spec`, `playos-refdistro` | not started |
+
+---
+
+## Acceptance Criteria (exit)
+
+1. The live site contains **no sprint, progress, or "up next" content**.
+2. A visitor can state what PlayOS is and what players get from it; the
+   "coming to PlayOS" section lists the platform vision (marketplace,
+   PlayOSUniverse accounts, cloud saves, achievements, leaderboards, online
+   play) with no development-status framing.
+3. Sign Up and Sign In pages exist, are reachable from the nav, validate input
+   client-side, and show an honest "accounts are not live yet" message on
+   submit — no fake success, no network request, no stored secrets.
+4. The forms mirror Part XV field names and endpoint paths so backend wiring
+   later is a URL change.
+5. Branding is consistent (existing play-mark/teal, "PlayOSUniverse" naming).
+6. The site remains static and dependency-free; the existing GitHub Pages
+   deploy passes; `python3 -m http.server -d site` previews cleanly.
+7. Accessibility: labels on all inputs, keyboard-navigable, contrast-checked.
+8. Spec result section filled; SUMMARY/roadmap updated; pins bumped.
+
+## Test Strategy
+
+- **Content:** accuracy checklist vs `playos-spec` (shipped vs coming).
+- **Forms:** validation matrix (bad email, short password, mismatch, empty),
+  keyboard-only pass, screen-reader labels.
+- **Deploy:** push a preview branch, verify GitHub Pages preview, then `main`.
+- **Regression:** all old nav anchors removed or updated; no 404s from the
+  old `#roadmap` link (add a redirect-less anchor removal check).
+
+## Risks
+
+| Risk | Mitigation |
+|---|---|
+| Hype creep (overclaiming unshipped features) | Copy review gate (S26-T7) against the accuracy rule |
+| Inventing API contracts | Forms mirror Part XV only; no endpoint invented |
+| Breaking the deploy | No build step added; workflow untouched |
+| Losing the dev-audience value | Docs/GitHub links stay prominent; repo list kept as "open platform", not progress |
