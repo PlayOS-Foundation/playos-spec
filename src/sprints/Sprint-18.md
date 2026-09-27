@@ -44,15 +44,27 @@ locked unless a device measurement says otherwise; do not re-litigate it.
   system-info footer and navigation hint; fraction-of-screen layout only.
   `shell_lvgl.c` dispatches `SCREEN_HOME` to the real builder; every other
   screen keeps the placeholder until its task lands.
-- **T2–T4 validated in QEMU** (dev image, marker disk): shell log shows
+- **T5 (`lv_screen_settings.c`)**: Settings is converted — a themed LVGL
+  tabview (Display, Audio, Power, System, Network, Input, **Appearance**).
+  Info tabs are label/value rows; System has the full action set (screenshot
+  toggle, Power Off/Restart with an LVGL confirm overlay, update rows, install
+  row) reusing the exported logic layer; Display's brightness row adjusts with
+  LEFT/RIGHT; the Input tab is a simplified diagnostic (raw evdev, held-button
+  chips, LT/RT bars refreshed by an LVGL timer while active); Network is a
+  placeholder until T8. **Appearance** shows Blue/Dark theme cards with colour
+  swatches — A applies through `playos_theme_set()` (instant restyle +
+  `/data/config/theme` persistence) and the Active tag follows the switch.
+- **T2–T5 validated in QEMU** (dev image, marker disk): shell log shows
   `LVGL shell enabled (marker /data/config/lvgl-shell)` →
   `theme: dark (config /data/config/theme)` (with the file) or
   `theme: blue (config /data/config/theme)` (missing file) →
   `LVGL: display 1920x1080, ARGB8888, PARTIAL render` →
   `LVGL home: screen built` →
   `LVGL: 1 flush rects, avg 8100.0 KiB each`. Host builds clean with
-  `PLAYOS_SHELL_EXPERIMENTAL_LVGL` ON and OFF. On-device checks are parked
-  below (Ally not in session).
+  `PLAYOS_SHELL_EXPERIMENTAL_LVGL` ON and OFF. QEMU has no gamepad, so the
+  interactive Settings/Appearance pass is parked below (the new binary boots
+  and renders Home end to end). On-device checks are parked (Ally not in
+  session).
 - Sprint 22 recorded **GO for Path 1**; the OSK
   (`playos-refdistro/src/playos-overlay/osk.c`, Sprint 17) remains the
   production reference for the same machinery.
@@ -88,6 +100,30 @@ Repro when the Ally is available (exact steps; expected evidence in brackets):
    (verify by rebooting).
 7. Marker off (`rm /data/config/lvgl-shell` + reboot): the raylib shell boots
    unchanged (regression check for the not-yet-converted screens).
+
+### Parked on-device verification (T5 — Settings + Appearance)
+
+QEMU cannot exercise this (no gamepad/touch), so the interactive pass is the
+Ally check:
+
+1. Home → Settings (A on "Settings"): `LVGL settings: screen built` in the
+   log; screenshot the tab bar (7 tabs) and the Display tab.
+2. Tab bar: d-pad LEFT/RIGHT moves along the tabs, A activates the selected
+   tab; d-pad UP/DOWN moves focus between the tab bar and the content rows;
+   B returns to Home.
+3. Display tab: focus the Brightness row, LEFT/RIGHT steps by 5% and the row
+   label updates; the backlight changes on device.
+4. System tab: screenshot toggle row flips ON/OFF and persists; Power Off and
+   Restart open the confirm overlay (A confirms, B cancels); Check/Apply/
+   Restart-to-apply rows behave as in the raylib Settings.
+5. **Appearance tab**: screenshot both theme cards with their swatches; A on
+   Dark restyles the whole screen instantly, the Active tag moves to Dark,
+   `theme: switched to dark` is logged, `/data/config/theme` contains `dark`,
+   and the choice survives reboot. A on Blue reverts.
+6. Input tab: chips light while buttons are held; LT/RT bars follow the
+   triggers; the tab runs at full rate while active and the shell settles
+   back to ~8 fps idle after leaving it.
+7. Network tab: placeholder text "Wi-Fi panel arrives in T8" (until T8).
 
 ### First action (mandatory)
 
@@ -350,7 +386,7 @@ raylib regression check for the *not yet converted* screens).
 | S18-T2 | `shell_lvgl.c` core module: ARGB8888 + PARTIAL display, flush_cb, tick pump, indevs, marker gate | `playos-shell` | done |
 | S18-T3 | Theme subsystem: palette struct, Dark + Blue style sets, live re-apply, `/data/config/theme` persistence | `playos-shell` | done |
 | S18-T4 | Convert Home screen | `playos-shell` | done |
-| S18-T5 | Convert Settings + add Appearance tab with theme selector | `playos-shell` | not started |
+| S18-T5 | Convert Settings + add Appearance tab with theme selector | `playos-shell` | done |
 | S18-T6 | Convert Library (list/scroll + game icons) | `playos-shell` | not started |
 | S18-T7 | Convert Game Detail | `playos-shell` | not started |
 | S18-T8 | Convert Network (AP list + OSK passphrase flow) | `playos-shell` | not started |
