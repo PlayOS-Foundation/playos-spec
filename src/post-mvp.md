@@ -145,22 +145,22 @@ then retire the raylib drawing path after on-device validation.
 
 ### Store Integration and Download Manager
 **Motivation:** Users install games from a store without manual file transfer  
-**Scope:** Browse, purchase, download, install, update games  
-**API addition:** `playos_store.h` for store query and install progress  
-**Depends on:** Wi-Fi, signed `.play` packages, cloud saves
+**Scope:** Browse, download, install, update games (purchases later; v1 free only)  
+**API addition:** `playos_store.h` for store query and install progress — specified in [Part XII — Store Client Surface](store-client.md)  
+**Depends on:** Wi-Fi, signed `.gpk` packages ([Part X](package-format.md)), [Part XI](marketplace.md)
 
-### Signed `.play` Content Packages
+### Signed `.gpk` Content Packages
 **Motivation:** Integrity verification and atomic installation of games  
-**Format:** Signed archive with: `manifest.json`, binary, assets, content hash tree  
+**Format:** Signed container with: `manifest.json`, binary, assets, content hash tree — specified in [Part X — Package Format (`.gpk`)](package-format.md); schemas `gpk-header-v1.json`  
 **Replaces:** Plain directory installs  
-**Depends on:** Manifest signing (Sprint 12 foundations)
+**Depends on:** Manifest signing (Sprint 12 foundations), the `.playosb` container pattern (Sprint 11)
 
 ### Marketplace (`playos-marketplace`)
 **Motivation:** A content-economy layer for publishing, discovering, installing, and updating PlayOS applications, games, themes, and developer content; multiple store sources (official, community, OEM, private, LAN) rather than a single hard-coded store.  
-**Assessment:** See [Sprint 19 — Marketplace Assessment](sprints/Sprint-19.md). The repo is currently an empty stub; its docs reference "Part X — Package Format" and "Part XI — Cloud and Marketplace" in the spec, which do not yet exist. This is **spec-blocked**, not code-blocked.  
-**Package format:** `.gpk` (canonical in `playos-marketplace/AGENTS.md`; reconcile with the historical `.play` name below before implementation).  
-**V1 boundary:** Free-content catalog and install only — no payments, DRM, or entitlement enforcement. Account-scoped entitlements are a later phase gated on PlayOS Network account linking (see [Sprint 21](sprints/Sprint-21.md)); v1 stays free and device-local.  
-**Depends on:** Wi-Fi (`playos-net`), SDK (Sprint 15), manifest signing (Sprint 12), atomic-install pattern (Sprint 11), and the missing Part X/Part XI spec chapters.  
+**Assessment:** See [Sprint 19 — Marketplace Assessment](sprints/Sprint-19.md) — complete; the follow-on chapters now exist. The repo is currently an empty stub; its docs referenced "Part X — Package Format" and "Part XI — Cloud and Marketplace", which are now authored here.  
+**Contracts:** [Part X](package-format.md) (`.gpk`), [Part XI](marketplace.md) (catalog, multi-store, entitlements, publishing), [Part XII](store-client.md) (client surface).  
+**V1 boundary:** Free-content catalog and install only — no payments, DRM, or entitlement enforcement beyond device-local signed records. Account-scoped entitlements are a later phase gated on PlayOS Network account linking (see [Sprint 21](sprints/Sprint-21.md)); v1 stays free and device-local.  
+**Depends on:** Wi-Fi (`playos-net`), SDK (Sprint 15), manifest signing (Sprint 12), atomic-install pattern (Sprint 11), the worker-process pattern (Sprint 14.5), and internet download machinery (Sprint 23).  
 **Self-hosting:** stores are **self-hostable** — a store can be run by communities, OEMs, or individuals — consistent with the marketplace golden rules and the multiple-store-sources model above (no single hard-coded store).
 
 ### Native Media & Browser Clients
@@ -210,7 +210,7 @@ Wi-Fi
     └── OTA System Updates (on-device download)
 
 Store + Download Manager
-    └── Signed .play Packages
+    └── Signed .gpk Packages
     └── Delta Updates
 
 Input Service

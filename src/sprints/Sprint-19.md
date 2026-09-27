@@ -4,7 +4,7 @@
 
 **Primary Outcome:** A decision-ready `Sprint-19.md` record that (a) maps the empty `playos-marketplace` stub against the existing spec/sprint backlog, (b) identifies the spec gaps and naming discrepancies that block implementation, and (c) proposes a spec-first sequencing so the marketplace can later be built consistently with PlayOS.
 
-**Status:** 🟡 Post-MVP — assessment only; not scheduled. No marketplace code is implemented in this sprint.
+**Status:** ✅ Complete (2026-09-27). The assessment below is finished, and its recommended follow-on chapters now exist: [Part X — Package Format](../package-format.md), [Part XI — Cloud and Marketplace](../marketplace.md), [Part XII — Store Client Surface](../store-client.md). No marketplace code is implemented in this sprint by design.
 
 **Prerequisites:** MVP stable (Sprint 15–16); Wi-Fi (`playos-net`, Sprint 16) is the network prerequisite for any on-device store downloads; the SDK story (`playos-sdk`, post-MVP) is the publisher prerequisite.
 
@@ -151,10 +151,10 @@ playos-spec/src/post-mvp.md            # UPDATE: entry
 
 | Task ID | Task | Primary repo | Status | Notes / evidence |
 |---|---|---|---|---|
-| S19-T1 | Survey store/package references and reconcile with marketplace `AGENTS.md` | `playos-spec` | not started | `post-mvp.md`, `roadmap.md`, `ideas.md`, Sprints 12/15/16 |
-| S19-T2 | Assess package-format gap and `.gpk` vs `.play` naming | `playos-spec` | not started | `schemas/game-manifest-v1.json`, `ideas.md` §14.2 |
-| S19-T3 | Assess catalog + entitlement + trust + multi-store model | `playos-spec` | not started | `security-model.md`, marketplace golden rules |
-| S19-T4 | Define spec-first sequencing + client integration surface | `playos-spec` | not started | `playos_store.h`, shell Store screen, SDK publish |
+| S19-T1 | Survey store/package references and reconcile with marketplace `AGENTS.md` | `playos-spec` | done | `post-mvp.md`, `roadmap.md`, `ideas.md`, Sprints 12/15/16 |
+| S19-T2 | Assess package-format gap and `.gpk` vs `.play` naming | `playos-spec` | done | `schemas/game-manifest-v1.json`, `ideas.md` §14.2; `.gpk` adopted as canonical |
+| S19-T3 | Assess catalog + entitlement + trust + multi-store model | `playos-spec` | done | `security-model.md`, marketplace golden rules |
+| S19-T4 | Define spec-first sequencing + client integration surface | `playos-spec` | done | `playos_store.h`, shell Store screen, SDK publish; follow-on chapters authored |
 
 ### S19-T1 — Survey store/package references
 
@@ -204,15 +204,15 @@ playos-spec/src/post-mvp.md            # UPDATE: entry
 
 ## Acceptance Criteria
 
-- [ ] The assessment states what `playos-marketplace` is, what exists today, and that it is an empty stub
-- [ ] All existing store/package references in `playos-spec` are enumerated
-- [ ] The dangling "Part X / Part XI" spec references are identified as the primary blocker
-- [ ] The `.gpk` vs `.play` naming discrepancy is documented with a recommendation
-- [ ] A minimal catalog + entitlement + trust model is proposed (free-content-only v1, no payments/DRM)
-- [ ] A spec-first sequencing is defined (package format → marketplace/cloud → client surface → implementation)
-- [ ] A marketplace implementation is explicitly left unplanned until those specs exist
-- [ ] `SUMMARY.md` and `post-mvp.md` are updated
-- [ ] `mdbook build` passes
+- [x] The assessment states what `playos-marketplace` is, what exists today, and that it is an empty stub
+- [x] All existing store/package references in `playos-spec` are enumerated
+- [x] The dangling "Part X / Part XI" spec references are identified as the primary blocker
+- [x] The `.gpk` vs `.play` naming discrepancy is documented with a recommendation
+- [x] A minimal catalog + entitlement + trust model is proposed (free-content-only v1, no payments/DRM)
+- [x] A spec-first sequencing is defined (package format → marketplace/cloud → client surface → implementation)
+- [x] A marketplace implementation is explicitly left unplanned until those specs exist
+- [x] `SUMMARY.md` and `post-mvp.md` are updated
+- [x] Follow-on chapters authored: Part X (`package-format.md`), Part XI (`marketplace.md`), Part XII (`store-client.md`) + schemas `catalog-v1.json`, `gpk-header-v1.json`
 
 ---
 

@@ -101,10 +101,10 @@ Add only after the core console lifecycle is stable:
 - Vulkan (RADV)
 - VRR and HDR
 - External-display profiles
-- Download manager and store integration
+- Download manager and store integration — specified in [Part XI](../marketplace.md) + [Part XII](../store-client.md)
 - Cloud saves and user accounts
 - Multiple local profiles
-- Signed `.play` content packages
+- Signed `.gpk` content packages — [Part X](../package-format.md)
 - Delta updates
 - Telemetry (explicit user consent only)
 

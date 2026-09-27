@@ -16,6 +16,14 @@
 
 ---
 
+# Content & Marketplace
+
+- [Part X — Package Format (`.gpk`)](package-format.md)
+- [Part XI — Cloud and Marketplace](marketplace.md)
+- [Part XII — Store Client Surface](store-client.md)
+
+---
+
 # Component Specifications
 
 - [playos-init (PID 1)](playos-init-spec.md)
