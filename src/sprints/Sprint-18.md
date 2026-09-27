@@ -22,14 +22,46 @@ locked unless a device measurement says otherwise; do not re-litigate it.
 
 ### Where things stand
 
-- Sprint 22 recorded **GO for Path 1**, and `lvgl_spike.c` already renders an
-  LVGL test screen inside the shell behind a runtime marker.
-- The **OSK** (`playos-refdistro/src/playos-overlay/osk.c`, Sprint 17) is the
-  production reference for the exact same machinery: ARGB8888 buffer, B,G,R,A
-  swap in `flush_cb`, `LV_DISPLAY_RENDER_MODE_PARTIAL`, LVGL indevs fed from
-  libplayos touch + held gamepad state.
+- **T1 done, T2 done (2026-09-27).** The spike is promoted to
+  `playos-shell/src/shell_lvgl.c/.h` (ARGB8888 + `LV_DISPLAY_RENDER_MODE_PARTIAL`,
+  sub-rect `flush_cb` with B,G,R,A→R,G,B,A swap, tick pump, keypad indev on
+  held-level `shell_input_button_held()`, pointer indev from
+  `playos_input_get_touch_state()`, `/data/config/lvgl-shell` marker gate).
+  `main.c` routes update+draw through LVGL when the marker is present and keeps
+  the raylib path otherwise; the LVGL full-rate hint is wired into the S14 P4
+  idle `busy` expression. `lv_conf.h` enables the Sprint 18 widget set
+  (tabview/dropdown/switch/roller/spinbox/spinner/msgbox/buttonmatrix) plus
+  Montserrat 24/28/40.
+- **T2 validated in QEMU** (dev image, marker disk): shell log shows
+  `LVGL shell enabled (marker /data/config/lvgl-shell)` →
+  `LVGL: display 1920x1080, ARGB8888, PARTIAL render` →
+  `LVGL: 1 flush rects, avg 8100.0 KiB each`. Host build with
+  `PLAYOS_SHELL_EXPERIMENTAL_LVGL=ON` is clean. On-device checks are parked
+  below (Ally not in session).
+- Sprint 22 recorded **GO for Path 1**; the OSK
+  (`playos-refdistro/src/playos-overlay/osk.c`, Sprint 17) remains the
+  production reference for the same machinery.
 - The MVP is **19/19 PASS**. Do not break `rcore_playos.c`, the game ABI, the
   overlay/OSK, or the trusted IPC.
+
+### Parked on-device verification (T2)
+
+Repro when the Ally is available (exact steps; expected evidence in brackets):
+
+1. Flash/install the dev image built with `BR2_PACKAGE_PLAYOS_SHELL_LVGL_SPIKE=y`;
+   `touch /data/config/lvgl-shell` (as root over SSH), then reboot.
+   [shell log: `LVGL shell enabled (marker /data/config/lvgl-shell)` +
+   `LVGL: display 1920x1080, ARGB8888, PARTIAL render`]
+2. Screenshot the placeholder on Home: expect dark background, the title
+   "PlayOS shell - LVGL (Sprint 18 T2)", the subtitle `screen "home" not
+   converted yet`, and four focusable "Item N" buttons.
+3. Byte-order proof: the focus border is amber `#E8B45A` and the buttons blue
+   `#3E6FA8`; a red/blue swatch check stays on the S18-T12 list if any doubt.
+4. Input: d-pad moves focus across the four items (rollover), A logs
+   `LVGL: button "Item N" activated`, B is ESC (no effect on the placeholder),
+   touch presses activate the button under the finger.
+5. Marker off (`rm /data/config/lvgl-shell` + reboot): the raylib shell boots
+   unchanged (regression check).
 
 ### First action (mandatory)
 
@@ -289,7 +321,7 @@ raylib regression check for the *not yet converted* screens).
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
 | S18-T1 | Sprint doc + roadmap/post-mvp wiring; record Path 1 port decision (ADR-0006 note) | `playos-spec` | done |
-| S18-T2 | `shell_lvgl.c` core module: ARGB8888 + PARTIAL display, flush_cb, tick pump, indevs, marker gate | `playos-shell` | not started |
+| S18-T2 | `shell_lvgl.c` core module: ARGB8888 + PARTIAL display, flush_cb, tick pump, indevs, marker gate | `playos-shell` | done |
 | S18-T3 | Theme subsystem: palette struct, Dark + Blue style sets, live re-apply, `/data/config/theme` persistence | `playos-shell` | not started |
 | S18-T4 | Convert Home screen | `playos-shell` | not started |
 | S18-T5 | Convert Settings + add Appearance tab with theme selector | `playos-shell` | not started |
