@@ -66,7 +66,16 @@ locked unless a device measurement says otherwise; do not re-litigate it.
   accent **Launch** CTA. A launches through `playos_trusted_launch_game()`;
   B terminates a running game and returns to the Library (the raylib screen's
   safety path, preserved).
-- **T2–T7 validated in QEMU** (dev image, marker disk): shell log shows
+- **T8 (Network panel)**: the Settings → Network tab is converted — link
+  state (Wi-Fi/LAN/IP), OSK passphrase mirror, a scrollable AP list with
+  signal bars + security, Rescan/Disconnect buttons, and the message line.
+  `screen_network.c` exports its scan/status/connect/OSK logic as a view API
+  (`net_*`), so the raylib and LVGL panels share one logic layer; the system
+  OSK flow is unchanged (shell asks via `playos_input_request_text()`, mirrors
+  text, commits on Done). A 200ms LVGL timer drives the panel only while the
+  tab is active, and `shell_lvgl.c` gates both indevs while the OSK owns the
+  controller.
+- **T2–T8 validated in QEMU** (dev image, marker disk): shell log shows
   `LVGL shell enabled (marker /data/config/lvgl-shell)` →
   `theme: dark (config /data/config/theme)` (with the file) or
   `theme: blue (config /data/config/theme)` (missing file) →
@@ -135,7 +144,7 @@ Ally check:
 6. Input tab: chips light while buttons are held; LT/RT bars follow the
    triggers; the tab runs at full rate while active and the shell settles
    back to ~8 fps idle after leaving it.
-7. Network tab: placeholder text "Wi-Fi panel arrives in T8" (until T8).
+7. Network tab: now the real panel (see the T8 checklist below).
 
 ### Parked on-device verification (T6 — Library)
 
@@ -167,6 +176,27 @@ QEMU cannot navigate into Game Detail (no gamepad), so the Ally check is:
    foreground-adjacent, the running game is terminated first (same safety
    path as the raylib screen).
 4. Touch: tapping Launch activates it; tapping anywhere else does nothing.
+
+### Parked on-device verification (T8 — Network panel)
+
+QEMU boots the panel's binary but has no Wi-Fi radio or gamepad, so the Ally
+check is:
+
+1. Settings → Network: link-state row shows "Not connected"/"Connecting..."/
+   "Connected - <ssid>"; LAN and IP rows appear only when they have values.
+2. Scan: the list shows "Scanning..." then the AP rows (SSID, 1–4 signal
+   bars, security right-aligned); "No networks found" when empty. The panel
+   rescans every ~20s while the tab is active and is paused off-tab.
+3. d-pad UP/DOWN moves focus through the rows (list scrolls into view); A on
+   an open network connects immediately; A on a secured network opens the
+   system OSK.
+4. OSK flow: while the OSK is up the shell's own controls are gated (d-pad
+   and touch act only on the OSK); the panel mirrors the masked passphrase
+   with a trailing cursor; Done commits and connects; B cancels ("Cancelled"
+   in the message line).
+5. Rescan and Disconnect rows trigger their actions; the message line shows
+   "N network(s)", connect failures, or the passphrase prompt.
+6. Touch: tapping a row focuses and activates it; the list scrolls by drag.
 
 ### First action (mandatory)
 
@@ -432,7 +462,7 @@ raylib regression check for the *not yet converted* screens).
 | S18-T5 | Convert Settings + add Appearance tab with theme selector | `playos-shell` | done |
 | S18-T6 | Convert Library (list/scroll + game icons) | `playos-shell` | done |
 | S18-T7 | Convert Game Detail | `playos-shell` | done |
-| S18-T8 | Convert Network (AP list + OSK passphrase flow) | `playos-shell` | not started |
+| S18-T8 | Convert Network (AP list + OSK passphrase flow) | `playos-shell` | done |
 | S18-T9 | Convert Recovery | `playos-shell` | not started |
 | S18-T10 | Convert Installer (progress/errors) | `playos-shell` | not started |
 | S18-T11 | Retire the raylib shell path + marker; final on-device acceptance | `playos-shell` | not started |
