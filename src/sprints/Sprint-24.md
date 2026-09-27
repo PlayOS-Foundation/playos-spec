@@ -38,10 +38,10 @@ container and Ed25519 precedents), and `playos-init/src/security/game_key.h`
 
 ### Repo notes
 
-- **`playos-sdk` is not cloned in this workspace.** `pkg package` belongs with
-  the SDK (Sprint 15). If the SDK repo is unavailable, implement `pkg package`
-  in `playos-tools` under the same command name and move it later — the Part
-  XIII command surface is the contract, not the repo boundary.
+- **The SDK lives in `playos-tools/sdk/`** — there is no separate `playos-sdk`
+  repo. `pkg package` and `publish` go under `playos-tools/sdk/scripts/` (the
+  existing SDK script home, alongside `build-device.sh` et al.), while the
+  store CLI (`verify/inspect/store *`) lives in `playos-tools/tools/`.
 
 ### Implementation order (do not skip)
 
@@ -118,8 +118,7 @@ list screen is acceptable and must be re-ported.
 |---|---|
 | `playos-spec` | This sprint + Part XIII already authored |
 | `playos-runtime` | Shared verify lib (`playos_verify`): Ed25519, SHA-256, Merkle, canonical JSON |
-| `playos-sdk` (or `playos-tools` if uncloned) | `pkg package`, `publish` |
-| `playos-tools` | `pkg verify/inspect`, `store *` CLI, CI determinism tests |
+| `playos-tools` | `pkg package` + `publish` (under `sdk/scripts/`), `pkg verify/inspect`, `store *` CLI, CI determinism tests |
 | `playos-marketplace` | `playos-store-worker` source (built + packaged by `playos-refdistro`) |
 | `playos-platform-api` | `playos_store.h` + weak hooks |
 | `playos-shell` | Store screen (sources, catalog, detail, progress, errors) |
@@ -131,7 +130,7 @@ list screen is acceptable and must be re-ported.
 |---|---|---|---|
 | S24-T1 | Sprint doc + Part XIII (this spec work) | `playos-spec` | not started |
 | S24-T2 | Shared verify lib: Ed25519 + SHA-256 + Merkle + canonical JSON | `playos-runtime` | not started |
-| S24-T3 | `pkg package` (deterministic `.gpk` builder) | `playos-sdk`/`playos-tools` | not started |
+| S24-T3 | `pkg package` (deterministic `.gpk` builder) | `playos-tools` (under `sdk/scripts/`) | not started |
 | S24-T4 | `pkg verify/inspect` + `store keygen/init/add/sign-catalog/serve` | `playos-tools` | not started |
 | S24-T5 | CI: byte-identity determinism + negative verify matrix | `playos-tools` | not started |
 | S24-T6 | `playos-store-worker` (catalog fetch/verify, download, install/rollback, entitlements, uninstall) | `playos-marketplace` | not started |
@@ -177,7 +176,7 @@ list screen is acceptable and must be re-ported.
 
 | Risk | Mitigation |
 |---|---|
-| SDK repo unavailable in workspace | Implement under `playos-tools`; same command surface (Part XIII) |
+| SDK scripts live in `playos-tools/sdk/scripts/` | `pkg package`/`publish` go there; `verify/inspect/store *` go in `playos-tools/tools/` — one repo, two homes |
 | Large `.gpk` over Wi-Fi | Resume via `CURLOPT_RESUME_FROM` (Sprint 23 pattern) + free-space pre-check |
 | Worker/verifier divergence from Sprint 23 | Shared verify lib (S24-T2) — one implementation |
 | Store screen before Sprint 18 LVGL lands | Minimal raylib screen, re-port after 18 |

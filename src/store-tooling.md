@@ -2,14 +2,14 @@
 
 > **Status:** v1 draft — spec-first. Defines the host-side command surface that
 > implements Part X (packaging) and Part XI (catalog + publishing) for P1.
-> No tool exists yet; this chapter is the contract for `playos-tools` and
-> `playos-sdk`.
+> No tool exists yet; this chapter is the contract for `playos-tools` — the SDK
+> lives at `playos-tools/sdk/`, the standalone tools at `playos-tools/tools/`.
 
 ## 1. Tool split
 
 | Tool | Home | Audience | Purpose |
 |---|---|---|---|
-| `playos pkg package` | `playos-sdk` | Developers (SDK-first, no device) | Build a `.gpk` |
+| `playos pkg package` | `playos-tools/sdk` | Developers (SDK-first, no device) | Build a `.gpk` |
 | `playos pkg verify` | `playos-tools` | CI, stores, developers | Verify a `.gpk` end-to-end |
 | `playos pkg inspect` | `playos-tools` | Developers, support | Print header + file list |
 | `playos store keygen` | `playos-tools` | Store operators | Generate a store Ed25519 keypair |
@@ -17,7 +17,7 @@
 | `playos store add` | `playos-tools` | Store operators | Add a `.gpk` to the catalog and re-sign |
 | `playos store sign-catalog` | `playos-tools` | Store operators / CI | Re-sign `catalog.json` |
 | `playos store serve` | `playos-tools` | Developers | Serve a store over HTTP on the LAN |
-| `playos publish` | `playos-sdk` | Developers | Publish a `.gpk` to a store (v1: stage; later: hosted API) |
+| `playos publish` | `playos-tools/sdk` | Developers | Publish a `.gpk` to a store (v1: stage; later: hosted API) |
 
 ## 2. `playos pkg package <project-dir> <out.gpk>`
 
