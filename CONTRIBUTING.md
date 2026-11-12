@@ -22,6 +22,23 @@ Thanks for contributing to the PlayOS specification.
 3. Status: `Proposed` | `Accepted` | `Superseded by ADR-XXXX` | `Deprecated`.
 4. Add to `src/SUMMARY.md`.
 
+## Adding Sprints
+
+1. Copy [`src/sprints/_TEMPLATE.md`](src/sprints/_TEMPLATE.md) to `src/sprints/Sprint-NN.md` and fill it in.
+2. Add the sprint to `src/sprints/roadmap.md` — the Sprint Plan table **and** the Implementation Order lanes.
+3. Add it to `src/SUMMARY.md` under Delivery.
+4. Run `tools/check-sprints.sh` and `mdbook build`.
+
+The checker enforces the parts that can be checked mechanically: the three universal sections
+(`Required Repository Changes`, `Agent Task Breakdown`, `Acceptance Criteria`), task IDs of the
+form `SNN-Tk` that belong to their own sprint and are unique, a close-out task, and
+registration in `SUMMARY.md` and `roadmap.md`.
+
+A sprint whose status is `Specified … not started` must also carry the **agent handover
+layer** — `Handover for a new agent`, `Gotchas that will cost hours`, `Test Strategy`, `Risks` —
+because an agent will start it cold with no human handover. Finished and assessment-only
+sprints are not retrofitted.
+
 ## Rules
 
 - ADRs are append-only — supersede, never delete.

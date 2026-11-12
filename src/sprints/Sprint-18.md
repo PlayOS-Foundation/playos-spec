@@ -205,7 +205,7 @@ QEMU boots the panel's binary but has no Wi-Fi radio or gamepad, so the Ally
 check is:
 
 1. Settings → Network: link-state row shows "Not connected"/"Connecting..."/
-   "Connected - <ssid>"; LAN and IP rows appear only when they have values.
+   "Connected - `<ssid>`"; LAN and IP rows appear only when they have values.
 2. Scan: the list shows "Scanning..." then the AP rows (SSID, 1–4 signal
    bars, security right-aligned); "No networks found" when empty. The panel
    rescans every ~20s while the tab is active and is paused off-tab.
@@ -510,6 +510,14 @@ After each step: device validation on the Ally (marker on = LVGL, marker off =
 raylib regression check for the *not yet converted* screens).
 
 ---
+
+## Required Repository Changes
+
+| Repo | Work |
+|---|---|
+| `playos-shell` | LVGL widget layer, themes, and the conversion of every screen (T2–T10); retirement of the raylib path behind the marker (T11) |
+| `playos-spec` | This sprint, roadmap/post-mvp wiring, Path 1 port decision (T1) and the frame-budget result (T12) |
+| `playos-refdistro` | `playos-lvgl` package, defconfig wiring for the LVGL shell, and pins (T11/T12) |
 
 ## Agent Task Breakdown
 

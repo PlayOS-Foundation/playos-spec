@@ -24,9 +24,10 @@ src/
 ├── post-mvp.md                 ← Post-MVP feature backlog
 ├── sprints/
 │   ├── roadmap.md              ← MVP criteria and sprint table
-│   └── Sprint-0.md … Sprint-19.md
+│   ├── _TEMPLATE.md            ← sprint document shape (copy it; not a book page)
+│   └── Sprint-0.md … Sprint-27.md
 └── adr/
-    └── ADR-0001.md … ADR-0008.md
+    └── ADR-0001.md … ADR-0013.md
 ```
 
 ## What to Read Before Making Changes
@@ -35,6 +36,7 @@ src/
 - **API changes**: read `src/platform-api.md` and file an issue before editing.
 - **New ADR**: read existing ADRs in `src/adr/` for format reference. ADRs are append-only — never edit a superseded ADR's decision; instead create a new one that supersedes it.
 - **Sprint changes**: read `src/sprints/roadmap.md` first; sprint docs reference each other's exit gates.
+- **New sprint**: copy `src/sprints/_TEMPLATE.md`, register it in `roadmap.md` + `SUMMARY.md`, then run `tools/check-sprints.sh`.
 
 ## Conventions
 
