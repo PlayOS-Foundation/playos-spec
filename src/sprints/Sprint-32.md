@@ -4,7 +4,7 @@
 
 **Primary outcome:** every state change gives the same visual or audible feedback everywhere in the shell; screenshots show a thumbnail toast; reduce motion removes easing and scale while preserving navigation.
 
-**Status:** 🟡 Specified (2026-12-04) — implementation not started. UI sounds approved for inclusion (2026-12-04).
+**Status:** 🟢 Implemented (2026-12-04) — UI sounds, toast/thumbnail, focus helpers and reduce motion landed; audible tone feel and animation smoothness parked for a human check.
 
 **Sequencing:** Builds on [Sprint 29](Sprint-29.md) (Media Bar surfaces, theme) and the status-bar toggle. Independent of [Sprint 31](Sprint-31.md) and safe to run in parallel with it. Touches `playos-shell`, `playos-spec`, `playos-refdistro` pins.
 
@@ -28,9 +28,8 @@ Then read [Sprint 29](Sprint-29.md), [Sprint 28](Sprint-28.md), `playos-shell/AG
 - Focus is drawn per column in `media_bar.c` (`draw_rail`, `draw_games_column`, `draw_category_column`): active scale 1.0, neighbours 0.86/0.76, easing via `ease_toward()` and `anim_until`.
 - Animations mark the shell busy (`media_bar_busy()`); idle settles at ~8 fps (`playos_spec` S29 evidence).
 - There are two toast paths: `shell_screenshot_toast_draw()` and the generic `toast_msg`/`toast_until` drawn by `shell_toast_draw()`.
-- The shell has **no playback path** for UI sounds: `libplayos` exposes only master volume/mute (a game-facing API gated on lifecycle state) and the shell does not link ALSA.
-- `libplayos` opens an ALSA **mixer** on `PLAYOS_AUDIO_DEVICE` or `default` and reports `44100 Hz / 2 ch / S16`; games own their PCM through miniaudio. The shell may open its own PCM on the same `default` route, but must close it before a game starts.
-- System volume and mute are hardware-mixer controls, so a separately opened PCM inherits them.
+- **UI sounds already exist** (`src/main.c`, Sprint 8): Raylib's miniaudio backend synthesises two tones (`shell_make_tone`), plays a startup chime, and the shell **releases the playback device** before a game starts and re-acquires it afterwards (ADR-0007). This sprint polishes that path; it does not add ALSA code.
+- `libplayos` opens an ALSA **mixer** on `PLAYOS_AUDIO_DEVICE` or `default` and reports `44100 Hz / 2 ch / S16`; the hardware mixer applies system volume and mute to the shell's tones.
 - Settings persist as one-file-per-option on `/data/config` (`theme`, `screenshot`, `status-bar`).
 - Every screen draws the persistent status bar unless `/data/config/status-bar` is `0`.
 
@@ -41,9 +40,10 @@ Then read [Sprint 29](Sprint-29.md), [Sprint 28](Sprint-28.md), `playos-shell/AG
 - **Idle policy:** any new animation must extend `anim_until`, or it stutters at 8 fps.
 - **The audio device is released for a game** (S8). Never hold a PCM open across a launch; close it on `GameStarted` and on suspend.
 - **Do not call `playos_audio_set_master_volume()` for UI tones.** It is a game-facing, lifecycle-gated API; the hardware mixer already applies system volume/mute to our PCM.
-- **ALSA format mismatch:** the shell's own PCM should use the reported native format (44100 Hz, 2 ch, S16); opening 48 kHz mono invites resampling artefacts on the Ally.
+- **Never keep the audio device open for a game.** `shell_audio_release_for_game()` must still run on `GameStarted`; tones are skipped while `g_game_foreground`.
 - **Click-free tones:** every tone needs a 2 ms attack and release, or it pops on the speaker.
-- **No blocking writes:** `snd_pcm_writei` in non-blocking mode; drop the tone if the buffer is full rather than stalling the frame.
+- **Watch the peak:** the existing 11000/32767 tone is loud; use −16..−20 dBFS so navigation does not dominate.
+- **Device availability is late:** the Ally codec registers seconds after boot; the existing retry bootstrap must stay.
 - **Toast overlap:** draw at most one toast; a new message replaces the old and restarts its timer.
 - **Theme reads:** always `media_bar_theme_get()`; never cache colours across frames.
 - **Settings files:** write with `mkdir /data/config` first, `FILE*` text, one value per file until S37.
@@ -63,8 +63,8 @@ the game ABI or the platform API.
 
 DELIVERABLE: a single toast helper with a screenshot thumbnail, consistent focus
 feedback (scale + accent glow), a persisted Reduce motion setting, and optional
-UI sounds played privately through ALSA without touching libplayos. All effects
-respect the idle policy and reduce motion.
+UI sounds reuse the existing Raylib tone path (envelopes, low peaks, back/error
+tones, default-on setting). All effects respect the idle policy and reduce motion.
 
 FIRST ACTIONS: git -C playos-shell status -sb; build with cmake -B build &&
 cmake --build build. Commit per task. Verify idle FPS with playos-dev bench when
@@ -79,7 +79,7 @@ the Ally is available.
 2. **Screenshot thumbnail** — the screenshot toast loads the newest capture into one `Texture2D`, shows it at ~0.16 × height for 3 s, then unloads it; text-only fallback if the file is gone.
 3. **Focus feedback is subtle** — active scale ≤ 1.06, a soft accent glow rectangle (no blur, no shaders), and a 120 ms ease; neighbouring rows keep their current dimming.
 4. **Reduce motion** — `/data/config/reduce-motion`; when on, transitions apply immediately, easing and scale are skipped, and the glow is static.
-5. **UI sounds are private, default ON and independently switchable** — `ui_sound.c` opens its own ALSA PCM (`PLAYOS_UI_SOUND_DEVICE`, else `PLAYOS_AUDIO_DEVICE`, else `default`), synthesises short tones at 44100 Hz stereo S16, and closes the PCM before a game starts or the shell suspends. No public API change; `/data/config/ui-sounds` (`1`/`0`, default `1`).
+5. **UI sounds reuse the existing Raylib/miniaudio path, default ON and independently switchable** — no new ALSA code: extend `shell_make_tone()` with envelopes and low peaks, add back/error tones, and keep the existing release/re-acquire lifecycle. `/data/config/ui-sounds` (`1`/`0`, default `1`) gates both playback and opening the device.
 6. **Settings stay per-file until S37**; this sprint follows the existing `mkdir/open/write` pattern.
 
 ---
@@ -116,37 +116,31 @@ void shell_toast_push(struct playos_shell *s, const char *msg, double seconds);
 
 ### UI sounds
 
-**Device and format**
+**Existing path (reuse, do not replace)**
 
-- Device: `PLAYOS_UI_SOUND_DEVICE` if set, else `PLAYOS_AUDIO_DEVICE`, else `"default"` — the same route the mixer uses. The override exists for tests (`null`) and troubleshooting.
-- Format: 44100 Hz, 2 channels, S16_LE; mono samples are duplicated to both channels.
-- Parameters: period 256 frames, buffer 4 periods (~23 ms); start the stream pre-filled with one period of silence.
-- Open lazily on the first tone; failure is logged once and silence is permanent until the next retry window (5 s).
+- `shell_make_tone(freq, seconds, peak)` builds a mono 44100 Hz S16 wave, loads it as a Raylib `Sound`, and frees the wave.
+- `shell_audio_bootstrap()` opens `InitAudioDevice()` on a 1 s retry until the late codec appears; `shell_audio_shutdown()` unloads sounds and closes the device.
+- `shell_audio_release_for_game()` runs on `GameStarted`; `shell_audio_reacquire()` after exit. This lifecycle stays unchanged.
 
-**Tone model**
+**Polish**
 
 | Tone | Frequency | Duration | Peak |
 |---|---|---|---|
-| move | 880 Hz | 18 ms | −20 dBFS |
-| confirm | 1320 Hz | 40 ms | −18 dBFS |
-| back | 660 Hz | 30 ms | −20 dBFS |
-| error | 220 Hz | 90 ms | −16 dBFS |
+| move | 880 Hz | 45 ms | −20 dBFS (3277) |
+| confirm | 1320 Hz | 90 ms | −18 dBFS (4125) |
+| back | 660 Hz | 55 ms | −20 dBFS (3277) |
+| error | 220 Hz | 140 ms | −16 dBFS (5193) |
 
-- Sine with a 2 ms linear attack and 2 ms linear release; precompute each buffer once at init (16-bit stereo).
-- `ui_sound_play(enum ui_tone)` writes with `snd_pcm_writei` in non-blocking mode (`SND_PCM_NONBLOCK`); on `-EAGAIN` drop the tone; on `-EPIPE`/`-ESTRPIPE` call `snd_pcm_recover()` and continue; never block longer than one frame.
-- Skip playback when `playos_audio_get_info().muted` is set.
+- Apply a 2 ms linear attack and release in `shell_make_tone()`; keep the sine.
+- Add `g_back_sound` and `g_error_sound`; unload all four in `shell_audio_shutdown()`.
+- `shell_ui_tone_play(s, tone)` returns immediately when `!s->ui_sounds || !g_audio_ready`; the central input hook maps A → confirm, B → back, d-pad/L1/R1 → move.
+- When UI sounds are off, `shell_audio_bootstrap()` returns without opening the device; toggling on re-arms the retry.
 
-**Lifecycle**
+**Settings and UI**
 
-- `ui_sound_shutdown()` runs before `shell_audio_release_for_game()` and on `GameStarted`/suspend; `ui_sound_init()` may lazily reopen after `shell_audio_reacquire()`.
-- No tones while `game_running` or `is_suspended`.
-- The PCM is closed on shell exit; no fd is inherited by games.
-
-**Build and settings**
-
-- `find_library(ALSA_LIB asound)` in `CMakeLists.txt`; link `asound`; include `<alsa/asoundlib.h>` only in `ui_sound.c`.
-- `/data/config/ui-sounds`, default `1`; Appearance gains an "UI sounds: On/Off" row alongside Reduce motion.
-- A `ui_sounds` field is added to the shell state and loaded at startup.
+- `/data/config/ui-sounds` (`1`/`0`, default `1`); `shell_ui_sounds_setting_load/save`.
+- `shell_ui_sounds_set_enabled(s, enabled)` updates state, shuts the device down on disable, and re-arms bootstrap on enable.
+- Appearance row "UI sounds: On/Off"; switching off is immediate, switching on plays the confirm tone.
 
 ---
 
@@ -154,7 +148,7 @@ void shell_toast_push(struct playos_shell *s, const char *msg, double seconds);
 
 | Repo | Work |
 |---|---|
-| `playos-shell` | toast helper, thumbnail, focus helpers, reduce-motion row, `ui_sound.c`, CMake ALSA link |
+| `playos-shell` | toast helper, thumbnail, focus helpers, reduce-motion row, tone polish and UI-sound setting |
 | `playos-spec` | this sprint, `playos-shell-spec.md` feedback section, Sprint 29 note |
 | `playos-refdistro` | shell pin bump only |
 | `playos-memorymap` | STATUS row and parked checks |
@@ -165,13 +159,13 @@ void shell_toast_push(struct playos_shell *s, const char *msg, double seconds);
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S32-T1 | `shell_toast_push()`; migrate screenshot and existing toast call sites | `playos-shell` | not started |
-| S32-T2 | Screenshot thumbnail texture lifecycle and drawing | `playos-shell` | not started |
-| S32-T3 | Shared focus scale/alpha/glow helpers across rail and columns | `playos-shell` | not started |
-| S32-T4 | Reduce-motion setting, Appearance row, and animation gating | `playos-shell` | not started |
-| S32-T5 | ALSA transport: `ui_sound.c`, device/format selection, non-blocking write, recovery, lifecycle hooks | `playos-shell` | not started |
-| S32-T6 | Tone synthesis, default-on setting, Appearance row, mute handling, CMake link | `playos-shell` | not started |
-| S32-T7 | Close-out: result, pins, roadmap/STATUS | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S32-T1 | `shell_toast_push()`; migrate screenshot and existing toast call sites | `playos-shell` | done |
+| S32-T2 | Screenshot thumbnail texture lifecycle and drawing | `playos-shell` | done — thumbnail verified on the Ally |
+| S32-T3 | Shared focus scale/alpha/glow helpers across rail and columns | `playos-shell` | done — shared helpers; subjective feel parked |
+| S32-T4 | Reduce-motion setting, Appearance row, and animation gating | `playos-shell` | done — state/config verified; motion feel parked |
+| S32-T5 | Tone polish: envelopes, peaks, back/error tones, unload paths, central input hook | `playos-shell` | done — device opens; audibility parked |
+| S32-T6 | Default-on setting, Appearance row, enable/disable teardown, bootstrap gating | `playos-shell` | done — off prevents device open, on re-enables |
+| S32-T7 | Close-out: result, pins, roadmap/STATUS | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -189,7 +183,7 @@ void shell_toast_push(struct playos_shell *s, const char *msg, double seconds);
 
 ## Test Strategy
 
-- **Host build:** compile/link with ALSA; unit-test tone buffer generation/envelopes without a device, and run the transport against the ALSA `null` device via `PLAYOS_UI_SOUND_DEVICE=null`.
+- **Host build:** compile/link; unit-test the envelope/peak helper without a device (QEMU/CI has no audio and must degrade silently).
 - **QEMU:** boot and screenshot the four columns with reduce motion on; confirm toasts.
 - **On device (ROG Ally):** focus feel, sound levels, thumbnail memory over repeated captures, idle FPS. These are hardware-only claims; state them as parked until measured.
 
@@ -199,8 +193,8 @@ void shell_toast_push(struct playos_shell *s, const char *msg, double seconds);
 
 | Risk | Mitigation |
 |---|---|
-| ALSA link/dependency creep | Use only `libasound` already in the image; keep the code in one file, behind a setting and a device override |
-| Clicks or resampling artefacts | Native 44100/2/S16, 2 ms envelopes, short buffers |
+| Tone races with game audio | Keep the existing release/re-acquire hooks; never open the device while `g_game_foreground` |
+| Clicks or loud tones | 2 ms envelopes, −16..−20 dBFS peaks |
 | PCM held across a game launch | Close on `GameStarted`/suspend before releasing audio; never inherit fds |
 | Audio device contention with games | Close the PCM before launch and reopen after; drop writes on `-EBUSY` |
 | Thumbnail memory leak | One texture, unload on timeout/exit, verify with repeated captures |
@@ -211,4 +205,24 @@ void shell_toast_push(struct playos_shell *s, const char *msg, double seconds);
 
 ## Result
 
-**Closed:** — (filled at close-out).
+**Closed:** 2026-12-04 on `playos-shell` (implemented and smoke-verified on the Ally).
+
+**Delivered**
+
+- One toast writer (`shell_toast_push` with a duration; `shell_set_toast` delegates) and a screenshot thumbnail toast; the toast moved to the top-centre so it no longer collides with the Settings heading.
+- Shared focus helpers (`focus_scale`, `focus_alpha`, `focus_glow`) used by the rail and both columns; reduce motion suppresses scale and easing.
+- Reduce motion (`/data/config/reduce-motion`) and UI sounds (`/data/config/ui-sounds`, default on) in Appearance, with three toggle rows below the theme cards.
+- Reused the existing Raylib/miniaudio tone path: 2 ms attack/release envelopes, −16..−20 dBFS peaks, move/confirm/back/error tones, central A/B/d-pad hook, device released for games as before.
+- Turning UI sounds off does not open the playback device; turning it on re-arms the bootstrap.
+
+**Evidence (ROG Ally, shell `f84fac79…` deployment)**
+
+- Appearance screenshot shows Theme / Status bar On / Reduce motion Off / UI sounds On; with `reduce-motion=1` the row renders On (verified by pixel colour).
+- `kill -USR1 playos-shell` produced "Screenshot saved" at the top and a bottom-right thumbnail whose crop OCRs the underlying Appearance screen.
+- `ui-sounds=0` restart: zero "audio device ready" lines after `entering main loop`; `ui-sounds=1` restart: one line.
+- Idle after deploy: 7.2–8.0 fps; later 30–50 fps samples coincided with real button events.
+
+**Parked**
+
+- Audibility of the tone levels, click-free feel, focus-glow aesthetics and reduce-motion smoothness need a human ear/eye on hardware.
+- System mute and in-game silence are inherited behaviour (hardware mixer + device release) but were not exercised in this pass.
