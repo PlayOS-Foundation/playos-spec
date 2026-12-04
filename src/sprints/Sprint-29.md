@@ -23,7 +23,9 @@ Then read, in this order: [Sprint 28](Sprint-28.md), [ADR-0014](../adr/ADR-0014-
 
 ### State of the world (condensed — still authoritative)
 
-- **Sprint 28 provides the core:** `media_bar.c/.h`, the wave background, theme tokens, the root rail, and a native Games column. Settings/Network/System currently route to the legacy screens.
+- **Sprint 28 provides the core:** `media_bar.c/.h`, the wave background, theme tokens, the root rail, and a native Games column. Settings/Network/System currently route to the legacy Settings tabs.
+- **The current theme is static** (`media_bar_theme_get()`); S29 adds a selectable/persisted theme. The current Settings tabs are Display/Audio/Power/System/Network/Input.
+- **`screen_network.c` is currently a panel inside Settings**, not a root category. `screen_settings.c` owns the System actions inline; S29 must extract them.
 - **The screen state machine is unchanged** — `enum playos_screen`, `shell_switch_screen()` and `enter/update/draw` remain.
 - **Logic is exported and reusable:** `settings_*` helpers, the `net_*` view API (scan/status/connect/OSK), `recovery_log_load/tail`, `recovery_rollback`, and `installer_confirm_start()`.
 - **The OSK lives in the overlay** and is driven by `playos_input_request_text()`; the shell mirrors text and never renders the keyboard itself.
@@ -67,7 +69,7 @@ Do not touch trusted IPC, the game ABI or the overlay OSK. Do not copy OpenXMB
 
 FIRST ACTIONS: cd /home/nikmes/playos && git -C playos-shell status -sb &&
 git -C playos-shell log --oneline -3. Follow the task order, commit per task,
-build with cmake -B build && cmake --build build. Do not start T7.
+build with cmake -B build && cmake --build build. Do not start T8.
 ```
 
 ---
@@ -83,7 +85,11 @@ build with cmake -B build && cmake --build build. Do not start T7.
 7. **Idle policy and first-frame rule are untouched** — animations mark busy; nothing draws while a game is foreground.
 8. **Network and System are root categories.** Settings keeps Display, Audio, Power, Input and Appearance; the Network and System tabs are removed from Settings.
 9. **Recovery is a boot mode, not a rail category.** With `PLAYOS_RECOVERY=1` the Media Bar root is replaced by the recovery scene (five-row menu, no rail). Installer is launched from System and hides the rail during the flow.
-10. **Legacy cleanup is part of T5** — remove the unused `SCREEN_LIBRARY` route and dead raylib draw helpers.
+10. **Legacy cleanup is part of T6** — remove the unused `SCREEN_LIBRARY` route and dead raylib draw helpers.
+11. **Category columns live on `SCREEN_HOME`.** `media_bar` owns one item model per category. Settings/Network/System do not add screen states; only `SCREEN_SETTINGS` remains as a panel screen reached from the Settings column.
+12. **Theme is a shell subsystem.** The existing `media_bar_theme.c/.h` owns the active palette, load/save and live re-apply; Appearance calls it, and every Media Bar view reads it. `/data/config/theme` is the persistence contract.
+13. **Settings shrinks to five tabs.** Display, Audio, Power, Input, Appearance; `TAB_NETWORK` and `TAB_SYSTEM` are removed. Network and System logic moves to their category modules.
+14. **Recovery and Installer are panels, not categories.** Recovery (`PLAYOS_RECOVERY=1`) replaces the root with a rail-less scene; Installer is launched from System and hides the rail.
 
 ---
 
@@ -108,17 +114,52 @@ build with cmake -B build && cmake --build build. Do not start T7.
 - Network and System exist only as root categories; Settings no longer has those tabs.
 - Touch uses `playos_input_get_touch_state()` (currently unused by the shell). A tap focuses then activates the hit row/category; a drag scrolls the item column. The rail responds to taps with a hit margin of at least `0.04 * height`.
 
+### Category columns and routing
+
+| Category | Column items | A | B |
+|---|---|---|---|
+| Games | installed games | open Game Detail panel | home |
+| Settings | Display, Audio, Power, Input, Appearance | `shell_switch_screen(SCREEN_SETTINGS)` with `settings_tab` set; panel has no tab strip | HOME, Settings column focused |
+| Network | link state, AP rows, Rescan, Disconnect | open/connect AP (OSK for secured); run row action | HOME, Network column focused |
+| System | Check update, Apply update, Restart to Apply, Install PlayOS, Screenshot toggle, Restart, Power off | run action / existing confirm modal / installer | HOME, System column focused |
+
+- `media_bar` gains a per-category item provider and action dispatch; it must not hardcode only Games.
+- `SCREEN_SETTINGS` is a **panel**, not a tabbed app: it renders the selected tab content over the Media Bar background and hides the rail. No L1/R1 tab switching.
+- Network and System are live columns on HOME; they do not route through Settings.
+- Power/update/install confirm overlays and their state move out of `screen_settings.c` into
+  `screen_system.c`; Settings no longer owns or draws them.
+- Recovery/Installer keep their existing screen enum values and enter/draw paths, restyled.
+  They draw the Media Bar background/theme but **no rail**.
+
+### Theme subsystem
+
+- `media_bar_theme.c/.h` replaces the static palette access with:
+  - `theme_load()`, `theme_save()`, `theme_set(id)`, `theme_get()`;
+  - ids `blue` (default) and `dark`; missing `/data/config/theme` = blue.
+- Appearance items call `theme_set()`; the active palette is read by the rail, columns, panels, recovery and installer.
+- Live re-apply: rebuild cached colors on the next draw; no full screen-state reset.
+- Theme changes mark the shell busy for one transition; idle remains ~8 fps.
+
+### Touch
+
+- Poll `playos_input_get_touch_state()` in the shell loop (currently unused).
+- Map normalized `0..1` points to output pixels; a tap focuses then activates the hit row/category.
+- A drag over the item column scrolls; the rail needs a hit margin of at least `0.04 * height`.
+- While the OSK is open (`net_kb_open()`), shell controls and touch are gated to the OSK.
+
 ### File plan
 
 | File | Work |
 |---|---|
-| `src/screen_settings.c` | Settings column + panels over existing helpers |
-| `src/screen_network.c` | Network column over the `net_*` API; keep the logic layer |
-| `src/screen_home.c` | System category/column wiring; remove legacy routes |
+| `src/media_bar.c/.h` | per-category item model, action dispatch, touch hit-testing, columns |
+| `src/media_bar_theme.c/.h` | active palette, load/save, live re-apply |
+| `src/screen_settings.c` | Settings panel (five tabs), no tab strip; remove Network/System code |
+| `src/screen_network.c` | Network category column over `net_*`; keep OSK logic |
+| `src/screen_system.c` | System category column + update/install/power/screenshot actions |
+| `src/screen_home.c` | wire four category columns and return-to-category state |
 | `src/screen_recovery.c` | restyle, flow unchanged |
 | `src/screen_installer.c` | restyle, flow unchanged |
-| `src/media_bar*` | polish, touch, empty/error states, performance fixes |
-| `src/main.c`, `include/shell.h` | dispatch/busy-expression updates only |
+| `src/main.c`, `include/shell.h` | dispatch/busy-expression, touch poll; remove `TAB_NETWORK`/`TAB_SYSTEM` and dead `SCREEN_LIBRARY` |
 
 ---
 
@@ -137,28 +178,32 @@ build with cmake -B build && cmake --build build. Do not start T7.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S29-T1 | Settings category + sub-panels (Display, Audio, Power, Input, Appearance); add `TAB_APPEARANCE`, remove `TAB_NETWORK`/`TAB_SYSTEM`; Appearance persists `/data/config/theme` | `playos-shell` | not started |
-| S29-T2 | Network category: link state, AP list, rescan/disconnect, OSK passphrase flow | `playos-shell` | not started |
-| S29-T3 | System category: update check/apply, installer entry, screenshot toggle, restart, power-off | `playos-shell` | not started |
-| S29-T4 | Recovery and Installer restyle; flow and safety paths unchanged | `playos-shell` | not started |
-| S29-T5 | Touch navigation, focus/animation polish, empty/error states, optional licensed font; remove the unused `SCREEN_LIBRARY` route and dead draw helpers | `playos-shell` | not started |
-| S29-T6 | Performance pass and on-device acceptance: per-screen frame times, idle FPS, functional matrix | `playos-shell`, `playos-refdistro` | not started |
-| S29-T7 | Close-out: result section, pins, roadmap/STATUS, evidence | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S29-T1 | Theme subsystem: extend `media_bar_theme.c/.h`, blue/dark palettes, `/data/config/theme` load/save, live re-apply | `playos-shell` | not started |
+| S29-T2 | Settings category + panel: Display, Audio, Power, Input, Appearance; remove `TAB_NETWORK`/`TAB_SYSTEM`; no tab strip; Settings no longer owns power/update confirms | `playos-shell` | not started |
+| S29-T3 | Network category: link state, AP list, rescan/disconnect, OSK passphrase flow | `playos-shell` | not started |
+| S29-T4 | System category: update check/apply, installer entry, screenshot toggle, restart, power-off; move power/update/install confirm overlays out of Settings | `playos-shell` | not started |
+| S29-T5 | Recovery and Installer restyle; flow and safety paths unchanged; rail hidden | `playos-shell` | not started |
+| S29-T6 | Touch navigation, focus/animation polish, empty/error states; remove `SCREEN_LIBRARY` and dead draw helpers | `playos-shell` | not started |
+| S29-T7 | Performance pass and on-device acceptance: per-screen frame times, idle FPS, functional matrix | `playos-shell`, `playos-refdistro` | not started |
+| S29-T8 | Close-out: result section, pins, roadmap/STATUS, evidence | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
 
 ---
 
 ## Acceptance Criteria (exit)
 
-1. Settings, Network, System, Recovery and Installer are Media Bar views; no legacy *category* route remains. `SCREEN_SETTINGS`/`SCREEN_RECOVERY`/`SCREEN_INSTALLER` remain and are restyled.
-2. Every existing action keeps parity: brightness, appearance/theme, screenshot toggle, Wi-Fi scan/connect via the OSK, update check/apply, install, restart, power-off and recovery entry.
-3. The installer still reaches success and error cards; input is ignored during progress; the hold-A confirm still gates the destructive step.
-4. Recovery boots with `PLAYOS_RECOVERY=1` into the restyled scene and works with the software path, showing the menu, confirms, log list and log tail.
-5. Touch selects/activates rows and the rail without a dead end.
-6. While busy, median frame time is ≤ 12 ms on the ROG Ally for every screen; idle settles at ~8 fps.
-7. `rcore_playos.c`, the game ABI, the overlay OSK, trusted IPC and the lifecycle transport are untouched.
-8. No OpenXMB code/assets and no “XMB” product strings.
-9. `SUMMARY.md`/`roadmap.md` updated; shell pin bumped; result section records the evidence.
-10. The unused `SCREEN_LIBRARY` route and dead draw helpers are removed; `grep SCREEN_LIBRARY` finds no live navigation.
+1. HOME owns four native category columns (Games, Settings, Network, System); no legacy *category* route remains. `SCREEN_SETTINGS`/`SCREEN_RECOVERY`/`SCREEN_INSTALLER` remain as panel/screens and are restyled.
+2. Settings items are Display, Audio, Power, Input, Appearance; A opens the panel at that tab, B returns to the Settings column. Appearance switches blue/dark instantly, writes `/data/config/theme`, and the choice survives reboot.
+3. Network column shows live link state and APs; A connects or opens the OSK, Rescan/Disconnect act in place, and the OSK gates shell input.
+4. System column preserves update check/apply, Install PlayOS, screenshot toggle, Restart, Power off and the existing confirm modals.
+5. Every existing action keeps parity: brightness, appearance/theme, screenshot, Wi-Fi/OSK, update, install, restart, power-off and recovery entry.
+6. The installer still reaches success and error cards; input is ignored during progress; the hold-A confirm still gates the destructive step.
+7. Recovery boots with `PLAYOS_RECOVERY=1` into the restyled scene and works with the software path, showing the menu, confirms, log list and log tail.
+8. Touch selects/activates rows and the rail without a dead end.
+9. While busy, median frame time is ≤ 12 ms on the ROG Ally for every screen; idle settles at ~8 fps.
+10. `rcore_playos.c`, the game ABI, the overlay OSK, trusted IPC and the lifecycle transport are untouched.
+11. No `TAB_NETWORK`/`TAB_SYSTEM` references or legacy Network/System Settings routes remain; `grep SCREEN_LIBRARY` finds no live navigation.
+12. No OpenXMB code/assets and no “XMB” product strings.
+13. `SUMMARY.md`/`roadmap.md` updated; shell pin bumped; result section records the evidence.
 
 ---
 
@@ -166,7 +211,7 @@ build with cmake -B build && cmake --build build. Do not start T7.
 
 - **Host build:** `cmake -B build && cmake --build build`; compile/link only.
 - **QEMU:** boot the dev image and screenshot the initial rail, each panel reached by debug routing where possible, the Network no-radio path and Recovery (`playos.recovery`). QEMU has no gamepad, so the full navigation/touch matrix is an Ally check; the installer picker confirms the “no internal disk” case.
-- **On device (ROG Ally):** controller and touch matrix across all categories; Wi-Fi scan + OSK connect; brightness/appearance; update check; install happy path and forced failure; recovery entry and rollback; per-screen frame-time log; idle FPS after 30 s.
+- **On device (ROG Ally):** controller and touch matrix across all categories; Settings tab matrix; theme switch × both themes × all screens; theme persistence across reboot; Wi-Fi scan + OSK connect; brightness/appearance; update check; install happy path and forced failure; recovery entry and rollback; per-screen frame-time log; idle FPS after 30 s.
 - **Unverified without hardware:** frame budget, touch feel and transition smoothness are Ally-only claims.
 
 ---
@@ -181,7 +226,9 @@ build with cmake -B build && cmake --build build. Do not start T7.
 | Recovery becomes GL-dependent | No blur/shaders on that path; verify with the software compositor and `playos-recovery` |
 | Frame budget across more screens | Measure per screen in T6; keep the 12 ms trigger and simplify effects |
 | Licensing/trademark contamination | Reference only; permissive icons with notices; PlayOS palette; review product strings before close-out |
-| Network/System duplication after the split | Remove the Settings tabs in T1; route only through the root categories |
+| Network/System duplication after the split | Remove the Settings tabs in T2; route only through the root categories |
+| Theme subsystem regressions | Keep palette reads behind `media_bar_theme_get()`; test missing/unknown `/data/config/theme` defaults to blue |
+| Settings/System action logic lost in the split | Extract System actions into `screen_system.c` before removing the tab; compare every row against the current System tab |
 
 ---
 
