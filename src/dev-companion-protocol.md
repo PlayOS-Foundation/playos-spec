@@ -52,10 +52,11 @@ Success:
 
 Rules:
 
-- The token is generated at service start and stored in `/run/playos/devd.token` (`0600 root`).
-  It rotates on every boot. It is never logged.
+- The token is 32 random bytes from `getrandom()` (fallback `/dev/urandom`), hex-encoded to 64
+  characters. It is generated at service start and stored in `/run/playos/devd.token`
+  (`0600 root`). It rotates on every boot and is never logged.
 - Comparison is constant-time. Three failed `hello` attempts close the connection and write an
-  audit entry.
+  audit entry. A second `hello` on the same connection returns `conflict`.
 - A protocol mismatch (`args.protocol` or `v` not `1`) returns `unsupported`; the server does not
   downgrade.
 - The server may advertise a capability subset; clients must check `result.capabilities`.
@@ -134,20 +135,42 @@ Result:
 
 ```json
 {"v":1,"id":2,"ok":true,"result":{"ok":false,"checks":[
-  {"name":"pins","ok":true,"detail":"shell f62d63f, spec f4a5782"},
+  {"name":"build_info","ok":true,"detail":"PlayOS 0.3.0 · spec f4a5782 · shell f62d63f"},
+  {"name":"shell_hash","ok":true,"detail":"sha256=e1043d3d…"},
   {"name":"bind_mounts","ok":true,"detail":"shell + assets"},
-  {"name":"icons","ok":true,"detail":"4 files"},
-  {"name":"logs","ok":true,"detail":"shell-stderr.log writable"},
-  {"name":"network","ok":true,"detail":"192.168.0.115"}
+  {"name":"assets","ok":true,"detail":"4 media_bar icons, 4 fonts"},
+  {"name":"logs","ok":true,"detail":"shell-stderr.log readable"},
+  {"name":"network","ok":true,"detail":"eth0 192.168.0.115"},
+  {"name":"data_space","ok":true,"detail":"812 MiB free"},
+  {"name":"shell_running","ok":true,"detail":"pid 686"}
 ]}}
 ```
 
-Checks are advisory; `ok` is false if any required check fails.
+`build_info` reads `/etc/playos/build-info` (generated at image build). Checks are advisory;
+`ok` is false if a required check fails. The service must not fail when optional files are
+missing; it reports `detail:"unknown"` instead.
 
 ### 5.2 `status`
 
-Device and service state: model, kernel, boot id, uptime, pins, running services/PIDs, bind mounts,
-IP addresses, free space on `/data`, and the current shell hash.
+Result shape:
+
+```json
+{"v":1,"id":3,"ok":true,"result":{
+  "device":{"model":"ROG Ally RC71L","kernel":"6.12.103","os_version":"0.3.0"},
+  "boot_id":"2026-12-04T19:00:00Z-4f2a",
+  "uptime_s":61,
+  "shell_sha256":"e1043d3d…",
+  "build_info":{"spec":"f4a5782","shell":"f62d63f"},
+  "services":[{"name":"shell","pid":686},{"name":"compositor","pid":303}],
+  "mounts":[{"path":"/usr/bin/playos-shell","source":"/dev/nvme0n1p5","bind":true}],
+  "network":[{"ifname":"eth0","ipv4":"192.168.0.115/24"}],
+  "data_free_mb":812
+}}
+```
+
+`build_info` is `null` when `/etc/playos/build-info` is absent. PIDs are read from `/proc` and
+`pidof`; a missing service reports `pid:0`. Network addresses come from `getifaddrs()`; no shell
+commands.
 
 ### 5.3 Uploads
 
@@ -181,8 +204,11 @@ Result: `{"upload_id":"u-7","max_chunk":65536}`.
 ```
 
 - Verifies total size and SHA-256. Mismatch returns `verify_failed` and removes the staging file.
-- `assets_tar` is extracted safely into the staging directory; absolute paths, `..`, and symlinks
-  resolving outside the staging root are rejected (`denied`).
+- `assets_tar` must be an uncompressed **ustar** archive. The service parses headers itself and
+  accepts only regular files and directories; absolute paths, `..`, symlinks, hardlinks, devices,
+  FIFOs and sparse entries are rejected (`denied`) before any file is written. Modes are masked to
+  `0644`/`0755`; ownership is ignored. The extracted tree is re-walked to reject a symlink that
+  appeared during extraction.
 - Result: `{"path":"staging/u-7/playos-shell","kind":"binary","sha256":"..."}`.
   The path is relative to `/data/devd/` and is the value accepted by `hotswap`.
 
@@ -206,8 +232,17 @@ Rules:
 - Previously mounted shell/assets are lazy-unmounted (`umount -l`) before the new bind mounts;
   a failed bind leaves the old mount in place and returns `internal`/`busy`.
 - The shell is killed only after both mounts succeed. Init supervises the restart.
-- The service waits up to 5 s for a new PID. Result includes `old_pid`, `new_pid`,
-  `binary_sha256`, `assets_sha256`, and `restarted`.
+- The service waits up to 5 s for a new PID. Result:
+
+```json
+{"v":1,"id":6,"ok":true,"result":{
+  "old_pid":335,"new_pid":686,"restarted":true,
+  "binary_sha256":"e1043d3d…","assets_sha256":"…"}}
+```
+
+- If a mount or the SHA re-check fails, the response is an error, the previous mounts stay in
+  place and the shell is **not** killed. If the shell does not return within 5 s, return `internal`
+  with `new_pid:0`; the mounts remain applied and `doctor` reports the missing PID.
 - `restart:false` mounts only; a later `restart` operation starts the shell.
 
 ### 5.5 `rollback`
@@ -217,7 +252,9 @@ Rules:
 ```
 
 Lazy-unmounts `/usr/bin/playos-shell` and `/usr/share/playos-shell/assets`, revealing the image
-files, then optionally restarts the shell. Result includes the resulting shell hash.
+files, then optionally restarts the shell. Result:
+`{"unmounted":["/usr/bin/playos-shell","/usr/share/playos-shell/assets"],"pid":702,"shell_sha256":"…"}`.
+No bind is an error only if `restart` is requested; otherwise it is a no-op success.
 
 ### 5.6 `screenshot`
 
@@ -225,10 +262,12 @@ files, then optionally restarts the shell. Result includes the resulting shell h
 {"v":1,"id":8,"op":"screenshot","args":{"timeout_ms":3000}}
 ```
 
-- Sends `SIGUSR1` to the shell (the dev screenshot hook) and waits for a new
-  `/data/screenshots/playos-*.png`.
+- Before signalling, the service records the newest `playos-*.png` in `/data/screenshots/`.
+- It sends `SIGUSR1` to the shell (the dev screenshot hook) and waits for a **newer** file; an
+  existing file is never returned as the result.
 - Result: `{"path":"screenshots/playos-....png","size":112000,"sha256":"...","width":1920,"height":1080}`.
-- Timeout returns `internal`; no PNG is invented.
+- Timeout returns `internal`; no PNG is invented. If the pinned shell lacks the SIGUSR1 hook,
+  `doctor.screenshot_hook` is false and `screenshot` returns `unsupported`.
 
 ### 5.7 `download`
 
@@ -239,7 +278,9 @@ Reads an allowlisted file in chunks.
   "path":"screenshots/playos-....png","offset":0,"length":65536}}
 ```
 
-Result: `{"data":"<base64>","eof":false}`. `length` ≤ 65536; a read past the end returns `bad_request`.
+Result: `{"data":"<base64>","eof":false}`. `path` is relative to the allowlisted roots
+(`screenshots/…`, `log/…`, `devd/staging/…`); leading `/` and `..` are rejected. `length` ≤ 65536;
+a read past the end returns `bad_request`.
 
 ### 5.8 `logs`
 
@@ -248,12 +289,15 @@ Result: `{"data":"<base64>","eof":false}`. `length` ≤ 65536; a read past the e
   "source":"shell","mode":"follow","lines":50}}
 ```
 
-- `source`: `shell`, `compositor`, `init`, `devd`, `boot`.
-- `mode`: `tail` returns a result and closes the stream; `follow` returns a `stream_id` and emits
-  `log` events.
-- Event: `{"v":1,"event":"log","data":{"stream_id":"l-3","source":"shell","line":"..."}}`.
+- `source` maps to `/data/log/shell-stderr.log`, `compositor-stderr.log`, `init.log`,
+  `devd.log`, `boot-marks.log`.
+- `mode: tail`: result `{"stream_id":null,"lines":["…"]}` and the operation ends.
+- `mode: follow`: result `{"stream_id":"l-3"}` followed by
+  `{"v":1,"event":"log","data":{"stream_id":"l-3","source":"shell","line":"…"}}` events.
+- Lines longer than 4096 bytes are split/truncated with `"truncated":true`; EOF is not an error.
 - `logs_stop` with `stream_id` ends the stream. Closing the connection also ends it.
-- Lines are read from the append-only `/data/log/*` files; the service does not rotate them.
+- The service does not rotate files or follow across a boot boundary; clients use `boot-marks.log`
+  to identify boundaries.
 
 ### 5.9 `restart`
 
@@ -261,8 +305,9 @@ Result: `{"data":"<base64>","eof":false}`. `length` ≤ 65536; a read past the e
 {"v":1,"id":11,"op":"restart","args":{"service":"shell"}}
 ```
 
-Allowed services: `shell`, `overlay`. The compositor and init are **not** restartable through this
-protocol; use the product recovery path for those. A `force` flag is reserved and currently
+Result: `{"service":"shell","old_pid":686,"new_pid":702}`. Allowed services: `shell`, `overlay`.
+The compositor and init are **not** restartable through this protocol; use the product recovery
+path for those. A missing service returns `not_found`. A `force` flag is reserved and currently
 returns `unsupported`.
 
 ### 5.10 `bench`
@@ -271,8 +316,10 @@ returns `unsupported`.
 {"v":1,"id":12,"op":"bench","args":{"duration_ms":10000}}
 ```
 
-Samples the shell FPS/frame-time log lines and `/proc` CPU during the window. Result includes
-`fps_avg`, `fps_min`, `frame_ms_avg`, `frame_ms_p95`, `cpu_percent`, and the boot id.
+Samples the shell's `fps (N frames, Xms/frame)` log lines and `/proc/stat` during the window.
+Result: `{"duration_ms":10000,"fps_avg":7.4,"fps_min":6.9,"frame_ms_avg":6.8,
+"frame_ms_p95":9.1,"cpu_percent":2.1,"boot_id":"…"}`. If the shell logs no FPS lines in the
+window, return `internal` rather than zeros.
 
 ---
 
@@ -283,6 +330,10 @@ Samples the shell FPS/frame-time log lines and `/proc` CPU during the window. Re
   buffers unbounded log data.
 - `logs` follow mode is the only long-lived operation in v1. A future `scenario` stream must use
   the same event envelope.
+- Follow-mode connections are exempt from the idle timeout while the client reads; the service
+  emits `{"v":1,"event":"keepalive","data":{"stream_id":"l-3"}}` every 15 s when no log line
+  arrives, so a quiet service does not look dead.
+- A client that does not read for 30 s is disconnected and the stream state is freed.
 
 ---
 
@@ -315,8 +366,12 @@ Samples the shell FPS/frame-time log lines and `/proc` CPU during the window. Re
    - reads: `/data/screenshots/`, `/data/log/`, `/data/devd/staging/`
    - writes: `/data/devd/staging/`, `/data/shell-hotswap/`
    Reject `..`, absolute paths, and symlinks whose resolved target leaves the root (`denied`).
-5. Mutating operations are audited in `/data/log/devd.log` as JSON lines: timestamp, peer, op,
-   result, duration, and hashes. Tokens are never logged.
+5. Mutating operations are audited in `/data/log/devd.log` as JSON lines:
+   `{"ts":"…","peer":"…","op":"hotswap","ok":true,"ms":42,"old_pid":335,"new_pid":686}`.
+   Tokens and base64 payloads are never logged.
+6. `/run/playos/devd.ready` is written after the Unix listener is bound:
+   `{"pid":<pid>,"protocol":1,"boot_id":"…"}`. A failed TCP bind is a warning; a failed Unix
+   socket bind is fatal.
 6. The service does not mount anything outside the shell binary/asset paths and does not restart
    compositor or init.
 

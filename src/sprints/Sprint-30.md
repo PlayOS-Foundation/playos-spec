@@ -90,6 +90,10 @@ the host tests. Do not start T9.
 6. **Lazy mounts and leaf restarts** — `umount -l` for busy binds; restart shell/overlay only; init supervises.
 7. **No product dependency** — the service may fail without failing boot; it writes a readiness marker and audits mutations.
 8. **One protocol, two clients** — CLI and MCP both speak the same v1 protocol; no private side channels.
+9. **Implementation stack** — C99/musl, single-threaded `poll()` loop, no third-party runtime dependency. Vendor jsmn (MIT) or use an in-tree JSON parser; reuse the public-domain-style SHA-256 from `playos-init/src/sha256.c` with attribution; base64 in-tree.
+10. **Strict asset archives** — `assets_tar` is uncompressed ustar with regular files/dirs only. The service parses headers itself and rejects absolute paths, `..`, symlinks, hardlinks, devices, FIFOs and sparse entries before writing.
+11. **Build info** — dev images install `/etc/playos/build-info` (OS version + pinned SHAs) so `doctor` can report real pins; absent means `unknown`, not a failure.
+12. **Init spawn order** — after `/run` and `/data` are mounted, before the compositor; requires both `/etc/playos/devd.enable` and `/usr/sbin/playos-devd`; warn-only failure; supervised restart with backoff.
 
 ---
 
@@ -111,6 +115,37 @@ playos-init
 
 Failure to start is a warning; boot continues. A crash is restarted with backoff. The production
 image has no binary and no marker, so init takes the same path as today.
+
+### Implementation contract
+
+- Source: `playos-refdistro/src/playos-devd/` — C99 sources, `CMakeLists.txt` with a host-test
+  option, and a Buildroot `cmake-package`. No third-party runtime dependency.
+- One `poll()` loop, one connection state machine, bounded line/upload buffers; no threads and no
+  per-frame heap allocation.
+- JSON: jsmn (MIT, vendored with licence) or an in-tree parser; reject non-object frames, duplicate
+  keys and nesting deeper than 16. SHA-256: copy `playos-init/src/sha256.c` (public-domain-style)
+  with attribution and a known-vector test. Base64 in-tree.
+- One upload and one mutating operation at a time. All file paths go through one canonicalisation
+  helper; no `strcat` path construction.
+- Host tests: `cmake -B build -DBUILD_TESTS=ON` and `ctest`. Cover framing (split/partial/oversized),
+  `hello`/token, op dispatch, path escapes, base64, SHA-256 vectors, upload offsets, strict ustar
+  rejection, and hot-swap state transitions behind a mock mount/exec layer.
+
+### Init and packaging contract
+
+- `playos-devd` installs `/usr/sbin/playos-devd` and `/etc/playos/devd.enable`. Only the QEMU,
+  Ally dev and Intel dev defconfigs select `BR2_PACKAGE_PLAYOS_DEVD`; Ally production and the
+  emulator image do not.
+- `playos-init` adds a `devd` supervised role: after `/run` and `/data` mount, before the
+  compositor, if both marker and executable exist. Spawn failure is a warning; crash restarts with
+  backoff (1 s, 2 s, 5 s, 10 s, cap 30 s; give up after 5 attempts in 5 minutes and log).
+  Production takes the old path because both are absent.
+- `br2-external/board/ally/post-build.sh` gains `check_absent` entries for
+  `/usr/sbin/playos-devd`, `/etc/playos/devd.enable`, `/usr/bin/playos-dev` and
+  `/run/playos/devd.token`.
+- The image installs `/etc/playos/build-info` from `versions.lock` for `doctor`/`status`, as
+  `KEY=VALUE` lines: `PLAYOS_VERSION`, `PLAYOS_SPEC_COMMIT`, `PLAYOS_SHELL_COMMIT`,
+  `PLAYOS_KERNEL`, `PLAYOS_BUILD_DATE`. A missing file is reported as `unknown`.
 
 ### Protocol
 
@@ -138,9 +173,14 @@ The CLI bootstraps the token and tunnel over SSH by default:
 - `ssh root@<host> cat /run/playos/devd.token`
 - `ssh -N -L 7788:127.0.0.1:7788 root@<host>`
 
+The token stays in memory (never argv/env/files); the tunnel process is cleaned up on exit.
 `--direct` skips the tunnel for an explicitly configured direct link; it still requires the token.
+`--json` emits machine-readable results; exit codes are `0` success, `1` protocol/device error,
+`2` usage, `3` authentication/transport.
 
-MCP tools map 1:1 to protocol ops with JSON schemas; no hidden shell execution.
+MCP tools map 1:1 to protocol ops (`dev_doctor`, `dev_status`, `dev_push`, `dev_hotswap`,
+`dev_screenshot`, `dev_logs`, `dev_restart`, `dev_bench`) with JSON schemas matching the args in
+the protocol page. The stdio server calls the same client; no hidden shell execution.
 
 ### Security and packaging
 
@@ -157,9 +197,9 @@ MCP tools map 1:1 to protocol ops with JSON schemas; no hidden shell execution.
 
 | Repo | Work |
 |---|---|
-| `playos-refdistro` | `src/playos-devd/` service, Buildroot package, dev defconfigs, dev overlay marker, production exclusion assertion |
-| `playos-tools` | `tools/playos-dev` CLI + `playos-dev mcp`; host tests |
-| `playos-init` | Gated spawn when `/etc/playos/devd.enable` exists; warn-only failure; no production behavior change |
+| `playos-refdistro` | `src/playos-devd/` C99 service + host tests, Buildroot package, dev defconfigs, dev marker, `/etc/playos/build-info`, production exclusion assertions, QEMU E2E |
+| `playos-tools` | Python 3 stdlib `tools/playos-dev` CLI + `playos-dev mcp`; unit tests |
+| `playos-init` | `devd` supervised role/spawn after `/data`, before compositor, marker+binary gated; warn-only failure; no production behavior change |
 | `playos-spec` | ADR-0015, protocol page, this sprint, roadmap/SUMMARY |
 | `playos-memorymap` | Recipe 13 (dev companion), STATUS/pins, gotcha updates if new traps appear |
 
@@ -170,13 +210,13 @@ MCP tools map 1:1 to protocol ops with JSON schemas; no hidden shell execution.
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
 | S30-T1 | ADR-0015, protocol v1, Sprint 30 wiring | `playos-spec` | done |
-| S30-T2 | `playos-devd` core: JSONL framing, hello/token, limits, op registry, audit, host tests | `playos-refdistro` | not started |
+| S30-T2 | `playos-devd` core: JSONL framing, hello/token, limits, op registry, audit, vendored/in-tree JSON+SHA+base64, host tests | `playos-refdistro` | not started |
 | S30-T3 | `doctor`, `status` and `logs` (tail/follow events, stream lifecycle) | `playos-refdistro` | not started |
-| S30-T4 | Uploads: `push_begin/chunk/end/abort`, SHA verify, safe assets extraction, path allowlist | `playos-refdistro` | not started |
+| S30-T4 | Uploads: `push_begin/chunk/end/abort`, SHA verify, strict ustar parse/extract, path allowlist | `playos-refdistro` | not started |
 | S30-T5 | `hotswap`, `rollback`, `restart` with lazy unmount and new-PID wait | `playos-refdistro` | not started |
 | S30-T6 | `screenshot`, `download`, `bench` | `playos-refdistro` | not started |
-| S30-T7 | `playos-dev` CLI (doctor/push/hotswap/shot/logs/restart/bench) + `playos-dev mcp` | `playos-tools` | not started |
-| S30-T8 | Buildroot package, dev defconfigs, init gated spawn, production exclusion assertion, QEMU E2E and failure tests | `playos-refdistro`, `playos-init` | not started |
+| S30-T7 | Python 3 stdlib `playos-dev` CLI (doctor/push/hotswap/shot/logs/restart/bench) + `playos-dev mcp`; unit tests | `playos-tools` | not started |
+| S30-T8 | Buildroot package/marker, dev defconfigs, `/etc/playos/build-info`, init gated spawn, production assertion, QEMU E2E and failure tests | `playos-refdistro`, `playos-init` | not started |
 | S30-T9 | Close-out: Ally E2E evidence, result, pins, roadmap/STATUS, recipe | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
 
 ---
@@ -193,7 +233,10 @@ MCP tools map 1:1 to protocol ops with JSON schemas; no hidden shell execution.
 8. The CLI performs `doctor`, `push`, `hotswap`, `shot`, `logs`, `restart` and `bench` through an SSH tunnel; the MCP server exposes the same ops.
 9. Unauthorized calls, unknown ops, oversized frames, path escapes and concurrent mutating ops return the documented errors.
 10. Product `control.sock`/compositor/Wayland behavior is unchanged; host unit tests and the QEMU E2E pass.
-11. Docs, pins, recipe and STATUS updated.
+11. `assets_tar` rejects symlinks/hardlinks/devices/absolute paths/`..` before writing; a corrupt upload leaves no mount change.
+12. Malformed, split and oversized frames, missing `hello`, bad token, duplicate `hello`, unknown ops and concurrent mutations return the documented errors without killing the service.
+13. `doctor` reports `build_info` from `/etc/playos/build-info` and `unknown` when the file is absent; no operation shells out.
+14. Docs, pins, recipe and STATUS updated.
 
 ---
 
@@ -203,7 +246,8 @@ MCP tools map 1:1 to protocol ops with JSON schemas; no hidden shell execution.
 - **QEMU dev image:** boot to devd ready; handshake over the tunnel; doctor; push a small binary; hotswap a no-op shell build; screenshot; logs follow; kill/restart service and reconnect.
 - **Production assertion:** build (or run the post-build check) and confirm it fails when the package/marker is injected, passes when absent.
 - **Ally E2E:** over USB-C Ethernet, CLI doctor/push/hotswap/shot/logs against the real device; verify the shell PID/hash and screenshot OCR. Wi-Fi isolation is not a blocker; document it.
-- **Limits/failures:** oversized frame, bad token, missing upload, offset mismatch, path traversal/symlink, two uploads at once, two mutating ops at once, shell restart timeout.
+- **Limits/failures:** oversized frame, split/partial frame, bad token, duplicate `hello`, missing upload, offset mismatch, path traversal/symlink, malicious ustar (symlink/hardlink/device/absolute/`..`), two uploads at once, two mutating ops at once, shell restart timeout, slow reader disconnect.
+- **Host test harness:** mock mount/exec layer so hot-swap/rollback/restart state transitions are tested without root or hardware.
 - **Unverified without hardware:** the Ally E2E only; QEMU covers protocol and packaging.
 
 ---
@@ -220,6 +264,8 @@ MCP tools map 1:1 to protocol ops with JSON schemas; no hidden shell execution.
 | Protocol churn | v1 envelope + capabilities; additive changes; ADR for breaking ones |
 | Log/flash growth | Bounded follow buffers, explicit download, no rotation by devd |
 | QEMU/Ally network traps | Test over loopback in QEMU and USB-C Ethernet on the Ally (G-037, AP isolation) |
+| Vendored parser/SHA licence or bug | Vendor only MIT/public-domain code with notice; known-vector tests; fuzz the parser |
+| Build-info missing in older images | `doctor` reports `unknown`; it is not a hard failure |
 
 ---
 
