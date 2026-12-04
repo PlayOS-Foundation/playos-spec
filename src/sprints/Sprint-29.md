@@ -254,6 +254,11 @@ build with cmake -B build && cmake --build build. Do not start T8.
 - Idle after 20 s: 8.2 fps over a 5 s sample (`playos-dev bench`), within the ~8 fps budget.
 - Theme: blue and dark both rendered; `/data/config/theme` restored to `blue`.
 
+**Post-close addition (2026-12-04):** Appearance gained a persisted **Status bar**
+On/Off row (`/data/config/status-bar`, default on) so the footer can be hidden for
+clean captures and gameplay. It is documented in `playos-shell-spec.md` §Status Bar
+and was not part of the original acceptance matrix.
+
 **Parked (needs human input on hardware)**
 
 - Controller and touch matrix across categories/panels; OSK passphrase connect; destructive System actions (restart, power-off, update apply, installer start).

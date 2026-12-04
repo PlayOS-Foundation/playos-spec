@@ -205,6 +205,11 @@ bar reads evenly instead of clustering everything on the left:
 
 Updated every 30 seconds for battery/thermal; every 1 second for clock.
 
+**Visibility:** Settings → Appearance → **Status bar** hides or shows the footer
+(`/data/config/status-bar`, `1`/`0`; default on). Hiding skips the translucent
+background and all three zones on every shell screen. Power sampling continues
+because Settings → Power and System share the same cached `playos_power_info`.
+
 ---
 
 ## Screenshots
