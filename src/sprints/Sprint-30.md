@@ -313,3 +313,14 @@ the protocol page. The stdio server calls the same client; no hidden shell execu
   covers the spawn path and the Ally ran devd manually for the full protocol/deploy loop.
 - Specs: [ADR-0015](../adr/ADR-0015-dev-companion.md) and
   [protocol v1](../dev-companion-protocol.md) are the contracts; recipe 13 documents the loop.
+
+### Post-close fix (2026-12-04)
+
+A fresh-install auto-spawn exposed a zero-initialization bug: empty client slots had fd `0`,
+which init points at `/dev/console`, so devd blocked reading the console instead of serving
+the socket. Manual launches with stdin `/dev/null` had masked it.
+
+- Client slots now initialize to fd `-1` (and upload fd to `-1`).
+- The TCP listener retries until loopback is up, instead of failing once at boot.
+- `doctor.bind_mounts` accepts `0/2` for a clean image and `2/2` for a hot-swap.
+- Fixed in `playos-refdistro` `779c472`; the image is rebuilt for persistence.
