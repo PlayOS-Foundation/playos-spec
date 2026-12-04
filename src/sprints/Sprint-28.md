@@ -4,7 +4,7 @@
 
 **Primary outcome:** the shell boots into the PlayOS Media Bar, Games is fully navigable (library → detail → launch), and the other categories remain reachable through the existing screens until Sprint 29 converts them.
 
-**Status:** 🟢 In progress (2026-12-04) — T1 (LVGL shell retirement) landed; core and Games not started.
+**Status:** 🟢 In progress (2026-12-04) — T1–T5 landed on the host build; T6 close-out and device checks pending.
 
 **Sequencing:** Supersedes [Sprint 18](Sprint-18.md) T11/T12 and implements [ADR-0014](../adr/ADR-0014-shell-ui-media-bar.md). [Sprint 29](Sprint-29.md) completes the remaining categories on top of this core. It touches `playos-shell`, `playos-spec`, `playos-refdistro` pins and `playos-memorymap`. Presentation-only, so it is parallel-safe with S21/S23/S27; S24’s Store screen builds on this UI.
 
@@ -206,10 +206,10 @@ Removed by T1 and must stay removed: `src/lv_screen_*.c`, `src/lv_screens.h`, `s
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
 | S28-T1 | Retire the LVGL shell path: sources, CMake option, marker gate, vendored tree; keep `playos-lvgl` for the overlay | `playos-shell`, `playos-refdistro` | done |
-| S28-T2 | Media Bar core: category/item model, layout fractions, focus, repeat, scrolling, eased transitions | `playos-shell` | not started |
-| S28-T3 | Wave background and theme tokens (palette, fonts, icon extents) | `playos-shell` | not started |
-| S28-T4 | Root rail with Games/Settings/Network/System; Games column; Settings/Network/System tab routing and return-to-category state | `playos-shell` | not started |
-| S28-T5 | Games experience: library rows with icons/metadata, detail panel, launch/quit path unchanged | `playos-shell` | not started |
+| S28-T2 | Media Bar core: category/item model, layout fractions, focus, repeat, scrolling, eased transitions | `playos-shell` | done (host build; device checks parked) |
+| S28-T3 | Wave background and theme tokens (palette, fonts, icon extents) | `playos-shell` | done (host build; device checks parked) |
+| S28-T4 | Root rail with Games/Settings/Network/System; Games column; Settings/Network/System tab routing and return-to-category state | `playos-shell` | done (host build; device checks parked) |
+| S28-T5 | Games experience: library rows with icons/metadata, detail panel, launch/quit path unchanged | `playos-shell` | done (host build; device checks parked) |
 | S28-T6 | Close-out: result section, pins, roadmap/STATUS, frame-time evidence on the Games path | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
 
 ---
