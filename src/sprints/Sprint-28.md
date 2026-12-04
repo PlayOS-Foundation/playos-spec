@@ -4,7 +4,7 @@
 
 **Primary outcome:** the shell boots into the PlayOS Media Bar, Games is fully navigable (library → detail → launch), and the other categories remain reachable through the existing screens until Sprint 29 converts them.
 
-**Status:** 🟢 In progress (2026-12-04) — T1–T5 landed on the host build; T6 close-out and device checks pending.
+**Status:** 🟢 Delivered (2026-12-04) — core and Games column landed; S29 completed the remaining surfaces. Ally frame-time evidence stays parked under S29-T7.
 
 **Sequencing:** Supersedes [Sprint 18](Sprint-18.md) T11/T12 and implements [ADR-0014](../adr/ADR-0014-shell-ui-media-bar.md). [Sprint 29](Sprint-29.md) completes the remaining categories on top of this core. It touches `playos-shell`, `playos-spec`, `playos-refdistro` pins and `playos-memorymap`. Presentation-only, so it is parallel-safe with S21/S23/S27; S24’s Store screen builds on this UI.
 
@@ -211,7 +211,7 @@ Removed by T1 and must stay removed: `src/lv_screen_*.c`, `src/lv_screens.h`, `s
 | S28-T3 | Wave background and theme tokens (palette, fonts, icon extents) | `playos-shell` | done (host build; device checks parked) |
 | S28-T4 | Root rail with Games/Settings/Network/System; Games column; Settings/Network/System tab routing and return-to-category state | `playos-shell` | done (host build; device checks parked) |
 | S28-T5 | Games experience: library rows with icons/metadata, detail panel, launch/quit path unchanged | `playos-shell` | done (host build; device checks parked) |
-| S28-T6 | Close-out: result section, pins, roadmap/STATUS, frame-time evidence on the Games path | `playos-spec`, `playos-refdistro`, `playos-memorymap` | in progress (QEMU evidence captured; Ally checks parked) |
+| S28-T6 | Close-out: result section, pins, roadmap/STATUS, frame-time evidence on the Games path | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done (Ally frame timings parked under S29-T7) |
 
 ---
 
@@ -291,4 +291,8 @@ Removed by T1 and must stay removed: `src/lv_screen_*.c`, `src/lv_screens.h`, `s
 
 ## Result
 
-**Closed:** — (filled at close-out).
+**Closed:** 2026-12-04. The LVGL shell path is retired and the raylib Media Bar is the shell UI.
+
+**Delivered:** category/item model with focus, repeat, easing and scrolling (`media_bar.c/.h`); wave background and theme tokens; the HOME rail with Games/Settings/Network/System; the Games column with icons and metadata; the Game Detail panel; legacy `SCREEN_LIBRARY` navigation removed in S29.
+
+**Evidence:** host build plus QEMU screenshot evidence; S29 adds Ally screenshots for the completed rail. Ally per-screen frame timings remain parked under S29-T7.

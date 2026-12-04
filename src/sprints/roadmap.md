@@ -97,8 +97,8 @@ is retired. Only small device-verification closes remain for 13 / 13.6 / 13.7 /
 
 | Order | Sprint | Status | Gates |
 |---|---|---|---|
-| A1 | [28](Sprint-28.md) — Media Bar core + Games | **in progress** (T1 LVGL retirement landed) | S29, and the shell base used by S24/S25/S26 |
-| A2 | [29](Sprint-29.md) — Media Bar completion | ready after A1 | the complete shell surface; S24 Store styling |
+| A1 | [28](Sprint-28.md) — Media Bar core + Games | **done** (2026-12-04; Ally frame timings parked) | S29, and the shell base used by S24/S25/S26 |
+| A2 | [29](Sprint-29.md) — Media Bar completion | **done** (2026-12-04; input matrix parked) | the complete shell surface; S24 Store styling |
 
 ### Lane B — Identity & accounts (the critical path)
 
