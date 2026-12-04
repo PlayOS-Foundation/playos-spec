@@ -78,6 +78,13 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [29](Sprint-29.md) | Media Bar Completion (Settings, Network, System, Recovery, Installer) | Convert the remaining shell surfaces; touch, polish and on-device acceptance |
 | [30](Sprint-30.md) | Dev Companion (`playos-devd` + `playos-dev`) | Dev-only service + CLI/MCP for verified hot-swap, screenshots, logs and bench |
 | [31](Sprint-31.md) | Network A/B Update via Dev Companion (dev-only) | Deliver a dev-signed rootfs to an installed dev Ally over SSH through init's A/B engine; kernel/EFI stay on USB |
+| [32](Sprint-32.md) | Shell Interaction & Feedback Polish | One toast path with screenshot thumbnails, shared focus treatment, reduce motion, optional private UI sounds |
+| [33](Sprint-33.md) | Information Surfaces (Status Bar, About, Game Detail) | Full/Compact/Off status modes with clock/Wi-Fi/battery, About build identity, playtime/last-played/size |
+| [34](Sprint-34.md) | Robust Flows and Empty/Error States | Distinct empty/working/unsupported/failed states, humanised update reasons, installer and recovery polish |
+| [35](Sprint-35.md) | Games Library Organization (Groups and Search) | Favorites, Recently Played and All Games groups plus OSK search over the Games column |
+| [36](Sprint-36.md) | Theme and Per-Category Accent System | High-contrast and OLED palettes, auto/fixed category accents, live Appearance previews |
+| [37](Sprint-37.md) | Versioned Settings Store | One atomic `/data/config/settings.json` v1 with migration from every legacy file |
+| [38](Sprint-38.md) | Screenshot Gallery | Rail-less newest-first gallery from System with lazy thumbnails, viewer and confirmed delete |
 
 ---
 
@@ -100,6 +107,13 @@ is retired. Only small device-verification closes remain for 13 / 13.6 / 13.7 /
 |---|---|---|---|
 | A1 | [28](Sprint-28.md) — Media Bar core + Games | **done** (2026-12-04; Ally frame timings parked) | S29, and the shell base used by S24/S25/S26 |
 | A2 | [29](Sprint-29.md) — Media Bar completion | **done** (2026-12-04; input matrix parked) | the complete shell surface; S24 Store styling |
+| A3 | [32](Sprint-32.md) — Interaction & feedback | specified | A2; independent of S31 |
+| A4 | [33](Sprint-33.md) — Information surfaces | specified | A2 + A3 (toast); data consumed by A6 |
+| A5 | [34](Sprint-34.md) — Robust flows | specified | A2 + A3 (toast) |
+| A6 | [35](Sprint-35.md) — Library organization | specified | A4 (playtime data) |
+| A7 | [36](Sprint-36.md) — Theme & accents | specified | A2; must land before S24 |
+| A8 | [37](Sprint-37.md) — Settings store | specified | A3–A7 settings exist |
+| A9 | [38](Sprint-38.md) — Screenshot gallery | specified | A3 (toast); A4 (System rows) |
 
 ### Lane B — Identity & accounts (the critical path)
 
