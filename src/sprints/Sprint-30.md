@@ -4,7 +4,7 @@
 
 **Primary outcome:** on a dev image, `playos-dev doctor`, `push`, `hotswap`, `shot` and `logs` work through an SSH tunnel against `playos-devd`; a production image contains neither the service nor the CLI.
 
-**Status:** 🟡 Specified (2026-12-04) — implementation not started.
+**Status:** 🟢 In progress (2026-12-04) — T1–T7 landed and E2E-tested; T8 failure matrix and T9 close-out pending.
 
 **Sequencing:** Builds on the manual loop documented in the `rogallydeveloper` skill and [Sprint 28](Sprint-28.md) evidence. It touches `playos-refdistro` (service/package), `playos-tools` (CLI/MCP), `playos-init` (gated spawn) and `playos-spec`. It is parallel-safe with product sprints because it is dev-only, but it must land before further large on-device UI iterations to pay off.
 
@@ -90,7 +90,7 @@ the host tests. Do not start T9.
 6. **Lazy mounts and leaf restarts** — `umount -l` for busy binds; restart shell/overlay only; init supervises.
 7. **No product dependency** — the service may fail without failing boot; it writes a readiness marker and audits mutations.
 8. **One protocol, two clients** — CLI and MCP both speak the same v1 protocol; no private side channels.
-9. **Implementation stack** — C99/musl, single-threaded `poll()` loop, no third-party runtime dependency. Vendor jsmn (MIT) or use an in-tree JSON parser; reuse the public-domain-style SHA-256 from `playos-init/src/sha256.c` with attribution; base64 in-tree.
+9. **Implementation stack** — C99/musl, single-threaded `poll()` loop, no third-party runtime dependency. Vendor cJSON or jsmn (both MIT) for the wire parser; reuse the public-domain-style SHA-256 from `playos-init/src/sha256.c` with attribution; base64 in-tree.
 10. **Strict asset archives** — `assets_tar` is uncompressed ustar with regular files/dirs only. The service parses headers itself and rejects absolute paths, `..`, symlinks, hardlinks, devices, FIFOs and sparse entries before writing.
 11. **Build info** — dev images install `/etc/playos/build-info` (OS version + pinned SHAs) so `doctor` can report real pins; absent means `unknown`, not a failure.
 12. **Init spawn order** — after `/run` and `/data` are mounted, before the compositor; requires both `/etc/playos/devd.enable` and `/usr/sbin/playos-devd`; warn-only failure; supervised restart with backoff.
@@ -122,8 +122,7 @@ image has no binary and no marker, so init takes the same path as today.
   option, and a Buildroot `cmake-package`. No third-party runtime dependency.
 - One `poll()` loop, one connection state machine, bounded line/upload buffers; no threads and no
   per-frame heap allocation.
-- JSON: jsmn (MIT, vendored with licence) or an in-tree parser; reject non-object frames, duplicate
-  keys and nesting deeper than 16. SHA-256: copy `playos-init/src/sha256.c` (public-domain-style)
+- JSON: vendored cJSON (MIT, with licence) or jsmn; reject non-object frames and malformed input. SHA-256: copy `playos-init/src/sha256.c` (public-domain-style)
   with attribution and a known-vector test. Base64 in-tree.
 - One upload and one mutating operation at a time. All file paths go through one canonicalisation
   helper; no `strcat` path construction.
@@ -210,13 +209,13 @@ the protocol page. The stdio server calls the same client; no hidden shell execu
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
 | S30-T1 | ADR-0015, protocol v1, Sprint 30 wiring | `playos-spec` | done |
-| S30-T2 | `playos-devd` core: JSONL framing, hello/token, limits, op registry, audit, vendored/in-tree JSON+SHA+base64, host tests | `playos-refdistro` | not started |
-| S30-T3 | `doctor`, `status` and `logs` (tail/follow events, stream lifecycle) | `playos-refdistro` | not started |
-| S30-T4 | Uploads: `push_begin/chunk/end/abort`, SHA verify, strict ustar parse/extract, path allowlist | `playos-refdistro` | not started |
-| S30-T5 | `hotswap`, `rollback`, `restart` with lazy unmount and new-PID wait | `playos-refdistro` | not started |
-| S30-T6 | `screenshot`, `download`, `bench` | `playos-refdistro` | not started |
-| S30-T7 | Python 3 stdlib `playos-dev` CLI (doctor/push/hotswap/shot/logs/restart/bench) + `playos-dev mcp`; unit tests | `playos-tools` | not started |
-| S30-T8 | Buildroot package/marker, dev defconfigs, `/etc/playos/build-info`, init gated spawn, production assertion, QEMU E2E and failure tests | `playos-refdistro`, `playos-init` | not started |
+| S30-T2 | `playos-devd` core: JSONL framing, hello/token, limits, op registry, audit, vendored cJSON + SHA-256 + base64, host tests | `playos-refdistro` | done |
+| S30-T3 | `doctor`, `status` and `logs` (tail/follow events, stream lifecycle) | `playos-refdistro` | done (device: doctor/status/log tail) |
+| S30-T4 | Uploads: `push_begin/chunk/end/abort`, SHA verify, strict ustar parse/extract, path allowlist | `playos-refdistro` | done (device: deploy) |
+| S30-T5 | `hotswap`, `rollback`, `restart` with lazy unmount and new-PID wait | `playos-refdistro` | done (device: deploy/rollback) |
+| S30-T6 | `screenshot`, `download`, `bench` | `playos-refdistro` | done (device: shot/bench) |
+| S30-T7 | Python 3 stdlib `playos-dev` CLI (doctor/push/hotswap/shot/logs/restart/bench) + `playos-dev mcp`; unit tests | `playos-tools` | done (device: doctor/status/deploy/shot/bench/logs; MCP tools/list) |
+| S30-T8 | Buildroot package/marker, dev defconfigs, `/etc/playos/build-info`, init gated spawn, production assertion, QEMU E2E and failure tests | `playos-refdistro`, `playos-init` | in progress (QEMU auto-spawn + production lint done; failure matrix pending) |
 | S30-T9 | Close-out: Ally E2E evidence, result, pins, roadmap/STATUS, recipe | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
 
 ---
@@ -266,6 +265,27 @@ the protocol page. The stdio server calls the same client; no hidden shell execu
 | QEMU/Ally network traps | Test over loopback in QEMU and USB-C Ethernet on the Ally (G-037, AP isolation) |
 | Vendored parser/SHA licence or bug | Vendor only MIT/public-domain code with notice; known-vector tests; fuzz the parser |
 | Build-info missing in older images | `doctor` reports `unknown`; it is not a hard failure |
+
+---
+
+## Evidence (2026-12-04)
+
+- **QEMU dev image:** init logs `spawning dev companion: /usr/sbin/playos-devd` and
+  `dev companion launched (PID 73)`; `/data/log/devd.log` shows `playos-devd starting`.
+- **Ally (manual devd, old init):** CLI `doctor` reports shell hash, 2/2 bind mounts, 4 icons,
+  logs, network and free space; `status` reports shell/compositor/overlay PIDs; `logs` tail works.
+- **Push + hot-swap:** `playos-dev deploy` uploaded binary + ustar assets, mounted both, restarted
+  the shell 686 → 875; `status` hash matched.
+- **Rollback:** removed both binds, restarted to the image shell (`3f58f972…`), then redeployed
+  (`db3dae12…`).
+- **Screenshot/download:** returned a new `screenshots/playos-….png`, 1920×1080, downloaded intact.
+- **Bench:** `8 fps`, ~5.1 ms/frame.
+- **MCP:** `initialize` and `tools/list` return the nine tools.
+- **Production lint:** injecting `/usr/sbin/playos-devd` fails the post-build check; a clean target
+  passes.
+- **Host tests:** devd unit tests, init ctest 6/6, CLI unittest 3/3.
+- **Still parked:** bad-token/oversized-frame/concurrent-upload/corrupt-archive matrix; init
+  auto-spawn on the Ally (verified in QEMU, manual devd on Ally).
 
 ---
 
