@@ -34,7 +34,7 @@ Then read, in this order: [ADR-0014](../adr/ADR-0014-shell-ui-media-bar.md), thi
 
 ### Gotchas that will cost hours
 
-- **Licensing.** OpenXMB is GPLv3 and uses Vulkan/SDL2. Do not copy its source, shaders, icons, sounds or strings. Build an original Media Bar; see [ADR-0014](../adr/ADR-0014-shell-ui-media-bar.md).
+- **Licensing.** OpenXMB is GPLv3 and uses Vulkan/SDL2. Do not copy its source, shaders, icons, sounds or strings. Permissive icon sets (ISC/MIT/Apache-2.0) are allowed with their license file; the category icons use Lucide (ISC). See [ADR-0014](../adr/ADR-0014-shell-ui-media-bar.md).
 - **Naming.** “XMB” and “XrossMediaBar” are Sony marks. Keep them out of product strings, logs, assets and store metadata; “PlayOS Media Bar” is the product name.
 - **Fractions, not pixels.** Every dimension scales from `s->output_width`/`s->output_height`. The reference constants below are starting points, not values to hardcode.
 - **No per-frame allocation.** Rail geometry, item lists and icons are built on enter; the frame loop only samples focus, eases values and draws.
@@ -85,7 +85,7 @@ per task. Build with cmake -B build && cmake --build build. Do not start T6.
 7. **One global state struct** — new fields live in `struct playos_shell`; no new mutable globals.
 8. **Data/IPC stays where it is** — reuse the manifest loader, the launch path and `shell_switch_screen()`.
 9. **Idle policy and first-frame rule are untouched** — transitions set a busy deadline; nothing draws while a game is foreground.
-10. **Original assets, default font** — category icons are PlayOS-original (procedural first pass); raylib's default font is used in S28. No GPL assets.
+10. **License-safe assets, default font** — category icons are Lucide (ISC) white PNGs with the license beside them; the procedural glyphs remain as a fallback. Raylib's default font is used in S28. No GPL assets.
 
 ---
 
@@ -166,9 +166,10 @@ bool media_bar_busy(const struct playos_shell *s);
 
 ### Assets and fonts
 
-- Category icons are original 2D glyphs. The first pass may draw them with raylib
-  primitives; if PNGs are added, they live under `playos-shell/assets/media_bar/` and load
-  on enter, never per frame.
+- Category icons are Lucide (ISC) white-stroked PNGs at
+  `playos-shell/assets/media_bar/icons/`, with the ISC text and pinned source commit beside
+  them. They load once on first draw, never per frame; missing assets fall back to the
+  procedural glyphs. Palette and layout remain PlayOS-original.
 - Game icons keep using the existing manifest `assets/icon.png` loader.
 - S28 uses raylib's default font. A bundled font is a polish item in S29; do not add one
   without a compatible licence.
@@ -245,6 +246,10 @@ Removed by T1 and must stay removed: `src/lv_screen_*.c`, `src/lv_screens.h`, `s
 - Guest log: `media_bar: category 0 (Games), games 4`.
 - Capture: `playos-refdistro/docs/evidence/s28-media-bar-qemu-2026-12-04.png`. OCR reads
   `PlayOS`, `GAMES SETTINGS NETWORK SYSTEM`, `NAVIGATE A: SELECT`, `ROTATING SQUARES`.
+- Category icons: all four Lucide PNGs loaded from
+  `/usr/share/playos-shell/assets/media_bar/icons/`; the icon capture is
+  `playos-refdistro/docs/evidence/s28-media-bar-icons-qemu-2026-12-04.png`, OCR
+  `GAMES SETTINGS NETWORK`.
 - The default stdvga `Virtual-1` produced a black capture with
   `Atomic commit failed: Out of memory`; virtio-gpu is required for QEMU visual checks
   (G-037).
@@ -262,7 +267,7 @@ Removed by T1 and must stay removed: `src/lv_screen_*.c`, `src/lv_screens.h`, `s
 | Focus/repeat feels wrong on hardware | Edge-triggered moves plus a short repeat delay; tune on the Ally |
 | Regressions in launch/quit | Reuse `screen_game_detail.c` logic; re-run the Sprint 7 lifecycle matrix |
 | Category routing regresses Settings tabs | Set `settings_tab` before switching; restore the category on return; verify the tab matrix on device |
-| GPL/trademark contamination | Reference only; original icons and palette; review product strings before close-out |
+| GPL/trademark contamination | Reference only; Lucide/Permissive icons with notices; PlayOS palette; review product strings before close-out |
 
 ---
 

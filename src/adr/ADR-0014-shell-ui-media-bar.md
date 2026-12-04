@@ -21,7 +21,7 @@ Copying its code would relicense the MIT shell under GPLv3; copying its assets o
 ## Decision
 
 1. **Raylib is the sole shell renderer.** The shell keeps `rcore_playos.c`, the Wayland/EGL/GLES2 lifecycle, vsync, the game ABI and the trusted control plane untouched.
-2. **The shell adopts an original cross-media-bar UI.** Layout, focus model and transitions follow the genre; the implementation, palette, icons, fonts and product naming are PlayOS’s own. No OpenXMB code or assets are imported, and “XMB” is not used as a product name.
+2. **The shell adopts an original cross-media-bar UI.** Layout, focus model and transitions follow the genre; the implementation, palette and product naming are PlayOS’s own. Third-party icons and fonts are allowed only when permissively licensed and shipped with their notices; the category icons use Lucide (ISC). No OpenXMB code or assets are imported, and “XMB” is not used as a product name.
 3. **LVGL is removed from the shell.** This includes `shell_lvgl.c/.h`, `lv_screen_*.c`, the theme module, the `PLAYOS_SHELL_EXPERIMENTAL_LVGL` build option, the `/data/config/lvgl-shell` marker gate, and the vendored `external/lvgl` tree.
 4. **`playos-lvgl` remains in the OS.** The trusted overlay’s system OSK is an LVGL client (Sprint 17) and is out of scope; only the shell’s LVGL dependency is removed.
 5. **Sprint 18 is superseded by Sprints 28–29.** Its completed LVGL tasks remain in history; T11 (“retire the raylib path”) and T12 are cancelled because the raylib path is now the destination.

@@ -180,7 +180,7 @@ build with cmake -B build && cmake --build build. Do not start T7.
 | Installer regression | Do not change the worker or IPC; re-run success and failure paths |
 | Recovery becomes GL-dependent | No blur/shaders on that path; verify with the software compositor and `playos-recovery` |
 | Frame budget across more screens | Measure per screen in T6; keep the 12 ms trigger and simplify effects |
-| Licensing/trademark contamination | Reference only; original icons/palette; review product strings before close-out |
+| Licensing/trademark contamination | Reference only; permissive icons with notices; PlayOS palette; review product strings before close-out |
 | Network/System duplication after the split | Remove the Settings tabs in T1; route only through the root categories |
 
 ---
