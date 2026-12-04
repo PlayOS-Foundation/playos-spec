@@ -210,7 +210,7 @@ Removed by T1 and must stay removed: `src/lv_screen_*.c`, `src/lv_screens.h`, `s
 | S28-T3 | Wave background and theme tokens (palette, fonts, icon extents) | `playos-shell` | done (host build; device checks parked) |
 | S28-T4 | Root rail with Games/Settings/Network/System; Games column; Settings/Network/System tab routing and return-to-category state | `playos-shell` | done (host build; device checks parked) |
 | S28-T5 | Games experience: library rows with icons/metadata, detail panel, launch/quit path unchanged | `playos-shell` | done (host build; device checks parked) |
-| S28-T6 | Close-out: result section, pins, roadmap/STATUS, frame-time evidence on the Games path | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S28-T6 | Close-out: result section, pins, roadmap/STATUS, frame-time evidence on the Games path | `playos-spec`, `playos-refdistro`, `playos-memorymap` | in progress (QEMU evidence captured; Ally checks parked) |
 
 ---
 
@@ -233,6 +233,23 @@ Removed by T1 and must stay removed: `src/lv_screen_*.c`, `src/lv_screens.h`, `s
 - **QEMU:** boot the dev image and screenshot the initial rail. QEMU has no gamepad, so category/item navigation and the Games detail are Ally checks; the routing table is verified there.
 - **On device (ROG Ally):** controller matrix on the rail and Games; launch/background/resume/exit; frame-time log while busy; idle FPS after 30 s.
 - **Unverified without hardware:** transition smoothness and the 12 ms frame budget are Ally-only claims; QEMU has no gamepad and no real GPU.
+
+---
+
+## QEMU evidence (2026-12-04)
+
+- `make qemu-build` succeeded with shell `3c59fc7`; the guest `usr/bin/playos-shell`
+  contains the Media Bar strings.
+- Boot (KVM, virtio-gpu) reached `playos-init`, the compositor and the shell; `ShellReady`
+  was registered.
+- Guest log: `media_bar: category 0 (Games), games 4`.
+- Capture: `playos-refdistro/docs/evidence/s28-media-bar-qemu-2026-12-04.png`. OCR reads
+  `PlayOS`, `GAMES SETTINGS NETWORK SYSTEM`, `NAVIGATE A: SELECT`, `ROTATING SQUARES`.
+- The default stdvga `Virtual-1` produced a black capture with
+  `Atomic commit failed: Out of memory`; virtio-gpu is required for QEMU visual checks
+  (G-037).
+- Still parked for the Ally: controller routing, Settings-tab dispatch, launch/return,
+  idle/frame-time budget and touch.
 
 ---
 
