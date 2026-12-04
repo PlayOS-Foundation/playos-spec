@@ -2,7 +2,7 @@
 
 **Status:** Accepted (2026-12-04)
 **Supersedes:** the LVGL-shell direction added to [ADR-0006](ADR-0006-ui-framework.md) on 2026-09-26, and the “LVGL as the shell’s UI” follow-up in [ADR-0013](ADR-0013-input-delivery.md). ADR-0013’s input-delivery decisions are unchanged.
-**Related:** [ADR-0006](ADR-0006-ui-framework.md) (Raylib), [ADR-0011](ADR-0011-recovery-ui.md) (recovery UI), Sprint 17 (OSK), Sprint 18 (LVGL port, superseded), Sprint 22 (LVGL spike), Sprint 28 (Media Bar)
+**Related:** [ADR-0006](ADR-0006-ui-framework.md) (Raylib), [ADR-0011](ADR-0011-recovery-ui.md) (recovery UI), Sprint 17 (OSK), Sprint 18 (LVGL port, superseded), Sprint 22 (LVGL spike), Sprints 28–29 (Media Bar)
 
 ## Context
 
@@ -24,7 +24,7 @@ Copying its code would relicense the MIT shell under GPLv3; copying its assets o
 2. **The shell adopts an original cross-media-bar UI.** Layout, focus model and transitions follow the genre; the implementation, palette, icons, fonts and product naming are PlayOS’s own. No OpenXMB code or assets are imported, and “XMB” is not used as a product name.
 3. **LVGL is removed from the shell.** This includes `shell_lvgl.c/.h`, `lv_screen_*.c`, the theme module, the `PLAYOS_SHELL_EXPERIMENTAL_LVGL` build option, the `/data/config/lvgl-shell` marker gate, and the vendored `external/lvgl` tree.
 4. **`playos-lvgl` remains in the OS.** The trusted overlay’s system OSK is an LVGL client (Sprint 17) and is out of scope; only the shell’s LVGL dependency is removed.
-5. **Sprint 18 is superseded by Sprint 28.** Its completed LVGL tasks remain in history; T11 (“retire the raylib path”) and T12 are cancelled because the raylib path is now the destination.
+5. **Sprint 18 is superseded by Sprints 28–29.** Its completed LVGL tasks remain in history; T11 (“retire the raylib path”) and T12 are cancelled because the raylib path is now the destination.
 6. **Input delivery does not change.** The shell continues to read evdev directly for reserved buttons, and `playos_text_v1` / the overlay OSK flow is unchanged.
 
 ## Rationale
@@ -38,7 +38,7 @@ Copying its code would relicense the MIT shell under GPLv3; copying its assets o
 
 - The shell loses LVGL’s widget conveniences (lists, focus groups, text areas). The Media Bar module must provide focus, scrolling, repeat and transitions; inventory/forms stay simple and screen-specific.
 - The shell binary no longer links LVGL; the OS image still ships `liblvgl` for the overlay OSK.
-- Sprint 28 defines the implementation and acceptance. Sprints that referenced “the LVGL shell” (S21, S24, S26, S27, store-client) now target the Media Bar.
+- Sprints 28–29 define the implementation and acceptance: 28 is the core and Games experience, 29 completes the remaining surfaces. Sprints that referenced “the LVGL shell” (S21, S24, S26, S27, store-client) now target the Media Bar.
 - A future desire for a widget toolkit requires a new ADR; it must not resurrect the removed path silently.
 
 ## Alternatives considered

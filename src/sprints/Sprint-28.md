@@ -1,12 +1,12 @@
-# Sprint 28 — PlayOS Media Bar (Cross-Media-Bar Shell UI)
+# Sprint 28 — PlayOS Media Bar Core (Cross-Media-Bar Shell UI)
 
-**Goal:** Replace the shell’s ad-hoc per-screen layouts with one reusable cross-media-bar interaction model — a horizontal category rail, a vertical item column, eased focus transitions and the existing animated wave background — implemented directly on the raylib PlayOS backend, after retiring the LVGL shell path.
+**Goal:** Replace the shell’s ad-hoc layouts with the reusable cross-media-bar interaction model — a horizontal category rail, a vertical item column, eased focus transitions and the animated wave background — implemented directly on raylib, and complete the Games experience end to end.
 
-**Primary outcome:** the shell boots into a PlayOS Media Bar, and every existing shell function (games, settings, network, system actions, recovery, installer) is reachable through the rail with controller and touch navigation, at the existing 60 fps / 8 fps idle policy.
+**Primary outcome:** the shell boots into the PlayOS Media Bar, Games is fully navigable (library → detail → launch), and the other categories remain reachable through the existing screens until Sprint 29 converts them.
 
-**Status:** 🟢 In progress (2026-12-04) — T1 (LVGL shell retirement) landed; Media Bar implementation not started.
+**Status:** 🟢 In progress (2026-12-04) — T1 (LVGL shell retirement) landed; core and Games not started.
 
-**Sequencing:** Supersedes [Sprint 18](Sprint-18.md) T11/T12 and implements [ADR-0014](../adr/ADR-0014-shell-ui-media-bar.md). It touches `playos-shell`, `playos-spec`, `playos-refdistro` pins and `playos-memorymap`. It is parallel-safe with S21/S23/S27 because it changes presentation only; S24’s Store screen targets this UI.
+**Sequencing:** Supersedes [Sprint 18](Sprint-18.md) T11/T12 and implements [ADR-0014](../adr/ADR-0014-shell-ui-media-bar.md). [Sprint 29](Sprint-29.md) completes the remaining categories on top of this core. It touches `playos-shell`, `playos-spec`, `playos-refdistro` pins and `playos-memorymap`. Presentation-only, so it is parallel-safe with S21/S23/S27; S24’s Store screen builds on this UI.
 
 ---
 
@@ -19,67 +19,70 @@ cd ~/playos && for d in playos-shell playos-spec playos-refdistro; do
   git -C "$d" status -sb && git -C "$d" log --oneline -3; done
 ```
 
-Then read, in this order: [ADR-0014](../adr/ADR-0014-shell-ui-media-bar.md), this sprint, [Sprint 18](Sprint-18.md) (the superseded LVGL port), `playos-shell/AGENTS.md`, `playos-shell/include/shell.h`, and `playos-shell/src/main.c` (screen dispatch and idle policy).
+Then read, in this order: [ADR-0014](../adr/ADR-0014-shell-ui-media-bar.md), this sprint, [Sprint 29](Sprint-29.md) (what follows), [Sprint 18](Sprint-18.md) (the superseded LVGL port), `playos-shell/AGENTS.md`, `playos-shell/include/shell.h`, and `playos-shell/src/main.c` (screen dispatch and idle policy).
 
 ### State of the world (condensed — still authoritative)
 
 - **Raylib is the only shell renderer.** `external/raylib` with `rcore_playos.c` owns Wayland/EGL/GLES2 and vsync. `PLAYOS_SHELL_USE_RAYLIB=OFF` is rejected at configure time.
-- **LVGL is gone from the shell** as of this sprint’s T1: no `shell_lvgl.c`, `lv_screen_*.c`, `theme.c`, `PLAYOS_SHELL_EXPERIMENTAL_LVGL` option, `/data/config/lvgl-shell` marker or `external/lvgl` tree. Do not reintroduce any of them.
-- **`playos-lvgl` stays in the image** for the overlay OSK (`playos-refdistro/src/playos-overlay`). It is not a shell dependency.
-- **The raylib screens still exist** with their original `screen_*_enter/update/draw` contract: home, library, game detail, settings (including the network panel), recovery and installer.
-- **Logic is already separable.** `screen_network.c` exports a `net_*` view API, `screen_recovery.c` exports log/rollback helpers, `screen_installer.c` exports `installer_confirm_start()`, and `screen_library.c` owns manifest discovery. Reuse these rather than rewriting data/IPC code.
-- **Idle policy is a product feature.** After 0.6 s without input the shell settles at ~8 fps (`PLAYOS_IDLE_FRAME_INTERVAL`). Any animation or transition must mark the shell busy or it stutters.
-- **`R1`/`L1` are free for rail jumps**; reserved SYSTEM/QUICK_MENU are handled in the shell’s input layer and must not be consumed by the rail.
+- **LVGL is gone from the shell** (T1): no `shell_lvgl.c`, `lv_screen_*.c`, `theme.c`, `PLAYOS_SHELL_EXPERIMENTAL_LVGL` option, `/data/config/lvgl-shell` marker or `external/lvgl` tree. Do not reintroduce any of them.
+- **`playos-lvgl` stays in the image** for the overlay OSK. It is not a shell dependency.
+- **The existing raylib screens remain** with the `screen_*_enter/update/draw` contract: home, library, game detail, settings (including the network panel), recovery and installer.
+- **Logic is already separable.** `screen_library.c` owns manifest discovery and icon loading; `screen_game_detail.c` owns the launch/quit path. Both are reused by the Games column.
+- **Idle policy is a product feature.** After 0.6 s without input the shell settles at ~8 fps. Any animation or transition must mark the shell busy or it stutters.
+- **The game owns the screen.** The shell stays suspended while a game is foreground; the rail must not react to input or animate then.
 
 ### Gotchas that will cost hours
 
 - **Licensing.** OpenXMB is GPLv3 and uses Vulkan/SDL2. Do not copy its source, shaders, icons, sounds or strings. Build an original Media Bar; see [ADR-0014](../adr/ADR-0014-shell-ui-media-bar.md).
 - **Naming.** “XMB” and “XrossMediaBar” are Sony marks. Keep them out of product strings, logs, assets and store metadata; “PlayOS Media Bar” is the product name.
 - **Fractions, not pixels.** Every dimension scales from `s->output_width`/`s->output_height`. The reference constants below are starting points, not values to hardcode.
-- **No per-frame allocation.** The rail, item lists, icons and wave strips are built on enter; the frame loop only samples focus, eases values and draws.
-- **Clear the frame first.** Every screen still calls `render_begin_frame()`; a forgotten clear leaves the previous screen visible (see `G-` entries in the memory map).
-- **Recovery must survive without acceleration.** Do not make the recovery path depend on a shader, blur or GL feature that the software fallback lacks; `playos-recovery` remains the GL-free escape hatch ([ADR-0011](../adr/ADR-0011-recovery-ui.md)).
-- **The game owns the screen.** The shell stays suspended while a game is foreground; the rail must not react to input or animate then.
+- **No per-frame allocation.** Rail geometry, item lists and icons are built on enter; the frame loop only samples focus, eases values and draws.
+- **Clear the frame first.** Every screen still calls `render_begin_frame()`; a forgotten clear leaves the previous screen visible.
+- **Do not change the router.** `enum playos_screen`, `shell_switch_screen()` and the trusted launch path stay as they are. The Media Bar is presentation.
 
 ---
 
 ## Paste-ready agent prompt
 
 ```text
-You are implementing Sprint 28 — PlayOS Media Bar, a cross-media-bar shell UI on raylib.
+You are implementing Sprint 28 — PlayOS Media Bar Core, the first half of a
+cross-media-bar shell UI on raylib.
 
-START HERE: read /home/nikmes/playos/playos-spec/src/sprints/Sprint-28.md and
-/home/nikmes/playos/playos-spec/src/adr/ADR-0014-shell-ui-media-bar.md.
-Also read playos-shell/AGENTS.md, playos-shell/include/shell.h and playos-shell/src/main.c.
+START HERE: read /home/nikmes/playos/playos-spec/src/sprints/Sprint-28.md,
+then /home/nikmes/playos/playos-spec/src/adr/ADR-0014-shell-ui-media-bar.md,
+then Sprint-29.md (the continuation). Also read playos-shell/AGENTS.md,
+playos-shell/include/shell.h and playos-shell/src/main.c.
 Sprint 18 (the LVGL port) is superseded; its code has been removed and must not return.
 
 WORK ISOLATED: implement only in /home/nikmes/playos/playos-shell. playos-spec and
 playos-refdistro are read-only except for the close-out task.
 
-DELIVERABLE: one reusable Media Bar presentation layer (category rail, item column, focus,
-scrolling, eased transitions, wave background) used by Home, Library, Game Detail, Settings,
-Network, System, Recovery and Installer, with all existing shell functions preserved.
-Controller and touch navigation must match the existing contract; busy frames stay under the
-12 ms median budget at 60 fps and idle remains ~8 fps. Do not copy code or assets from OpenXMB
-(GPLv3), and do not use the XMB name in product strings.
+DELIVERABLE: one reusable Media Bar module (category rail, item column, focus,
+scrolling, eased transitions, wave background) plus the Games experience:
+library rows, detail panel, launch/quit unchanged. The root rail shows Games,
+Settings, Network and System; only Games is native in this sprint — the others
+open their existing screens until Sprint 29 converts them. Controller navigation
+must work; busy frames stay under the 12 ms median budget at 60 fps and idle
+remains ~8 fps. Do not copy code or assets from OpenXMB (GPLv3), and do not use
+the XMB name in product strings.
 
 FIRST ACTIONS: cd /home/nikmes/playos && git -C playos-shell status -sb &&
-git -C playos-shell log --oneline -3. Then follow the task order in Sprint-28.md,
-committing per task. Build with cmake -B build && cmake --build build. Do not start T12.
+git -C playos-shell log --oneline -3. Then follow the task order below, committing
+per task. Build with cmake -B build && cmake --build build. Do not start T6.
 ```
 
 ---
 
 ## Decisions locked
 
-1. **Raylib is the sole renderer** — no second backend, no widget toolkit, no texture-upload UI layer. [ADR-0006](../adr/ADR-0006-ui-framework.md) stands; [ADR-0014](../adr/ADR-0014-shell-ui-media-bar.md) withdraws its LVGL amendment.
-2. **The interaction model is a cross-media bar** — horizontal categories, vertical items, focus-centred animation. Screens that are safety-critical keep a linear flow inside the model.
+1. **Raylib is the sole renderer** — no second backend and no widget toolkit. [ADR-0006](../adr/ADR-0006-ui-framework.md) stands; [ADR-0014](../adr/ADR-0014-shell-ui-media-bar.md) withdraws its LVGL amendment.
+2. **The interaction model is a cross-media bar** — horizontal categories, vertical items, focus-centred animation.
 3. **Original implementation and assets** — OpenXMB is reference only; no GPL code, no Sony-derived icons/names.
-4. **The screen state machine is unchanged** — `enum playos_screen`, `shell_switch_screen()` and the `enter/update/draw` contract stay. The Media Bar is presentation, not a new router.
+4. **The screen state machine is unchanged** — the Media Bar is presentation, not a new router.
 5. **One global state struct** — new fields live in `struct playos_shell`; no new mutable globals.
-6. **Data/IPC stays where it is** — reuse `net_*`, recovery helpers, `installer_confirm_start()`, the manifest loader and the trusted launch path.
-7. **Idle policy and first-frame rule are untouched** — animations mark busy; the shell draws nothing while a game is foreground.
-8. **LVGL does not return to the shell** — the overlay OSK is the only LVGL client.
+6. **Data/IPC stays where it is** — reuse the manifest loader, the launch path and `shell_switch_screen()`.
+7. **Idle policy and first-frame rule are untouched** — animations mark busy; nothing draws while a game is foreground.
+8. **Other categories keep working** — until Sprint 29 converts them, Settings/Network/System route to their existing screens.
 
 ---
 
@@ -89,9 +92,9 @@ committing per task. Build with cmake -B build && cmake --build build. Do not st
 
 - **Rail (horizontal):** categories at a shared baseline; the focused category sits near the horizontal centre-left, neighbours scale down and fade with distance.
 - **Column (vertical):** the focused category’s items fan vertically through a focus row; items scale and brighten at focus, neighbours fade by distance. Scrolling keeps the focused row in view.
-- **Transitions:** ~250 ms category, ~200 ms item, eased (ease-out or critically damped). Input during a transition retargets rather than queues.
-- **Focus movement:** d-pad/left stick L/R changes category, U/D changes item, A activates, B backs out one level (item detail → column → root). L1/R1 jump by page. Edge-triggered presses drive discrete moves; held input repeats after a short delay.
-- **Background:** three or more sine ribbons flowing horizontally, layered with depth alpha. Precompute strip geometry per frame from a small number of segments; do not allocate.
+- **Transitions:** ~250 ms category, ~200 ms item, eased. Input during a transition retargets rather than queues.
+- **Focus movement:** d-pad/left stick L/R changes category, U/D changes item, A activates, B backs out one level (item detail → column → root). Edge-triggered presses drive discrete moves; held input repeats after a short delay.
+- **Background:** three or more sine ribbons flowing horizontally, layered with depth alpha. Precompute strip geometry from a small number of segments; do not allocate.
 - **Status bar and toasts** remain exactly as they are, drawn above the Media Bar.
 
 ### Layout starting points (fractions of the output)
@@ -110,19 +113,14 @@ committing per task. Build with cmake -B build && cmake --build build. Do not st
 
 Tune on device; the values exist to make the first build recognisably the genre, not to be copied verbatim.
 
-### Categories and screen mapping
+### Categories in this sprint
 
-| Category | Items | Existing function reused |
+| Category | Behaviour in S28 | Function |
 |---|---|---|
-| **Games** | Installed games, then “All games” | `screen_library.c` manifest scan, `screen_game_detail.c` launch/quit path |
-| **Settings** | Display, Audio, Power, System, Network, Input, Appearance | `screen_settings.c` actions and `settings_*` helpers |
-| **Network** | Wi-Fi state, AP list, Rescan, Disconnect | `net_*` view API + system OSK flow |
-| **System** | Check/apply update, Install PlayOS, Restart, Power off, Recovery | update rows, `installer_confirm_start()`, trusted IPC |
-
-- **Game Detail** is an item-detail panel in the Games column (not a separate visual world): title, version, icon, description, Launch, and B to return.
-- **Settings sub-panels** keep the existing row semantics (LEFT/RIGHT adjusts values, A activates). They may remain full-screen panels styled like the Media Bar; they do not need their own rail.
-- **Recovery** keeps its five-row linear menu and confirm/log views, restyled to match; it must remain usable under the software path.
-- **Installer** keeps picker → hold-A confirm → progress → success/error, restyled to match; the worker and IPC are untouched.
+| **Games** | Native Media Bar column | Library rows → detail panel → Launch/quit |
+| **Settings** | Routes to the existing screen | Unchanged until S29 |
+| **Network** | Routes to the existing screen | Unchanged until S29 |
+| **System** | Routes to the existing screen | Unchanged until S29 |
 
 ### Reuse and file plan
 
@@ -131,14 +129,11 @@ Tune on device; the values exist to make the first build recognisably the genre,
 | `src/media_bar.c/.h` | category/item model, focus, repeat, scrolling, easing, draw primitives |
 | `src/media_bar_background.c` | layered wave |
 | `src/media_bar_theme.c/.h` | palette, font scale, icon extents |
-| `src/screen_home.c` | root scene: categories + the Games column entry point |
-| `src/screen_library.c` | Games column + item rows |
+| `src/screen_home.c` | root scene: categories + Games column entry point |
+| `src/screen_library.c` | Games column + item rows over the existing manifest data |
 | `src/screen_game_detail.c` | detail panel |
-| `src/screen_settings.c` | Settings category and sub-panels |
-| `src/screen_network.c` | Network category over the existing `net_*` API |
-| `src/screen_recovery.c`, `src/screen_installer.c` | restyle, flow unchanged |
 | `src/main.c`, `include/shell.h` | Media Bar state, dispatch, busy expression; no router rewrite |
-| `playos-refdistro` | pins only; the shell LVGL flags are already removed |
+| `playos-refdistro` | pins only |
 
 Removed by T1 and must stay removed: `src/lv_screen_*.c`, `src/lv_screens.h`, `src/shell_lvgl.c/.h`, `src/theme.c/.h`, `external/lvgl`, the `PLAYOS_SHELL_EXPERIMENTAL_LVGL` option, and the `lvgl-shell` marker.
 
@@ -148,10 +143,10 @@ Removed by T1 and must stay removed: `src/lv_screen_*.c`, `src/lv_screens.h`, `s
 
 | Repo | Work |
 |---|---|
-| `playos-shell` | T1 removal (done); Media Bar core, wave, theme, all screen ports, input/touch polish, performance fixes |
-| `playos-spec` | This sprint, ADR-0014, roadmap/SUMMARY, Sprint 18 supersession, forward references updated |
-| `playos-refdistro` | Bump the shell pin; remove shell LVGL build flags (already done in T1); no partition or init changes |
-| `playos-memorymap` | STATUS: Sprint 18 superseded, Sprint 28 state and parked checks |
+| `playos-shell` | T1 removal (done); Media Bar core, wave, theme, root rail, Games column, virtual face buttons, performance sanity |
+| `playos-spec` | This sprint, Sprint 29, ADR-0014, roadmap/SUMMARY, Sprint 18 supersession |
+| `playos-refdistro` | Bump the shell pin; shell LVGL flags already removed in T1 |
+| `playos-memorymap` | STATUS: Sprint 18 superseded, S28 state and parked checks |
 
 ---
 
@@ -162,38 +157,31 @@ Removed by T1 and must stay removed: `src/lv_screen_*.c`, `src/lv_screens.h`, `s
 | S28-T1 | Retire the LVGL shell path: sources, CMake option, marker gate, vendored tree; keep `playos-lvgl` for the overlay | `playos-shell`, `playos-refdistro` | done |
 | S28-T2 | Media Bar core: category/item model, layout fractions, focus, repeat, scrolling, eased transitions | `playos-shell` | not started |
 | S28-T3 | Wave background and theme tokens (palette, fonts, icon extents) | `playos-shell` | not started |
-| S28-T4 | Root scene: four-category rail, Games column, status bar integration | `playos-shell` | not started |
-| S28-T5 | Library as the Games column; Game Detail as an item panel | `playos-shell` | not started |
-| S28-T6 | Settings category + sub-panels (Display, Audio, Power, System, Network, Input, Appearance) | `playos-shell` | not started |
-| S28-T7 | Network category: link state, AP list, rescan/disconnect, OSK passphrase flow | `playos-shell` | not started |
-| S28-T8 | System category: update rows, installer entry, restart/power-off, recovery entry | `playos-shell` | not started |
-| S28-T9 | Recovery and Installer restyle; flow and safety paths unchanged | `playos-shell` | not started |
-| S28-T10 | Touch navigation, focus/animation polish, empty/error states | `playos-shell` | not started |
-| S28-T11 | Performance pass: busy-frame budget, idle policy, per-screen measurements | `playos-shell` | not started |
-| S28-T12 | Close-out: result section, pins, roadmap/STATUS, on-device evidence | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S28-T4 | Root rail with Games/Settings/Network/System; Games column; existing-screen routing for the other three | `playos-shell` | not started |
+| S28-T5 | Games experience: library rows with icons/metadata, detail panel, launch/quit path unchanged | `playos-shell` | not started |
+| S28-T6 | Close-out: result section, pins, roadmap/STATUS, frame-time evidence on the Games path | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
 
 ---
 
 ## Acceptance Criteria (exit)
 
-1. The shell binary contains no LVGL code or link dependency; a configure with the old `-DPLAYOS_SHELL_EXPERIMENTAL_LVGL=ON` fails or is ignored, and `/data/config/lvgl-shell` has no effect.
-2. The shell boots into the Media Bar: four categories (Games, Settings, Network, System), a focused column, and the wave background. Controller d-pad/stick and A/B navigate without a dead end.
-3. Games: library rows include icons and metadata; A opens the detail panel; Launch/resume/background/exit behave exactly as before; B returns without terminating a foreground game.
-4. Settings, Network and System expose the same actions as the current screens, including brightness, theme/appearance, Wi-Fi scan/connect via the OSK, update check/apply, install, restart and power-off.
-5. Recovery and Installer keep their linear safety flows; the installer still reaches success and error cards, and recovery still works under the software path.
-6. While busy, median frame time is ≤ 12 ms on the ROG Ally; idle settles at ~8 fps with the existing input latency.
-7. `rcore_playos.c`, the game ABI, the overlay OSK, trusted IPC and the lifecycle transport are untouched.
-8. No OpenXMB code, shader, icon or sound is present; “XMB”/“XrossMediaBar” does not appear in product strings or assets.
-9. `SUMMARY.md` and `roadmap.md` are updated; the shell pin is bumped; the result section records the evidence.
+1. The shell binary contains no LVGL code or link dependency; `/data/config/lvgl-shell` has no effect.
+2. The shell boots into the Media Bar with all four categories visible; d-pad/stick, A and B navigate without a dead end.
+3. Games is native: library rows show icon/name/version, A opens the detail panel, Launch works, and B returns without terminating a foreground game.
+4. Settings, Network and System still open their existing screens and their functions are unchanged from the pre-sprint shell.
+5. While busy on the Games path, median frame time is ≤ 12 ms on the ROG Ally; idle settles at ~8 fps.
+6. `rcore_playos.c`, the game ABI, the overlay OSK, trusted IPC and the lifecycle transport are untouched.
+7. No OpenXMB code, shader, icon or sound is present; “XMB”/“XrossMediaBar” does not appear in product strings or assets.
+8. `SUMMARY.md`/`roadmap.md` are updated; the shell pin is bumped; the result section records the evidence.
 
 ---
 
 ## Test Strategy
 
-- **Host build:** `cmake -B build && cmake --build build` with warnings as before. No UI automation exists; this proves compile/link only.
-- **QEMU:** boot the dev image, confirm the shell starts the Media Bar, screenshots of the root scene and at least one sub-panel, and no crash on category/item changes.
-- **On device (ROG Ally):** controller and touch matrix across every category; launch/background/resume/exit; Wi-Fi scan + OSK connect; brightness and appearance; update check; install success/failure; recovery entry; frame-time log for each busy screen; idle FPS after 30 s.
-- **Unverified without hardware:** touch feel, transition smoothness, and the 12 ms frame budget are Ally-only claims; QEMU has no gamepad and no real GPU.
+- **Host build:** `cmake -B build && cmake --build build`. No UI automation exists; this proves compile/link only.
+- **QEMU:** boot the dev image, screenshot the root rail and the Games column/detail, confirm the non-Games categories still reach their existing screens.
+- **On device (ROG Ally):** controller matrix on the rail and Games; launch/background/resume/exit; frame-time log while busy; idle FPS after 30 s.
+- **Unverified without hardware:** transition smoothness and the 12 ms frame budget are Ally-only claims; QEMU has no gamepad and no real GPU.
 
 ---
 
@@ -201,12 +189,11 @@ Removed by T1 and must stay removed: `src/lv_screen_*.c`, `src/lv_screens.h`, `s
 
 | Risk | Mitigation |
 |---|---|
-| Frame budget regresses with icons/wave | Precompute geometry, batch draw calls, measure per screen in T11; keep the 12 ms trigger |
-| Scope balloons across seven screens | Land the core + Games vertical slice first (T2–T5), then convert one screen per commit |
-| Recovery becomes GL-dependent | Keep the recovery flow free of blur/shaders; verify with the software path and `playos-recovery` |
+| Frame budget regresses with icons/wave | Precompute geometry, batch draw calls, measure in T6 |
+| Scope creeps into the other categories | They route to existing screens in this sprint; S29 owns them |
+| Focus/repeat feels wrong on hardware | Edge-triggered moves plus a short repeat delay; tune on the Ally |
+| Regressions in launch/quit | Reuse `screen_game_detail.c` logic; re-run the Sprint 7 lifecycle matrix |
 | GPL/trademark contamination | Reference only; original icons and palette; review product strings before close-out |
-| Focus/repeat feels wrong on hardware | Edge-triggered moves plus a short repeat delay; tune on the Ally, not in QEMU |
-| Regressions in trusted flows | Do not touch IPC; re-run the Sprint 7/14/16/17 functional matrices in T11 |
 
 ---
 

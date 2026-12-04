@@ -12,7 +12,7 @@ Each item is listed with its motivation, dependencies, and rough priority tier.
 These features are most commonly requested and have direct dependencies on shipped MVP components.
 
 ### Media Bar Shell UI (withdrawn LVGL plan)
-**Sprint:** [Sprint 28](sprints/Sprint-28.md)
+**Sprint:** [Sprint 28](sprints/Sprint-28.md) / [Sprint 29](sprints/Sprint-29.md)
 **Status:** The LVGL port in [Sprint 18](sprints/Sprint-18.md) is superseded by
 [ADR-0014](adr/ADR-0014-shell-ui-media-bar.md). The shell stays on raylib and
 adopts a cross-media-bar layout with an original PlayOS palette and icons.

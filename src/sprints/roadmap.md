@@ -74,7 +74,8 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [25](Sprint-25.md) | PlayOSUniverse P1 (accounts, registration, linking) | Device-code + on-device account linking, sealed tokens, scoped session tickets per Part XV |
 | [26](Sprint-26.md) | Public Website Rewrite + SignUp/SignIn | Product-focused `playos-foundation` site (no sprint content) + frontend-only auth pages |
 | [27](Sprint-27.md) | Identity Backbone (OIDC / Keycloak reference) | Self-hosted Keycloak reference: `playos` realm, Admin/Player/Publisher roles, social IdPs, `playos-web` + `playos-device` clients |
-| [28](Sprint-28.md) | PlayOS Media Bar (Cross-Media-Bar Shell UI) | Raylib-only shell with a category rail, item column and wave background; replaces the LVGL shell |
+| [28](Sprint-28.md) | PlayOS Media Bar Core (Cross-Media-Bar Shell UI) | Raylib-only shell with a category rail, item column and wave background; Games experience native |
+| [29](Sprint-29.md) | Media Bar Completion (Settings, Network, System, Recovery, Installer) | Convert the remaining shell surfaces; touch, polish and on-device acceptance |
 
 ---
 
@@ -87,15 +88,16 @@ ones, and the diagram at the end is authoritative.
 ### Done — foundation, do not re-open
 
 Sprints 0–17 (MVP through touch + OSK), 19 (marketplace assessment) and
-22 (LVGL spike) are complete; 18 is superseded by 28 and its LVGL shell code is
-retired. Only small device-verification closes remain for 13 / 13.6 / 13.7 /
+22 (LVGL spike) are complete; 18 is superseded by 28–29 and its LVGL shell code
+is retired. Only small device-verification closes remain for 13 / 13.6 / 13.7 /
 14.5 / 9.5 — see Housekeeping.
 
 ### Lane A — Shell modernization (in progress)
 
 | Order | Sprint | Status | Gates |
 |---|---|---|---|
-| A1 | [28](Sprint-28.md) — PlayOS Media Bar | **in progress** (T1 LVGL retirement landed) | the shell screens used by S24/S25/S26 |
+| A1 | [28](Sprint-28.md) — Media Bar core + Games | **in progress** (T1 LVGL retirement landed) | S29, and the shell base used by S24/S25/S26 |
+| A2 | [29](Sprint-29.md) — Media Bar completion | ready after A1 | the complete shell surface; S24 Store styling |
 
 ### Lane B — Identity & accounts (the critical path)
 
@@ -116,7 +118,7 @@ retired. Only small device-verification closes remain for 13 / 13.6 / 13.7 /
 ### Dependency diagram
 
 ```text
-Lane A   S28 Media Bar ──────────────┐
+Lane A   S28 Media Bar core ─▶ S29 completion ─┐
 Lane C   S21 local profiles ─────────┤
          S23 internet updates ───────┼──▶ S25 PlayOSUniverse P1 (device)
 Lane B   S27 identity backbone ──────┤          ▲
@@ -127,7 +129,7 @@ Lane B   S27 identity backbone ──────┤          ▲
 
 ### Housekeeping / later
 
-- [18](Sprint-18.md) — superseded by [28](Sprint-28.md); T11/T12 cancelled
+- [18](Sprint-18.md) — superseded by [28](Sprint-28.md)–[29](Sprint-29.md); T11/T12 cancelled
 - [20](Sprint-20.md) — media/browser assessment (not started)
 - Device-verification closes: 13, 13.6, 13.7, 14.5, 9.5
 - 15 — parked check (desktop profile windowed run)
@@ -151,7 +153,7 @@ Add only after the core console lifecycle is stable:
 
 - `playos-device` — hardware and power policy service
 - Dropbear SSH — explicit Developer Mode only (minimal wired slice pulled forward in [Sprint 11.6](Sprint-11.6.md); full Wi-Fi remains [Sprint 16](Sprint-16.md))
-- Media Bar shell UI — [Sprint 28](Sprint-28.md) replaces the withdrawn LVGL plan with a raylib cross-media bar ([ADR-0014](adr/ADR-0014-shell-ui-media-bar.md))
+- Media Bar shell UI — [Sprint 28](Sprint-28.md)–[Sprint 29](Sprint-29.md) replace the withdrawn LVGL plan with a raylib cross-media bar ([ADR-0014](adr/ADR-0014-shell-ui-media-bar.md))
 - `playos-update` — PlayOS wrapper around the update engine
 - OTA update delivery — on-device internet delivery allocated to [Sprint 23](Sprint-23.md) (GitHub Releases + `playos-init` download); `playos-tools` host helper (download + verify + stage to USB/SD) remains available for sneakernet
 - `playos-input` service — remapping, virtual gamepads, gyro, haptics

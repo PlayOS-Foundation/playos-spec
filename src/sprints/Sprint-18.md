@@ -1,6 +1,6 @@
 # Sprint 18 — LVGL Shell UI (full port, themed)
 
-**Status:** ⛔ Superseded (2026-12-04) by [Sprint 28](Sprint-28.md) and [ADR-0014](../adr/ADR-0014-shell-ui-media-bar.md). T1–T10 landed the LVGL port; T11/T12 are cancelled and the LVGL shell code has been removed. The history remains for reference.
+**Status:** ⛔ Superseded (2026-12-04) by [Sprint 28](Sprint-28.md) and [Sprint 29](Sprint-29.md) via [ADR-0014](../adr/ADR-0014-shell-ui-media-bar.md). T1–T10 landed the LVGL port; T11/T12 are cancelled and the LVGL shell code has been removed. The history remains for reference.
 
 **Goal:** Replace the shell's hand-drawn raylib screens with a full LVGL v9
 widget-layer UI — the direction Sprint 22's go/no-go was chartered to enable —
