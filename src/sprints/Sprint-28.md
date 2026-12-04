@@ -256,6 +256,24 @@ Removed by T1 and must stay removed: `src/lv_screen_*.c`, `src/lv_screens.h`, `s
 - Still parked for the Ally: controller routing, Settings-tab dispatch, launch/return,
   idle/frame-time budget and touch.
 
+### Ally evidence (2026-12-04)
+
+- Dev Ally hot-swapped over SSH (no reburn): target shell/assets bind-mounted, shell PID 686.
+- Guest log: all four icons loaded from
+  `/usr/share/playos-shell/assets/media_bar/icons/`; `media_bar: category 0 (Games), games 14`;
+  idle 7.4 fps.
+- Captures:
+  - `docs/evidence/s28-media-bar-ally-before-2026-12-04.png` — focused icon overlapped the
+    label and neighbours painted over the focus.
+  - `docs/evidence/s28-media-bar-ally-2026-12-04.png` — icon centred on the rail axis, focused
+    row drawn last, label aligned with the icon.
+- OCR after the fixes: `AUDIO SINE 1.0.0`, `BACKGROUND SCROLLING`,
+  `GAMES SETTINGS NETWORK SYSTEM`, battery/profile/thermal.
+- Fix landed in shell `f62d63f`: centred item icons, focused-row z-order, label alignment,
+  larger uppercase hint.
+- Still parked: full controller routing matrix, Settings-tab dispatch, launch/return,
+  12 ms busy-frame budget and touch.
+
 ---
 
 ## Risks
