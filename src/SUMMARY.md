@@ -103,6 +103,7 @@
 - [Sprint 28 — PlayOS Media Bar Core (Cross-Media-Bar Shell UI)](sprints/Sprint-28.md)
 - [Sprint 29 — Media Bar Completion (Settings, Network, System, Recovery, Installer)](sprints/Sprint-29.md)
 - [Sprint 30 — Dev Companion (`playos-devd` + `playos-dev`)](sprints/Sprint-30.md)
+- [Sprint 31 — Network A/B Update via Dev Companion (dev-only)](sprints/Sprint-31.md)
 - [Post-MVP Features](post-mvp.md)
 - [Networking Options — Wi-Fi & Bluetooth](sprints/network-options.md)
 - [ROG Ally Input Handling](sprints/input-handling.md)

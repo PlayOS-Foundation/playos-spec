@@ -77,6 +77,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [28](Sprint-28.md) | PlayOS Media Bar Core (Cross-Media-Bar Shell UI) | Raylib-only shell with a category rail, item column and wave background; Games experience native |
 | [29](Sprint-29.md) | Media Bar Completion (Settings, Network, System, Recovery, Installer) | Convert the remaining shell surfaces; touch, polish and on-device acceptance |
 | [30](Sprint-30.md) | Dev Companion (`playos-devd` + `playos-dev`) | Dev-only service + CLI/MCP for verified hot-swap, screenshots, logs and bench |
+| [31](Sprint-31.md) | Network A/B Update via Dev Companion (dev-only) | Deliver a dev-signed rootfs to an installed dev Ally over SSH through init's A/B engine; kernel/EFI stay on USB |
 
 ---
 
@@ -135,6 +136,7 @@ Tooling-only; it does not gate the product lanes and must never ship in producti
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
 | D1 | [30](Sprint-30.md) — Dev Companion | specified | — (`ADR-0015`; dev images only) |
+| D2 | [31](Sprint-31.md) — Network A/B update | specified (implementation deferred) | D1 (devd/CLI); S11 A/B engine; dev images only |
 
 ### Housekeeping / later
 
