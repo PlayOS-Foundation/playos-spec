@@ -74,13 +74,16 @@ build with cmake -B build && cmake --build build. Do not start T7.
 
 ## Decisions locked
 
-1. **All six shell surfaces become native Media Bar views**; the legacy routes are removed in this sprint.
+1. **All shell surfaces become Media Bar views**; the legacy *category* routes are removed. `SCREEN_SETTINGS`, `SCREEN_RECOVERY` and `SCREEN_INSTALLER` remain as screens, restyled.
 2. **The interaction model is unchanged from S28** — categories, columns, focus, easing; Settings sub-panels remain full-screen panels inside the model.
 3. **Logic does not move** — reuse the exported helpers and the trusted IPC; this is a presentation conversion.
 4. **Recovery and Installer keep their linear safety flows** — restyled, not re-architected.
 5. **The OSK stays in the overlay** — the shell requests text, mirrors it and commits; it never renders a keyboard.
 6. **Original implementation and assets** — no OpenXMB code, no Sony-derived branding.
 7. **Idle policy and first-frame rule are untouched** — animations mark busy; nothing draws while a game is foreground.
+8. **Network and System are root categories.** Settings keeps Display, Audio, Power, Input and Appearance; the Network and System tabs are removed from Settings.
+9. **Recovery is a boot mode, not a rail category.** With `PLAYOS_RECOVERY=1` the Media Bar root is replaced by the recovery scene (five-row menu, no rail). Installer is launched from System and hides the rail during the flow.
+10. **Legacy cleanup is part of T5** — remove the unused `SCREEN_LIBRARY` route and dead raylib draw helpers.
 
 ---
 
@@ -90,11 +93,11 @@ build with cmake -B build && cmake --build build. Do not start T7.
 
 | Category / screen | Conversion | Reused logic |
 |---|---|---|
-| **Settings** | Own Media Bar column; each tab becomes a themed panel reachable from the column | `settings_adjust_brightness()`, update helpers, theme persistence |
+| **Settings** | Own Media Bar column: Display, Audio, Power, Input, Appearance; each opens a themed panel | `settings_adjust_brightness()`, update helpers, theme persistence |
 | **Network** | Own Media Bar column: link state, AP list, Rescan, Disconnect | `net_*` view API + `playos_input_request_text()` OSK flow |
-| **System** | Own Media Bar column: update check/apply, Install PlayOS, Restart, Power off, Recovery | update rows, `installer_confirm_start()`, trusted IPC |
-| **Recovery** | Five-row linear menu + confirm/log views, restyled as Media Bar panels | `recovery_log_load/tail`, `recovery_rollback()` |
-| **Installer** | Picker → hold-A confirm → progress → success/error, restyled | `installer_confirm_start()`, IPC progress pump |
+| **System** | Own Media Bar column: update check/apply, Install PlayOS, screenshot toggle, Restart, Power off | update rows, `installer_confirm_start()`, trusted IPC |
+| **Recovery** | Boot-mode scene replacing the root (`PLAYOS_RECOVERY=1`): five-row menu, confirms, log views; no rail | `recovery_log_load/tail`, `recovery_rollback()` |
+| **Installer** | Full-screen flow launched from System; rail hidden: picker → hold-A confirm → progress → success/error | `installer_confirm_start()`, IPC progress pump |
 
 ### Interaction details
 
@@ -102,7 +105,8 @@ build with cmake -B build && cmake --build build. Do not start T7.
 - Network rows open the OSK for secured APs; while the OSK is up, the shell’s controls are gated.
 - System actions that are destructive use the existing confirm overlays (power, restart, install).
 - Recovery ignores the wave animation when the software path is active; the menu and log views remain legible without GL effects.
-- Touch: tap focuses and activates a row; the rail supports tap-to-jump where practical.
+- Network and System exist only as root categories; Settings no longer has those tabs.
+- Touch uses `playos_input_get_touch_state()` (currently unused by the shell). A tap focuses then activates the hit row/category; a drag scrolls the item column. The rail responds to taps with a hit margin of at least `0.04 * height`.
 
 ### File plan
 
@@ -133,11 +137,11 @@ build with cmake -B build && cmake --build build. Do not start T7.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S29-T1 | Settings category + sub-panels (Display, Audio, Power, System, Network, Input, Appearance) | `playos-shell` | not started |
+| S29-T1 | Settings category + sub-panels (Display, Audio, Power, Input, Appearance); add `TAB_APPEARANCE`, remove `TAB_NETWORK`/`TAB_SYSTEM`; Appearance persists `/data/config/theme` | `playos-shell` | not started |
 | S29-T2 | Network category: link state, AP list, rescan/disconnect, OSK passphrase flow | `playos-shell` | not started |
-| S29-T3 | System category: update check/apply, installer entry, restart, power-off, recovery entry | `playos-shell` | not started |
+| S29-T3 | System category: update check/apply, installer entry, screenshot toggle, restart, power-off | `playos-shell` | not started |
 | S29-T4 | Recovery and Installer restyle; flow and safety paths unchanged | `playos-shell` | not started |
-| S29-T5 | Touch navigation, focus/animation polish, empty/error states | `playos-shell` | not started |
+| S29-T5 | Touch navigation, focus/animation polish, empty/error states, optional licensed font; remove the unused `SCREEN_LIBRARY` route and dead draw helpers | `playos-shell` | not started |
 | S29-T6 | Performance pass and on-device acceptance: per-screen frame times, idle FPS, functional matrix | `playos-shell`, `playos-refdistro` | not started |
 | S29-T7 | Close-out: result section, pins, roadmap/STATUS, evidence | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
 
@@ -145,22 +149,23 @@ build with cmake -B build && cmake --build build. Do not start T7.
 
 ## Acceptance Criteria (exit)
 
-1. Settings, Network, System, Recovery and Installer are native Media Bar views; no legacy screen route remains.
-2. Every existing action keeps parity: brightness, appearance/theme, Wi-Fi scan/connect via the OSK, update check/apply, install, restart, power-off and recovery entry.
+1. Settings, Network, System, Recovery and Installer are Media Bar views; no legacy *category* route remains. `SCREEN_SETTINGS`/`SCREEN_RECOVERY`/`SCREEN_INSTALLER` remain and are restyled.
+2. Every existing action keeps parity: brightness, appearance/theme, screenshot toggle, Wi-Fi scan/connect via the OSK, update check/apply, install, restart, power-off and recovery entry.
 3. The installer still reaches success and error cards; input is ignored during progress; the hold-A confirm still gates the destructive step.
-4. Recovery works with the software path and shows the menu, confirms, log list and log tail.
+4. Recovery boots with `PLAYOS_RECOVERY=1` into the restyled scene and works with the software path, showing the menu, confirms, log list and log tail.
 5. Touch selects/activates rows and the rail without a dead end.
 6. While busy, median frame time is ≤ 12 ms on the ROG Ally for every screen; idle settles at ~8 fps.
 7. `rcore_playos.c`, the game ABI, the overlay OSK, trusted IPC and the lifecycle transport are untouched.
 8. No OpenXMB code/assets and no “XMB” product strings.
 9. `SUMMARY.md`/`roadmap.md` updated; shell pin bumped; result section records the evidence.
+10. The unused `SCREEN_LIBRARY` route and dead draw helpers are removed; `grep SCREEN_LIBRARY` finds no live navigation.
 
 ---
 
 ## Test Strategy
 
 - **Host build:** `cmake -B build && cmake --build build`; compile/link only.
-- **QEMU:** boot the dev image; screenshot every category and panel; exercise Settings, Network (no-radio path), System and Recovery (`playos.recovery`); confirm the installer picker handles “no internal disk”.
+- **QEMU:** boot the dev image and screenshot the initial rail, each panel reached by debug routing where possible, the Network no-radio path and Recovery (`playos.recovery`). QEMU has no gamepad, so the full navigation/touch matrix is an Ally check; the installer picker confirms the “no internal disk” case.
 - **On device (ROG Ally):** controller and touch matrix across all categories; Wi-Fi scan + OSK connect; brightness/appearance; update check; install happy path and forced failure; recovery entry and rollback; per-screen frame-time log; idle FPS after 30 s.
 - **Unverified without hardware:** frame budget, touch feel and transition smoothness are Ally-only claims.
 
@@ -176,6 +181,7 @@ build with cmake -B build && cmake --build build. Do not start T7.
 | Recovery becomes GL-dependent | No blur/shaders on that path; verify with the software compositor and `playos-recovery` |
 | Frame budget across more screens | Measure per screen in T6; keep the 12 ms trigger and simplify effects |
 | Licensing/trademark contamination | Reference only; original icons/palette; review product strings before close-out |
+| Network/System duplication after the split | Remove the Settings tabs in T1; route only through the root categories |
 
 ---
 
