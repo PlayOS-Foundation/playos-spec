@@ -76,6 +76,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [27](Sprint-27.md) | Identity Backbone (OIDC / Keycloak reference) | Self-hosted Keycloak reference: `playos` realm, Admin/Player/Publisher roles, social IdPs, `playos-web` + `playos-device` clients |
 | [28](Sprint-28.md) | PlayOS Media Bar Core (Cross-Media-Bar Shell UI) | Raylib-only shell with a category rail, item column and wave background; Games experience native |
 | [29](Sprint-29.md) | Media Bar Completion (Settings, Network, System, Recovery, Installer) | Convert the remaining shell surfaces; touch, polish and on-device acceptance |
+| [30](Sprint-30.md) | Dev Companion (`playos-devd` + `playos-dev`) | Dev-only service + CLI/MCP for verified hot-swap, screenshots, logs and bench |
 
 ---
 
@@ -126,6 +127,14 @@ Lane B   S27 identity backbone ──────┤          ▲
              └──▶ S26 website backend (social login via playos-web)
          S24 marketplace v1 ──▶ entitlements P2 later (consumes S27 roles)
 ```
+
+### Lane D — Developer velocity (parallel)
+
+Tooling-only; it does not gate the product lanes and must never ship in production.
+
+| Order | Sprint | Status | Depends on |
+|---|---|---|---|
+| D1 | [30](Sprint-30.md) — Dev Companion | specified | — (`ADR-0015`; dev images only) |
 
 ### Housekeeping / later
 

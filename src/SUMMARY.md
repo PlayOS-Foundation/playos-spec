@@ -102,6 +102,7 @@
 - [Sprint 27 — Identity Backbone (OIDC / Keycloak reference)](sprints/Sprint-27.md)
 - [Sprint 28 — PlayOS Media Bar Core (Cross-Media-Bar Shell UI)](sprints/Sprint-28.md)
 - [Sprint 29 — Media Bar Completion (Settings, Network, System, Recovery, Installer)](sprints/Sprint-29.md)
+- [Sprint 30 — Dev Companion (`playos-devd` + `playos-dev`)](sprints/Sprint-30.md)
 - [Post-MVP Features](post-mvp.md)
 - [Networking Options — Wi-Fi & Bluetooth](sprints/network-options.md)
 - [ROG Ally Input Handling](sprints/input-handling.md)
@@ -124,6 +125,7 @@
 - [ADR-0012 — Wi-Fi Stack (wpa_supplicant + dhcpcd, No D-Bus)](adr/ADR-0012-wifi-stack.md)
 - [ADR-0013 — Input Delivery Architecture](adr/ADR-0013-input-delivery.md)
 - [ADR-0014 — Shell UI: Raylib Media Bar, LVGL Shell Withdrawn](adr/ADR-0014-shell-ui-media-bar.md)
+- [ADR-0015 — Dev Companion Channel (Dev Images Only)](adr/ADR-0015-dev-companion.md)
 
 ---
 
@@ -131,5 +133,6 @@
 
 - [Original Design Notes](ideas.md)
 - [PlayOS Installer](playos-installer-spec.md)
+- [Dev Companion Protocol (v1)](dev-companion-protocol.md)
 - [The Desktop Shim (SDK design)](sdk-desktop-shim.md)
 - [The Emulator Profile (SDK design)](sdk-emulator-profile.md)
