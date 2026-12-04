@@ -1,5 +1,7 @@
 # Sprint 18 — LVGL Shell UI (full port, themed)
 
+**Status:** ⛔ Superseded (2026-12-04) by [Sprint 28](Sprint-28.md) and [ADR-0014](../adr/ADR-0014-shell-ui-media-bar.md). T1–T10 landed the LVGL port; T11/T12 are cancelled and the LVGL shell code has been removed. The history remains for reference.
+
 **Goal:** Replace the shell's hand-drawn raylib screens with a full LVGL v9
 widget-layer UI — the direction Sprint 22's go/no-go was chartered to enable —
 while keeping `rcore_playos.c`, the Wayland/EGL lifecycle, the game ABI, and the
@@ -533,8 +535,8 @@ raylib regression check for the *not yet converted* screens).
 | S18-T8 | Convert Network (AP list + OSK passphrase flow) | `playos-shell` | done |
 | S18-T9 | Convert Recovery | `playos-shell` | done |
 | S18-T10 | Convert Installer (progress/errors) | `playos-shell` | done |
-| S18-T11 | Retire the raylib shell path + marker; final on-device acceptance | `playos-shell` | not started |
-| S18-T12 | Frame-budget measurement + Path 1/2 decision recorded; spec/pins updated | `playos-spec`, `playos-refdistro` | not started |
+| S18-T11 | Retire the raylib shell path + marker; final on-device acceptance | `playos-shell` | cancelled (superseded by S28) |
+| S18-T12 | Frame-budget measurement + Path 1/2 decision recorded; spec/pins updated | `playos-spec`, `playos-refdistro` | cancelled (superseded by S28) |
 
 ---
 

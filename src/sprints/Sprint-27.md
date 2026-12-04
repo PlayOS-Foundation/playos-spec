@@ -63,7 +63,7 @@ authorization grant** and **identity-provider linking**.
 ## Paste-ready agent prompt
 
 Copy the block below to start an agent on this sprint. It is **parallel-safe
-with Sprint 18** (LVGL shell) and **Sprint 26** (website): the three sprints
+with Sprint 28** (Media Bar shell) and **Sprint 26** (website): the three sprints
 touch disjoint repositories.
 
 ```text

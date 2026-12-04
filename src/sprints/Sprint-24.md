@@ -48,7 +48,7 @@ container and Ed25519 precedents), and `playos-init/src/security/game_key.h`
 S24-T2 verify lib → T3 package builder → T4 verify/inspect + store CLI →
 T5 CI determinism → T6 worker → T7 `playos_store.h` → T8 shell Store screen →
 T9 official store v1 → T10 device E2E → T11 docs/pins. Build the Store screen
-against the **LVGL shell (Sprint 18)**; if 18 is not landed, a minimal raylib
+against the **Media Bar (Sprint 28)**; if 28 is not landed, a minimal raylib
 list screen is acceptable and must be re-ported.
 
 ### Gotchas that will cost hours
@@ -179,5 +179,5 @@ list screen is acceptable and must be re-ported.
 | SDK scripts live in `playos-tools/sdk/scripts/` | `pkg package`/`publish` go there; `verify/inspect/store *` go in `playos-tools/tools/` — one repo, two homes |
 | Large `.gpk` over Wi-Fi | Resume via `CURLOPT_RESUME_FROM` (Sprint 23 pattern) + free-space pre-check |
 | Worker/verifier divergence from Sprint 23 | Shared verify lib (S24-T2) — one implementation |
-| Store screen before Sprint 18 LVGL lands | Minimal raylib screen, re-port after 18 |
+| Store screen before Sprint 28 Media Bar lands | Minimal raylib screen, re-port after 28 |
 | GitHub Pages large-file limits | Packages on Releases, only the tiny catalog on Pages |

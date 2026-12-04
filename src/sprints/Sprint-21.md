@@ -212,4 +212,4 @@ unchanged.
 | Migration loses saves | Rename-only, same filesystem, marker file, dry-run log |
 | Game ABI break | Additive API only; MVP samples re-run unchanged |
 | Landlock over-restricts after switch | Ruleset rebuilt from launch-time variables; probe test |
-| Shell UI churn (pre-Sprint-18 raylib) | Simple list screen now; re-port on the LVGL shell later |
+| Shell UI churn (Media Bar, Sprint 28) | Simple list screen now; re-port when Sprint 28 lands |

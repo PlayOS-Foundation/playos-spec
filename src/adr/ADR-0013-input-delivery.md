@@ -116,3 +116,14 @@ a running game, which is where the OSK has to live.
 **Flagged, not yet specified:** app packaging, signing and updating for the marketplace. The
 A/B `.playosb` engine updates the system, not individual apps, so this needs its own ADR before
 marketplace implementation.
+
+
+---
+
+## Superseded in part (2026-12-04)
+
+The “LVGL as the shell's UI” follow-up above is withdrawn by
+[ADR-0014](ADR-0014-shell-ui-media-bar.md). The input-delivery decisions
+(evdev for first-party clients, the seat for foreign clients, and the overlay
+OSK over `playos_overlay_v1`) stand. The shell keeps raylib and adopts the
+Media Bar in [Sprint 28](../sprints/Sprint-28.md).

@@ -68,3 +68,14 @@ Raylib remains the shell's single rendering backend; that part of this ADR is un
 on top of it** as the UI/widget layer, rendering into a raylib-managed texture (`flush_cb` →
 texture upload). One rendering backend, one Wayland/EGL lifecycle, no change to the game ABI.
 An LVGL-owned rendering backend (Sprint 22's Path 3) would require a new decision here first.
+
+
+---
+
+## Amendment (2026-12-04) — LVGL shell withdrawn
+
+The LVGL widget-layer amendment above (2026-09-26) is superseded by
+[ADR-0014](ADR-0014-shell-ui-media-bar.md). Raylib remains the shell renderer;
+the shell's LVGL path has been removed and the [Sprint 18](../sprints/Sprint-18.md)
+port is superseded by [Sprint 28](../sprints/Sprint-28.md), an original
+cross-media-bar UI. `playos-lvgl` remains in the image only for the overlay OSK.

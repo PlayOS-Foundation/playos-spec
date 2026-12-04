@@ -11,18 +11,16 @@ Each item is listed with its motivation, dependencies, and rough priority tier.
 
 These features are most commonly requested and have direct dependencies on shipped MVP components.
 
-### LVGL Shell UI + Themes
-**Sprint:** [Sprint 18](sprints/Sprint-18.md)
-**Motivation:** The hand-drawn raylib shell is laborious to extend, and every new
-screen needs custom drawing code. Sprint 22's spike recorded **GO for Path 1**
-(LVGL as a widget layer over raylib, 7.3–8.0 ms/frame on-device), and Sprint 17
-already ships the same machinery in the OSK.
-**Scope:** Convert all six shell screens to LVGL behind a runtime marker, add a
-palette-driven theme subsystem with **Blue** (default) and **Dark** themes
-selectable live from Settings → Appearance and persisted to `/data/config/theme`,
-then retire the raylib drawing path after on-device validation.
-**Depends on:** Sprint 22 (Path 1 GO), `playos-lvgl`, the Sprint 17 OSK renderer.
-**Out of scope:** the OSK (stays in the overlay), `rcore_playos.c`, the game ABI.
+### Media Bar Shell UI (withdrawn LVGL plan)
+**Sprint:** [Sprint 28](sprints/Sprint-28.md)
+**Status:** The LVGL port in [Sprint 18](sprints/Sprint-18.md) is superseded by
+[ADR-0014](adr/ADR-0014-shell-ui-media-bar.md). The shell stays on raylib and
+adopts a cross-media-bar layout with an original PlayOS palette and icons.
+**Scope:** category rail, item column, focus transitions, wave background, and
+the conversion of all six shell screens; no widget toolkit and no LVGL in the
+shell.
+**Depends on:** ADR-0006 (raylib); the Sprint 17 OSK is unchanged in the overlay.
+**Out of scope:** `rcore_playos.c`, the game ABI, the overlay OSK.
 
 ### Wi-Fi (`playos-net`)
 **Sprint:** [Sprint 16](sprints/Sprint-16.md) (`playos-net`)

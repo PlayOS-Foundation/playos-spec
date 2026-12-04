@@ -7,8 +7,8 @@
 
 ## 1. Design constraints
 
-- **No blocking I/O on the shell render thread.** The shell (raylib, and after
-  Sprint 18 LVGL) is single-threaded; catalog fetches and downloads run in a
+- **No blocking I/O on the shell render thread.** The shell (raylib, Media Bar in
+  Sprint 28) is single-threaded; catalog fetches and downloads run in a
   **worker process**, never inline. This mirrors Sprint 14.5's screen-less
   installer worker.
 - **Verification before install.** The worker follows Part X §6 exactly:
@@ -101,8 +101,8 @@ int playos_store_poll(PlayOSStoreEvent *ev);
 
 ## 4. Shell Store screen
 
-A new **Store** destination (alongside Library), implemented after the Sprint 18
-LVGL port as another LVGL list screen:
+A new **Store** destination (alongside Library), implemented after the Sprint 28
+Media Bar port as another Media Bar list screen:
 
 - **Source list** — configured stores, add-store row.
 - **Catalog list** — items with icon, name, version; badge `INSTALLED` /

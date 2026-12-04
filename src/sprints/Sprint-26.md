@@ -72,7 +72,7 @@ removes. Analytics: GoatCounter. Local preview:
 ## Paste-ready agent prompt
 
 Copy the block below to start an agent on this sprint. It is **parallel-safe
-with Sprint 18** (LVGL shell): the two sprints touch disjoint repositories.
+with Sprint 28** (Media Bar shell): the two sprints touch disjoint repositories.
 
 ```text
 You are implementing Sprint 26 — Public Website Rewrite (product-focused) + SignUp/SignIn.

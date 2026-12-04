@@ -100,6 +100,7 @@
 - [Sprint 25 — PlayOSUniverse P1 (accounts, registration, linking)](sprints/Sprint-25.md)
 - [Sprint 26 — Public Website Rewrite (product-focused) + SignUp/SignIn](sprints/Sprint-26.md)
 - [Sprint 27 — Identity Backbone (OIDC / Keycloak reference)](sprints/Sprint-27.md)
+- [Sprint 28 — PlayOS Media Bar (Cross-Media-Bar Shell UI)](sprints/Sprint-28.md)
 - [Post-MVP Features](post-mvp.md)
 - [Networking Options — Wi-Fi & Bluetooth](sprints/network-options.md)
 - [ROG Ally Input Handling](sprints/input-handling.md)
@@ -121,6 +122,7 @@
 - [ADR-0011 — Recovery Mode UI](adr/ADR-0011-recovery-ui.md)
 - [ADR-0012 — Wi-Fi Stack (wpa_supplicant + dhcpcd, No D-Bus)](adr/ADR-0012-wifi-stack.md)
 - [ADR-0013 — Input Delivery Architecture](adr/ADR-0013-input-delivery.md)
+- [ADR-0014 — Shell UI: Raylib Media Bar, LVGL Shell Withdrawn](adr/ADR-0014-shell-ui-media-bar.md)
 
 ---
 
