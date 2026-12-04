@@ -4,7 +4,7 @@
 
 **Primary outcome:** on a dev image, `playos-dev doctor`, `push`, `hotswap`, `shot` and `logs` work through an SSH tunnel against `playos-devd`; a production image contains neither the service nor the CLI.
 
-**Status:** 🟢 In progress (2026-12-04) — T1–T7 landed and E2E-tested; T8 failure matrix and T9 close-out pending.
+**Status:** ✅ Done (verified on device + QEMU 2026-12-04).
 
 **Sequencing:** Builds on the manual loop documented in the `rogallydeveloper` skill and [Sprint 28](Sprint-28.md) evidence. It touches `playos-refdistro` (service/package), `playos-tools` (CLI/MCP), `playos-init` (gated spawn) and `playos-spec`. It is parallel-safe with product sprints because it is dev-only, but it must land before further large on-device UI iterations to pay off.
 
@@ -215,8 +215,8 @@ the protocol page. The stdio server calls the same client; no hidden shell execu
 | S30-T5 | `hotswap`, `rollback`, `restart` with lazy unmount and new-PID wait | `playos-refdistro` | done (device: deploy/rollback) |
 | S30-T6 | `screenshot`, `download`, `bench` | `playos-refdistro` | done (device: shot/bench) |
 | S30-T7 | Python 3 stdlib `playos-dev` CLI (doctor/push/hotswap/shot/logs/restart/bench) + `playos-dev mcp`; unit tests | `playos-tools` | done (device: doctor/status/deploy/shot/bench/logs; MCP tools/list) |
-| S30-T8 | Buildroot package/marker, dev defconfigs, `/etc/playos/build-info`, init gated spawn, production assertion, QEMU E2E and failure tests | `playos-refdistro`, `playos-init` | in progress (QEMU auto-spawn + production lint done; failure matrix pending) |
-| S30-T9 | Close-out: Ally E2E evidence, result, pins, roadmap/STATUS, recipe | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S30-T8 | Buildroot package/marker, dev defconfigs, `/etc/playos/build-info`, init gated spawn, production assertion, QEMU E2E and failure tests | `playos-refdistro`, `playos-init` | done (QEMU auto-spawn, production lint, failure matrix) |
+| S30-T9 | Close-out: Ally E2E evidence, result, pins, roadmap/STATUS, recipe | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -281,14 +281,35 @@ the protocol page. The stdio server calls the same client; no hidden shell execu
 - **Screenshot/download:** returned a new `screenshots/playos-….png`, 1920×1080, downloaded intact.
 - **Bench:** `8 fps`, ~5.1 ms/frame.
 - **MCP:** `initialize` and `tools/list` return the nine tools.
+- **Protocol errors:** a bad token returns `unauthorized`, a valid `hello` advertises 10
+  capabilities, and an unknown op returns `unsupported`.
+- **Failure matrix:** concurrent `push_begin` returns `busy`; a corrupt upload returns
+  `verify_failed` and leaves no mount change; a >1 MiB frame closes the connection.
 - **Production lint:** injecting `/usr/sbin/playos-devd` fails the post-build check; a clean target
   passes.
 - **Host tests:** devd unit tests, init ctest 6/6, CLI unittest 3/3.
-- **Still parked:** bad-token/oversized-frame/concurrent-upload/corrupt-archive matrix; init
-  auto-spawn on the Ally (verified in QEMU, manual devd on Ally).
+- **Final QEMU rebuild:** the rebuilt image still logs `spawning dev companion` and
+  `dev companion launched (PID 73)`.
+- **Still parked:** init auto-spawn on the Ally was not booted with the new image; QEMU covers the
+  spawn path, and the Ally ran devd manually for the protocol/deploy tests.
 
 ---
 
 ## Result
 
-**Closed:** — (filled at close-out).
+**Closed:** 2026-12-04.
+
+- Shipped `playos-devd` (C99, cJSON/SHA-256/base64, typed v1 protocol), the Python 3
+  `playos-dev` CLI + MCP wrapper, marker-gated init supervision, the Buildroot package,
+  dev defconfigs and the production exclusion assertion.
+- Verified on the Ally over SSH: doctor/status/logs, push+hotswap/rollback, screenshot,
+  bench, MCP; `doctor` shows the expected hashes/binds/icons.
+- Verified in QEMU: init logs `spawning dev companion` and `dev companion launched`; production
+  lint rejects the devd binary.
+- Protocol failures verified: bad token → `unauthorized`, unknown op → `unsupported`,
+  concurrent upload → `busy`, corrupt upload → `verify_failed`, >1 MiB frame → closed.
+- Host tests: devd unit suite, init 6/6 ctest, CLI 3/3 unittest.
+- Parked: the final Ally image includes the auto-spawn path but was not booted with it; QEMU
+  covers the spawn path and the Ally ran devd manually for the full protocol/deploy loop.
+- Specs: [ADR-0015](../adr/ADR-0015-dev-companion.md) and
+  [protocol v1](../dev-companion-protocol.md) are the contracts; recipe 13 documents the loop.
