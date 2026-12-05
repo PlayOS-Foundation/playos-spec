@@ -222,6 +222,10 @@ void shell_toast_push(struct playos_shell *s, const char *msg, double seconds);
 - `ui-sounds=0` restart: zero "audio device ready" lines after `entering main loop`; `ui-sounds=1` restart: one line.
 - Idle after deploy: 7.2–8.0 fps; later 30–50 fps samples coincided with real button events.
 
+**Post-review adjustment (2026-12-05):** the rectangular glow behind the active
+rail icon was removed after visual review — it read as a square around the icon.
+Rail focus stays legible through size/alpha; row highlights keep the glow.
+
 **Parked**
 
 - Audibility of the tone levels, click-free feel, focus-glow aesthetics and reduce-motion smoothness need a human ear/eye on hardware.
