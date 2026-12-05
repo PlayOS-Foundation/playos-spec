@@ -79,8 +79,8 @@ playos-dev screenshots when the Ally is reachable.
 ## Decisions locked
 
 1. **Status bar has three modes** — `full`, `compact`, `off`, persisted in `/data/config/status-bar`; `1`→`full`, `0`→`off`, missing→`full`. The shell stores `enum status_bar_mode`, not a bool.
-2. **Full** adds a clock and a Wi-Fi chip to the current three zones; **Compact** keeps only the battery glyph/percentage and the thermal chip; **Off** draws neither background nor text. The bar draws even when power info is stale (battery `--`), so clock and Wi-Fi remain useful.
-3. **Clock** is `HH:MM` local time, hidden when the system clock is before 2020.
+2. **Full** adds a clock + date and a Wi-Fi chip to the current three zones; **Compact** keeps only the battery glyph/percentage and the thermal chip; **Off** draws neither background nor text. The bar draws even when power info is stale (battery `--`), so clock, date and Wi-Fi remain useful. Account/sign-in status is out of scope until S25.
+3. **Clock** is `HH:MM` local time with a smaller date line (e.g. `Fri 5 Dec`), hidden when the system clock is before 2020. Day/month names are small static tables (no locale database).
 4. **Wi-Fi chip** shows a glyph and the SSID (ellipsised) only when `net_state()` is `connected`; no signal bars (no live link-strength API). Wired state is out of scope. A `net_link_tick()` refreshes link status at most every 5 s without scanning.
 5. **Battery** gets a glyph and a charging bolt; percentages stay text.
 6. **About is a rail-less screen** (`SCREEN_ABOUT`) reached from a new eighth System row; it shows version, spec commit, shell commit, model, OS version, kernel and `/data` free space; B returns to the System column. The status bar follows the active mode.
@@ -101,7 +101,7 @@ off      —
 ```
 
 - Resolve mode once per frame from cached state; do not re-read the file every frame.
-- Layout remains zone-based; if a zone does not fit, drop it in this order: clock, Wi-Fi text, temperatures, profile.
+- Layout remains zone-based; if a zone does not fit, drop it in this order: date line, clock, Wi-Fi text, temperatures, profile. Clock and date share one zone: `HH:MM` on top, `Fri 5 Dec` at 0.7 scale beneath.
 - Thermal chip keeps its colour mapping and must never be dropped in `compact`.
 - Appearance's S32 On/Off row becomes a three-state row: Left = previous mode, Right = next mode, A = cycle. Save through the existing status-bar setting functions (rewritten for strings).
 - Draw the bar whenever mode != off, independent of `power_info_valid`; battery renders `--` when unknown.
@@ -166,7 +166,7 @@ off      —
 
 1. Status bar cycles Full → Compact → Off → Full in Appearance and survives restart; a `1` file becomes `full`, `0` becomes `off`, and a missing file is `full`.
 2. Full shows battery (with bolt while charging), clock, temperatures, profile, thermal chip and the connected SSID; Compact shows only battery and thermal chip; Off draws neither background nor text. The bar still draws when power info is stale (battery `--`).
-3. With an unsynchronised clock (1970) the time is hidden, not shown as `00:00`; a connected link refreshes the chip without starting a Wi-Fi scan.
+3. With an unsynchronised clock (1970) the time and date are hidden, not shown as `00:00`; a connected link refreshes the chip without starting a Wi-Fi scan.
 4. System has eight rows; About is reachable, shows version/spec/shell commit/model/OS/kernel/free space (or `unknown`), and B returns to the System column with the category preserved.
 5. Playing and exiting a game increments its persisted playtime; last-played is shown on the detail panel; the event `game_id` is used, and a corrupted playtime file falls back to zero without crashing.
 6. Detail shows install size within 200 ms on the Ally (bounded walk), `--` when absent, and the three metadata rows never overlap the hint line.
