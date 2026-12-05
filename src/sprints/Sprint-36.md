@@ -4,7 +4,7 @@
 
 **Primary outcome:** the user can pick a palette and an accent mode; the rail, columns, panels, recovery and installer all read the same tokens; and every combination keeps text legible.
 
-**Status:** 🟢 Implemented (2026-12-05) — five palettes, accents, sparkles, crisp typography and rail composition verified on the Ally; perceptual/dark-room checks parked.
+**Status:** 🟢 Implemented (2026-12-05) — five palettes, accents, crisp typography and rail composition verified on the Ally; the wave/sparkle background was later replaced by a clean gradient (2026-12-05 follow-up); perceptual/dark-room checks parked.
 
 **Sequencing:** Depends on [Sprint 29](Sprint-29.md) (theme subsystem, Appearance cursor) and [Sprint 32](Sprint-32.md) (focus helpers, reduce motion). Independent of [Sprint 31](Sprint-31.md). It defines the tokens that [Sprint 24](Sprint-24.md) uses for the Store screen, so S24 must land after this sprint. Touches `playos-shell`, `playos-spec`, `playos-refdistro` pins.
 
@@ -297,6 +297,13 @@ UI sounds       On / Off
 - `bg`, `text`, `dim`, `focus` from `media_bar_theme_get()`.
 - Accent per category via `media_bar_accent_rgb(category)`; fixed modes return one colour.
 - Type sizes `16/24/32/48/96` from `render_font_size()`; headings bold.
-- Sparkle layer is background-only and must not be used by panels.
+- Background is a single theme-derived vertical gradient; the earlier sparkle layer was removed on 2026-12-05 and must not be reintroduced without a design decision.
 
-**Parked:** dark-room contrast perception, sparkle aesthetics, and the 1:1 font-crispness judgement (subjective human checks).
+**Parked:** dark-room contrast perception and the 1:1 font-crispness judgement (subjective human checks).
+
+**Post-close follow-up (2026-12-05):** the wave ribbons, depth bands and sparkle
+layer were removed at the user's request. `media_bar_background.c` now draws a
+single vertical gradient from a lifted, accent-tinted theme background at the
+top to a darker shade at the bottom; no animated background elements remain.
+The new `render_draw_rect_gradient_v()` helper backs it. Device screenshot
+confirms a smooth 3,7,11 → 0,0,1 ramp with zero bright background pixels.
