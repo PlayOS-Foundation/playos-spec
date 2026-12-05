@@ -2,7 +2,7 @@
 
 **Goal:** Port the PSP Galaga sample in `playos-samples/galaga-psp` to a runnable PlayOS game on the ROG Ally: portable platform layer, render-to-texture at the PSP canvas size with integer upscaling, native controller input and raylib audio.
 
-**Primary outcome:** a locally built `local.galaga` game runs on the Ally at 60 fps, full-screen with 4× pixel art, controller and audio working, suspend/resume safe — and **nothing from this port is committed, shipped or included in an image**.
+**Primary outcome:** a locally built `local.galaga` game runs on the Ally at 60 fps, widescreen (the 224 px PSP field is widened to the full 480×272 canvas and displayed at 4×), controller and audio working, suspend/resume safe — and **nothing from this port is committed, shipped or included in an image**.
 
 **Status:** 🟢 Complete, local-only (2026-12-05) — ported, built for desktop and device, installed on the Ally and verified; controller feel and audio playback remain a human check.
 
@@ -226,7 +226,7 @@ The shell rescans `/data/games` on HOME entry; launch from the Games column. No 
 | S39-T1 | Add the `.gitignore` guard; verify `git status` stays clean; choose the local build dir | `playos-samples` | done — `galaga-psp/` ignored (`a9cbd87`); `git status` clean |
 | S39-T2 | Platform layer: portable main + bullet-hell lifecycle, remove PSP module/stats/vsync/format calls | local tree | done — `Game.cpp` rewritten; B/Esc quit, TERMINATE exits |
 | S39-T3 | Strip `pspkernel`/`sceKernel` usage from Actor/Stage/Enemy/Path/AudioPlayer | local tree | done — `TimeCompat.hpp` replaces the diagnostic timer only |
-| S39-T4 | Render texture 480×272 + integer 4× fill + point filters | local tree | done — 1920×1088 centered, 8 px overscan over empty rows |
+| S39-T4 | Render texture 480×272 + integer 4× fill + point filters; widen the world from 224 to 480 px | local tree | done — 1920×1088 centered; formation spans x 25–455, UI re-centred |
 | S39-T5 | Asset root, font/audio paths (`format44k`), SDK-profile CMake (`PLAYOS_PLATFORM_API_DIR`/`RAYLIB_DIR`), desktop+device builds | local tree | done — both profiles build from the SDK |
 | S39-T6 | SDK build; exact local manifest + original icon; install `bin/game`, `res/`, `assets/` to `/data/games/local.galaga` | local tree | done — 9.3 MB installed, shell scans 15 games |
 | S39-T7 | On-device validation: controls, audio, 60 fps, fill, suspend/resume, exit | local tree | done (automated) — launch, render, 4× fill, ≥60 fps, clean `DONE`; physical controls/audio/suspend parked |
@@ -238,7 +238,7 @@ The shell rescans `/data/games` on HOME entry; launch from the Games column. No 
 
 1. `git -C playos-samples status --short` shows only the `.gitignore` change; no game code or asset is tracked.
 2. `build-device.sh` produces an x86_64 musl `bin/game` (`file` reports `ld-musl-x86_64.so.1`), linked only against the SDK's `libraylib`/`libplayos`; `build-desktop.sh` builds the same source against the SDK desktop profile.
-3. The game launches from the Games column as `local.galaga`, fills the width at integer 4× (1920×1088, 4 px overscan top and bottom over empty rows).
+3. The game launches from the Games column as `local.galaga`, fills the width at integer 4× (1920×1088, 4 px overscan top and bottom over empty rows), with gameplay layout using the widened 480 px field.
 4. D-pad/stick move, A fires, **B exits** (`GAMEPAD_BUTTON_RIGHT_FACE_RIGHT`); no PSP-only inputs are required.
 5. Audio plays (SFX + music); the shell releases the device as usual; no crackle/underrun at boot.
 6. 60 fps sustained in gameplay; the FBO costs are negligible versus the PSP path.
@@ -287,6 +287,16 @@ Implementation:
   centered. The 8 px vertical excess is allowed as overscan; on 1080p that crops
   logical rows 0 and 271, both empty. The source rectangle uses a negative
   height, matching the shipped samples.
+- Widescreen field: `SCREEN_WIDTH` is 480 (the canvas width) and the renderer
+  offset is 0, so the former 224 px playfield uses the whole width. The 10-column
+  formation is spaced 46 px apart with 25 px margins (span 25–455), its breathing
+  animation is reduced to ±5% so edge columns stay on screen, and the 224-space
+  entry paths are mapped onto the widened field around x=240. DIAG logging of
+  formation cells confirmed the layout (`col3≈163`, `col4≈209`, `col5≈255`,
+  `col7≈345`).
+- HUD: 1UP/score and lives sit at the left edge, HI-SCORE is centred, stage
+  symbols are right-aligned with a 16 px margin. Title art, intro letters and
+  gameplay labels are centred for the 480 px field.
 - `pollInput()` reads the raylib gamepad (D-pad + left stick, A fires, B quits)
   with keyboard fallbacks (arrows, Space/X) for desktop iteration.
 - `PortConfig.hpp` uses relative asset paths; the init supervisor sets the game
@@ -307,9 +317,13 @@ Device evidence (Ally `192.168.0.115`, S38 image `shell c3e87c5`):
   `local.galaga/assets/icon.png` loaded.
 - Launched over the trusted control socket (`LaunchGame` → `LaunchGameAck`,
   pid returned); the title and `STAGE 01` render at 4× fill.
-- Screen geometry from screenshots: the 480×272 canvas covers 1920×1088 at
-  4×; the playfield is centered at x 512–1408; HUD rows reach screen y=0 and the
-  lives text ends above the last overscan row.
+- Screen geometry from screenshots: the 480×272 canvas covers 1920×1088 at 4×;
+  the title screen spans x 8–1902 on the 1920 panel and the HUD red text sits at
+  the left edge and centre (x≈80–160 and ≈800–1120). HUD rows reach screen y=0
+  and the lives text ends above the last overscan row. The widened formation
+  spans x 25–455 logical (100–1820 device); a full formation is transient in
+  normal play (groups spawn every 3 s, then dive), so the spread was verified by
+  the DIAG position log rather than a single screenshot.
 - Frame pacing: `GALAGA_TARGET_FPS` defaults to 0 because `SetTargetFPS(60)` fights
   the 120 Hz backend swap and measured a steady 55.6 fps. The loop measures
   **119.9 fps render / 60 Hz logic**; the accumulator still advances at exactly
