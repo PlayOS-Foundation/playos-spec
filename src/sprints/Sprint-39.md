@@ -289,8 +289,9 @@ Implementation:
   height, matching the shipped samples.
 - Widescreen field: `SCREEN_WIDTH` is 480 (the canvas width) and the renderer
   offset is 0, so the former 224 px playfield uses the whole width. The formation
-  uses 20 columns at 22 px spacing with 23 px margins (span 23–457); each
-  authored enemy cell becomes two adjacent columns, so a stage fields 80 enemies
+  uses 20 columns at 23 px spacing with 13 px margins (span 13–466) and rows
+  20 px apart; each authored enemy cell becomes two adjacent columns, so a stage
+  fields 80 enemies
   and the guard table is widened to 20 entries. The breathing animation is
   reduced to ±5% so edge columns stay on screen, and the 224-space entry paths
   are mapped onto the widened field around x=240. A temporary hold-formation
@@ -325,7 +326,7 @@ Device evidence (Ally `192.168.0.115`, S38 image `shell c3e87c5`):
   the title screen spans x 8–1902 on the 1920 panel and the HUD red text sits at
   the left edge and centre (x≈80–160 and ≈800–1120). HUD rows reach screen y=0
   and the lives text ends above the last overscan row. The settled 20-column
-  formation spans x 23–457 logical (92–1828 device) with 80 enemies; a full
+  formation spans x 13–466 logical (52–1864 device) with 80 enemies, leaving clear horizontal and vertical gaps; a full
   formation is transient in normal play, so a temporary hold-formation build was
   used for the geometry screenshot.
 - Frame pacing: `GALAGA_TARGET_FPS` defaults to 0 because `SetTargetFPS(60)` fights
