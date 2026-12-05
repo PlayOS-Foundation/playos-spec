@@ -4,7 +4,7 @@
 
 **Primary outcome:** with a 4K monitor on the Ally's USB-C/HDMI path, plugging and unplugging repeatedly never aborts the compositor, and the Display tab offers **Mirror** and **Only External**, applied immediately and remembered across boots.
 
-**Status:** 🟡 Specified (2026-12-05) — implementation-ready (reviewed against the wlroots 0.20 source and both codebases).
+**Status:** 🟢 In progress (2026-12-05) — T1–T4 landed and deployed; T5 parked until the external monitor is attached for hotplug verification.
 
 **Sequencing:** Builds on [Sprint 28](Sprint-28.md)/[29](Sprint-29.md) (Media Bar shell), [Sprint 36](Sprint-36.md) (Display tab styling) and [Sprint 37](Sprint-37.md) (settings store). Touches `playos-compositor`, `playos-shell`, `playos-spec`; `playos-refdistro` only for a Buildroot rebuild. No other sprint depends on it yet; the post-MVP "External-display profiles" item can build on it.
 
@@ -211,12 +211,12 @@ this sprint).
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S40-T1 | Per-output `struct playos_output` (owning `c`, `internal`, bg, frame/present/destroy listeners); remove `c->frame`/`c->present` fields and their init/destroy handling; handlers use `wl_container_of`; destroy handler removes our listeners + bg node only; free on every failure path | `playos-compositor` | not started |
-| S40-T2 | HDMI mode file read/apply; poll in the existing 1 s fps block; Mirror (both at 0,0, integer scale) and Only External (disable eDP, re-enable on unplug and when the mode returns to mirror) | `playos-compositor` | not started |
-| S40-T3 | `hdmi_mode` in `struct shell_settings` + `parse_store`/`build_json`/`capture_store`/`settings_apply`; `settings_write_hdmi_mode()` atomic helper; call on load and on change; extend `tests/test_settings.c` | `playos-shell` | not started |
-| S40-T4 | Display tab: HDMI row, cursor, Left/Right/A handling, footer; persist + apply live | `playos-shell` | not started |
-| S40-T5 | Build both repos; deploy shell via `playos-dev deploy`; deploy compositor with a bind mount over `/usr/bin/playos-compositor` + kill (init respawns) then restart shell/overlay; verify mirror/external/hotplug on the 4K monitor. Rollback: unmount + restart | `playos-refdistro` (build), device | not started |
-| S40-T6 | Close-out: result, STATUS note, roadmap status; runtime deploy is documented as dev-only; rebuild the image + bump pins only if the user asks for persistence | `playos-spec`, `playos-memorymap`, optionally `playos-refdistro` | not started |
+| S40-T1 | Per-output `struct playos_output` (owning `c`, `internal`, bg, frame/present/destroy listeners); remove `c->frame`/`c->present` fields and their init/destroy handling; handlers use `wl_container_of`; destroy handler removes our listeners + bg node only; free on every failure path | `playos-compositor` | done — `c435868`; host build + gpu-select pass |
+| S40-T2 | HDMI mode file read/apply; poll in the existing 1 s fps block; Mirror (both at 0,0, integer scale) and Only External (disable eDP, re-enable on unplug and when the mode returns to mirror) | `playos-compositor` | done — `c435868`; policy poll verified with no external (eDP stays on) |
+| S40-T3 | `hdmi_mode` in `struct shell_settings` + `parse_store`/`build_json`/`capture_store`/`settings_apply`; `settings_write_hdmi_mode()` atomic helper; call on load and on change; extend `tests/test_settings.c` | `playos-shell` | done — `d8fc0b5`; ctest 4/4, policy file written |
+| S40-T4 | Display tab: HDMI row, cursor, Left/Right/A handling, footer; persist + apply live | `playos-shell` | done — `d8fc0b5`; row/input compile-verified, on-device visual pending |
+| S40-T5 | Build both repos; deploy shell via `playos-dev deploy`; deploy compositor with a bind mount over `/usr/bin/playos-compositor` + kill (init respawns) then restart shell/overlay; verify mirror/external/hotplug on the 4K monitor. Rollback: unmount + restart | `playos-refdistro` (build), device | parked — deployed (compositor `65eda8…`, shell `c3a50c…`), monitor disconnected |
+| S40-T6 | Close-out: result, STATUS note, roadmap status; runtime deploy is documented as dev-only; rebuild the image + bump pins only if the user asks for persistence | `playos-spec`, `playos-memorymap`, optionally `playos-refdistro` | pending |
 
 ---
 
