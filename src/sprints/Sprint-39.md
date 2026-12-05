@@ -2,7 +2,7 @@
 
 **Goal:** Port the PSP Galaga sample in `playos-samples/galaga-psp` to a runnable PlayOS game on the ROG Ally: portable platform layer, render-to-texture at the PSP canvas size with integer upscaling, native controller input and raylib audio.
 
-**Primary outcome:** a locally built `local.galaga` game runs on the Ally at 60 fps, full-screen with 3× letterboxed pixel art, controller and audio working, suspend/resume safe — and **nothing from this port is committed, shipped or included in an image**.
+**Primary outcome:** a locally built `local.galaga` game runs on the Ally at 60 fps, full-screen with 4× pixel art, controller and audio working, suspend/resume safe — and **nothing from this port is committed, shipped or included in an image**.
 
 **Status:** 🟢 Complete, local-only (2026-12-05) — ported, built for desktop and device, installed on the Ally and verified; controller feel and audio playback remain a human check.
 
@@ -62,7 +62,7 @@ Read: `playos-samples/galaga-psp/README.md`, `src/infra/raylib_impl/Game.cpp`,
 
 - **Never commit the tree.** Check `git status --short` before every commit and keep the port untracked.
 - **Do not bind the game to PSP constants in the platform layer.** The game code keeps 480×272; presentation scales the finished texture.
-- **Integer scaling only.** 3× gives 1440×816 inside 1920×1080; 4× would be 1088 px tall and crop playfield pixels.
+- **Integer scaling, width-fit.** 4× gives 1920×1088; the 8 px excess is split 4 px top/bottom, and both cropped rows are empty (HUD starts at logical y=1, lives end at y=270). 3× leaves 480×264 of the panel unused.
 - **Point filtering** on the render texture and on the font atlas, or pixel art blurs/shimmer.
 - **Lifecycle is the exit path.** The PlayOS raylib backend never feeds `WindowShouldClose()`; `TERMINATE` exits, `BACKGROUND/SUSPEND` idles.
 - **Audio ownership:** the shell releases the device before launch; do not add a second mixer or a persistent audio thread.
@@ -82,7 +82,7 @@ publish anything from it.
 
 DELIVERABLE: a locally built game (`local.galaga`) that runs on the Ally at 60 fps,
 rendering the 480x272 PSP canvas into a render texture and drawing it with integer
-3x letterboxing; raylib gamepad input; raylib audio; PlayOS lifecycle.
+4× fill; raylib gamepad input; raylib audio; PlayOS lifecycle.
 
 WORK: in playos-samples/galaga-psp (keep it untracked) or a copy outside any repo.
 Add only a .gitignore entry in playos-samples. Do not touch versions.lock, the
@@ -99,7 +99,7 @@ nothing from the port; host tests are compile checks only.
 
 1. **Local-only.** No commit of code or assets, no image/SDK changes; the port lives in a local game directory and a `.gitignore` protects the tree.
 2. **Game code stays PSP-shaped.** Keep the 480×272 constants and the 224×272 playfield; only the platform/presentation layer changes.
-3. **Render-to-texture:** `LoadRenderTexture(480, 272)`, draw the scene into it, then `DrawTexturePro` to the real surface with **integer scale 3** (1440×816) centered on black.
+3. **Render-to-texture:** `LoadRenderTexture(480, 272)`, draw the scene into it, then `DrawTexturePro` to the real surface at **integer scale 4** (1920×1088) centered, with 4 px overscan top and bottom.
 4. **Point filtering** for the render texture and fonts.
 5. **Portable platform layer:** replace `Game.cpp`’s PSP main with a PlayOS loop; strip `pspkernel/pspgu` includes and `sceKernel` timers from the other files; no `PSP_*` calls.
 6. **Assets are game-dir relative:** `GALAGA_ASSET_ROOT ""` and `res/...`; audio uses `res/audio/format44k/`.
@@ -226,10 +226,10 @@ The shell rescans `/data/games` on HOME entry; launch from the Games column. No 
 | S39-T1 | Add the `.gitignore` guard; verify `git status` stays clean; choose the local build dir | `playos-samples` | done — `galaga-psp/` ignored (`a9cbd87`); `git status` clean |
 | S39-T2 | Platform layer: portable main + bullet-hell lifecycle, remove PSP module/stats/vsync/format calls | local tree | done — `Game.cpp` rewritten; B/Esc quit, TERMINATE exits |
 | S39-T3 | Strip `pspkernel`/`sceKernel` usage from Actor/Stage/Enemy/Path/AudioPlayer | local tree | done — `TimeCompat.hpp` replaces the diagnostic timer only |
-| S39-T4 | Render texture 480×272 + integer 3× letterbox + point filters | local tree | done — 1440×816 centered on 1080p |
+| S39-T4 | Render texture 480×272 + integer 4× fill + point filters | local tree | done — 1920×1088 centered, 8 px overscan over empty rows |
 | S39-T5 | Asset root, font/audio paths (`format44k`), SDK-profile CMake (`PLAYOS_PLATFORM_API_DIR`/`RAYLIB_DIR`), desktop+device builds | local tree | done — both profiles build from the SDK |
 | S39-T6 | SDK build; exact local manifest + original icon; install `bin/game`, `res/`, `assets/` to `/data/games/local.galaga` | local tree | done — 9.3 MB installed, shell scans 15 games |
-| S39-T7 | On-device validation: controls, audio, 60 fps, letterbox, suspend/resume, exit | local tree | done (automated) — launch, render, letterbox, ≥60 fps, clean `DONE`; physical controls/audio/suspend parked |
+| S39-T7 | On-device validation: controls, audio, 60 fps, fill, suspend/resume, exit | local tree | done (automated) — launch, render, 4× fill, ≥60 fps, clean `DONE`; physical controls/audio/suspend parked |
 | S39-T8 | Close-out: result note; STATUS/local-only caveat; **no pins, no port commit** | `playos-spec`, `playos-memorymap` | done |
 
 ---
@@ -238,7 +238,7 @@ The shell rescans `/data/games` on HOME entry; launch from the Games column. No 
 
 1. `git -C playos-samples status --short` shows only the `.gitignore` change; no game code or asset is tracked.
 2. `build-device.sh` produces an x86_64 musl `bin/game` (`file` reports `ld-musl-x86_64.so.1`), linked only against the SDK's `libraylib`/`libplayos`; `build-desktop.sh` builds the same source against the SDK desktop profile.
-3. The game launches from the Games column as `local.galaga`, fills the screen with 480×272 content at integer 3× (1440×816) and black bars.
+3. The game launches from the Games column as `local.galaga`, fills the width at integer 4× (1920×1088, 4 px overscan top and bottom over empty rows).
 4. D-pad/stick move, A fires, **B exits** (`GAMEPAD_BUTTON_RIGHT_FACE_RIGHT`); no PSP-only inputs are required.
 5. Audio plays (SFX + music); the shell releases the device as usual; no crackle/underrun at boot.
 6. 60 fps sustained in gameplay; the FBO costs are negligible versus the PSP path.
@@ -252,7 +252,7 @@ The shell rescans `/data/games` on HOME entry; launch from the Games column. No 
 
 - **Build:** SDK device build + `file` ABI check; host compile check optional.
 - **Static:** `grep` for PSP headers/calls in the ported sources.
-- **Device (ROG Ally):** launch, input, audio, 60 fps, letterbox, suspend/resume, exit; screenshots for evidence.
+- **Device (ROG Ally):** launch, input, audio, 60 fps, 4× fill, suspend/resume, exit; screenshots for evidence.
 - **Git:** `git status`/`ls-files` prove the port is untracked.
 
 ---
@@ -264,7 +264,7 @@ The shell rescans `/data/games` on HOME entry; launch from the Games column. No 
 | Licensing / accidental commit | `.gitignore`, `git status` gate, no manifest in the repo, no image/SDK changes |
 | C++ runtime mismatch | Target has `libstdc++.so.6`; fall back to static `libstdc++` in the game build only |
 | PSP code compiled by accident | Remove headers/calls; grep gate |
-| Pixel-art shimmer | Integer 3× + point filters |
+| Pixel-art shimmer | Integer 4× + point filters |
 | Audio device contention | Keep raylib audio; shell releases the device before launch |
 | Upstream code defects | Fix only in the local copy; do not upstream |
 | Accidental host/vendored raylib | CMake only looks in `RAYLIB_DIR`/`$PLAYOS_SDK`; verify with `readelf -d` |
@@ -283,8 +283,9 @@ Implementation:
   `bullet-hell`: `playos_lifecycle_poll()` each frame, `playos_lifecycle_wait()`
   while suspended, `TERMINATE` exits, `BACKGROUND`/`SUSPEND` idle.
 - The 480×272 scene renders into a `RenderTexture2D` with point filtering and is
-  drawn with `DrawTexturePro` at integer `scale = min(w/480, h/272)` (3× on
-  1920×1080), centered with black bars. The source rectangle uses a negative
+  drawn with `DrawTexturePro` at an integer width-fit scale (4× on 1920×1080),
+  centered. The 8 px vertical excess is allowed as overscan; on 1080p that crops
+  logical rows 0 and 271, both empty. The source rectangle uses a negative
   height, matching the shipped samples.
 - `pollInput()` reads the raylib gamepad (D-pad + left stick, A fires, B quits)
   with keyboard fallbacks (arrows, Space/X) for desktop iteration.
@@ -305,13 +306,14 @@ Device evidence (Ally `192.168.0.115`, S38 image `shell c3e87c5`):
 - `/data/games/local.galaga` installed; shell log: `library: found 15 games`,
   `local.galaga/assets/icon.png` loaded.
 - Launched over the trusted control socket (`LaunchGame` → `LaunchGameAck`,
-  pid returned); the title and `STAGE 01` render in the 3× letterbox.
-- Letterbox measured from screenshots: content inside x 240–1679, y 132–947;
-  all four screen corners black.
-- Frame pacing: with `SetTargetFPS(60)` the loop measured a steady **55.6 fps**
-  because the backend swaps at 120 Hz. `GALAGA_TARGET_FPS` now defaults to 0
-  (vsync-paced), measuring **119.9 fps render / 60 Hz logic**; the logic
-  accumulator still advances at exactly 60 updates/s.
+  pid returned); the title and `STAGE 01` render at 4× fill.
+- Screen geometry from screenshots: the 480×272 canvas covers 1920×1088 at
+  4×; the playfield is centered at x 512–1408; HUD rows reach screen y=0 and the
+  lives text ends above the last overscan row.
+- Frame pacing: `GALAGA_TARGET_FPS` defaults to 0 because `SetTargetFPS(60)` fights
+  the 120 Hz backend swap and measured a steady 55.6 fps. The loop measures
+  **119.9 fps render / 60 Hz logic**; the accumulator still advances at exactly
+  60 updates/s.
 - A scripted build (`GALAGA_START_SCENE=2`, `GALAGA_AUTOPLAY=3`,
   `GALAGA_RUN_SECONDS=25`) played to `DONE frames=1391 … stage=1 score=50
   lives=2` and exited cleanly. Audio initialized (`17 sounds + 6 tracks`) with
