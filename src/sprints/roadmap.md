@@ -119,7 +119,7 @@ is retired. Only small device-verification closes remain for 13 / 13.6 / 13.7 /
 
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
-| B1 | [27](Sprint-27.md) — Identity Backbone (Keycloak) | ready | — |
+| B1 | [27](Sprint-27.md) — Identity Backbone (Keycloak) | ready (reviewed 2026-12-05) | — |
 | B2 | [25](Sprint-25.md) — PlayOSUniverse P1 (device linking) | ready — Phase A unblocked; auth gated on B1, linking on S21/S23 | **B1** + S21 + S23 |
 | B3 | [26](Sprint-26.md) — Website backend wiring (social login) | frontend may start early | **B1** (frontend consumes its contract) |
 

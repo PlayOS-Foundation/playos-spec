@@ -13,7 +13,7 @@ accounts, whose social logins merge by verified email, and whose OIDC discovery
 document matches the contracts Sprint 25 (device) and Sprint 26 (website) will
 consume.
 
-**Status:** 🟡 Specified (2026-09-27) — implementation not started.
+**Status:** 🟡 Specified, implementation-ready (2026-12-05) — pin versions, realm-as-code and the drift procedure below before starting; no platform repos change.
 
 **Sequencing:** this sprint precedes **Sprint 25** (PlayOSUniverse P1) and the
 backend wiring of **Sprint 26** (website). Sprint 26's frontend may start
@@ -36,6 +36,14 @@ Then read: [Part XVI](../identity-backbone.md) (the contract), this doc,
 contracts you are providing), and the Keycloak docs for the **device
 authorization grant** and **identity-provider linking**.
 
+### State of the world (condensed)
+
+- `playos-cloud` is a scaffold (README + AGENTS); there is no compose file, realm export, proxy config or CI yet.
+- No Keycloak or PostgreSQL version is pinned anywhere; `latest` is not acceptable.
+- Keycloak ships Google and GitHub identity providers; **Discord is not a built-in provider** in current releases. v1 therefore ships Google + GitHub, and Discord is enabled only if a maintained provider for the pinned Keycloak version is available — otherwise it is documented pending exactly like Facebook.
+- Sprint 25 depends on T2–T4 of this sprint; Sprint 26's auth pages depend on the `playos-web` client contract.
+- The device grant client must be public with the flow enabled; the default interval is 5 s and the device-code lifespan 10 min.
+
 ### Gotchas that will cost hours
 
 1. **Realm as code.** The realm export must live in `playos-cloud`, be applied
@@ -57,6 +65,10 @@ authorization grant** and **identity-provider linking**.
    app review passes — do not block the sprint on it.
 8. **HTTPS for callbacks** — IdP redirect URIs must be HTTPS except localhost;
    the reverse proxy (Caddy/nginx) is part of the deployment.
+9. **Version pinning.** Pin an exact Keycloak image tag and PostgreSQL major in `playos-cloud/versions.lock`; compose must never use `latest`. Record the tag in the self-host guide.
+10. **Discord is not built-in.** Do not hand-wave it: either pin a maintained Discord provider compatible with the chosen Keycloak version or mark Discord pending (same status as Facebook) in the result.
+11. **Tenant claim v1 is the constant `playos`.** The mapper emits the literal until per-tenant realms exist; do not invent a user attribute that nothing assigns.
+12. **Drift check is export-and-diff.** `kc.sh export` the live realm, canonicalize with `jq -S`, and diff against `realm/playos-realm.json`; CI fails on any difference. Apply with `kc.sh import --file` (or `kcadm.sh create realms -f`).
 
 ---
 
@@ -116,6 +128,65 @@ messages. Run the self-host guide from scratch on a clean host before finishing.
 
 ---
 
+## Design
+
+### Versions and layout
+
+```
+playos-cloud/
+  identity/
+    docker-compose.yml          Keycloak + PostgreSQL, no :latest
+    versions.lock               KEYCLOAK_IMAGE=quay.io/keycloak/keycloak:<exact tag>
+                                POSTGRES_IMAGE=postgres:<major.minor>
+    .env.example                every secret (no values)
+    proxy/Caddyfile             TLS + reverse proxy
+    realm/playos-realm.json     canonical export (the only source of truth)
+    scripts/apply-realm.sh      import
+    scripts/check-drift.sh      export | jq -S | diff
+  tests/identity/               PKCE + device-grant + claims scripts
+```
+
+### Realm contract (the parts consumers depend on)
+
+| Setting | Value |
+|---|---|
+| Realm | `playos`, display "PlayOSUniverse" |
+| Hostname | `KC_HOSTNAME=https://playosuniverse.com` (dev `http://localhost:8080`), `KC_PROXY_HEADERS=xforwarded` (names per the pinned image; the guide records them) |
+| Roles | `admin`, `player` (default), `publisher`; self-registration yields `player` only |
+| `playos-web` | public, standard flow, **PKCE S256 required**, no implicit/direct grants, redirect `https://playosuniverse.com/auth/callback` + `http://localhost:3000/auth/callback`, web origins matching |
+| `playos-device` | public, **device grant**, no redirect URIs, interval 5 s, device code lifespan 600 s |
+| Token lifespans | access 5 min, SSO idle 30 min, SSO max 10 h, refresh rotation on, revoke refresh token on use |
+| Mappers | realm-roles → claim `roles` (array); tenant → claim `tenant` = `playos`; `email_verified` built-in |
+| Discovery | `/.well-known/openid-configuration` issuer equals the hostname above |
+
+### Social identity providers
+
+| Provider | v1 | Linking rule |
+|---|---|---|
+| Google | yes | `trustEmail`, auto-link only when `email_verified` |
+| GitHub | yes | `trustEmail` only if the API returns a verified primary email; otherwise explicit link |
+| Discord | only with a pinned maintained provider | no auto-link unless a verified email is asserted |
+| Facebook | pending app review | same verified-email rule |
+
+First broker login must not grant `admin`/`publisher`; the default role is `player`.
+
+### Secrets (`.env.example`)
+
+`KC_DB_PASSWORD`, `KC_BOOTSTRAP_ADMIN_USERNAME`, `KC_BOOTSTRAP_ADMIN_PASSWORD`,
+`PROXY_DOMAIN`, `ACME_EMAIL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+`GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, and (only if Discord ships)
+`DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`. No secret value is committed.
+
+### CI and drift
+
+1. Start the pinned compose stack.
+2. `kc.sh import --file realm/playos-realm.json --override true` (or a one-shot compose service).
+3. Run `tests/identity/` (PKCE, device grant, claims).
+4. `kc.sh export --realm playos` → `jq -S` → diff against the repo export; fail on any difference.
+5. Secret scan (`git grep` for the known secret env values) and a `:latest` check.
+
+---
+
 ## Required Repository Changes
 
 | Repo | Work |
@@ -129,14 +200,14 @@ No platform repos change in this sprint.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S27-T1 | Part XVI + this spec | `playos-spec` | not started |
-| S27-T2 | docker-compose deployment (Keycloak + Postgres) + HTTPS reverse proxy + env secrets | `playos-cloud` | not started |
-| S27-T3 | Realm as code: `playos` realm, admin/player/publisher roles, self-registration → player, tenant attribute | `playos-cloud` | not started |
-| S27-T4 | Clients `playos-web` (PKCE) + `playos-device` (device grant) with the roles-claim mapper | `playos-cloud` | not started |
-| S27-T5 | Social IdPs: Google, GitHub, Discord (Facebook when approved) with verified-email linking | `playos-cloud` | not started |
-| S27-T6 | Contract validation: test web PKCE flow + device-grant flow; assert token claims (roles, email_verified) | `playos-cloud` | not started |
-| S27-T7 | Self-host guide + OIDC discovery documentation; CI apply + realm drift check | `playos-cloud` | not started |
-| S27-T8 | Close-out: result write-up, pins | `playos-spec`, `playos-refdistro` | not started |
+| S27-T1 | Versions lock, `.env.example`, compose skeleton (Keycloak + Postgres + Caddy) | `playos-cloud` | not started |
+| S27-T2 | Realm export: roles/default `player`, clients `playos-web`/`playos-device`, lifespans, mappers | `playos-cloud` | not started |
+| S27-T3 | Social IdPs Google + GitHub with verified-email linking; Discord only with a pinned provider | `playos-cloud` | not started |
+| S27-T4 | Apply + drift scripts (`import`, `export | jq -S | diff`) and CI wiring | `playos-cloud` | not started |
+| S27-T5 | Contract tests: web PKCE, device grant + interval, claims (roles/email_verified/tenant) | `playos-cloud` | not started |
+| S27-T6 | Self-host guide: fresh-host run, secrets, backup/upgrade, proxy/TLS, discovery | `playos-cloud` | not started |
+| S27-T7 | Clean-VM rehearsal + secret/`latest` scans; record Discord/Facebook status | `playos-cloud` | not started |
+| S27-T8 | Close-out: result write-up, `playos-cloud/versions.lock` recorded in the spec | `playos-spec` | not started |
 
 ---
 
@@ -146,23 +217,21 @@ No platform repos change in this sprint.
    (roles, clients, IdPs, mappers) — realm as code, no manual steps.
 2. Public self-registration and every social first-login create **player**
    accounts only; `admin`/`publisher` are unreachable from public flows.
-3. Google, GitHub, and Discord logins work and merge by verified email;
-   Facebook is enabled or explicitly documented as pending app review.
+3. Google and GitHub logins work and merge only by verified email; Discord is enabled only with a pinned maintained provider, otherwise documented pending alongside Facebook.
 4. `playos-web` completes an authorization-code + PKCE flow; `playos-device`
    returns a device code, user code, and `interval ≥ 5`, then completes the
    device grant.
-5. Access tokens carry `sub`, `email`, `email_verified`, and `roles` claims;
-   a test verifies the `roles` claim distinguishes player vs admin.
+5. Access tokens carry `sub`, `email`, `email_verified`, `roles` and `tenant`; a test verifies `roles` distinguishes player vs admin and `tenant` is `playos`.
 6. No secrets in the repository; the self-host guide covers every env var.
 7. OIDC discovery (`/.well-known/openid-configuration`) matches Part XVI, so
    Sprint 25/26 can wire against it without surprises.
-8. CI applies the realm export and fails on drift.
+8. CI applies the realm export and fails on drift (`export | jq -S | diff`); no image tag is `latest` and no secret value is committed.
 9. Spec result section filled; SUMMARY/roadmap updated; pins bumped.
 
 ## Test Strategy
 
-- **CI:** realm apply + drift check; token-claims assertions; device-grant
-  interval assertion.
+- **CI:** compose up with pinned images; realm import; `tests/identity` PKCE +
+  device grant + claims; `export | jq -S | diff`; `:latest`/secret scans.
 - **Manual/self-host:** the self-host guide executed from scratch on a clean VM.
 - **Consumer checks:** a stub `playos-web` PKCE flow and a stub device-grant
   client (small scripts in `playos-cloud/tests/`).
@@ -174,4 +243,7 @@ No platform repos change in this sprint.
 | Facebook app review delay | Not a blocker; ship three IdPs, add Facebook later |
 | Realm drift | Export in repo + CI drift check |
 | Device grant misconfiguration | S27-T6 contract validation with a stub client |
-| Secrets leakage | `.env` git-ignored; self-host guide documents every variable |
+| Secrets leakage | `.env` git-ignored; self-host guide documents every variable; CI secret scan |
+| Discord provider unavailable | Pin a maintained provider or mark pending; never block the sprint |
+| Drift check false positives | Canonicalize with `jq -S`; compare only the realm, not runtime timestamps |
+| Version drift | Exact image tags in `versions.lock`; no `latest` |
