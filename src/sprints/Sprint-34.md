@@ -33,6 +33,14 @@ Then read [Sprint 29](Sprint-29.md), `media_bar.c` (columns and hints), `screen_
 - Recovery lists logs with names only; no size/time, no scroll acceleration.
 - The idle policy applies; transient messages must not force continuous redraw beyond their lifetime.
 
+### Already landed (pre-sprint hotfix, 2026-12-05)
+
+Wi-Fi connect attempts now fail instead of showing "connecting" forever: the
+shell tracks an attempt, fails it on `disconnected`/`failed`/20 s timeout and
+shows `failed`; `playos-net` persists the PSK only after association, drops
+transient networks on failure/disconnect, and maps `SSID-TEMP-DISABLED` to
+`failed`. S34 still owns the detailed status line and wording.
+
 ### Gotchas that will cost hours
 
 - **Do not invent error strings from errno** where a typed reason exists; map `update_reason_str()` and `net_message()` values.
