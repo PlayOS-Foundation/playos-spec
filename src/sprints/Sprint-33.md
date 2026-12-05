@@ -35,8 +35,10 @@ events), `media_bar.c` (System item model), `screen_game_detail.c`, `screen_syst
 - `net_tick()` is called **only while the Network category is active** and also starts scans on a cadence; it is not suitable for a global status chip. `net_state()`, `net_ssid()`, `net_have_scanned()`, `net_scanning()` are the exported view; there is **no current-link signal-strength API** (only scanned AP `dbm`).
 - `/etc/playos/build-info` carries `PLAYOS_VERSION`, `PLAYOS_SPEC_COMMIT`, `PLAYOS_SHELL_COMMIT` as `KEY=value` lines. It is currently written by the **playos-devd package** (`br2-external/package/playos-devd/playos-devd.mk`), so a production image may not have it; About must show `unknown` rather than fail.
 - `playos_system_device_model()` and `playos_system_os_version()` are available from libplayos.
-- Game directories live at `/data/games/<id>`; saves/cache at `/data/saves/<id>` and `/data/cache/<id>`.
-- Appearance already has a cursor over Theme / Status bar / Reduce motion / UI sounds (S32).
+- Game directories live at `/data/games/<id>`: `validate_and_load_manifest()` rejects a manifest whose `id` differs from the directory name, so the id is safe for the size walk. Saves/cache at `/data/saves/<id>` and `/data/cache/<id>`.
+- Appearance already has a cursor over Theme / Status bar / Reduce motion / UI sounds (S32, cursor 0–3); S33 turns the Status bar row into a three-state control.
+- `status_bar_enabled` is referenced in `shell_status_bar_draw()`, the screenshot-thumbnail placement and the Appearance toggle; all call sites must move to the mode enum.
+- The dev debug selector (`PLAYOS_DEBUG_SCREEN` / `/data/config/shell-debug-screen`) already maps names to screens; About should be reachable as `about` for screenshots.
 
 ### Gotchas that will cost hours
 
@@ -86,7 +88,10 @@ playos-dev screenshots when the Ally is reachable.
 6. **About is a rail-less screen** (`SCREEN_ABOUT`) reached from a new eighth System row; it shows version, spec commit, shell commit, model, OS version, kernel and `/data` free space; B returns to the System column. The status bar follows the active mode.
 7. **Playtime is shell-owned** — parse the event `game_id`, start on `GameStarted`, accumulate on `GameExited`/`GameCrashed` from `CLOCK_MONOTONIC`, persist to `/data/playtime/<id>` as `seconds last_epoch`, atomically (temp + rename).
 8. **Install size** is the recursive size of `/data/games/<id>`, computed on detail enter with a bounded walk (max 4096 files), cached for the session.
-9. **No new screen for Game Detail**; it stays a panel and gains three rows under the icon. About **is** a new rail-less screen (`SCREEN_ABOUT`) and must be added to the enum, `shell_switch_screen`, and the update/draw switches.
+9. **No new screen for Game Detail**; it stays a panel and gains three rows under the icon. About **is** a new rail-less screen (`SCREEN_ABOUT`) and must be added to the enum, `shell_switch_screen`, the update/draw switches and the debug selector (`about`).
+10. **Replace every `status_bar_enabled` use** — draw, thumbnail placement, Appearance — with `status_bar_mode`; no boolean remains.
+11. **Unknown power is shown as unknown:** when `power_info_valid` is false, battery is `--`, temperatures are omitted, profile is `--`, and the thermal chip reads `Unknown` in a neutral colour; clock and Wi-Fi still draw.
+12. **Playtime fallback:** store the id accepted by the launch ack in `session_game_id`; prefer the event's `game_id`, fall back to the session id, and ignore exit events for a different id.
 
 ---
 
@@ -103,7 +108,8 @@ off      —
 - Resolve mode once per frame from cached state; do not re-read the file every frame.
 - Layout remains zone-based; if a zone does not fit, drop it in this order: date line, clock, Wi-Fi text, temperatures, profile. Clock and date share one zone: `HH:MM` on top, `Fri 5 Dec` at 0.7 scale beneath.
 - Thermal chip keeps its colour mapping and must never be dropped in `compact`.
-- Appearance's S32 On/Off row becomes a three-state row: Left = previous mode, Right = next mode, A = cycle. Save through the existing status-bar setting functions (rewritten for strings).
+- Appearance's S32 On/Off row becomes a three-state row showing `Full`/`Compact`/`Off`: Left = previous mode, Right = next mode, A = cycle. Save through the existing status-bar setting functions (rewritten for strings).
+- Thumbnail placement uses `mode != off` to decide whether to reserve the status-bar height.
 - Draw the bar whenever mode != off, independent of `power_info_valid`; battery renders `--` when unknown.
 
 ### Link chip refresh
@@ -117,14 +123,17 @@ off      —
 - New `SCREEN_ABOUT` enum value, `screen_about.c` with the three standard functions, and cases in `shell_switch_screen()`, the update switch and the draw switch in `main.c`.
 - System item 7 = "About"; `screen_system_activate()` calls `shell_switch_screen(s, SCREEN_ABOUT)`.
 - Data gathered on enter into fixed buffers: `/etc/playos/build-info` (line parser for `KEY=value`, missing keys → "unknown"), `playos_system_device_model()`, `playos_system_os_version()`, `uname()` release, `statvfs("/data")` free/total.
+- Add `about` to `shell_debug_screen_override()` so the screen can be screenshotted without input.
 - Layout: title "About", two columns of label/value rows at `0.12w` and `0.55w`, hint `B: Back` at `0.86h`.
 - Draw with the Media Bar background/theme, no rail, no actions; the status bar follows its mode.
 
 ### Playtime and last played
 
-- Shell state: `double game_started_at` (elapsed seconds), `char game_started_id[128]`.
-- On `GameStarted`: capture id + `elapsed_time`; if a stale session id exists, discard it.
-- On `GameExited`/`GameCrashed`: delta = `elapsed_time - game_started_at`, clamp to `> 0 && < 24h`; add to the stored total and write `last = time(NULL)`.
+- Shell state: `double game_started_at` (elapsed seconds), `char session_game_id[128]`, `char game_started_id[128]`.
+- On a successful `playos_trusted_launch_game()` ack: copy the id into `session_game_id`.
+- On `GameStarted`: parse `game_id` from the event (fallback `session_game_id`); capture id + `elapsed_time`; if a stale session id exists, discard it.
+- On `GameExited`/`GameCrashed`: parse `game_id`; if it differs from the active session id, ignore the event. Otherwise delta = `elapsed_time - game_started_at`, clamp to `> 0 && < 24h`; add to the stored total and write `last = time(NULL)`.
+- `mkdir("/data/playtime", 0755)` before the first write.
 - File format: one line `"<total_seconds> <last_epoch>\n"`; missing file = zero.
 - Game Detail formats `3h 12m`, `just now`, `2h ago`, `3d ago`.
 
@@ -153,10 +162,10 @@ off      —
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S33-T1 | `enum status_bar_mode`, string config load/save with `1`/`0` migration, three-state Appearance row | `playos-shell` | not started |
+| S33-T1 | `enum status_bar_mode`, string config load/save with `1`/`0` migration, three-state Appearance row, replace all boolean call sites | `playos-shell` | not started |
 | S33-T2 | Clock + Wi-Fi chip + battery glyph/bolt; `net_link_tick()` (no scans); draw independent of power validity | `playos-shell` | not started |
-| S33-T3 | `SCREEN_ABOUT` (enum, dispatch ×3, System item 7), build-info parser, model/OS/kernel/free space | `playos-shell` | not started |
-| S33-T4 | Playtime tracker: parse event `game_id`, monotonic delta, atomic `/data/playtime/<id>` | `playos-shell` | not started |
+| S33-T3 | `SCREEN_ABOUT` (enum, dispatch ×3, debug selector, System item 7), build-info parser, model/OS/kernel/free space | `playos-shell` | not started |
+| S33-T4 | Playtime tracker: `session_game_id` on launch ack, event id with fallback, monotonic delta, atomic `/data/playtime/<id>` | `playos-shell` | not started |
 | S33-T5 | Detail metadata layout, size walk with cap/cache, humanised formatting | `playos-shell` | not started |
 | S33-T6 | Close-out: result, pins, roadmap/STATUS | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
 
@@ -165,10 +174,10 @@ off      —
 ## Acceptance Criteria (exit)
 
 1. Status bar cycles Full → Compact → Off → Full in Appearance and survives restart; a `1` file becomes `full`, `0` becomes `off`, and a missing file is `full`.
-2. Full shows battery (with bolt while charging), clock, temperatures, profile, thermal chip and the connected SSID; Compact shows only battery and thermal chip; Off draws neither background nor text. The bar still draws when power info is stale (battery `--`).
+2. Full shows battery (with bolt while charging), clock, temperatures, profile, thermal chip and the connected SSID; Compact shows only battery and thermal chip; Off draws neither background nor text. When power info is stale the bar still draws with battery `--`, no temperatures, profile `--` and a neutral `Unknown` thermal chip.
 3. With an unsynchronised clock (1970) the time and date are hidden, not shown as `00:00`; a connected link refreshes the chip without starting a Wi-Fi scan.
-4. System has eight rows; About is reachable, shows version/spec/shell commit/model/OS/kernel/free space (or `unknown`), and B returns to the System column with the category preserved.
-5. Playing and exiting a game increments its persisted playtime; last-played is shown on the detail panel; the event `game_id` is used, and a corrupted playtime file falls back to zero without crashing.
+4. System has eight rows; About is reachable (also via `PLAYOS_DEBUG_SCREEN=about`), shows version/spec/shell commit/model/OS/kernel/free space (or `unknown`), and B returns to the System column with the category preserved.
+5. Playing and exiting a game increments its persisted playtime; last-played is shown on the detail panel; the event `game_id` is preferred and `session_game_id` is the fallback; exit events for another id are ignored; a corrupted playtime file falls back to zero without crashing.
 6. Detail shows install size within 200 ms on the Ally (bounded walk), `--` when absent, and the three metadata rows never overlap the hint line.
 7. Idle FPS and the 12 ms busy-frame rule are unaffected.
 8. Spec result section filled; pins bumped; STATUS updated.
