@@ -86,6 +86,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [37](Sprint-37.md) | Versioned Settings Store | One atomic `/data/config/settings.json` v1 with migration from every legacy file |
 | [38](Sprint-38.md) | Screenshot Gallery | Rail-less newest-first gallery from System with lazy thumbnails, viewer and confirmed delete |
 | [39](Sprint-39.md) | Galaga PSP Sample Port (local-only) | Render-to-texture port of the PSP sample for local Ally testing; never committed or shipped — **complete 2026-12-05** (human input/audio check parked) |
+| [40](Sprint-40.md) | HDMI Hotplug Safety and Display Output Policy | Per-output lifecycle fix plus Mirror / Only External display choice in Settings → Display |
 
 ---
 
@@ -115,6 +116,7 @@ is retired. Only small device-verification closes remain for 13 / 13.6 / 13.7 /
 | A7 | [36](Sprint-36.md) — Theme, typography & accents | **done** (2026-12-05; perceptual checks parked) | A2; must land before S24 |
 | A8 | [37](Sprint-37.md) — Settings store | **done** (2026-12-05; device migration parked) | A3–A7 settings exist |
 | A9 | [38](Sprint-38.md) — Screenshot gallery | **done** (2026-12-05; device checks parked) | A3 (toast); A4 (System rows) |
+| A10 | [40](Sprint-40.md) — HDMI hotplug + output policy | specified | A2 (Media Bar); A8 (settings store); compositor output model |
 
 ### Lane B — Identity & accounts (the critical path)
 
