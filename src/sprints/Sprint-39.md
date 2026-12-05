@@ -312,7 +312,8 @@ Implementation:
   2 px/update), crossing the widened field in about 2 s.
 - Fighter bullets get a draw-only ±0.5 px sinusoidal shimmer and a three-segment
   fading exhaust trail; both are visual-only, so collision boxes stay on the
-  true flight path.
+  true flight path. Missiles launch at 2 px/frame, accelerate 0.15 px/frame² and
+  cap at 3.6 px/frame (the old fixed speed was 3).
 - Starting loadout: 99 lives and a dual fighter (two ships, two bullets per
   press) on every life, for the denser waves.
 - `PortConfig.hpp` uses relative asset paths; the init supervisor sets the game
