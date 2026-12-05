@@ -110,7 +110,7 @@ is retired. Only small device-verification closes remain for 13 / 13.6 / 13.7 /
 | A3 | [32](Sprint-32.md) — Interaction & feedback | specified | A2; independent of S31 |
 | A4 | [33](Sprint-33.md) — Information surfaces | specified | A2 + A3 (toast); data consumed by A6 |
 | A5 | [34](Sprint-34.md) — Robust flows | specified | A2 + A3 (toast) |
-| A6 | [35](Sprint-35.md) — Library organization | specified | A4 (playtime data) |
+| A6 | [35](Sprint-35.md) — Library organization | ready (reviewed 2026-12-05) | A4 (playtime data) |
 | A7 | [36](Sprint-36.md) — Theme & accents | specified | A2; must land before S24 |
 | A8 | [37](Sprint-37.md) — Settings store | specified | A3–A7 settings exist |
 | A9 | [38](Sprint-38.md) — Screenshot gallery | specified | A3 (toast); A4 (System rows) |

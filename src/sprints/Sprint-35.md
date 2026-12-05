@@ -4,7 +4,7 @@
 
 **Primary outcome:** with more than a handful of games, a user can reach a favourite or recent title in a few presses and can filter by name using the on-screen keyboard.
 
-**Status:** 🟡 Specified (2026-12-04) — implementation not started.
+**Status:** 🟡 Specified, implementation-ready (2026-12-05) — depends only on the shipped S33 playtime data.
 
 **Sequencing:** Depends on [Sprint 33](Sprint-33.md) for persisted playtime/last-played data. Uses the toast/feedback conventions from [Sprint 32](Sprint-32.md). Touches `playos-shell`, `playos-spec`, `playos-refdistro` pins.
 
@@ -25,13 +25,14 @@ Then read [Sprint 33](Sprint-33.md), `media_bar.c` (`item_count`, `item_text`,
 
 ### State of the world (condensed — still authoritative)
 
-- The Games column lists every game in manifest-scan order; item index equals game index.
-- Shell arrays hold up to 64 games with id, name, version, description and icon flag.
-- `screen_library_load()` rescans on enter; sorting is stable.
-- The OSK flow is proven in Network: `playos_input_request_text()` + `playos_input_poll_text()`, with shell input gated while `net_kb_open()`.
-- Sprint 33 introduces `/data/playtime/<id>` (`seconds last_epoch`).
-- No favourites concept exists.
-- The Media Bar column is a flat list; there are no headers today.
+- The Games column is flat: `mb->item` is both the visible row and the game index. `item_count`, `item_text`, `move_item`, `activate`, `handle_touch`, `media_bar_enter` clamps and `draw_games_column` all assume that equality.
+- Shell arrays hold up to 64 games (id/name/version/description/icon flag). `sort_games()` is a **case-sensitive** insertion sort by display name.
+- `screen_library_load()` rescans on enter; `screen_library_draw_icon()` indexes by game index.
+- `PLAYOS_BUTTON_SELECT` and `PLAYOS_BUTTON_NORTH` are currently unused in the Media Bar and Game Detail.
+- The OSK flow is proven in Network, but `media_bar_update()` gates input only on `net_kb_open()`.
+- S33 writes `/data/playtime/<id>` as `seconds last_epoch`; it is read on Game Detail enter today.
+- There is **no shell test target** in `CMakeLists.txt`; adding one is part of this sprint.
+- Favourites do not exist.
 
 ### Gotchas that will cost hours
 
@@ -76,24 +77,54 @@ cmake --build build. Commit per task.
 6. **Search filters within the grouped view** (groups whose matches are empty disappear).
 7. **While the OSK is open**, Media Bar input is gated exactly like the Network passphrase flow.
 8. **Touch** hit-testing uses the visible rows only and ignores headers.
+9. **View entry representation:** `struct library_row { int game; int group; }` where `game == -1` marks a header; groups are an enum (`LIB_GROUP_FAVORITES`, `RECENT`, `ALL`). Headers occupy a row for layout but are never selectable.
+10. **Focus is retained by game id** across rebuilds (favourite toggle, playtime change, filter): remember the focused id, rebuild, find its row, else the first game row.
+11. **Canonical sort becomes case-insensitive** (`strcasecmp`) so All Games needs no second sort; this is a one-line change in `sort_games()`.
+12. **Favourites file:** `/data/config/favorites`, one id per line, max 64, order alphabetical in the group; unknown/corrupt/duplicate ids are dropped.
+13. **Recently Played:** read the 64 playtime files once per library load; include `last_epoch > 0`, cap 5, exclude favourites, tie-break alphabetically.
+14. **Search is live:** filter on every `PLAYOS_TEXT_EVENT_CHANGED`; COMMITTED keeps it, CANCELLED leaves the previous filter unchanged; `B` clears a non-empty filter before any navigation.
+15. **Search gating:** `library_search_active()` is checked at the top of `media_bar_update()`; while true, only OSK events are consumed.
+16. **Pure logic for tests:** view building, filtering, favourites parsing and playtime scanning live in `src/library_view.c/.h` (no raylib); `tests/test_library_view.c` is built behind `BUILD_TESTS`.
+17. **All Games lists every installed game**, including those also shown in Favorites/Recently.
 
 ---
 
 ## Design
 
-### Data model
+### Data model and call sites
 
 ```c
-struct game_view_entry { int game; int group; };  /* group -1 = header */
-int  game_view_count;
-int  game_view[64 + 3];      /* rows incl. headers */
-int  game_view_sel;          /* index into game_view */
+enum library_group { LIB_GROUP_FAVORITES, LIB_GROUP_RECENT, LIB_GROUP_ALL };
+struct library_row { int game; int group; };  /* game == -1 = header */
+struct library_view {
+    struct library_row rows[64 + 3];
+    int  count;
+    char filter[33];
+};
 ```
 
-- Rebuild on: library load, favourite toggle, playtime file update, filter change.
-- `media_bar` Games category reads `game_view` instead of `game_count`.
-- `item_text(MEDIA_BAR_GAMES, idx)` maps through the view; headers return the group label and `is_header=true`.
-- `move_item()` skips headers in both directions.
+`screen_library.c` owns the instance and the pure helpers; `media_bar.c` reads it.
+
+| Current assumption | Change |
+|---|---|
+| `item_count(GAMES) = game_count` | `= view.count` (headers included) |
+| `item_text(GAMES, idx)` uses `game_names[idx]` | map row → game; header rows return the group label and `is_header` |
+| `move_item()` clamps to count | skip header rows in both directions; clamp to the first/last game |
+| `activate()` uses `selected_game_index = mb->item` | `= row.game`; header activation is a no-op |
+| `handle_touch()` computes idx from y | map row; header taps do nothing |
+| `media_bar_enter()` clamps item to count | clamp to a game row (never a header) |
+| `draw_games_column()` iterates game indices | iterate rows; draw headers as labels, games through `draw_game_row` |
+| `selected_game_index` after return | find the remembered game id in the rebuilt view |
+
+- Rebuild triggers: library load, favourite toggle, playtime file update, filter change. No per-frame work.
+- `library_view_rebuild(s)` is pure given the arrays + favourites + playtime + filter, so the test binary links it without raylib.
+- Focus retention: save `game_ids[selected_game_index]` before a rebuild; after, `library_view_row_for_game()` or the first game row.
+
+### Headers and layout
+
+- Header rows use the same pitch as games; label at the game label x, 0.5 alpha, no icon, no focus glow.
+- Group order: Favorites, Recently Played, All Games. Empty groups (and their header) are omitted.
+- No games at all → the S34 empty state, not three empty headers.
 
 ### Groups
 
@@ -120,10 +151,22 @@ ALL GAMES
 
 ### Search
 
-- `SELECT` opens `playos_input_request_text({prompt:"Search games", max_len:32, masked:0})`.
-- Poll events in `media_bar_update`; on COMMITTED, store the query and rebuild; on CANCELLED, clear.
-- Show `Search: "<query>"` as a chip under the rail; `B` clears the query before any screen navigation.
-- Empty result: "No games match" with a "B: clear search" hint.
+- `SELECT` (Games category only) opens `playos_input_request_text({prompt:"Search games", max_len:32, masked:0})`; a second SELECT while active is ignored.
+- `library_search_poll()` drains events in `media_bar_update()`; CHANGED copies the query and rebuilds, COMMITTED keeps it, CANCELLED leaves the previous query.
+- `library_search_active()` gates all Media Bar input (d-pad, A, B, touch) until the OSK closes.
+- Chip `Search: "<query>"` under the rail; `B` clears a non-empty query and stays on Games; with no query, B behaves as before.
+- Zero matches: "No games match" + "B: clear search"; the rail and status bar still draw.
+
+### File plan
+
+| File | Work |
+|---|---|
+| `src/library_view.c/.h` | pure view build/rebuild, headers, filter, favourites parse, playtime scan, focus lookup |
+| `src/screen_library.c` | load favourites + playtime, call the view builder, expose search start/poll/active |
+| `src/media_bar.c` | row-based count/text/move/activate/touch/draw; header rendering; search gating/chip |
+| `src/screen_game_detail.c` | Y favourite toggle, hint, rebuild + focus retention |
+| `tests/test_library_view.c` | group order, dedup, filter, corruption, focus retention |
+| `CMakeLists.txt` | `BUILD_TESTS` option + test target |
 
 ---
 
@@ -142,33 +185,34 @@ ALL GAMES
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S35-T1 | `game_view` model with headers and clamps; Games column reads it | `playos-shell` | not started |
-| S35-T2 | Favorites group and Y toggle with atomic persistence | `playos-shell` | not started |
-| S35-T3 | Recently Played group from Sprint 33 data | `playos-shell` | not started |
-| S35-T4 | SELECT search: OSK request, event polling, filter, chip, gating | `playos-shell` | not started |
-| S35-T5 | Touch hit-testing and empty/filtered states | `playos-shell` | not started |
-| S35-T6 | Close-out: result, pins, roadmap/STATUS | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S35-T1 | Extract `library_view.c/.h` (rows, headers, rebuild, focus lookup) + host test target | `playos-shell` | not started |
+| S35-T2 | Case-insensitive sort; row-based item count/text/move/activate/draw; header rendering | `playos-shell` | not started |
+| S35-T3 | Favorites: file load/save, group, Y toggle in detail, focus retention + toast | `playos-shell` | not started |
+| S35-T4 | Recently Played: playtime scan, cap 5, exclude favourites | `playos-shell` | not started |
+| S35-T5 | SELECT search: OSK start/poll, live filter, chip, B clear, input gating | `playos-shell` | not started |
+| S35-T6 | Touch mapping, empty/filtered states, header no-ops | `playos-shell` | not started |
+| S35-T7 | Close-out: result, pins, roadmap/STATUS | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
 
 ---
 
 ## Acceptance Criteria (exit)
 
 1. With playtime data present, Games shows Favorites, Recently Played and All Games; empty groups are absent.
-2. Up/down never lands on a header; the focused row is always a game; touch taps select the correct game.
-3. Y in Game Detail toggles favourite state, persists across restart, and the Groups update immediately.
-4. SELECT opens the OSK; typing filters the column live or on commit; B clears the filter; while the OSK is open, the Media Bar does not react to A/B/d-pad.
+2. Up/down, repeat and touch never land on a header; the focused row is always a game; a header tap is a no-op.
+3. Y in Game Detail toggles favourite state, persists across restart, updates the groups immediately, and keeps focus on the same game (or the first row if it left the view).
+4. SELECT opens the OSK; CHANGED filters live; CANCELLED keeps the previous filter; B clears a non-empty filter; while the OSK is open, the Media Bar does not react to A/B/d-pad/touch.
 5. A query with no matches shows "No games match" and never an empty rail.
 6. Launching a game from any group uses the same launch flow and returns to the same view and selection.
-7. Library load with 64 games stays under 100 ms and allocates nothing per frame.
+7. Library load with 64 games + 64 playtime files stays under 100 ms; no per-frame reads, sorts or allocations. `tests/test_library_view` covers order, filter, corruption and focus retention.
 8. Spec result section filled; pins bumped; STATUS updated.
 
 ---
 
 ## Test Strategy
 
-- **Host build:** compile/link; unit-test view building (group order, dedup, filter) with synthetic data.
-- **QEMU:** grouped column screenshots, empty groups, search OSK with a real compositor.
-- **On device (ROG Ally):** OSK search feel, 64-game navigation, touch hit targets. Hardware-only claims stay parked until measured.
+- **Host build:** `cmake -B build -DBUILD_TESTS=ON`; `tests/test_library_view` (no raylib) for group order, empty groups, dedup, filter, corrupt favourites, focus lookup.
+- **QEMU:** grouped column screenshots, header rendering, search OSK, zero-match state.
+- **On device (ROG Ally):** OSK search feel, 64-game navigation, touch targets, focus after favourite toggle. Hardware-only claims stay parked until measured.
 
 ---
 
@@ -181,6 +225,8 @@ ALL GAMES
 | Favourites file corruption | Atomic writes, tolerant parsing, dedup |
 | Sort/rebuild per frame | Rebuild only on the four documented triggers |
 | Recently Played duplicates | Exclude ids already in Favorites |
+| Header/row index drift | Single `library_view` mapping; tests assert every row maps to a real game |
+| Search OSK leaves the column blank | Keep the previous filter on CANCELLED; zero-match state draws the rail |
 
 ---
 
