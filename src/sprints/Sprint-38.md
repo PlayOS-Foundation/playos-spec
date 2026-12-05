@@ -4,7 +4,7 @@
 
 **Primary outcome:** a user can open System → Screenshots, page through captures newest-first, view one full-screen, and delete it — without a keyboard, file manager or network.
 
-**Status:** 🟡 Specified, implementation-ready (2026-12-05) — depends only on shipped S32/S33/S37.
+**Status:** 🟢 Implemented (2026-12-05) — host tests pass; on-device grid/viewer/delete and texture-memory checks parked (Ally offline).
 
 **Sequencing:** Builds on [Sprint 29](Sprint-29.md) (Media Bar look), [Sprint 32](Sprint-32.md) (toast), [Sprint 33](Sprint-33.md) (System rows) and [Sprint 37](Sprint-37.md) (settings store, optional sort preference). Touches `playos-shell`, `playos-spec`, `playos-refdistro` pins.
 
@@ -184,12 +184,12 @@ int  gallery_page_for(int cursor);
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S38-T1 | `gallery_scan.c/.h` + `test_gallery` (parse, cap, sort, clamp, page) | `playos-shell` | not started |
-| S38-T2 | `SCREEN_GALLERY` enum/dispatch/debug, ninth System row, entry/back | `playos-shell` | not started |
-| S38-T3 | Grid layout, derived paging, empty state, per-page textures + placeholder | `playos-shell` | not started |
-| S38-T4 | Full-screen viewer with one full-size texture, step/unload | `playos-shell` | not started |
-| S38-T5 | Delete confirm, rescan, clamp, toasts | `playos-shell` | not started |
-| S38-T6 | Close-out: result, pins, roadmap/STATUS | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S38-T1 | `gallery_scan.c/.h` + `test_gallery` (parse, cap, sort, clamp, page) | `playos-shell` | done — scan module + test_gallery |
+| S38-T2 | `SCREEN_GALLERY` enum/dispatch/debug, ninth System row, entry/back | `playos-shell` | done — enum/dispatch/debug + ninth System row |
+| S38-T3 | Grid layout, derived paging, empty state, per-page textures + placeholder | `playos-shell` | done — grid/textures/empty state (device parked) |
+| S38-T4 | Full-screen viewer with one full-size texture, step/unload | `playos-shell` | done — viewer with full-size texture (device parked) |
+| S38-T5 | Delete confirm, rescan, clamp, toasts | `playos-shell` | done — delete confirm/rescan/clamp |
+| S38-T6 | Close-out: result, pins, roadmap/STATUS | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -230,4 +230,22 @@ int  gallery_page_for(int cursor);
 
 ## Result
 
-**Closed:** — (filled at close-out).
+**Closed:** 2026-12-05 on `playos-shell` (host-verified; device checks parked).
+
+**Delivered**
+
+- `src/gallery_scan.c/.h`: strict `playos-<epoch>.<msec>.png` parsing, scan up to 4096 names, newest-first `(epoch, msec)` sort, 512 cap with truncation flag, clamp/page helpers; `tests/test_gallery`.
+- `src/screen_gallery.c`: rail-less panel with 3×2 pages, derived page from a global cursor, six-slot thumbnail cache (unloaded on page change/exit), placeholder for invalid PNGs, `Page n/m (newest 512)`, System-accent focus ring.
+- Full-screen viewer with one full-size texture (loaded on A/step, unloaded on close), prev/next navigation.
+- `Y` delete confirm (A delete, B cancel), rescan + clamp + toast.
+- `SCREEN_GALLERY` enum + dispatch + `gallery` debug route; ninth System row "Screenshots" and activation.
+
+**Evidence**
+
+- `ctest`: 4/4 (`library_view`, `theme`, `settings`, `gallery`).
+- Host build clean; target `playos-shell` builds.
+- `tests/test_gallery`: name grammar, ms ordering, cap/truncation, clamp/page.
+
+**Parked**
+
+- On-device grid/viewer rendering, per-page texture memory over 20 page flips, delete on `/data`, and status-bar modes (the Ally is offline).
