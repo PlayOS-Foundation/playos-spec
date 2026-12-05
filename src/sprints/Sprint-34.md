@@ -4,7 +4,7 @@
 
 **Primary outcome:** a user can tell the difference between "nothing here", "still working", "not supported on this device" and "it failed, and here is why" on every screen without reading logs.
 
-**Status:** 🟡 Specified (2026-12-04) — implementation not started.
+**Status:** 🟡 Specified (2026-12-04, re-reviewed 2026-12-05) — implementation-ready. The Wi-Fi connect-failure half already landed ahead of the sprint.
 
 **Sequencing:** Builds on [Sprint 29](Sprint-29.md). Uses the toast helper from [Sprint 32](Sprint-32.md). Independent of [Sprint 31](Sprint-31.md)/[Sprint 33](Sprint-33.md); touches `playos-shell`, `playos-spec`, `playos-refdistro` pins.
 
@@ -26,12 +26,14 @@ Then read [Sprint 29](Sprint-29.md), `media_bar.c` (columns and hints), `screen_
 ### State of the world (condensed — still authoritative)
 
 - Games column already draws `"No games installed"`; Network/System have no empty-state copy.
-- `screen_network.c` maintains a `message[96]` with scan/connect results and exports `net_message()`; the Media Bar Network column does **not** render it.
-- Update failures arrive as `UpdateError` with a `reason` field; `main.c` currently drops it and toasts a generic "Update failed".
-- Installer picker already reads model and size (`installer_label`) and progress shows step `i/N`, percent and a step name.
-- Installer destructive step already uses **hold-A**; Recovery destructive items use a one-press confirm modal.
-- Recovery lists logs with names only; no size/time, no scroll acceleration.
+- `screen_network.c` maintains a `message[96]` with scan/connect results and exports `net_message()`; the Media Bar Network column does **not** render it. The connect-failure hotfix added an `attempt_failed` flag, so `net_state()` can return `"failed"`; expose `net_message_is_error()` rather than parsing text.
+- Update failures arrive as `UpdateError` with a `reason` field; `main.c` currently drops it and toasts a generic "Update failed". init's strings are `not_found`, `invalid_bundle`, `signature_invalid`, `update_in_progress`, `game_running`, `internal_error`, `unknown`. There is no `update_error` field in the shell state yet.
+- Installer picker already reads model and size (`installer_label`) and progress shows step `i/N`, percent and a step name; `install_stage_since` is available for elapsed time.
+- **Installer step 5/8 formats `playos-data`** (`playos_format_mkfs_ext4(dev, 5, "playos-data")`), so an install erases `/data`: games, saves, screenshots and settings. The confirm must say so.
+- Installer destructive step already uses **hold-A**; Recovery factory reset uses a one-press confirm, and **rollback has no confirmation at all**.
+- Recovery lists logs with names only (`recovery_log_files[24][96]`); no size/mtime fields and no scroll repeat. Add `recovery_log_sizes[24]` and `recovery_log_mtimes[24]` plus `recovery_hold_start`/`recovery_hold_item`.
 - The idle policy applies; transient messages must not force continuous redraw beyond their lifetime.
+- `screen_recovery.c` does not include raylib: draw the hold indicator with `render_draw_rect` segments, not circles/shaders.
 
 ### Already landed (pre-sprint hotfix, 2026-12-05)
 
@@ -77,10 +79,10 @@ cmake --build build. Commit per task.
 ## Decisions locked
 
 1. **One empty-state helper** (`draw_empty_state(s, title, detail, hint)`) is used by every column/panel.
-2. **Network gets a status line** above the hint showing `net_message()` for 4 s after an action, then the link state; `Scan failed`, `No wireless interface` and `No networks found` are distinct.
-3. **Update failures carry the reason** from `UpdateError`; the toast and the System row show a humanised string (`signature`, `payload`, `slot`, `busy`, `unknown`).
-4. **Installer confirm gains an erase summary**: target disk label, size, and the list of what is erased (installed system, not `/data`? — see design); progress gains elapsed time and the current step name.
-5. **Recovery destructive actions use hold-A** with a visible progress ring; non-destructive items stay one-press.
+2. **Network gets a status line** above the hint showing `net_message()` for 4 s after an action, then the link state; `Scan failed`, `No wireless interface`, `No networks found` and `failed` are distinct. Colour comes from a new `net_message_is_error()` getter (wraps `attempt_failed`), not from parsing text.
+3. **Update failures carry the reason** from `UpdateError`; add `char update_error[64]` to the shell state and map the exact init strings to human text (`invalid_bundle` → "Update file is invalid", `signature_invalid` → "Signature check failed", `game_running` → "Close the running game first", `update_in_progress` → "An update is already running", `not_found` → "Update file disappeared", else "Update failed").
+4. **Installer confirm gains an exact erase summary**: target disk label and size, then "This erases the internal disk, including games, saves, screenshots and settings." — because step 5/8 formats `playos-data`. Progress gains elapsed time and the current step name.
+5. **Recovery destructive actions use hold-A** with a visible progress bar; non-destructive items stay one-press. **Rollback gains a hold-to-confirm** (it currently runs immediately); factory reset keeps its confirm but requires the hold.
 6. **Recovery log list** shows size and mtime; long lists scroll with key repeat and a visible position.
 7. **No new screen states**; everything stays inside existing columns/panels.
 
@@ -111,15 +113,16 @@ cmake --build build. Commit per task.
 
 ### Installer confirm and progress
 
-- Confirm card: target label already has model+size; add a two-line summary — "This erases the internal disk and installs PlayOS." plus "Games and saves are not preserved." (verify against S10/S14.5 behaviour; if `/data` is preserved, say so explicitly instead).
-- Progress: `Step i/N · <name> · <mm:ss> elapsed`; percent bar remains.
+- Confirm card: target label already has model+size; add the summary "This erases the internal disk, including games, saves, screenshots and settings." (step 5/8 formats `playos-data`). Do not claim anything is preserved.
+- Progress: `Step i/N · <name> · <mm:ss> elapsed` using `install_stage_since`; percent bar remains.
 - Hold ring: reuse the installer's hold visual; while A is held, draw an accent arc/bar filling over 1.5 s.
 
 ### Recovery
 
-- Add `recovery_hold_start` and `recovery_hold_item`; destructive confirm requires 1.5 s hold; a ring shows progress; release cancels.
-- Log list entry: `name  ·  <size>  ·  <mtime>`; keep the existing 24-entry cap.
-- Scroll: use `PLAYOS_BUTTON_DPAD_DOWN/UP` with the shell repeat helper (same cadence as Media Bar).
+- Add `recovery_hold_start` and `recovery_hold_item`; both Factory Reset and Rollback enter a confirm state that requires a 1.5 s A hold; a bar of `render_draw_rect` segments shows progress; release cancels.
+- Rollback currently calls `recovery_rollback()` on one press — route it through the same confirm/hold path.
+- Log list entry: `name  ·  <size>  ·  <mtime>` using per-entry arrays filled in `recovery_log_load()`; keep the existing 24-entry cap and skip unreadable entries.
+- Scroll: use `PLAYOS_BUTTON_DPAD_DOWN/UP` with a local repeat timer (the Media Bar helpers are static); same ~0.35 s cadence.
 
 ---
 
@@ -140,9 +143,9 @@ cmake --build build. Commit per task.
 |---|---|---|---|
 | S34-T1 | `draw_empty_state()` and Games/System empty and error rows | `playos-shell` | not started |
 | S34-T2 | Network status line, error flag, no-radio/no-network distinction | `playos-shell` | not started |
-| S34-T3 | Update-failure reason parsing and humanised display | `playos-shell` | not started |
+| S34-T3 | `update_error` field, UpdateError reason parsing and humanised display | `playos-shell` | not started |
 | S34-T4 | Installer erase summary, elapsed time, hold ring | `playos-shell` | not started |
-| S34-T5 | Recovery hold-to-confirm and log list metadata/scrolling | `playos-shell` | not started |
+| S34-T5 | Recovery hold-to-confirm (factory reset **and** rollback), log metadata fields and scroll repeat | `playos-shell` | not started |
 | S34-T6 | Close-out: result, pins, roadmap/STATUS | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
 
 ---
@@ -151,9 +154,9 @@ cmake --build build. Commit per task.
 
 1. Games, Network, System and Recovery each render a distinct empty state; no surface shows a blank column.
 2. Network distinguishes scanning, no radio, no networks and failure; the status line clears after ~4 s and never overlaps the hint or status bar.
-3. An `UpdateError` shows its humanised reason in the toast and on the Apply row; a new action clears it.
-4. Installer confirm states exactly what is erased and whether `/data` survives; progress shows elapsed time and the step name.
-5. Recovery hold-A cancels on release and only proceeds after 1.5 s; the ring is visible without GL effects.
+3. An `UpdateError` shows the mapped reason in the toast and on the Apply row; a new action clears `update_error`.
+4. Installer confirm states that the internal disk **including `/data`** is erased; progress shows elapsed time and the step name.
+5. Recovery hold-A cancels on release and only proceeds after 1.5 s; both factory reset and rollback use it; the progress bar is visible without GL effects.
 6. Recovery log list shows size and mtime; holding down scrolls without dropping inputs.
 7. Idle policy is unaffected by transient messages.
 8. Spec result section filled; pins bumped; STATUS updated.
@@ -173,7 +176,8 @@ cmake --build build. Commit per task.
 | Risk | Mitigation |
 |---|---|
 | Message text overflows layout | Single-line ellipsis helper; fixed widths |
-| Wrong erase wording | Confirm against S10/S14.5 behaviour before shipping; treat `/data` preservation explicitly |
+| Wrong erase wording | Step 5/8 formats `playos-data`; the copy must say `/data` is erased, and a test asserts the string |
+| Rollback hold regression | Route the existing one-press rollback through the confirm/hold path; test release-cancel |
 | Hold ring adds GL work | Draw with rectangles/arcs already used; no shaders |
 | Update reason drift | Map known reasons and fall back to raw reason text |
 
