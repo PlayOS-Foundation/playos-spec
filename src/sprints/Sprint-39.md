@@ -31,7 +31,20 @@ ls playos-samples/galaga-psp
 Read: `playos-samples/galaga-psp/README.md`, `src/infra/raylib_impl/Game.cpp`,
 `Renderer.cpp`, `AudioPlayer.cpp`, `include/infra/PortConfig.hpp`,
 `playos-samples/bullet-hell/src/main.c` (the render-to-texture + lifecycle pattern),
-and `playos-tools/sdk/scripts/build-device.sh`.
+`playos-tools/docs/sdk.md`, and the SDK build scripts
+(`build-device.sh`, `build-desktop.sh`, `build-emulator.sh`).
+
+### Build contract: the PlayOS SDK only
+
+- `PLAYOS_SDK` points at `playos-tools/sdk`. It contains the musl toolchain,
+  `include/raylib.h`, `lib/libraylib.so`, `lib/libplayos.so`, the desktop profile
+  under `desktop/`, and `pkgconfig/`.
+- Build **only** through the SDK profiles: `scripts/build-device.sh` for the Ally
+  and `scripts/build-desktop.sh` for host iteration. Never link the shell's
+  vendored raylib, a system raylib, or a home-grown raylib build.
+- The scripts pass `PLAYOS_PLATFORM_API_DIR` and `RAYLIB_DIR` to CMake; the
+  game's CMake must accept those variables (like the shipped samples) with an
+  `$PLAYOS_SDK` fallback, so the same source builds for device and desktop.
 
 ### State of the world (condensed)
 
@@ -95,7 +108,11 @@ nothing from the port; host tests are compile checks only.
 9. **Install as a local game:** `/data/games/local.galaga/` with `bin/game`, `res/`, `assets/icon.png` and a local-only manifest; never added to `playos-samples`.
 10. **Remove PSP code; do not `#ifdef` it.** Delete the `pspkernel/pspgu/pspthreadman` includes and the `sceKernel*` timing blocks outright; wrap any diagnostic timing with `GetTime()` under `GALAGA_DIAG=0`.
 11. **Lifecycle follows `bullet-hell/src/main.c`:** poll `playos_lifecycle_*`, `TERMINATE` exits, `BACKGROUND/SUSPEND` waits, `FOREGROUND/RESUME` continues.
-12. **Build files:** CMake adds `${PLAYOS_SDK}/include`, links `raylib` + `playos` from `${PLAYOS_SDK}/lib`, and uses `-static-libstdc++ -static-libgcc` only if the target runtime is missing (it is present today).
+12. **SDK-only build:** the CMake follows the samples' contract —
+    `PLAYOS_PLATFORM_API_DIR` + `RAYLIB_DIR` (desktop) and `$PLAYOS_SDK`
+    (device), finding `libplayos`/`libraylib` and their headers from those trees.
+    No system/vendored raylib. `-static-libstdc++ -static-libgcc` only if the
+    target runtime is missing (it is present today).
 13. **Exact manifest:** booleans for `controllers`/`network`, `"graphics":"gles3"`, `id` = `local.galaga`; icon is an original placeholder, never Namco art.
 14. **Quit:** **B** (`GAMEPAD_BUTTON_RIGHT_FACE_RIGHT`) exits; Select may remain as a secondary quit; lifecycle `TERMINATE` is the guaranteed path.
 15. **Cleanup:** unload the render texture, font and sounds and close the audio device before exit.
@@ -138,17 +155,33 @@ EndDrawing();
 - `PortConfig.hpp`: `#define GALAGA_ASSET_ROOT ""` (no `ms0:`/`host0:` probe); keep the 480/272 constants.
 - `AudioPlayer.cpp`: drop `pspkernel.h`; keep raylib sounds/music and the `format44k` path.
 - `Renderer.cpp`: no changes beyond compiling without PSP headers; it already point-filters and uses raylib.
-- `CMakeLists.txt`: `CXX_STANDARD 14`, sources glob minus `.o`/binaries, and:
+- `CMakeLists.txt`: `CXX_STANDARD 14`, sources glob minus `.o`/binaries, and the
+  same lookup contract as the samples:
 
 ```cmake
 set(SDK "$ENV{PLAYOS_SDK}")
-include_directories(${CMAKE_CURRENT_SOURCE_DIR}/include ${SDK}/include)
-find_library(RAYLIB_LIB raylib PATHS ${SDK}/lib REQUIRED)
-find_library(PLAYOS_LIB playos PATHS ${SDK}/lib REQUIRED)
-target_link_libraries(game PRIVATE ${RAYLIB_LIB} ${PLAYOS_LIB} m)
+find_path(PLAYOS_INCLUDE_DIR playos/playos.h
+    HINTS ${PLAYOS_PLATFORM_API_DIR}/include
+          ${PLAYOS_PLATFORM_API_DIR}/install/include
+          ${SDK}/include REQUIRED)
+find_library(PLAYOS_LIB playos
+    HINTS ${PLAYOS_PLATFORM_API_DIR}/build
+          ${PLAYOS_PLATFORM_API_DIR}/install/lib
+          ${SDK}/lib REQUIRED)
+find_path(RAYLIB_INCLUDE_DIR raylib.h
+    HINTS ${RAYLIB_DIR}/include ${SDK}/include REQUIRED)
+find_library(RAYLIB_LIB raylib
+    HINTS ${RAYLIB_DIR}/lib ${RAYLIB_DIR}/src ${SDK}/lib REQUIRED)
+target_include_directories(game PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include ${PLAYOS_INCLUDE_DIR}
+    ${RAYLIB_INCLUDE_DIR})
+target_link_libraries(game PRIVATE ${PLAYOS_LIB} ${RAYLIB_LIB} m)
 # add only if the runtime is absent on the target:
 # target_link_options(game PRIVATE -static-libstdc++ -static-libgcc)
 ```
+
+- Device: `PLAYOS_SDK=~/playos/playos-tools/sdk sdk/scripts/build-device.sh <src> build-device`.
+- Desktop: the same source with `build-desktop.sh <src> build-desktop` (uses the SDK's desktop raylib/shim).
 
 - Local manifest (schema matches the shipped samples):
 
@@ -165,10 +198,10 @@ Use an original placeholder icon; do not copy Namco art into the manifest assets
 ### Deployment
 
 ```sh
-PLAYOS_SDK=~/playos/playos-tools/sdk \
-  ~/playos/playos-tools/sdk/scripts/build-device.sh \
-  ~/playos/playos-samples/galaga-psp build-device
-# copy build-device/bin/game + res/ + manifest.json to the Ally:
+export PLAYOS_SDK=~/playos/playos-tools/sdk
+"$PLAYOS_SDK/scripts/build-desktop.sh" ~/playos/playos-samples/galaga-psp build-desktop
+"$PLAYOS_SDK/scripts/build-device.sh"  ~/playos/playos-samples/galaga-psp build-device
+# copy build-device/bin/game + res/ + assets/icon.png + manifest.json to the Ally:
 #   /data/games/local.galaga/
 ```
 
@@ -194,7 +227,7 @@ The shell rescans `/data/games` on HOME entry; launch from the Games column. No 
 | S39-T2 | Platform layer: portable main + bullet-hell lifecycle, remove PSP module/stats/vsync/format calls | local tree | not started |
 | S39-T3 | Strip `pspkernel`/`sceKernel` usage from Actor/Stage/Enemy/Path/AudioPlayer | local tree | not started |
 | S39-T4 | Render texture 480×272 + integer 3× letterbox + point filters | local tree | not started |
-| S39-T5 | Asset root, font/audio paths (`format44k`), CMake paths/static-runtime decision | local tree | not started |
+| S39-T5 | Asset root, font/audio paths (`format44k`), SDK-profile CMake (`PLAYOS_PLATFORM_API_DIR`/`RAYLIB_DIR`), desktop+device builds | local tree | not started |
 | S39-T6 | SDK build; exact local manifest + original icon; install `bin/game`, `res/`, `assets/` to `/data/games/local.galaga` | local tree | not started |
 | S39-T7 | On-device validation: controls, audio, 60 fps, letterbox, suspend/resume, exit | local tree | not started |
 | S39-T8 | Close-out: result note; STATUS/local-only caveat; **no pins, no port commit** | `playos-spec`, `playos-memorymap` | not started |
@@ -204,7 +237,7 @@ The shell rescans `/data/games` on HOME entry; launch from the Games column. No 
 ## Acceptance Criteria (exit)
 
 1. `git -C playos-samples status --short` shows only the `.gitignore` change; no game code or asset is tracked.
-2. The SDK build produces an x86_64 musl `bin/game`; `file` reports `ld-musl-x86_64.so.1`.
+2. `build-device.sh` produces an x86_64 musl `bin/game` (`file` reports `ld-musl-x86_64.so.1`), linked only against the SDK's `libraylib`/`libplayos`; `build-desktop.sh` builds the same source against the SDK desktop profile.
 3. The game launches from the Games column as `local.galaga`, fills the screen with 480×272 content at integer 3× (1440×816) and black bars.
 4. D-pad/stick move, A fires, **B exits** (`GAMEPAD_BUTTON_RIGHT_FACE_RIGHT`); no PSP-only inputs are required.
 5. Audio plays (SFX + music); the shell releases the device as usual; no crackle/underrun at boot.
@@ -234,7 +267,7 @@ The shell rescans `/data/games` on HOME entry; launch from the Games column. No 
 | Pixel-art shimmer | Integer 3× + point filters |
 | Audio device contention | Keep raylib audio; shell releases the device before launch |
 | Upstream code defects | Fix only in the local copy; do not upstream |
-| SDK include path missing | CMake adds `${PLAYOS_SDK}/include` explicitly |
+| Accidental host/vendored raylib | CMake only looks in `RAYLIB_DIR`/`$PLAYOS_SDK`; verify with `readelf -d` |
 | Wrong manifest schema | Copy the field types from `bullet-hell/manifest.json` |
 | Device offline | The Ally is online; T7 runs now |
 
