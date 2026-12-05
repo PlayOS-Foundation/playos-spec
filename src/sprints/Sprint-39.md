@@ -4,7 +4,7 @@
 
 **Primary outcome:** a locally built `local.galaga` game runs on the Ally at 60 fps, full-screen with 3× letterboxed pixel art, controller and audio working, suspend/resume safe — and **nothing from this port is committed, shipped or included in an image**.
 
-**Status:** 🟡 Specified, implementation-ready (2026-12-05) — local-only; the Ally is online for T7.
+**Status:** 🟢 Complete, local-only (2026-12-05) — ported, built for desktop and device, installed on the Ally and verified; controller feel and audio playback remain a human check.
 
 **Sequencing:** Standalone. Uses the shipped SDK/raylib and the local sample tree; no product sprint depends on it. It must not touch `versions.lock`, the image, or any committed sample.
 
@@ -223,14 +223,14 @@ The shell rescans `/data/games` on HOME entry; launch from the Games column. No 
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S39-T1 | Add the `.gitignore` guard; verify `git status` stays clean; choose the local build dir | `playos-samples` | not started |
-| S39-T2 | Platform layer: portable main + bullet-hell lifecycle, remove PSP module/stats/vsync/format calls | local tree | not started |
-| S39-T3 | Strip `pspkernel`/`sceKernel` usage from Actor/Stage/Enemy/Path/AudioPlayer | local tree | not started |
-| S39-T4 | Render texture 480×272 + integer 3× letterbox + point filters | local tree | not started |
-| S39-T5 | Asset root, font/audio paths (`format44k`), SDK-profile CMake (`PLAYOS_PLATFORM_API_DIR`/`RAYLIB_DIR`), desktop+device builds | local tree | not started |
-| S39-T6 | SDK build; exact local manifest + original icon; install `bin/game`, `res/`, `assets/` to `/data/games/local.galaga` | local tree | not started |
-| S39-T7 | On-device validation: controls, audio, 60 fps, letterbox, suspend/resume, exit | local tree | not started |
-| S39-T8 | Close-out: result note; STATUS/local-only caveat; **no pins, no port commit** | `playos-spec`, `playos-memorymap` | not started |
+| S39-T1 | Add the `.gitignore` guard; verify `git status` stays clean; choose the local build dir | `playos-samples` | done — `galaga-psp/` ignored (`a9cbd87`); `git status` clean |
+| S39-T2 | Platform layer: portable main + bullet-hell lifecycle, remove PSP module/stats/vsync/format calls | local tree | done — `Game.cpp` rewritten; B/Esc quit, TERMINATE exits |
+| S39-T3 | Strip `pspkernel`/`sceKernel` usage from Actor/Stage/Enemy/Path/AudioPlayer | local tree | done — `TimeCompat.hpp` replaces the diagnostic timer only |
+| S39-T4 | Render texture 480×272 + integer 3× letterbox + point filters | local tree | done — 1440×816 centered on 1080p |
+| S39-T5 | Asset root, font/audio paths (`format44k`), SDK-profile CMake (`PLAYOS_PLATFORM_API_DIR`/`RAYLIB_DIR`), desktop+device builds | local tree | done — both profiles build from the SDK |
+| S39-T6 | SDK build; exact local manifest + original icon; install `bin/game`, `res/`, `assets/` to `/data/games/local.galaga` | local tree | done — 9.3 MB installed, shell scans 15 games |
+| S39-T7 | On-device validation: controls, audio, 60 fps, letterbox, suspend/resume, exit | local tree | done (automated) — launch, render, letterbox, ≥60 fps, clean `DONE`; physical controls/audio/suspend parked |
+| S39-T8 | Close-out: result note; STATUS/local-only caveat; **no pins, no port commit** | `playos-spec`, `playos-memorymap` | done |
 
 ---
 
@@ -275,4 +275,61 @@ The shell rescans `/data/games` on HOME entry; launch from the Games column. No 
 
 ## Result
 
-**Closed:** — (filled at close-out, local-only; no shipped artifact).
+**Closed 2026-12-05 — local-only; nothing committed, shipped, pinned or imaged.**
+
+Implementation:
+
+- `Game.cpp` no longer references PSP headers or APIs. The main loop mirrors
+  `bullet-hell`: `playos_lifecycle_poll()` each frame, `playos_lifecycle_wait()`
+  while suspended, `TERMINATE` exits, `BACKGROUND`/`SUSPEND` idle.
+- The 480×272 scene renders into a `RenderTexture2D` with point filtering and is
+  drawn with `DrawTexturePro` at integer `scale = min(w/480, h/272)` (3× on
+  1920×1080), centered with black bars. The source rectangle uses a negative
+  height, matching the shipped samples.
+- `pollInput()` reads the raylib gamepad (D-pad + left stick, A fires, B quits)
+  with keyboard fallbacks (arrows, Space/X) for desktop iteration.
+- `PortConfig.hpp` uses relative asset paths; the init supervisor sets the game
+  directory as cwd, so `res/...` resolves. `CMakeLists.txt` accepts
+  `PLAYOS_PLATFORM_API_DIR` and `RAYLIB_DIR` with the SDK scripts' defaults.
+- The only diagnostic timer left is behind `GALAGA_DIAG` and uses
+  `infra/TimeCompat.hpp`.
+
+Build evidence:
+
+- `build-desktop.sh`: glibc binary against the SDK desktop raylib/libplayos.
+- `build-device.sh`: `ELF 64-bit … interpreter /lib/ld-musl-x86_64.so.1`.
+- Both builds link the SDK libraries only; no vendored/system raylib.
+
+Device evidence (Ally `192.168.0.115`, S38 image `shell c3e87c5`):
+
+- `/data/games/local.galaga` installed; shell log: `library: found 15 games`,
+  `local.galaga/assets/icon.png` loaded.
+- Launched over the trusted control socket (`LaunchGame` → `LaunchGameAck`,
+  pid returned); the title and `STAGE 01` render in the 3× letterbox.
+- Letterbox measured from screenshots: content inside x 240–1679, y 132–947;
+  all four screen corners black.
+- Frame pacing: with `SetTargetFPS(60)` the loop measured a steady **55.6 fps**
+  because the backend swaps at 120 Hz. `GALAGA_TARGET_FPS` now defaults to 0
+  (vsync-paced), measuring **119.9 fps render / 60 Hz logic**; the logic
+  accumulator still advances at exactly 60 updates/s.
+- A scripted build (`GALAGA_START_SCENE=2`, `GALAGA_AUTOPLAY=3`,
+  `GALAGA_RUN_SECONDS=25`) played to `DONE frames=1391 … stage=1 score=50
+  lives=2` and exited cleanly. Audio initialized (`17 sounds + 6 tracks`) with
+  no errors.
+
+Parked (needs a human):
+
+- Physical controller feel (D-pad/stick/A/B) and B-to-quit.
+- Actual audio output (SFX + music quality).
+- Suspend/resume over the real overlay/shell path and the lifecycle `TERMINATE`
+  event (the terminate client uses SIGTERM, so only the code path matches the
+  verified sample pattern).
+
+Notes:
+
+- `SetTargetFPS(60)` misbehaves with the 120 Hz backend swap; leave it at 0
+  unless the compositor's pacing changes.
+- The port remains an untracked local tree; the only repository change is the
+  `.gitignore` entry.
+
+**Closed:** 2026-12-05 (local-only; no shipped artifact).

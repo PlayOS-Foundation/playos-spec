@@ -85,7 +85,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [36](Sprint-36.md) | Theme and Per-Category Accent System | High-contrast and OLED palettes, auto/fixed category accents, live Appearance previews |
 | [37](Sprint-37.md) | Versioned Settings Store | One atomic `/data/config/settings.json` v1 with migration from every legacy file |
 | [38](Sprint-38.md) | Screenshot Gallery | Rail-less newest-first gallery from System with lazy thumbnails, viewer and confirmed delete |
-| [39](Sprint-39.md) | Galaga PSP Sample Port (local-only) | Render-to-texture port of the PSP sample for local Ally testing; never committed or shipped |
+| [39](Sprint-39.md) | Galaga PSP Sample Port (local-only) | Render-to-texture port of the PSP sample for local Ally testing; never committed or shipped — **complete 2026-12-05** (human input/audio check parked) |
 
 ---
 
@@ -152,7 +152,7 @@ Tooling-only; it does not gate the product lanes and must never ship in producti
 |---|---|---|---|
 | D1 | [30](Sprint-30.md) — Dev Companion | specified | — (`ADR-0015`; dev images only) |
 | D2 | [31](Sprint-31.md) — Network A/B update | specified (implementation deferred) | D1 (devd/CLI); S11 A/B engine; dev images only |
-| D3 | [39](Sprint-39.md) — Galaga PSP sample port (local-only) | ready (reviewed 2026-12-05) | SDK/raylib; **not a release artifact** |
+| D3 | [39](Sprint-39.md) — Galaga PSP sample port (local-only) | done (local-only, 2026-12-05) | SDK/raylib; **not a release artifact** |
 
 ### Housekeeping / later
 
