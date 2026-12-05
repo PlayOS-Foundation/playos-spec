@@ -4,7 +4,7 @@
 
 **Primary outcome:** every shell preference (theme, accent, status bar, screenshot, reduce motion, UI sounds, favourites, and future rows) loads from and saves to `/data/config/settings.json` with a documented schema; a corrupt file falls back to defaults without losing the previous good copy.
 
-**Status:** 🟡 Specified (2026-12-04) — implementation not started.
+**Status:** 🟡 Specified, implementation-ready (2026-12-05) — all migrated features are shipped (S32/S33/S35/S36); only the store remains.
 
 **Sequencing:** After [Sprint 32](Sprint-32.md) (reduce motion, UI sounds), [Sprint 33](Sprint-33.md) (status bar modes), [Sprint 35](Sprint-35.md) (favourites) and [Sprint 36](Sprint-36.md) (accent), because it migrates their files. Touches `playos-shell`, `playos-spec`, `playos-refdistro` pins.
 
@@ -25,10 +25,14 @@ and this sprint's schema.
 
 ### State of the world (condensed — still authoritative)
 
-- Preferences are separate files: `/data/config/theme`, `screenshot`, `status-bar`; S32 adds `reduce-motion` and `ui-sounds`; S36 adds `accent`; S35 adds `favorites`.
+- Preferences are separate files: `/data/config/theme`, `accent`, `status-bar`, `screenshot`, `reduce-motion`, `ui-sounds`, `favorites`.
 - Files are tiny text values written with `fopen("w")`; no atomic write today.
-- The shell already contains a minimal hand-rolled JSON string extractor used for IPC events.
-- Theme id is validated in `media_bar_theme_set()`; it also writes the file today.
+- Current call sites (all must move to the store):
+  - load: `shell_{screenshot,status_bar,reduce_motion,ui_sounds}_setting_load()` in `main.c`; `media_bar_theme_load()` / `media_bar_accent_load()` in `screen_home_enter()`; `favorites_load()` in `screen_library_load()`.
+  - save: the four `shell_*_setting_save()` functions, `media_bar_theme_set()`, `media_bar_accent_set()`, `favorites_save()`.
+- **`screen_home_enter()` reloads theme and accent on every HOME entry.** After S37 it must not read legacy files, or the user's store choice is silently overwritten on the next round-trip.
+- `ui_sounds` defaults to **ON** in S32; the store must keep that default, not false.
+- The shell already contains a minimal hand-rolled JSON string extractor used for IPC events; a test target exists (`BUILD_TESTS`).
 - No settings schema or version number exists.
 
 ### Gotchas that will cost hours
@@ -72,7 +76,13 @@ cmake --build build. Unit-test the parser and migration with temp directories.
 5. **Defaults:** missing keys take documented defaults; unknown keys are ignored; `v` other than 1 logs a warning and falls back to migration/defaults.
 6. **Coalescing:** changes mark the store dirty; the main loop flushes at most once per second and once on exit.
 7. **Favourites move into the store**; `/data/config/favorites` is read during migration only.
-8. **Theme/accent setters stop writing files**; they update state and mark the store dirty.
+8. **Theme/accent setters stop writing files**; they update state only, and their callers mark the store dirty.
+9. **Initialization order is fixed:** `settings_init()` → `settings_load()` → apply to shell state → first `shell_switch_screen()`. No other code reads a legacy file after that; `screen_home_enter()` applies the already-loaded theme/accent state.
+10. **State-only setters:** `media_bar_theme_apply()` / `media_bar_accent_apply()` remain the pure selectors. Appearance calls them and then `settings_mark_dirty(s)`; the old `theme_set`/`accent_set` persistence is removed from the call path.
+11. **Legacy wrappers:** `shell_*_setting_load/save` are deleted or become thin `settings_*` wrappers; no `fopen` on `/data/config/*` remains in feature code (grep check).
+12. **Test seam:** `settings_init(const char *dir)` selects the config directory (production `/data/config`); `tests/test_settings` points it at a temp directory.
+13. **Save order:** write `settings.json.tmp`, `fsync`, verify by re-parsing, copy the live file to `.bak`, `rename(tmp, live)`, `fsync(dir)`. A crash never leaves a truncated live file.
+14. **Defaults:** `theme=blue`, `accent=auto`, `status_bar=full`, `screenshot=true`, `reduce_motion=false`, `ui_sounds=true`, `favorites=[]`.
 
 ---
 
@@ -81,19 +91,19 @@ cmake --build build. Unit-test the parser and migration with temp directories.
 | Key | Type | Default | Owner |
 |---|---|---|---|
 | `v` | int | `1` | store |
-| `theme` | string (`blue`/`dark`/`high-contrast`/`oled`) | `blue` | S36 |
+| `theme` | string (`blue`/`dark`/`high-contrast`/`oled`/`midnight`) | `blue` | S36 |
 | `accent` | string (`auto`/`blue`/`teal`/`amber`/`violet`) | `auto` | S36 |
 | `status_bar` | string (`full`/`compact`/`off`) | `full` | S33 |
 | `screenshot` | bool | `true` | S14 |
 | `reduce_motion` | bool | `false` | S32 |
-| `ui_sounds` | bool | `false` | S32 |
+| `ui_sounds` | bool | `true` | S32 |
 | `favorites` | array of strings | `[]` | S35 |
 
 Example:
 
 ```json
 {"v":1,"theme":"blue","accent":"auto","status_bar":"full",
- "screenshot":true,"reduce_motion":false,"ui_sounds":false,
+ "screenshot":true,"reduce_motion":false,"ui_sounds":true,
  "favorites":["celeste","hades"]}
 ```
 
@@ -115,15 +125,19 @@ struct shell_settings {
     char favorites[64][128];
 };
 
-void settings_load(struct playos_shell *s);      /* migrate if needed */
+void settings_init(const char *dir);              /* production: "/data/config" */
+void settings_load(struct playos_shell *s);       /* migrate if needed, then apply */
+void settings_apply(struct playos_shell *s);      /* push store → shell fields */
+void settings_capture(struct playos_shell *s);    /* pull shell fields → store */
 void settings_mark_dirty(struct playos_shell *s);
-void settings_flush(struct playos_shell *s);     /* ≤ 1/s, atomic */
-void settings_flush_now(struct playos_shell *s); /* exit path */
+void settings_flush(struct playos_shell *s);      /* ≤ 1/s, atomic */
+void settings_flush_now(struct playos_shell *s);  /* exit path */
 ```
 
-- `settings_load` fills the store struct, then applies values into the existing shell fields.
-- Features keep using their fields; toggles call `settings_mark_dirty()`.
-- Favourites stay in the shell's existing list representation; the store only serialises.
+- `settings_load` reads or migrates, fills the store struct, then `settings_apply()`.
+- Features keep using their shell fields; every toggle calls `settings_capture()` then `settings_mark_dirty()` (or a feature-specific wrapper that does both).
+- Theme/accent apply the palette immediately and mark dirty; favourites update the array and mark dirty.
+- Favourites stay in the shell's existing representation; the store only serialises.
 
 ### Parser
 
@@ -135,7 +149,8 @@ void settings_flush_now(struct playos_shell *s); /* exit path */
 ### Corruption and backup
 
 - Read failure or parse error: log, rename `settings.json` → `settings.json.bad`, try `.bak`, else defaults.
-- Save: write temp, verify by re-reading length/parse, then rotate `.bak` and rename.
+- Save: write `settings.json.tmp`, `fsync` it, re-parse it for sanity, copy the live file to `.bak` (`O_TRUNC` copy, not rename), `rename(tmp, live)`, then `fsync` the directory.
+- If the copy-to-`.bak` fails, still replace the live file and log; the backup is best-effort.
 
 ### Migration
 
@@ -148,6 +163,28 @@ void settings_flush_now(struct playos_shell *s); /* exit path */
 | `reduce-motion` | `reduce_motion` | `1`/`0` |
 | `ui-sounds` | `ui_sounds` | `1`/`0` |
 | `favorites` | `favorites` | line-per-id, validate, dedup |
+
+### Call-site migration
+
+| Current | After S37 |
+|---|---|
+| `main.c`: four `shell_*_setting_load()` calls | `settings_init("/data/config")` + `settings_load(s)` before the first screen switch |
+| `screen_home_enter()`: `media_bar_theme_load()` / `media_bar_accent_load()` | apply from the already-loaded store; no file reads |
+| `screen_settings.c`: `media_bar_theme_set` / `accent_set` / `shell_*_setting_save` | `media_bar_theme_apply` / `accent_apply` + `settings_capture` + `settings_mark_dirty` |
+| `screen_system.c`: `shell_screenshot_setting_save` | `settings_capture` + `settings_mark_dirty` |
+| `screen_library.c`: `favorites_load/save` | read the array from the store; after a toggle `settings_capture` + mark dirty |
+| `main` loop / exit | `settings_flush()` in the idle branch; `settings_flush_now()` on exit |
+
+### File plan
+
+| File | Work |
+|---|---|
+| `src/settings.c/.h` | store struct, parser/writer, atomic save, backup, migration, apply/capture |
+| `src/main.c` | init/load order, flush in loop + exit; remove four load/save file helpers |
+| `src/media_bar_theme.c` | state-only apply; remove persistence |
+| `src/screen_home.c` | stop reloading legacy files |
+| `src/screen_settings.c`, `screen_system.c`, `screen_library.c` | capture + mark dirty at each toggle |
+| `tests/test_settings.c`, `CMakeLists.txt` | round-trip, corrupt, backup, migration, limits |
 
 ---
 
@@ -166,31 +203,32 @@ void settings_flush_now(struct playos_shell *s); /* exit path */
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S37-T1 | `settings.c/.h`, schema struct, defaults, JSON read/write helpers | `playos-shell` | not started |
-| S37-T2 | Atomic save, `.bak` rotation, corruption recovery, dirty/flush loop | `playos-shell` | not started |
-| S37-T3 | Legacy migration for all seven files with validation | `playos-shell` | not started |
-| S37-T4 | Remove direct file writes from theme/screenshot/status-bar/accent/favourites; wire features to the store | `playos-shell` | not started |
-| S37-T5 | Unit tests: round-trip, corrupt file, migration matrix, favourites limits | `playos-shell` | not started |
-| S37-T6 | Close-out: result, pins, roadmap/STATUS | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S37-T1 | `settings.c/.h`: store struct, defaults, parser/writer, `settings_init` test seam | `playos-shell` | not started |
+| S37-T2 | Atomic save with `.bak`, corruption recovery, dirty/flush loop + exit flush | `playos-shell` | not started |
+| S37-T3 | Legacy migration for all seven files with validation (including status `1`/`0`) | `playos-shell` | not started |
+| S37-T4 | Init order + call-site migration; remove legacy reads/writes (home reload, theme/accent setters, favourites) | `playos-shell` | not started |
+| S37-T5 | `tests/test_settings`: round-trip, escaping, corrupt, backup, migration matrix, array limits | `playos-shell` | not started |
+| S37-T6 | Grep/strace check: no `/data/config/{theme,accent,status-bar,screenshot,reduce-motion,ui-sounds,favorites}` writes remain | `playos-shell` | not started |
+| S37-T7 | Close-out: result, pins, roadmap/STATUS | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
 
 ---
 
 ## Acceptance Criteria (exit)
 
-1. On a device with legacy files, first boot migrates every value into `settings.json`; the UI matches the previous choices.
+1. On a device with legacy files, first boot migrates every value into `settings.json`; the UI matches the previous choices, including `ui_sounds=true` and a `midnight` theme.
 2. Every setting change persists across restart and produces exactly one store write (coalesced), verified by mtime/log.
 3. Killing power during a save leaves either the old or the new complete file; a corrupt `settings.json` falls back to `.bak`, then defaults, and logs.
 4. `favorites` round-trips in order, deduplicated; more than 64 ids are truncated safely; invalid ids are dropped.
-5. No feature writes its legacy file any more (`strace`/grep check); older shells still read the untouched legacy files.
+5. No feature writes or reads its legacy file after load (`strace`/grep check); older shells still read the untouched legacy files.
 6. Schema `v` mismatches warn and fall back without crashing.
-7. Startup parse stays under 5 ms; no allocation in the main loop.
+7. Startup parse stays under 5 ms; no allocation in the main loop; `screen_home_enter` never re-reads legacy files.
 8. Spec result section filled; pins bumped; STATUS updated.
 
 ---
 
 ## Test Strategy
 
-- **Host (`ctest`):** new `test_settings` for round-trip, escaping, corruption, backup, migration matrix, array limits.
+- **Host (`ctest`):** `tests/test_settings` with `settings_init(tempdir)` for round-trip, escaping, corruption, backup, migration matrix, array limits, apply/capture consistency.
 - **QEMU:** migration from a prepared legacy `/data/config`; restart persistence.
 - **On device (ROG Ally):** power-cut during save (hard reset) and verification of `.bak` recovery; not claimed until done.
 
@@ -205,6 +243,8 @@ void settings_flush_now(struct playos_shell *s); /* exit path */
 | Parser bugs on real files | Fuzz-ish unit cases: truncated, huge string, bad escapes |
 | Features keep writing old files | Grep exit check and code review per feature |
 | Future schema churn | Version key and unknown-key tolerance |
+| HOME reload overwrites the store | Explicit call-site migration; grep that `screen_home_enter` has no legacy read |
+| Default drift (UI sounds) | Defaults table is normative; migration tests assert them |
 
 ---
 
