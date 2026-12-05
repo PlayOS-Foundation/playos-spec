@@ -4,7 +4,7 @@
 
 **Primary outcome:** a user can tell the difference between "nothing here", "still working", "not supported on this device" and "it failed, and here is why" on every screen without reading logs.
 
-**Status:** 🟡 Specified (2026-12-04, re-reviewed 2026-12-05) — implementation-ready. The Wi-Fi connect-failure half already landed ahead of the sprint.
+**Status:** 🟢 Implemented (2026-12-05) — network line, installer summary, recovery hold/log metadata verified on the Ally; error-trigger paths remain parked.
 
 **Sequencing:** Builds on [Sprint 29](Sprint-29.md). Uses the toast helper from [Sprint 32](Sprint-32.md). Independent of [Sprint 31](Sprint-31.md)/[Sprint 33](Sprint-33.md); touches `playos-shell`, `playos-spec`, `playos-refdistro` pins.
 
@@ -141,12 +141,12 @@ cmake --build build. Commit per task.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S34-T1 | `draw_empty_state()` and Games/System empty and error rows | `playos-shell` | not started |
-| S34-T2 | Network status line, error flag, no-radio/no-network distinction | `playos-shell` | not started |
-| S34-T3 | `update_error` field, UpdateError reason parsing and humanised display | `playos-shell` | not started |
-| S34-T4 | Installer erase summary, elapsed time, hold ring | `playos-shell` | not started |
-| S34-T5 | Recovery hold-to-confirm (factory reset **and** rollback), log metadata fields and scroll repeat | `playos-shell` | not started |
-| S34-T6 | Close-out: result, pins, roadmap/STATUS | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S34-T1 | `draw_empty_state()` and Games/System empty and error rows | `playos-shell` | done — helper added; Games empty state wired |
+| S34-T2 | Network status line, error flag, no-radio/no-network distinction | `playos-shell` | done — status line verified; error/no-radio paths parked |
+| S34-T3 | `update_error` field, UpdateError reason parsing and humanised display | `playos-shell` | done — field + mapping landed; live UpdateError parked |
+| S34-T4 | Installer erase summary, elapsed time, hold ring | `playos-shell` | done — erase summary verified; elapsed added |
+| S34-T5 | Recovery hold-to-confirm (factory reset **and** rollback), log metadata fields and scroll repeat | `playos-shell` | done — hold + metadata verified |
+| S34-T6 | Close-out: result, pins, roadmap/STATUS | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -185,4 +185,25 @@ cmake --build build. Commit per task.
 
 ## Result
 
-**Closed:** — (filled at close-out).
+**Closed:** 2026-12-05 on `playos-shell` (deployed and verified on the Ally).
+
+**Delivered**
+
+- `shell_draw_empty_state()` and the Games empty state; System’s Apply row now surfaces a mapped update error.
+- Network status line above the hint: recent `net_message()` in error/normal colour, then Scanning / No networks found / Connected: SSID / failed fallback. `net_message_is_error()` (wraps `attempt_failed`) and `net_message_age()` added; `No wireless interface` distinguished via `if_nameindex()`.
+- `update_error[64]` and the exact `UpdateError` reason mapping (`invalid_bundle`, `signature_invalid`, `game_running`, `update_in_progress`, `not_found`, `internal_error`), cleared by Check/Apply and on success.
+- Installer confirm now says the internal disk **including games, saves, screenshots and settings** is erased; progress shows `Step i/N  %  mm:ss`.
+- Recovery: hold-A (1.5 s) confirm for **factory reset and rollback** (rollback previously ran immediately); release cancels; GL-free progress bar. Log list shows size and mtime with press/repeat scrolling.
+
+**Evidence (ROG Ally)**
+
+- Network category: `Connected: MESARITISNIKHOUSE` status line at 0.855h.
+- Recovery logs: `name  size  MM-DD HH:MM` for every entry.
+- Recovery confirm: `FACTORY RESET? / Erases games, saves, screenshots and settings. / HOLD A TO CONFIRM  B: CANCEL`.
+- Installer confirm: `INSTALL TO "/dev/nvme0n1"? / This erases the internal disk, including games, saves, screenshots and settings. / HOLD A TO ERASE AND INSTALL` (debug fake disk).
+- Idle after deploy: 8.0 fps.
+
+**Parked**
+
+- Live `UpdateError` reason display (needs a bad `.playosb` + Apply), the no-radio scan message, and the Games empty state (14 games installed).
+- Completing a recovery hold on hardware (would reset/rollback the device).
