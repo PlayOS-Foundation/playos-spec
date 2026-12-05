@@ -292,8 +292,10 @@ Implementation:
   uses 20 columns at 23 px spacing with 13 px margins (span 13–466) and rows
   20 px apart. Each authored enemy cell becomes two adjacent columns, so a stage
   fields 80 enemies, the guard table is widened to 20 entries, and entry streams
-  stagger every enemy 20 px along the path so the doubled queue follows itself
-  with a visible gap. The breathing animation is reduced to ±2% so edge columns
+  queue every enemy 20 px apart on a straight off-screen runway behind each
+  path, so the wave flies in one by one with a visible gap. Spawn logging
+  confirmed every queue slot starts off-screen (top y≈−117…−272, side
+  x≈−283…−621 / 763…1101). The breathing animation is reduced to ±2% so edge columns
   stay on screen, and the 224-space entry paths are mapped onto the widened
   field around x=240. A temporary hold-formation build confirmed the settled
   20-column grid spans the panel.
