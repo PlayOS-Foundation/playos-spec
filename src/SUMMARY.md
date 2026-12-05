@@ -111,6 +111,7 @@
 - [Sprint 36 — Theme and Per-Category Accent System](sprints/Sprint-36.md)
 - [Sprint 37 — Versioned Settings Store](sprints/Sprint-37.md)
 - [Sprint 38 — Screenshot Gallery](sprints/Sprint-38.md)
+- [Sprint 39 — Galaga PSP Sample Port (local-only)](sprints/Sprint-39.md)
 - [Post-MVP Features](post-mvp.md)
 - [Networking Options — Wi-Fi & Bluetooth](sprints/network-options.md)
 - [ROG Ally Input Handling](sprints/input-handling.md)
