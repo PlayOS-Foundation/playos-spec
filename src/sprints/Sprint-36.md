@@ -1,10 +1,10 @@
 # Sprint 36 — Theme and Per-Category Accent System
 
-**Goal:** Extend the two-palette theme into a small, coherent theming system: high-contrast, OLED-black and Midnight-navy palettes, per-category accent colours (auto or fixed), a restrained sparkle layer, and an Appearance surface that previews each choice without restarting. A reference PS3 theme preview (deep navy, white icons, wave + sparse sparkles) informs the Midnight palette and composition, but none of its assets are used.
+**Goal:** Extend the two-palette theme into a small, coherent theming system: high-contrast, OLED-black and Midnight-navy palettes, per-category accent colours (auto or fixed), a restrained sparkle layer, a crisp pixel-typography scale, and an Appearance surface that previews each choice without restarting. A reference PS3 theme preview (deep navy, white icons, wave + sparse sparkles) informs the Midnight palette and composition, but none of its assets are used.
 
 **Primary outcome:** the user can pick a palette and an accent mode; the rail, columns, panels, recovery and installer all read the same tokens; and every combination keeps text legible.
 
-**Status:** 🟡 Specified (2026-12-04) — implementation not started.
+**Status:** 🟡 Specified, implementation-ready (2026-12-05) — palettes/accents plus the S36 typography pass; depends only on the shipped S29/S32 theme and focus work.
 
 **Sequencing:** Depends on [Sprint 29](Sprint-29.md) (theme subsystem, Appearance cursor) and [Sprint 32](Sprint-32.md) (focus helpers, reduce motion). Independent of [Sprint 31](Sprint-31.md). It defines the tokens that [Sprint 24](Sprint-24.md) uses for the Store screen, so S24 must land after this sprint. Touches `playos-shell`, `playos-spec`, `playos-refdistro` pins.
 
@@ -32,6 +32,8 @@ Then read [Sprint 29](Sprint-29.md), `media_bar_theme.c/.h`, `media_bar.c`
 - Every screen reads `media_bar_theme_get()` per frame; nothing caches colours.
 - Category icons are Lucide PNGs (white, alpha-tinted) with procedural fallbacks. After the S32 review the active rail icon has **no plate/box** behind it — focus is size/alpha only.
 - `media_bar_background.c` draws the layered wave; it is the only background owner.
+- Typography: `render_font_init()` loads **Silkscreen-Regular.ttf once at 32 px** and every string uses that atlas. `render_draw_text()` computes `fontSize = scale * 7` and `spacing = scale`, with no rounding, no bold weight and no position snapping. Actual sizes are non-integer (title 53.5 px, body 31.5, hints 26.5, status bar 41.3), so the pixel font gets uneven stems — the "fonts feel off" report.
+- `Silkscreen-Bold.ttf`, `VT323-Regular.ttf` and `PressStart2P-Regular.ttf` are in `assets/`; there is **no font license file** in the repo.
 - Rail baseline is `MB_CATEGORY_BASELINE_FRAC 0.40f`; item focus is `MB_ITEM_FOCUS_FRAC` and pitch is `MB_ITEM_PITCH_FRAC` in `media_bar.c`.
 
 ### Gotchas that will cost hours
@@ -44,6 +46,10 @@ Then read [Sprint 29](Sprint-29.md), `media_bar_theme.c/.h`, `media_bar.c`
 - **S24 coordination:** do not let the Store screen invent its own colours; it consumes these tokens.
 - **Sparkles are not a reason to redraw:** precompute positions; draw only with the frame; gate them off under reduce motion.
 - **Rail baseline is global:** changing it moves every column and the game-detail panel anchor; verify all four categories before keeping it.
+- **Pixel fonts need integer scaling.** Silkscreen is crisp only when the draw size divides the atlas size exactly. Do not "round a little": pick one atlas size and a fixed set of divisors.
+- **Text widths change when sizes snap.** Every layout measures with `MeasureTextEx`; fixed x positions (status bar zones, hint columns, detail rows) must be re-checked for overlap.
+- **Bold is a second atlas.** Loading both weights doubles texture memory; load once at startup, never per draw.
+- **Licenses ship with the font.** Silkscreen is OFL; the license text must be in `assets/` and in the image.
 
 ---
 
@@ -83,6 +89,11 @@ debug selector when the Ally is reachable.
 10. **Sparkle layer** — a sparse, low-alpha particle field over the wave, precomputed at enter, drawn only when reduce motion is off; no allocation and no extra busy frames.
 11. **Rail composition** — evaluate raising the category baseline from `0.40h` toward `0.34h` (reference sits near 0.27h) with screenshots of all four columns and the detail panel; keep one constant, revert if any column clips.
 12. **Icon focus invariant** — white glyph + size/alpha only; never draw a square plate behind the active rail icon (S32 review).
+13. **Typography keeps the pixel identity** — Silkscreen Regular for body/status/hints, Silkscreen **Bold** for screen/section headings; no sans-serif in this sprint.
+14. **One atlas at 96 px** per weight; draw sizes are exact divisors `{16, 24, 32, 48, 96}`. `render_draw_text()` snaps the computed size to the nearest allowed value (hints 26.5 → 24, body 31.5 → 32, status 41.3 → 48 or 32 by fit, titles 53.5 → 48).
+15. **Positions snap to whole pixels** (`floorf` on x/y) and spacing becomes an integer derived from the size (`size/16`, minimum 1); `render_text_width()` uses the identical attrs so layout and drawing agree.
+16. **Bold headings are explicit:** `render_draw_text_bold()` / `render_text_width_bold()`; update Settings headings, About title, Game Detail title, Installer/Recovery titles and modal titles. Body stays Regular.
+17. **Licenses:** add the Silkscreen OFL text to `assets/fonts/LICENSE-Silkscreen.txt` (both weights) and verify it is installed in the image.
 
 ---
 
@@ -100,6 +111,20 @@ debug selector when the Ally is reachable.
 - `high-contrast` forces accent mode to `amber`? No — keep the chosen accent but raise its luminance.
 - `oled` keeps true black `0,0,0` so pixels switch off.
 - `midnight` uses the reference palette: background around `rgb(5,10,79)`, wave highlights toward `rgb(31,58,126)` with cyan peaks (up to `b≈180`), text `rgb(199,211,231)`, dim text at ≥0.5 alpha.
+
+### Typography
+
+```
+atlas: Silkscreen Regular 96 px, Bold 96 px (point filter)
+sizes: 16 · 24 · 32 · 48 · 96   (all divide 96)
+body 32 · hints 24 · status 32/48 by fit · titles 48
+```
+
+- `render_font_init()` loads both weights at 96 px; failure falls back to Regular, then Raylib default.
+- `render_draw_text()` selects the nearest size, rounds x/y, uses integer spacing, and draws with the active weight (regular unless the caller uses the bold wrapper).
+- `render_text_width()` applies the same snapping so measured widths match the drawn glyphs.
+- The status bar fit logic already chooses/drops zones; re-verify with 32 px text (it was 41.3) and 48 px titles.
+- Update headings to the bold wrapper; do not bold body rows, hints or the status bar.
 
 ### Sparkles
 
@@ -167,7 +192,8 @@ Status bar: Full/Compact/Off     Reduce motion: On/Off
 | S36-T4 | Appearance palette grid and accent swatch row with cursor navigation | `playos-shell` | not started |
 | S36-T5 | Apply palette + accent to Settings panels, Recovery and Installer; verify contrast | `playos-shell` | not started |
 | S36-T6 | Sparkle layer (precomputed, reduce-motion gated) and rail-baseline evaluation with screenshots | `playos-shell` | not started |
-| S36-T7 | Close-out: result, pins, roadmap/STATUS; record the S24 token contract | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S36-T7 | Typography: 96 px Regular+Bold atlases, snapped sizes/positions, bold headings, license file | `playos-shell`, `playos-refdistro` | not started |
+| S36-T8 | Close-out: result, pins, roadmap/STATUS; record the S24 token contract | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
 
 ---
 
@@ -181,9 +207,11 @@ Status bar: Full/Compact/Off     Reduce motion: On/Off
 6. The Midnight palette matches the reference mood (deep navy, cyan wave highlights, lavender-white text) and passes the same contrast checks.
 7. Sparkles are sparse, never block the focused row, and vanish when reduce motion is on; idle FPS is unchanged.
 8. The chosen rail baseline renders all four columns and the detail panel without clipping; the constant is documented.
+9. Typography: hints/status/body render at 24/32/48 px from a 96 px atlas with no uneven stems; headings use Silkscreen-Bold; no text overlaps or clips on Settings, About, Game Detail, Installer or Recovery.
+10. The Silkscreen OFL license ships in `assets/fonts/` and inside the image.
 9. Recovery remains GL-free and draws correctly under the software compositor.
-10. Idle FPS is unchanged; switching themes marks one busy window only.
-11. Spec result section filled; pins bumped; the S24 token list is documented.
+11. Idle FPS is unchanged; switching themes marks one busy window only.
+12. Spec result section filled; pins bumped; the S24 token list is documented.
 
 ---
 
@@ -191,7 +219,7 @@ Status bar: Full/Compact/Off     Reduce motion: On/Off
 
 - **Host build:** compile/link; unit-test palette lookup, unknown-id fallback and accent resolution.
 - **QEMU:** screenshot each palette at HOME, Settings, Network, System, Recovery and Installer.
-- **On device (ROG Ally):** perceptual check of dim text and OLED black in a dark room; touch/controller navigation of the grid. Subjective contrast remains a human check.
+- **On device (ROG Ally):** perceptual check of dim text and OLED black in a dark room; typography pass with 1:1 crops of headings/hints/status to confirm crisp stems; touch/controller navigation of the grid. Subjective contrast remains a human check.
 
 ---
 
@@ -206,6 +234,9 @@ Status bar: Full/Compact/Off     Reduce motion: On/Off
 | S24 divergence | Publish the token contract in the spec before S24 starts |
 | Sparkles cost frames or distract | Precomputed points, no busy flag, reduce-motion off, keep them out of the item column |
 | Rail move breaks layouts | Evaluate 0.40/0.34/0.30 on every column; keep one constant and revert on clipping |
+| Snapped font sizes change layout | Re-measure every fixed x/zone; keep the status-bar drop logic; screenshot all screens |
+| Bold atlas doubles memory | Two 96 px atlases once at startup; unload with the font |
+| Missing font license | Ship the OFL text and assert it exists in the image build |
 
 ---
 
