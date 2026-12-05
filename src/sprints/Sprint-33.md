@@ -4,7 +4,7 @@
 
 **Primary outcome:** the status bar can be reduced or hidden without losing thermal safety, About shows the exact running commits, and every game detail answers "when did I last play, for how long, and how big is it".
 
-**Status:** 🟡 Specified (2026-12-04) — implementation not started.
+**Status:** 🟢 Implemented (2026-12-05) — status modes, About and game metadata verified on the Ally; a real playtime session remains parked.
 
 **Sequencing:** Builds on [Sprint 29](Sprint-29.md) (System column) and [Sprint 32](Sprint-32.md) (toast helper, reduce motion, boolean status-bar toggle). S33 **supersedes the S32 toggle** with a three-mode control and migrates `/data/config/status-bar`. [Sprint 35](Sprint-35.md) consumes the playtime/last-played data introduced here. Touches `playos-shell`, `playos-spec`, `playos-refdistro` pins.
 
@@ -162,12 +162,12 @@ off      —
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S33-T1 | `enum status_bar_mode`, string config load/save with `1`/`0` migration, three-state Appearance row, replace all boolean call sites | `playos-shell` | not started |
-| S33-T2 | Clock + Wi-Fi chip + battery glyph/bolt; `net_link_tick()` (no scans); draw independent of power validity | `playos-shell` | not started |
-| S33-T3 | `SCREEN_ABOUT` (enum, dispatch ×3, debug selector, System item 7), build-info parser, model/OS/kernel/free space | `playos-shell` | not started |
-| S33-T4 | Playtime tracker: `session_game_id` on launch ack, event id with fallback, monotonic delta, atomic `/data/playtime/<id>` | `playos-shell` | not started |
-| S33-T5 | Detail metadata layout, size walk with cap/cache, humanised formatting | `playos-shell` | not started |
-| S33-T6 | Close-out: result, pins, roadmap/STATUS | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S33-T1 | `enum status_bar_mode`, string config load/save with `1`/`0` migration, three-state Appearance row, replace all boolean call sites | `playos-shell` | done — Full/Compact/Off verified, 1/0 migrated |
+| S33-T2 | Clock + Wi-Fi chip + battery glyph/bolt; `net_link_tick()` (no scans); draw independent of power validity | `playos-shell` | done — clock/date, Wi-Fi chip and battery glyph verified |
+| S33-T3 | `SCREEN_ABOUT` (enum, dispatch ×3, debug selector, System item 7), build-info parser, model/OS/kernel/free space | `playos-shell` | done — About verified with build commits, model, kernel, storage |
+| S33-T4 | Playtime tracker: `session_game_id` on launch ack, event id with fallback, monotonic delta, atomic `/data/playtime/<id>` | `playos-shell` | done — read path verified; live session parked |
+| S33-T5 | Detail metadata layout, size walk with cap/cache, humanised formatting | `playos-shell` | done — Played/Last played/Size verified |
+| S33-T6 | Close-out: result, pins, roadmap/STATUS | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -210,4 +210,28 @@ off      —
 
 ## Result
 
-**Closed:** — (filled at close-out).
+**Closed:** 2026-12-05 on `playos-shell` (implemented and verified on the Ally via the dev debug selector).
+
+**Delivered**
+
+- `enum status_bar_mode` with `Full` / `Compact` / `Off`; `/data/config/status-bar` stores words and migrates S32's `1`/`0`.
+- Full bar: battery glyph + percentage, clock with weekday/date, CPU/GPU temperatures, Wi-Fi SSID, profile name and thermal chip, with the spec's fit/drop order (date → clock → Wi-Fi → temperatures → profile). Compact keeps battery + thermal; Off draws nothing. The bar draws even when power info is stale (`--`, neutral `Unknown` thermal).
+- System → About (`SCREEN_ABOUT`): version, spec and shell commits, device model, OS, kernel and `/data` free/total; `unknown` fallbacks for a production image without build-info.
+- Game Detail metadata: total playtime, last played and recursive install size (bounded, cached); humanised formatting.
+- Playtime tracker: session id from the launch ack, event `game_id` preferred, monotonic delta, atomic `/data/playtime/<id>` writes.
+- `net_link_tick()` refreshes the Wi-Fi chip every 5 s without starting scans.
+- Dev debug routes: `about` and `detail` for screenshot verification.
+
+**Evidence (ROG Ally, shell deployment `3c3f35e…` then current)**
+
+- Full bar OCR: `Sat 5 Dec 21:45  GPU: 50C  MESARITISNIKHOUSE  Balanced  Normal` plus the battery glyph/percentage.
+- Compact: battery + `Normal` only; Off: bottom band background with zero bright pixels; a legacy `0` migrated to Off and `1` to Full.
+- About OCR: spec/shell commits, `ROG Ally RC71L`, OS `0.1.0`, kernel `6.12.103 x86_64`, storage free/total.
+- Detail (seeded record): `Played 1h 02m`, `Last 2h ago`, `Size 14.2 KB`.
+- Idle after deploy: 7.2 fps; no new compiler warnings.
+
+**Parked**
+
+- A real launch/exit session incrementing playtime (needs controller input or autostart).
+- Production image without `/etc/playos/build-info` (About shows `unknown`).
+- Subjective navigation feel is covered by the S28/S29 matrix, still parked.
