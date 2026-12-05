@@ -37,6 +37,10 @@ Then read, in this order: [Part XV](../playosuniverse.md),
 
 Phase A = T1 + T2 + T9 tests. Phase B = T3 + T4 (after S27). Phase C = T5 + T6 + T7 (after S21). Phase D = T8 + T9 close-out.
 
+**Definition of done per phase:** A — OpenAPI lints, mock answers all flows, daemon seals/reads tokens and serves its socket in tests; B — device and password grants succeed against a Keycloak dev container, refresh and revocation tested, tickets verify via JWKS; C — init supervises the daemon and writes `linked_account_id` atomically, the game fd rejects a wrong uid/game, the shell links/unlinks on device; D — the acceptance matrix and screenshots.
+
+**Do not:** build a second OAuth server; log tokens or passwords; write `profiles.json` from the daemon; put the refresh token in an environment variable or argv; call the network on the game-launch path; add a Settings tab (Account is a System panel).
+
 ### State of the world (condensed — still authoritative)
 
 - `playos-cloud` is a **scaffold only** (README + AGENTS); no server, schema or OpenAPI exists yet.
@@ -106,6 +110,11 @@ Run `go test ./...` and the daemon CTest. Commit per task.
 10. **Config:** `/data/config/universe-url` (default official instance) and `/data/config/universe-tenant` (default `playos`); both 0644, validated on load.
 11. **Timeouts:** connect 5 s, request total 10 s, ticket request 2 s; no cloud call on the game-launch critical path.
 12. **v1 scope is accounts + linking only**; entitlements (P2), saves (P3), leaderboards (P4), achievements (P5), online play (P6) are later.
+13. **Unlink is local-first.** The daemon reads the sealed token, attempts Keycloak revocation, deletes the live token, and writes the sealed `revoke_pending` file if the server was unreachable; `AccountUnlink` succeeds as soon as the local deletion is durable. The pending revocation is retried on daemon start and on the next successful network call, then the file is deleted. Init clears `linked_account_id` only after the daemon reports local success.
+14. **Access tokens are memory-only.** The daemon refreshes 60 s before expiry (`grant_type=refresh_token`). `invalid_grant` sets state `reauth_required` and keeps the local link (no silent unlink); the shell offers "Sign in again".
+15. **Device key creation:** the daemon creates `/data/system/account.key` on first start with 32 bytes from `getrandom()`, mode 0600 in a 0700 dir; it never leaves the daemon.
+16. **Daemon concurrency:** one `poll()` loop owns the sockets (shell + per-game fds) and a single HTTP worker thread consumes a bounded command queue; state is mutex-protected. No HTTP call runs on the socket loop.
+17. **Profile ids** are validated against `[a-z0-9._-]{1,64}` before any path is built.
 
 ---
 
@@ -137,11 +146,11 @@ game (uid 1001)
 | 4 | `POST .../token` | form | `grant_type=refresh_token`, `refresh_token`, `client_id` | same as #2 |
 | 5 | `GET /api/v1/account` | Bearer access | — | `{account_id, display_name, avatar_url, tenant}` |
 | 6 | `POST /api/v1/tickets` | Bearer access | `{service, title}` | `{ticket, expires_in}` |
-| 7 | `POST /api/v1/unlink` | Bearer access | `{profile_id}` | `{revoked: true}` |
-| 8 | `POST .../logout` + revocation | form | `refresh_token` | 204/200 |
+| 7 | `POST /api/v1/unlink` | Bearer access | `{profile_id}` | `{unbound: true}` — removes the server-side device/profile binding; the token revocation itself is #8 |
+| 8 | `POST /realms/playos/protocol/openid-connect/revoke` (or `logout`) | form | `token`, `token_type_hint=refresh_token`, `client_id` | 200/204 |
 | 9 | `GET /api/v1/.well-known/jwks.json` | none | — | Ed25519 JWKS |
 
-All cloud responses are JSON, `application/json`, with `{"error":"code","message":"text"}` on failure. The OpenAPI file is the source of truth in `playos-cloud/api/openapi.yaml`.
+All cloud responses are JSON, `application/json`, with `{"error":"code","message":"text"}` on failure. The OpenAPI file is the source of truth in `playos-cloud/api/openapi.yaml` and covers **only** the `/api/v1` cloud endpoints — the Keycloak OIDC endpoints are documented by the realm export, not duplicated here.
 
 ### Shell ↔ daemon IPC (`account.sock`)
 
@@ -157,6 +166,14 @@ Framing: canonical `PLOS` + LE length + JSON `{"v":1,"type":...}`. Every reply c
 | `AccountCancel` | `{}` | `{"ok":true}` |
 
 Rules: one device-code flow at a time; `AccountLinkPoll` never blocks > 2 s; the daemon enforces the server `interval` internally and returns `slow_down` errors as `pending` (the shell must not poll faster than 1 s).
+
+### Daemon → init IPC (`control.sock`)
+
+| Type | Request | Reply |
+|---|---|---|
+| `AccountLinkChanged` | `{"profile_id":"…","account_id":"…"}` (account id empty = unlinked) | `{"ok":true}` or `{"ok":false,"error":"bad_profile|bad_account|io"}` |
+
+init validates the profile id against the registry and the account id charset, then rewrites `/data/config/profiles.json` atomically (temp + rename). The daemon never writes `profiles.json`.
 
 ### Game ↔ daemon IPC (per-game fd)
 
@@ -189,6 +206,21 @@ States: `Checking` → `Unlinked` → `Code {ABCD-EFGH, url}` (with countdown) �
 - Link state cached in the daemon; `AccountLinkState` answers locally in < 50 ms.
 - JWKS cached 24 h; refresh on `kid` miss.
 
+### Error codes (canonical)
+
+| Code | Meaning |
+|---|---|
+| `unlinked` | no account linked for this profile |
+| `reauth_required` | refresh failed; the user must sign in again |
+| `invalid_credentials` | password grant rejected |
+| `rate_limited` | server asked the client to slow down |
+| `expired` | device code or access token expired |
+| `offline` | DNS/connect/TLS failure or timeout |
+| `timeout` | server accepted the connection but did not answer in time |
+| `denied` | peer/game id, tenant or scope rejected |
+| `busy` | another link flow is already running |
+| `io` | local storage failure |
+
 ### File plan
 
 | Repo | Files |
@@ -197,7 +229,9 @@ States: `Checking` → `Unlinked` → `Code {ABCD-EFGH, url}` (with countdown) �
 | `playos-init` | `src/supervisor.c` (spawn), `src/ipc_handler.c` (`AccountLinkChanged`), `src/profiles.c` (write `linked_account_id`), `ipc/ipc.h` (new type) |
 | `playos-platform-api` | `include/playos/playos_account.h`, `src/playos_account.c`, `src/backends/backend_{evdev,stub}.c` |
 | `playos-shell` | `src/screen_account.c`, `include/shell.h`, `src/media_bar.c` (9th System row), `src/main.c` (dispatch) |
-| `playos-refdistro` | `br2-external/package/playos-account/`, `src/playos-account/` symlink, config seed, image wiring |
+| `playos-refdistro` | `br2-external/package/playos-account/` (depends on `libcurl`, `ca-certificates`), `src/playos-account/` symlink, config seeds, init supervision wiring |
+
+Builds: Go module `github.com/PlayOS-Foundation/playos-cloud` (`go test ./...`); daemon CMake target `playos-account` (static musl, C99, vendored Monocypher); refdistro package installs `/usr/sbin/playos-account` and the empty `/data/config/universe-*.example` seeds.
 
 ---
 
@@ -220,8 +254,8 @@ States: `Checking` → `Unlinked` → `Code {ABCD-EFGH, url}` (with countdown) �
 | Task ID | Task | Primary repo | Gate | Status |
 |---|---|---|---|---|
 | S25-T1 | OpenAPI, JSON examples, mock OIDC/cloud server, contract tests | `playos-cloud` | — | not started |
-| S25-T2 | Daemon skeleton: `account.sock`, framing, config, sealing (Monocypher), storage tests | `playos-cloud` | T1 | not started |
-| S25-T3 | Keycloak client: device grant, password grant, refresh, polling cadence, revocation | `playos-cloud` | S27 T1–T4 | not started |
+| S25-T2 | Daemon skeleton: poll loop + HTTP worker, `account.sock`, framing, config, sealing (Monocypher), storage tests | `playos-cloud` | T1 | not started |
+| S25-T3 | Keycloak client: device/password/refresh grants, polling cadence, `revoke_pending` retry, unlink | `playos-cloud` | S27 T1–T4 | not started |
 | S25-T4 | Ticket minting, cache, JWKS verification/cache, per-service scoping | `playos-cloud` | T3 | not started |
 | S25-T5 | Init: supervise daemon, per-game fd, `AccountLinkChanged`, write `linked_account_id` | `playos-init` | S21 | not started |
 | S25-T6 | libplayos weak hooks + `PLAYOS_ACCOUNT_FD` transport + stub backend | `playos-platform-api` | T5 | not started |
@@ -237,7 +271,7 @@ States: `Checking` → `Unlinked` → `Code {ABCD-EFGH, url}` (with countdown) �
 2. On-device email/password links via the OSK; the password never reaches disk or logs (probe the log and `/data`).
 3. The link survives reboot; `/data/profiles/<pid>/auth/` exists, is 0700/0600, and the sealed file starts with `PLSA1`; a game Landlock probe is denied.
 4. `playos_account_ticket()` returns an Ed25519 JWT with `aud`, `tenant`, `title`, `exp ≤ 300`; a game cannot read the refresh token or another profile's auth directory.
-5. Unlink revokes at Keycloak, deletes the sealed token and clears `linked_account_id`, leaving saves and settings intact.
+5. Unlink deletes the sealed token immediately, attempts Keycloak revocation, clears `linked_account_id` and leaves saves/settings intact; offline, it writes `revoke_pending` and revokes on the next online start (verified by log).
 6. With the network down, link/poll/ticket return a typed offline error within 10 s / 2 s and the game still launches.
 7. `playos-cloud` deploys from `deploy/docker-compose.yml` behind the documented proxy, passes `go test ./...` and the contract tests, and isolates two tenants.
 8. Spec result filled; SUMMARY/roadmap/post-MVP updated; pins bumped.
@@ -249,7 +283,7 @@ States: `Checking` → `Unlinked` → `Code {ABCD-EFGH, url}` (with countdown) �
 - **Contracts (Phase A):** OpenAPI lint + mock server; daemon contract tests against the mock (framing, sealing, error mapping, timeouts).
 - **`playos-cloud` unit/integration:** device/password/refresh flows against a Keycloak dev container; ticket scope and tenant isolation; JWKS rotation.
 - **Host CTest:** daemon sealing round-trip, corrupt file, socket peer checks, ticket cache, 5/10/2 s timeouts (fake clock).
-- **Device (ROG Ally):** the acceptance matrix; OSK flow; reboot; Landlock probe; offline (Wi-Fi off); screenshot evidence.
+- **Device (ROG Ally):** the acceptance matrix; OSK flow; reboot; Landlock probe; offline (Wi-Fi off) including `revoke_pending` retry; screenshot evidence.
 - **QEMU:** not required for P1 beyond the existing boot checks; the daemon is packaged and supervised.
 
 ---
