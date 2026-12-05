@@ -4,7 +4,7 @@
 
 **Primary outcome:** a user can tell the difference between "nothing here", "still working", "not supported on this device" and "it failed, and here is why" on every screen without reading logs.
 
-**Status:** 🟢 Implemented (2026-12-05) — network line, installer summary, recovery hold/log metadata verified on the Ally; error-trigger paths remain parked.
+**Status:** 🟢 Implemented (2026-12-05) — network line, update-error display, games empty state, installer summary, recovery hold/log metadata verified on the Ally; no-radio and destructive-hold completion remain parked.
 
 **Sequencing:** Builds on [Sprint 29](Sprint-29.md). Uses the toast helper from [Sprint 32](Sprint-32.md). Independent of [Sprint 31](Sprint-31.md)/[Sprint 33](Sprint-33.md); touches `playos-shell`, `playos-spec`, `playos-refdistro` pins.
 
@@ -201,9 +201,11 @@ cmake --build build. Commit per task.
 - Recovery logs: `name  size  MM-DD HH:MM` for every entry.
 - Recovery confirm: `FACTORY RESET? / Erases games, saves, screenshots and settings. / HOLD A TO CONFIRM  B: CANCEL`.
 - Installer confirm: `INSTALL TO "/dev/nvme0n1"? / This erases the internal disk, including games, saves, screenshots and settings. / HOLD A TO ERASE AND INSTALL` (debug fake disk).
+- Live `UpdateError`: `/data/apply-client /data/updates/bad.playosb` → toast `Update failed: Update file is invalid`, Apply row `UPDATE FILE IS INVALID`, log reason `invalid_bundle`.
+- Games empty state: with `/data/games` moved aside, Home shows `No games installed / Install a game from USB or push one with the SDK.`; the library was restored afterwards (14 games).
 - Idle after deploy: 8.0 fps.
 
 **Parked**
 
-- Live `UpdateError` reason display (needs a bad `.playosb` + Apply), the no-radio scan message, and the Games empty state (14 games installed).
-- Completing a recovery hold on hardware (would reset/rollback the device).
+- The no-radio scan message (taking the Wi-Fi interface down would drop the test link; the `if_nameindex()` check is code-reviewed only).
+- Completing a destructive recovery hold (factory reset / rollback) on hardware.
