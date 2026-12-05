@@ -300,6 +300,9 @@ Implementation:
   gameplay labels are centred for the 480 px field.
 - `pollInput()` reads the raylib gamepad (D-pad + left stick, A fires, B quits)
   with keyboard fallbacks (arrows, Space/X) for desktop iteration.
+- Fire control: the 2-bullet (4 in dual mode) on-screen cap and the 0.15 s
+  cooldown are removed. Every fire-button press spawns a shot, so the player can
+  keep up with the doubled 20-column waves.
 - `PortConfig.hpp` uses relative asset paths; the init supervisor sets the game
   directory as cwd, so `res/...` resolves. `CMakeLists.txt` accepts
   `PLAYOS_PLATFORM_API_DIR` and `RAYLIB_DIR` with the SDK scripts' defaults.
