@@ -4,7 +4,7 @@
 
 **Primary outcome:** every shell preference (theme, accent, status bar, screenshot, reduce motion, UI sounds, favourites, and future rows) loads from and saves to `/data/config/settings.json` with a documented schema; a corrupt file falls back to defaults without losing the previous good copy.
 
-**Status:** 🟡 Specified, implementation-ready (2026-12-05) — all migrated features are shipped (S32/S33/S35/S36); only the store remains.
+**Status:** 🟢 Implemented (2026-12-05) — host tests cover round-trip, migration, backup and limits; on-device migration/power-cut checks parked (Ally offline).
 
 **Sequencing:** After [Sprint 32](Sprint-32.md) (reduce motion, UI sounds), [Sprint 33](Sprint-33.md) (status bar modes), [Sprint 35](Sprint-35.md) (favourites) and [Sprint 36](Sprint-36.md) (accent), because it migrates their files. Touches `playos-shell`, `playos-spec`, `playos-refdistro` pins.
 
@@ -203,13 +203,13 @@ void settings_flush_now(struct playos_shell *s);  /* exit path */
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S37-T1 | `settings.c/.h`: store struct, defaults, parser/writer, `settings_init` test seam | `playos-shell` | not started |
-| S37-T2 | Atomic save with `.bak`, corruption recovery, dirty/flush loop + exit flush | `playos-shell` | not started |
-| S37-T3 | Legacy migration for all seven files with validation (including status `1`/`0`) | `playos-shell` | not started |
-| S37-T4 | Init order + call-site migration; remove legacy reads/writes (home reload, theme/accent setters, favourites) | `playos-shell` | not started |
-| S37-T5 | `tests/test_settings`: round-trip, escaping, corrupt, backup, migration matrix, array limits | `playos-shell` | not started |
-| S37-T6 | Grep/strace check: no `/data/config/{theme,accent,status-bar,screenshot,reduce-motion,ui-sounds,favorites}` writes remain | `playos-shell` | not started |
-| S37-T7 | Close-out: result, pins, roadmap/STATUS | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S37-T1 | `settings.c/.h`: store struct, defaults, parser/writer, `settings_init` test seam | `playos-shell` | done |
+| S37-T2 | Atomic save with `.bak`, corruption recovery, dirty/flush loop + exit flush | `playos-shell` | done — host corruption/backup tests |
+| S37-T3 | Legacy migration for all seven files with validation (including status `1`/`0`) | `playos-shell` | done — migration matrix test |
+| S37-T4 | Init order + call-site migration; remove legacy reads/writes (home reload, theme/accent setters, favourites) | `playos-shell` | done — call-site migration; no legacy IO |
+| S37-T5 | `tests/test_settings`: round-trip, escaping, corrupt, backup, migration matrix, array limits | `playos-shell` | done — `test_settings` |
+| S37-T6 | Grep/strace check: no `/data/config/{theme,accent,status-bar,screenshot,reduce-motion,ui-sounds,favorites}` writes remain | `playos-shell` | done — grep clean |
+| S37-T7 | Close-out: result, pins, roadmap/STATUS | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -250,4 +250,24 @@ void settings_flush_now(struct playos_shell *s);  /* exit path */
 
 ## Result
 
-**Closed:** — (filled at close-out).
+**Closed:** 2026-12-05 on `playos-shell` (host-verified; on-device validation parked).
+
+**Delivered**
+
+- `src/settings.c/.h`: `settings.json` v1 (≤16 KiB) with the documented keys/defaults, atomic temp+fsync+rename save, re-parse verification, `.bak` copy, `.bad` quarantine and backup fallback.
+- Migration from all seven legacy files, including `status-bar` `1`/`0` and validated/deduplicated favourites; legacy files are left untouched.
+- Init order: `settings_init("/data/config")` + `settings_load()` before the first screen switch; `screen_home_enter` no longer reloads legacy files.
+- Theme/accent setters are state-only; Appearance applies then marks dirty. The four `shell_*_setting_save` helpers now mark dirty; favourites do the same. No feature reads or writes a legacy file (`grep` clean).
+- Save/backup order: temp → fsync → re-parse → copy live to `.bak` → rename → directory fsync.
+- `tests/test_settings` (3/3 ctest): defaults, legacy migration, round-trip, corrupt→backup, favourites cap.
+- `ui_sounds` default corrected to **on**; schema includes `midnight`.
+
+**Evidence**
+
+- `ctest`: `library_view`, `theme`, `settings` all pass.
+- `grep` for legacy feature paths and old setters returns nothing.
+
+**Parked**
+
+- On-device migration from the installed legacy `/data/config` and restart persistence (the Ally went offline before deploy).
+- Power-cut during save / `.bak` recovery on hardware.
