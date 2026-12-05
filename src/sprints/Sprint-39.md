@@ -305,6 +305,11 @@ Implementation:
 - Fire control: the 2-bullet (4 in dual mode) on-screen cap and the 0.15 s
   cooldown are removed. Every fire-button press spawns a shot, so the player can
   keep up with the doubled 20-column waves.
+- Movement: the fighter uses velocity with 0.5 px/frame² acceleration,
+  1 px/frame² braking and a 4 px/frame speed cap (the old code stepped a fixed
+  2 px/update), crossing the widened field in about 2 s.
+- Fighter bullets get a draw-only ±0.5 px sinusoidal shimmer; their collision
+  boxes stay on the true flight path.
 - `PortConfig.hpp` uses relative asset paths; the init supervisor sets the game
   directory as cwd, so `res/...` resolves. `CMakeLists.txt` accepts
   `PLAYOS_PLATFORM_API_DIR` and `RAYLIB_DIR` with the SDK scripts' defaults.
