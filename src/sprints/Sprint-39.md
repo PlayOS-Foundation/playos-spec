@@ -4,7 +4,7 @@
 
 **Primary outcome:** a locally built `local.galaga` game runs on the Ally at 60 fps, full-screen with 3× letterboxed pixel art, controller and audio working, suspend/resume safe — and **nothing from this port is committed, shipped or included in an image**.
 
-**Status:** 🟡 Specified (2026-12-05) — implementation not started.
+**Status:** 🟡 Specified, implementation-ready (2026-12-05) — local-only; the Ally is online for T7.
 
 **Sequencing:** Standalone. Uses the shipped SDK/raylib and the local sample tree; no product sprint depends on it. It must not touch `versions.lock`, the image, or any committed sample.
 
@@ -39,7 +39,10 @@ and `playos-tools/sdk/scripts/build-device.sh`.
 - PSP-only surface: `Game.cpp` (`pspkernel`, module macros, `pspgu*` stats, `sceKernel*` timers, `PSP_SetTextureFormat/Vsync`, `logStats`), stray `pspkernel` includes in `Actor.cpp`, `Stage.cpp`, `Enemy.cpp`, `Path.cpp`, `AudioPlayer.cpp`, and `PortConfig.hpp`’s `ms0:/host0:` asset root.
 - Logical canvas is **480×272**; the 224×272 playfield is drawn at `x=128`. Nothing calls `GetScreenWidth/Height` for layout.
 - Assets: `res/graphic` (PNG), `res/font` (TTF), `res/audio` and `res/audio/format44k` (WAV), ~25 MB.
-- The target image already carries `libstdc++.so.6`; the SDK toolchain has `g++` 15.3 and raylib 6.0 headers/libs.
+- The target image already carries `libstdc++.so.6`; the SDK toolchain has `g++` 15.3 and raylib 6.0 headers/libs (`sdk/include`, `sdk/lib`, `pkgconfig/raylib-playos.pc`).
+- The SDK toolchain sets `CMAKE_CXX_COMPILER` and links from `sdk/lib`, but **does not add `sdk/include` to the include path**; the game CMake must do it.
+- `pollInput()` currently quits on **Select** (`GAMEPAD_BUTTON_MIDDLE_LEFT`); the PlayOS backend maps B to `GAMEPAD_BUTTON_RIGHT_FACE_RIGHT` (rcore_playos.c:672), so the port must switch the quit button.
+- The manifest schema is the samples' one: `controllers` and `network` are booleans, `graphics` is `"gles3"` (see `playos-samples/bullet-hell/manifest.json`).
 - The Ally is currently offline; device tasks resume when it is back.
 
 ### Gotchas that will cost hours
@@ -89,7 +92,13 @@ nothing from the port; host tests are compile checks only.
 6. **Assets are game-dir relative:** `GALAGA_ASSET_ROOT ""` and `res/...`; audio uses `res/audio/format44k/`.
 7. **Input:** keep the existing raylib gamepad polling; **B/Back** exits; lifecycle `TERMINATE` exits, `BACKGROUND/SUSPEND` idles.
 8. **Build:** CMake C++14 + the PlayOS toolchain; link raylib/libplayos; if the runtime is missing, link `libstdc++` statically rather than changing the image.
-9. **Install as a local game:** `/data/games/local.galaga/` with `bin/game`, `res/`, and a local-only manifest; never added to `playos-samples`.
+9. **Install as a local game:** `/data/games/local.galaga/` with `bin/game`, `res/`, `assets/icon.png` and a local-only manifest; never added to `playos-samples`.
+10. **Remove PSP code; do not `#ifdef` it.** Delete the `pspkernel/pspgu/pspthreadman` includes and the `sceKernel*` timing blocks outright; wrap any diagnostic timing with `GetTime()` under `GALAGA_DIAG=0`.
+11. **Lifecycle follows `bullet-hell/src/main.c`:** poll `playos_lifecycle_*`, `TERMINATE` exits, `BACKGROUND/SUSPEND` waits, `FOREGROUND/RESUME` continues.
+12. **Build files:** CMake adds `${PLAYOS_SDK}/include`, links `raylib` + `playos` from `${PLAYOS_SDK}/lib`, and uses `-static-libstdc++ -static-libgcc` only if the target runtime is missing (it is present today).
+13. **Exact manifest:** booleans for `controllers`/`network`, `"graphics":"gles3"`, `id` = `local.galaga`; icon is an original placeholder, never Namco art.
+14. **Quit:** **B** (`GAMEPAD_BUTTON_RIGHT_FACE_RIGHT`) exits; Select may remain as a secondary quit; lifecycle `TERMINATE` is the guaranteed path.
+15. **Cleanup:** unload the render texture, font and sounds and close the audio device before exit.
 10. **No performance tuning beyond the port** — no atlas redesign, no PSP VRAM work; the render-to-texture path makes the PSP instrumentation obsolete.
 
 ---
@@ -119,25 +128,39 @@ EndDrawing();
 ```
 
 - `SetTextureFilter(rt.texture, TEXTURE_FILTER_POINT)`.
+- `int scale = min(GetScreenWidth()/480, GetScreenHeight()/272); scale = max(scale, 1);` → 3 at 1920×1080; center `(sw-480s)/2`, `(sh-272s)/2`.
 - The status bar/compositor chrome is outside the game surface; the game is fullscreen.
+- Quit: change `pollInput()` from `GAMEPAD_BUTTON_MIDDLE_LEFT` to `GAMEPAD_BUTTON_RIGHT_FACE_RIGHT` (B); keep the Select check as a secondary exit if desired.
+- Cleanup on exit: `UnloadRenderTexture`, `ol::shutdownAudio()`/`CloseAudioDevice`, and `CloseWindow`.
 
 ### Asset and build changes
 
 - `PortConfig.hpp`: `#define GALAGA_ASSET_ROOT ""` (no `ms0:`/`host0:` probe); keep the 480/272 constants.
 - `AudioPlayer.cpp`: drop `pspkernel.h`; keep raylib sounds/music and the `format44k` path.
 - `Renderer.cpp`: no changes beyond compiling without PSP headers; it already point-filters and uses raylib.
-- `CMakeLists.txt`: `CXX_STANDARD 14`, sources glob minus the existing `.o`/binaries, link `${RAYLIB_LIB}` `${PLAYOS_LIB}`, `RUNTIME_OUTPUT_DIRECTORY build/bin`; add `-static-libstdc++ -static-libgcc` only if the target lacks the runtime.
-- Local manifest:
+- `CMakeLists.txt`: `CXX_STANDARD 14`, sources glob minus `.o`/binaries, and:
+
+```cmake
+set(SDK "$ENV{PLAYOS_SDK}")
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/include ${SDK}/include)
+find_library(RAYLIB_LIB raylib PATHS ${SDK}/lib REQUIRED)
+find_library(PLAYOS_LIB playos PATHS ${SDK}/lib REQUIRED)
+target_link_libraries(game PRIVATE ${RAYLIB_LIB} ${PLAYOS_LIB} m)
+# add only if the runtime is absent on the target:
+# target_link_options(game PRIVATE -static-libstdc++ -static-libgcc)
+```
+
+- Local manifest (schema matches the shipped samples):
 
 ```json
 {"id":"local.galaga","name":"Galaga (local)","version":"psp-port",
- "executable":"bin/game","api_version":1,"graphics":"opengl",
- "architecture":"x86_64","controllers":"gamepad","network":"none",
+ "executable":"bin/game","api_version":1,"graphics":"gles3",
+ "architecture":"x86_64","controllers":true,"network":false,
  "description":"Local-only PSP Galaga port; not distributed.",
  "icon":"assets/icon.png"}
 ```
 
-Use a neutral placeholder icon; do not copy Namco art into the manifest assets.
+Use an original placeholder icon; do not copy Namco art into the manifest assets.
 
 ### Deployment
 
@@ -168,11 +191,11 @@ The shell rescans `/data/games` on HOME entry; launch from the Games column. No 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
 | S39-T1 | Add the `.gitignore` guard; verify `git status` stays clean; choose the local build dir | `playos-samples` | not started |
-| S39-T2 | Platform layer: portable main, lifecycle, remove PSP module/stats/vsync/format calls | local tree | not started |
+| S39-T2 | Platform layer: portable main + bullet-hell lifecycle, remove PSP module/stats/vsync/format calls | local tree | not started |
 | S39-T3 | Strip `pspkernel`/`sceKernel` usage from Actor/Stage/Enemy/Path/AudioPlayer | local tree | not started |
 | S39-T4 | Render texture 480×272 + integer 3× letterbox + point filters | local tree | not started |
-| S39-T5 | Asset root, font/audio paths (`format44k`), CMake C++14 | local tree | not started |
-| S39-T6 | Build with the SDK; create `local.galaga` manifest/icon and install to `/data/games` | local tree | not started |
+| S39-T5 | Asset root, font/audio paths (`format44k`), CMake paths/static-runtime decision | local tree | not started |
+| S39-T6 | SDK build; exact local manifest + original icon; install `bin/game`, `res/`, `assets/` to `/data/games/local.galaga` | local tree | not started |
 | S39-T7 | On-device validation: controls, audio, 60 fps, letterbox, suspend/resume, exit | local tree | not started |
 | S39-T8 | Close-out: result note; STATUS/local-only caveat; **no pins, no port commit** | `playos-spec`, `playos-memorymap` | not started |
 
@@ -183,11 +206,11 @@ The shell rescans `/data/games` on HOME entry; launch from the Games column. No 
 1. `git -C playos-samples status --short` shows only the `.gitignore` change; no game code or asset is tracked.
 2. The SDK build produces an x86_64 musl `bin/game`; `file` reports `ld-musl-x86_64.so.1`.
 3. The game launches from the Games column as `local.galaga`, fills the screen with 480×272 content at integer 3× (1440×816) and black bars.
-4. D-pad/stick move, A fires, B/Back exits; no PSP-only inputs are required.
+4. D-pad/stick move, A fires, **B exits** (`GAMEPAD_BUTTON_RIGHT_FACE_RIGHT`); no PSP-only inputs are required.
 5. Audio plays (SFX + music); the shell releases the device as usual; no crackle/underrun at boot.
 6. 60 fps sustained in gameplay; the FBO costs are negligible versus the PSP path.
 7. Suspend/background idles the loop; resume continues; `TERMINATE` exits cleanly.
-8. No `pspkernel`/`pspgu`/`PSP_*` references remain in the compiled sources.
+8. No `pspkernel`/`pspgu`/`pspthreadman`/`PSP_*`/`sceKernel*` references remain in the ported sources (deleted, not `#ifdef`-ed).
 9. Nothing is added to `versions.lock`, the image, the SDK or `playos-samples` beyond `.gitignore`; no build is published.
 
 ---
@@ -211,7 +234,9 @@ The shell rescans `/data/games` on HOME entry; launch from the Games column. No 
 | Pixel-art shimmer | Integer 3× + point filters |
 | Audio device contention | Keep raylib audio; shell releases the device before launch |
 | Upstream code defects | Fix only in the local copy; do not upstream |
-| Device offline | T7 parks until the Ally returns |
+| SDK include path missing | CMake adds `${PLAYOS_SDK}/include` explicitly |
+| Wrong manifest schema | Copy the field types from `bullet-hell/manifest.json` |
+| Device offline | The Ally is online; T7 runs now |
 
 ---
 

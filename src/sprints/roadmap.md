@@ -152,7 +152,7 @@ Tooling-only; it does not gate the product lanes and must never ship in producti
 |---|---|---|---|
 | D1 | [30](Sprint-30.md) — Dev Companion | specified | — (`ADR-0015`; dev images only) |
 | D2 | [31](Sprint-31.md) — Network A/B update | specified (implementation deferred) | D1 (devd/CLI); S11 A/B engine; dev images only |
-| D3 | [39](Sprint-39.md) — Galaga PSP sample port (local-only) | specified | SDK/raylib; **not a release artifact** |
+| D3 | [39](Sprint-39.md) — Galaga PSP sample port (local-only) | ready (reviewed 2026-12-05) | SDK/raylib; **not a release artifact** |
 
 ### Housekeeping / later
 
