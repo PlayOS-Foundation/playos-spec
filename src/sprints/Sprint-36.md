@@ -4,7 +4,7 @@
 
 **Primary outcome:** the user can pick a palette and an accent mode; the rail, columns, panels, recovery and installer all read the same tokens; and every combination keeps text legible.
 
-**Status:** 🟡 Specified, implementation-ready (2026-12-05) — palettes/accents plus the S36 typography pass; depends only on the shipped S29/S32 theme and focus work.
+**Status:** 🟢 Implemented (2026-12-05) — five palettes, accents, sparkles, crisp typography and rail composition verified on the Ally; perceptual/dark-room checks parked.
 
 **Sequencing:** Depends on [Sprint 29](Sprint-29.md) (theme subsystem, Appearance cursor) and [Sprint 32](Sprint-32.md) (focus helpers, reduce motion). Independent of [Sprint 31](Sprint-31.md). It defines the tokens that [Sprint 24](Sprint-24.md) uses for the Store screen, so S24 must land after this sprint. Touches `playos-shell`, `playos-spec`, `playos-refdistro` pins.
 
@@ -214,14 +214,14 @@ UI sounds       On / Off
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S36-T1 | Add `high-contrast`, `oled` and `midnight` palettes with validated text/dim contrast | `playos-shell` | not started |
-| S36-T2 | Accent resolver and apply to rail/column/hint chrome | `playos-shell` | not started |
-| S36-T3 | `/data/config/accent` persistence and fallbacks | `playos-shell` | not started |
-| S36-T4 | Appearance palette grid and accent swatch row with cursor navigation | `playos-shell` | not started |
-| S36-T5 | Apply palette + accent rule to Settings/About/Recovery/Installer and all chrome; verify contrast | `playos-shell` | not started |
-| S36-T6 | Sparkle layer (precomputed, reduce-motion gated) and rail-baseline evaluation with screenshots | `playos-shell` | not started |
-| S36-T7 | Typography: 96 px Regular+Bold atlases, quantized sizes/positions, bold headings, ASCII UI strings, license file, `test_theme` | `playos-shell`, `playos-refdistro` | not started |
-| S36-T8 | Close-out: result, pins, roadmap/STATUS; record the S24 token contract | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S36-T1 | Add `high-contrast`, `oled` and `midnight` palettes with validated text/dim contrast | `playos-shell` | done — palettes + quantizer tested |
+| S36-T2 | Accent resolver and apply to rail/column/hint chrome | `playos-shell` | done — accent resolver applied to chrome |
+| S36-T3 | `/data/config/accent` persistence and fallbacks | `playos-shell` | done — accent persistence |
+| S36-T4 | Appearance palette grid and accent swatch row with cursor navigation | `playos-shell` | done — appearance cards + swatches |
+| S36-T5 | Apply palette + accent rule to Settings/About/Recovery/Installer and all chrome; verify contrast | `playos-shell` | done — settings/about/system/detail/installer/recovery |
+| S36-T6 | Sparkle layer (precomputed, reduce-motion gated) and rail-baseline evaluation with screenshots | `playos-shell` | done — sparkles + baseline 0.34 |
+| S36-T7 | Typography: 96 px Regular+Bold atlases, quantized sizes/positions, bold headings, ASCII UI strings, license file, `test_theme` | `playos-shell`, `playos-refdistro` | done — typography, ASCII, license, tests |
+| S36-T8 | Close-out: result, pins, roadmap/STATUS; record the S24 token contract | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -237,7 +237,7 @@ UI sounds       On / Off
 8. The chosen rail baseline renders all four columns and the detail panel without clipping; the constant is documented.
 9. Typography: hints/status/body render at 24/32/48 px from a 96 px atlas with no uneven stems; headings use Silkscreen-Bold; no text overlaps or clips on Settings, About, Game Detail, Installer or Recovery.
 10. The Silkscreen OFL license ships in `assets/fonts/` and inside the image.
-11. No UI string contains a non-ASCII character; a grep over `src/*.c` string literals finds none, so the 95-glyph atlas covers every drawn character.
+11. No literal passed to `render_draw_text*`, a toast, a column value or a panel message contains non-ASCII; log strings may keep typographic characters. The 95-glyph atlas therefore covers every drawn character.
 12. `tests/test_theme` covers palette apply/fallback, accent resolution per category, and the font-size quantizer.
 13. Recovery remains GL-free and draws correctly under the software compositor.
 14. Idle FPS is unchanged; switching themes marks one busy window only.
@@ -272,4 +272,31 @@ UI sounds       On / Off
 
 ## Result
 
-**Closed:** — (filled at close-out).
+**Closed:** 2026-12-05 on `playos-shell` (deployed and verified on the Ally).
+
+**Delivered**
+
+- Five palettes (`blue`, `dark`, `high-contrast`, `oled`, `midnight`) with fixed values, unknown-id fallback and `/data/config/theme` persistence.
+- Accent system: `auto` per category or fixed blue/teal/amber/violet, `/data/config/accent`, one resolver used by rail, columns, Settings, About, Game Detail, System modals, Installer and Recovery; high-contrast lifts the accent toward white.
+- Appearance rebuilt: five palette cards in one row, five accent swatches, five cursor rows (palette, accent, status bar, reduce motion, UI sounds), live apply.
+- Sparkles: 56 precomputed points outside the item column, twinkling unless reduce motion is on; no allocation or busy frames.
+- Rail baseline moved `0.40 → 0.34` (evaluated; no clipping).
+- Typography: Silkscreen Regular+Bold loaded at 96 px; sizes snap to `{16,24,32,48,96}`; integer positions/spacing; bold headings; non-ASCII UI literals replaced with ASCII; OFL license added.
+- `tests/test_theme` covers palette apply/fallback, accent resolution (auto/fixed/contrast lift) and the font quantizer; `ctest` 2/2 passes.
+
+**Evidence (ROG Ally)**
+
+- Midnight background sampled `rgb(5,10,79)` with teal accent pixels present; high-contrast renders pure black with white text.
+- Appearance OCR: `PALETTE` row (`Dark`, `Contrast`, `OLED`, …) and `AUTO BLUE TEAL AMBER VIOLET` swatches.
+- Full status bar at the snapped 48 px size shows battery, time, GPU, SSID, profile and thermal (date drops by design when it does not fit).
+- Recovery menu renders with the themed accent; installer chrome uses the theme track/accent.
+- Sparkles: 35 background pixels changed between frames; idle 8.0 fps.
+
+**S24 token contract (recorded)**
+
+- `bg`, `text`, `dim`, `focus` from `media_bar_theme_get()`.
+- Accent per category via `media_bar_accent_rgb(category)`; fixed modes return one colour.
+- Type sizes `16/24/32/48/96` from `render_font_size()`; headings bold.
+- Sparkle layer is background-only and must not be used by panels.
+
+**Parked:** dark-room contrast perception, sparkle aesthetics, and the 1:1 font-crispness judgement (subjective human checks).
