@@ -312,6 +312,8 @@ Implementation:
   2 px/update), crossing the widened field in about 2 s.
 - Fighter bullets get a draw-only ±0.5 px sinusoidal shimmer; their collision
   boxes stay on the true flight path.
+- Starting loadout: 99 lives and a dual fighter (two ships, two bullets per
+  press) on every life, for the denser waves.
 - `PortConfig.hpp` uses relative asset paths; the init supervisor sets the game
   directory as cwd, so `res/...` resolves. `CMakeLists.txt` accepts
   `PLAYOS_PLATFORM_API_DIR` and `RAYLIB_DIR` with the SDK scripts' defaults.
