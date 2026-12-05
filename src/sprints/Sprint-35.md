@@ -4,7 +4,7 @@
 
 **Primary outcome:** with more than a handful of games, a user can reach a favourite or recent title in a few presses and can filter by name using the on-screen keyboard.
 
-**Status:** 🟡 Specified, implementation-ready (2026-12-05) — depends only on the shipped S33 playtime data.
+**Status:** 🟢 Implemented (2026-12-05) — groups, filter/no-match and view tests verified on the Ally; OSK typing, the Y toggle action and touch remain parked.
 
 **Sequencing:** Depends on [Sprint 33](Sprint-33.md) for persisted playtime/last-played data. Uses the toast/feedback conventions from [Sprint 32](Sprint-32.md). Touches `playos-shell`, `playos-spec`, `playos-refdistro` pins.
 
@@ -185,13 +185,13 @@ ALL GAMES
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S35-T1 | Extract `library_view.c/.h` (rows, headers, rebuild, focus lookup) + host test target | `playos-shell` | not started |
-| S35-T2 | Case-insensitive sort; row-based item count/text/move/activate/draw; header rendering | `playos-shell` | not started |
-| S35-T3 | Favorites: file load/save, group, Y toggle in detail, focus retention + toast | `playos-shell` | not started |
-| S35-T4 | Recently Played: playtime scan, cap 5, exclude favourites | `playos-shell` | not started |
-| S35-T5 | SELECT search: OSK start/poll, live filter, chip, B clear, input gating | `playos-shell` | not started |
-| S35-T6 | Touch mapping, empty/filtered states, header no-ops | `playos-shell` | not started |
-| S35-T7 | Close-out: result, pins, roadmap/STATUS | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S35-T1 | Extract `library_view.c/.h` (rows, headers, rebuild, focus lookup) + host test target | `playos-shell` | done — view module + host test |
+| S35-T2 | Case-insensitive sort; row-based item count/text/move/activate/draw; header rendering | `playos-shell` | done — row-based column verified |
+| S35-T3 | Favorites: file load/save, group, Y toggle in detail, focus retention + toast | `playos-shell` | partial — group/render verified; Y action parked |
+| S35-T4 | Recently Played: playtime scan, cap 5, exclude favourites | `playos-shell` | done — recent from playtime files |
+| S35-T5 | SELECT search: OSK start/poll, live filter, chip, B clear, input gating | `playos-shell` | partial — filter/chip/gating; OSK typing parked |
+| S35-T6 | Touch mapping, empty/filtered states, header no-ops | `playos-shell` | partial — no-match state; touch parked |
+| S35-T7 | Close-out: result, pins, roadmap/STATUS | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -232,4 +232,26 @@ ALL GAMES
 
 ## Result
 
-**Closed:** — (filled at close-out).
+**Closed:** 2026-12-05 on `playos-shell` (deployed and smoke-verified on the Ally).
+
+**Delivered**
+
+- Pure `library_view.c/.h`: grouped rows (Favorites, Recently Played ≤5, All Games), header sentinels, case-insensitive filter, focus-by-game-id, host test target (`BUILD_TESTS`).
+- Media Bar Games column now row-based: header rendering, header-skipping movement/touch/clamps, game-index mapping for detail/launch/icons; canonical sort is case-insensitive.
+- Favorites `/data/config/favorites` (validated, deduped, atomic), Y toggle in Game Detail, group rebuilt with focus retention.
+- Playtime scan at library load drives Recently Played (excludes favorites).
+- SELECT search: system OSK, live filter, `Search: "…"` chip, B clears, all Media Bar input gated while the OSK is open; zero-match state.
+- Dev routes `games_search` / `games_nomatch` for screenshot checks.
+
+**Evidence (ROG Ally)**
+
+- Grouped column renders `FAVORITES`, `RECENTLY PLAYED` and `ALL GAMES` headers with seeded favourite/playtime data.
+- Filter `aud`: chip `Search: "aud"`, Favorites + All Games filtered to `Audio Sine`.
+- `zzzz`: `Nothing matches the current search` + `B: Clear search`.
+- `ctest`: `library_view` passes (group order, headers, recent cap, filter, focus helpers, id validation).
+- Idle after deploy: ~7 fps.
+
+**Parked**
+
+- Typing in the real OSK (the filter was set via the debug route) and the Y-button toggle action (no input injection on the Ally).
+- Touch header/row hit-testing on hardware.
