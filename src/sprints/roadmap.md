@@ -113,7 +113,7 @@ is retired. Only small device-verification closes remain for 13 / 13.6 / 13.7 /
 | A6 | [35](Sprint-35.md) — Library organization | ready (reviewed 2026-12-05) | A4 (playtime data) |
 | A7 | [36](Sprint-36.md) — Theme, typography & accents | **done** (2026-12-05; perceptual checks parked) | A2; must land before S24 |
 | A8 | [37](Sprint-37.md) — Settings store | **done** (2026-12-05; device migration parked) | A3–A7 settings exist |
-| A9 | [38](Sprint-38.md) — Screenshot gallery | specified | A3 (toast); A4 (System rows) |
+| A9 | [38](Sprint-38.md) — Screenshot gallery | ready (reviewed 2026-12-05) | A3 (toast); A4 (System rows) |
 
 ### Lane B — Identity & accounts (the critical path)
 
