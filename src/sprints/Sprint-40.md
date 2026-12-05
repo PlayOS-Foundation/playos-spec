@@ -4,7 +4,7 @@
 
 **Primary outcome:** with a 4K monitor on the Ally's USB-C/HDMI path, plugging and unplugging repeatedly never aborts the compositor, and the Display tab offers **Mirror** and **Only External**, applied immediately and remembered across boots.
 
-**Status:** 🟡 Specified (2026-12-05) — implementation not started.
+**Status:** 🟡 Specified (2026-12-05) — implementation-ready (reviewed against the wlroots 0.20 source and both codebases).
 
 **Sequencing:** Builds on [Sprint 28](Sprint-28.md)/[29](Sprint-29.md) (Media Bar shell), [Sprint 36](Sprint-36.md) (Display tab styling) and [Sprint 37](Sprint-37.md) (settings store). Touches `playos-compositor`, `playos-shell`, `playos-spec`; `playos-refdistro` only for a Buildroot rebuild. No other sprint depends on it yet; the post-MVP "External-display profiles" item can build on it.
 
@@ -44,13 +44,28 @@ and this sprint.
   (S37) with a flat parser; Display currently has only brightness (D-pad Up/Down).
 - Shell hot-swap is `playos-dev deploy <musl-binary>`; the compositor has no devd
   hot-swap — a rebuild requires a bind mount plus a compositor restart (see T5).
+- **wlroots 0.20 ownership (verified in `/opt/playos-deps/src/wlroots`):** the
+  `wlr_scene_output` and the `wlr_output_layout_output` are addon-owned and are
+  destroyed automatically when the output is destroyed
+  (`scene_output_handle_destroy`, layout `addon_destroy`). The compositor must
+  **not** call `wlr_scene_output_destroy()` or `wlr_output_layout_remove()` from
+  its destroy handler; doing so risks a double free.
+- Verified APIs: `wlr_output_layout_add(layout, output, x, y)` (use `0, 0`),
+  `wlr_output_state_set_scale(state, float)`, `wlr_output_state_set_enabled()`,
+  `wlr_output_commit_state()`. The internal panel is the connector whose name
+  starts with `eDP`.
+- Settings shape (S37): `struct shell_settings` in `playos-shell/src/settings.h`;
+  add `hdmi_mode` there plus `parse_store()`, `build_json()`, `capture_store()`
+  and `settings_apply()`; the host test is `tests/test_settings.c`. The shell
+  state gains `hdmi_mode` and a Display cursor beside `settings_appearance_cursor`.
 
 ### Gotchas that will cost hours
 
 - **wlroots asserts on output teardown if any `events.frame` listener remains.**
-  Remove your listeners, destroy the `wlr_scene_output` and the background node,
-  and remove the layout entry from the `events.destroy` handler — before
-  `wlr_output_finish` runs.
+  In `output->events.destroy` remove **only your** frame/present/destroy listeners,
+  destroy your background node, unlink and free the per-output state. The scene
+  output and layout entry are addon-owned and must be left alone. The assertion
+  fires in `wlr_output_finish` after the destroy handlers return.
 - **Do not reuse one listener struct for two outputs.** Two enabled outputs corrupt
   the wl_list even before a hotplug.
 - **Disabling eDP does not move the shell.** The shell stays a 1920×1080 surface;
@@ -91,9 +106,10 @@ playos-compositor-rebuild playos-shell-rebuild`) and run the shell host tests be
 
 ## Decisions locked
 
-1. **Policy file is the contract.** `/data/config/hdmi-mode` contains `mirror` (default)
-   or `external`. The shell writes it atomically on every change and at startup from
-   the settings store; the compositor reads it on output events and once per second.
+1. **Policy file is the contract.** `/data/config/hdmi-mode` contains `mirror` (default
+   when missing or unreadable) or `external`. The shell writes it with a tmp+rename
+   helper on every change and at startup from the settings store; the compositor
+   reads it on every output event and once per second.
 2. **One logical surface.** The shell stays 1920×1080; external outputs use an integer
    scale that fits that surface (4K → 2), so Mirror and Only External need no shell
    resize or re-layout.
@@ -101,11 +117,17 @@ playos-compositor-rebuild playos-shell-rebuild`) and run the shell host tests be
    same scene tree; no extra buffers or duplication.
 4. **Only External = disable the internal eDP while an external output is enabled.**
    Unplugging the external re-enables eDP in both modes.
-5. **Per-output ownership.** Frame, present and destroy listeners, the
-   `wlr_scene_output` and the background rect are owned by a `struct playos_output`
-   allocated per output; the destroy handler releases all of it.
+5. **Per-output ownership.** The frame, present and destroy listeners and the
+   background rect are owned by a `struct playos_output` allocated per output. The
+   destroy handler removes our listeners, destroys the background node, unlinks
+   and frees the struct; scene output and layout entry are wlroots-owned addons
+   and must not be destroyed manually.
 6. **Persistence stays in the S37 store.** Add an `hdmi_mode` key to
    `settings.json`; the policy file is a projection the compositor can read.
+7. **Assumptions.** `eDP*` is the internal connector; the shell's logical surface is
+   1920×1080 (from the internal output); one external output drives the policy (a
+   second external also mirrors at (0,0)); touch stays on eDP and is therefore absent
+   in Only External.
 
 ---
 
@@ -124,10 +146,12 @@ backend.events.new_output
 
 output.events.destroy
   └─ handle_output_destroy
-       ├─ remove frame / present / destroy listeners
-       ├─ wlr_scene_output_destroy, destroy background node
-       ├─ wlr_output_layout_remove
-       └─ free state; hdmi_mode_apply (re-enable eDP if needed)
+       ├─ remove our frame / present / destroy listeners
+       ├─ destroy the background scene node we created
+       ├─ unlink + free the per-output state
+       └─ hdmi_mode_apply (re-enable eDP if no external remains)
+     (wlroots then destroys the scene output and layout entry via addons,
+      and wlr_output_finish sees an empty frame-listener list)
 ```
 
 ### Modes
@@ -143,6 +167,32 @@ output.events.destroy
 Display tab rows: `Brightness` (0–100) and `HDMI Output` (`Mirror` / `External Only`).
 Up/Down selects a row, Left/Right adjusts (brightness ±5, HDMI toggles), A also
 toggles the HDMI row. The selected row is marked with the theme accent.
+
+### Deploy and rollback (device)
+
+```sh
+# Build (musl, ally output)
+make -C ~/playos/playos-refdistro/output/ally      playos-compositor-rebuild playos-shell-rebuild
+
+# Shell: devd hot-swap restarts it
+cd ~/playos/playos-tools/tools/playos-dev
+python3 playos_dev.py --host 192.168.0.115 deploy     ~/playos/playos-refdistro/output/ally/target/usr/bin/playos-shell
+
+# Compositor: no devd path; bind-mount then let init respawn it
+tar -C ~/playos/playos-refdistro/output/ally/target/usr/bin -cf - playos-compositor |
+    ssh root@192.168.0.115 'mkdir -p /data/compositor-hotswap && tar -xf - -C /data/compositor-hotswap'
+ssh root@192.168.0.115 'mount --bind /data/compositor-hotswap/playos-compositor /usr/bin/playos-compositor && kill $(pidof playos-compositor)'
+# init restarts it; then recover the clients that lost the old connection:
+python3 playos_dev.py --host 192.168.0.115 restart shell
+python3 playos_dev.py --host 192.168.0.115 restart overlay
+
+# Rollback: unmount and restart again
+ssh root@192.168.0.115 'umount /usr/bin/playos-compositor && kill $(pidof playos-compositor)'
+```
+
+The bind mount is runtime-only; a reboot returns the image compositor. The durable
+delivery is a refdistro image rebuild plus `versions.lock` bump (T6, optional for
+this sprint).
 
 ---
 
@@ -161,12 +211,12 @@ toggles the HDMI row. The selected row is marked with the theme accent.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S40-T1 | Per-output state + destroy cleanup (fix `wlr_output_finish` assertion); no listener reuse | `playos-compositor` | not started |
-| S40-T2 | HDMI mode file read/apply/poll; Mirror (both at 0,0, integer scale) and Only External (disable eDP, re-enable on unplug) | `playos-compositor` | not started |
-| S40-T3 | `hdmi_mode` key in settings.json, load/apply, atomic `/data/config/hdmi-mode` writer | `playos-shell` | not started |
+| S40-T1 | Per-output `struct playos_output` (owning `c`, `internal`, bg, frame/present/destroy listeners); remove `c->frame`/`c->present` fields and their init/destroy handling; handlers use `wl_container_of`; destroy handler removes our listeners + bg node only; free on every failure path | `playos-compositor` | not started |
+| S40-T2 | HDMI mode file read/apply; poll in the existing 1 s fps block; Mirror (both at 0,0, integer scale) and Only External (disable eDP, re-enable on unplug and when the mode returns to mirror) | `playos-compositor` | not started |
+| S40-T3 | `hdmi_mode` in `struct shell_settings` + `parse_store`/`build_json`/`capture_store`/`settings_apply`; `settings_write_hdmi_mode()` atomic helper; call on load and on change; extend `tests/test_settings.c` | `playos-shell` | not started |
 | S40-T4 | Display tab: HDMI row, cursor, Left/Right/A handling, footer; persist + apply live | `playos-shell` | not started |
-| S40-T5 | Build both repos, deploy (shell via devd, compositor via bind mount + restart), verify mirror/external/hotplug on the 4K monitor | `playos-refdistro` (build), device | not started |
-| S40-T6 | Close-out: result, STATUS note, roadmap status; pins only if an image is rebuilt | `playos-spec`, `playos-memorymap` | not started |
+| S40-T5 | Build both repos; deploy shell via `playos-dev deploy`; deploy compositor with a bind mount over `/usr/bin/playos-compositor` + kill (init respawns) then restart shell/overlay; verify mirror/external/hotplug on the 4K monitor. Rollback: unmount + restart | `playos-refdistro` (build), device | not started |
+| S40-T6 | Close-out: result, STATUS note, roadmap status; runtime deploy is documented as dev-only; rebuild the image + bump pins only if the user asks for persistence | `playos-spec`, `playos-memorymap`, optionally `playos-refdistro` | not started |
 
 ---
 
@@ -179,8 +229,8 @@ toggles the HDMI row. The selected row is marked with the theme accent.
 3. **Only External:** the internal panel turns off, the external shows the full UI;
    unplugging the external brings eDP back with the shell intact.
 4. The Display tab shows `HDMI Output` with `Mirror` / `External Only`; Left/Right or
-   A changes it, the value survives a shell restart, and `/data/config/hdmi-mode`
-   matches the setting.
+   A changes it, the value survives a shell restart **and a reboot** (settings.json
+   plus `/data/config/hdmi-mode`), and the policy file matches the setting.
 5. Switching the setting while the monitor is connected takes effect within ~1 s.
 6. Host builds/tests pass (`playos-shell` ctest 4/4; compositor builds), Buildroot
    rebuilds both binaries, and the result records device evidence (logs + screenshots).
@@ -189,13 +239,16 @@ toggles the HDMI row. The selected row is marked with the theme accent.
 
 ## Test Strategy
 
-- **Host:** `cmake --build playos-compositor/build`; `ctest --test-dir playos-shell/build`
-  (settings parser must accept the new key and legacy files).
+- **Host:** with `PKG_CONFIG_PATH=/opt/playos-deps/lib/x86_64-linux-gnu/pkgconfig:/opt/playos-deps/share/pkgconfig`,
+  `cmake --build playos-compositor/build`; `ctest --test-dir playos-shell/build`
+  after extending `tests/test_settings.c` with the `hdmi_mode` default, parse,
+  save and corrupt-file fallback.
 - **Buildroot:** `playos-compositor-rebuild` and `playos-shell-rebuild` in
   `output/ally`; check the musl interpreter.
 - **On device (ROG Ally + 4K monitor):** five hotplug cycles per mode; mirror and
   external-only screenshots; unplug recovery; setting persistence across a shell
-  restart. QEMU cannot exercise HDMI hotplug — device evidence is mandatory.
+  restart and a reboot. QEMU cannot exercise HDMI hotplug — device evidence is
+  mandatory. If the monitor is not available, the sprint stays 🟡 with T5 parked.
 
 ---
 
@@ -209,6 +262,8 @@ toggles the HDMI row. The selected row is marked with the theme accent.
 | Non-4K external looks letterboxed at integer scale | Accepted for now; fractional-scale follow-up if needed |
 | Settings store migration breaks | Additive key with a default; legacy migration unchanged; host tests |
 | Mode poll races the shell write | Atomic tmp+rename write; read once per second and on hotplug |
+| Manual destruction of addon-owned scene output/layout entry | Destroy handler touches only our listeners, the background node and our state (see Gotchas) |
+| Boot with HDMI already connected and no eDP mode known | Scale/layout fall back to 1920×1080; boot-with-external is an assumption, plug-after-boot is the acceptance path |
 
 ---
 
