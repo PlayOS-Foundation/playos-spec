@@ -310,8 +310,9 @@ Implementation:
 - Movement: the fighter uses velocity with 0.5 px/frame² acceleration,
   1 px/frame² braking and a 4 px/frame speed cap (the old code stepped a fixed
   2 px/update), crossing the widened field in about 2 s.
-- Fighter bullets get a draw-only ±0.5 px sinusoidal shimmer; their collision
-  boxes stay on the true flight path.
+- Fighter bullets get a draw-only ±0.5 px sinusoidal shimmer and a three-segment
+  fading exhaust trail; both are visual-only, so collision boxes stay on the
+  true flight path.
 - Starting loadout: 99 lives and a dual fighter (two ships, two bullets per
   press) on every life, for the denser waves.
 - `PortConfig.hpp` uses relative asset paths; the init supervisor sets the game
