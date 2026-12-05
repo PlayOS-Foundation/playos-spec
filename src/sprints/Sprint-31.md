@@ -32,7 +32,10 @@ Then read, in this order: [dev-companion-protocol.md](../dev-companion-protocol.
 - **`playos-devd` runs as root on dev images only** (marker `/etc/playos/devd.enable`), bound to loopback behind an SSH tunnel with a per-boot token. Its upload path (`upload_begin/upload_chunk`) already verifies SHA-256 while streaming.
 - **Current upload limits are wrong for bundles:** `DEVD_MAX_UPLOAD` is 64 MiB and only `binary`/`assets_tar` kinds are accepted. The current `rootfs.squashfs` is ~58 MiB, so a bundle is already within a few MiB of the cap and will exceed it as the rootfs grows.
 - **The control socket is `SOCK_SEQPACKET`, 0660 `root:playos-trusted`, peer check uid 0 or gid 1000.** Frame = `"PLOS"` magic + little-endian length + JSON with `"v":1` and `"type"`. devd is root, so it may connect.
-- **`ApplyUpdate` ack semantics:** init answers `ApplyUpdateAck` immediately, then runs the apply synchronously on that connection. `UpdateProgress`/`UpdateComplete`/`UpdateError` are emitted to the **shell listener**, not to the caller. The caller sees the connection close when the handler returns.
+- **`ApplyUpdate` ack semantics:** init answers `ApplyUpdateAck` immediately, then runs the apply synchronously on that connection. `UpdateProgress`/`UpdateComplete`/`UpdateError` are emitted to the **shell listener**, not to the caller. `playos_ipc_server_poll()` closes every accepted fd after the handler returns — **on success and on failure**.
+- **EOF does not mean success.** Only bad-path and game-running errors are synchronous frames before the ack. A post-ack failure (verify, write, boot.json) produces no frame for the caller; init only emits `UpdateError` to the shell and logs `ApplyUpdate failed: … (reason)`. devd must snapshot `/EFI/playos/boot.json` before the call and, after EOF, verify the active slot flipped, the new slot's `health` is `"pending"` and its `version` matches the bundle header (init copies both in `update.c`).
+- **The control-socket magic is a 32-bit constant, not the literal string `"PLOS"`.** `PLAYOS_IPC_MAGIC` is `0x504C4F53`, written as a native little-endian `uint32_t` (wire bytes `53 4F 4C 50`). devd must copy the constant; writing the ASCII bytes would be rejected.
+- **Reboot is acknowledged as `Shutdown`.** init replies with `PLAYOS_IPC_TYPE_SHUTDOWN` and then reboots; devd should treat any reply or EOF as success.
 - **A game running blocks the update** (`ApplyUpdate rejected: game running`).
 - **`/data` survives A/B updates**; the rootfs is read-only.
 - **Devd is excluded from production** and has a build-time absence assertion.
@@ -40,7 +43,10 @@ Then read, in this order: [dev-companion-protocol.md](../dev-companion-protocol.
 ### Gotchas that will cost hours
 
 - **Do not raise the global 64 MiB cap blindly.** A bundle is ~58 MiB today; give the new bundle kind its own cap (e.g. 256 MiB) and keep binary/assets uploads at 64 MiB. Enforce the cap at `upload_begin` **and** while streaming.
-- **Do not deliver progress through the control socket.** The apply runs on the caller's connection but emits events to the shell. Treat "connection closed after ack" as *applied*, then read `/EFI/playos/boot.json` to confirm the active slot and version.
+- **Do not infer success from EOF.** init closes the fd after both success and failure. Snapshot `boot.json` first, then after EOF require the slot flip + `health == "pending"` + matching version; otherwise report `apply_failed` and read the `ApplyUpdate failed` line from `/data/log/init.log` for the reason.
+- **Use the native little-endian magic constant** (`0x504C4F53`), never the ASCII string `"PLOS"`.
+- **The version for `--from-squashfs` is the new rootfs version, not the device's.** The device reports the *old* build; add `--version` (default `dev-<UTC date>`) or read `etc/playos/build-info` from the squashfs. The refdistro `VERSION ?= 0.2.0` is unrelated.
+- **devd is single-threaded.** The `update` op blocks the event loop while init applies; bound the control-socket wait (e.g. 300 s) and stop the CLI from issuing concurrent status calls until the op returns.
 - **Do not write `/EFI` or the slots from devd.** The only writer is init; duplicating that logic in a dev tool risks bricking and breaks the A/B accounting.
 - **Path handling.** Only `/data/updates/<name>.playosb`, name sanitised to `[A-Za-z0-9._-]`, `O_NOFOLLOW`, stage-then-rename. Never accept a destination path from the client.
 - **Reboot drops SSH.** The CLI must treat a closed connection as success and then poll the device (`doctor`/`status`) until it is back.
@@ -84,7 +90,7 @@ doc. Run the devd CTest and the CLI Python tests before finishing. Commit per ta
 3. **devd gains two typed operations:** `update` (trigger an already-uploaded bundle) and `reboot` (orderly reboot). No generic exec, no arbitrary file paths.
 4. **Uploads gain a `update_bundle` kind** written to `/data/updates/` after sanitisation, size and SHA-256 checks, with its own size cap.
 5. **The CLI exposes `playos-dev update`**, with `--from-squashfs PATH` (build a bundle with the existing script) and `--reboot` (default off).
-6. **Result reporting comes from `boot.json` plus init logs**, not from new IPC message types.
+6. **Result reporting comes from `boot.json` before/after plus init logs**, not from new IPC message types; EOF alone is not success.
 7. **Dev-only.** Production images keep no devd, marker, token path or CLI; the existing absence assertion is extended.
 8. **`deploy`/`hotswap` stay** for single-binary shell iteration; `update` is for anything shipped in the rootfs.
 
@@ -115,7 +121,7 @@ host polls doctor until the new build-info answers
 | Item | Shape |
 |---|---|
 | Upload kind | `update_bundle`; name must end `.playosb`; own cap `DEVD_MAX_BUNDLE` (256 MiB); final path `/data/updates/<name>` |
-| Op `update` | args `{"path": "/data/updates/x.playosb"}`; path must match the devd-owned allowlist; result `{"accepted": true, "active_slot": "b", "version": "...", "health": "pending"}` or `{"error": "invalid_bundle" \| "game_running" \| "update_in_progress" \| "not_found"}` |
+| Op `update` | args `{"path": "/data/updates/x.playosb"}`; path must match the devd-owned allowlist; result `{"accepted": true, "active_slot": "b", "version": "...", "health": "pending"}` or `{"error": ...}`: `not_found`/`update_in_progress` are devd-local; `invalid_bundle`/`game_running` arrive as synchronous init frames before the ack; `apply_failed` is derived from `boot.json` + init log after EOF |
 | Op `reboot` | args `{}`; sends `Reboot` to init; the connection may drop before a reply — the CLI treats that as success |
 
 Both ops require the existing handshake/token and are advertised in `capabilities`.
@@ -124,9 +130,10 @@ Both ops require the existing handshake/token and are advertised in `capabilitie
 
 - Give `upload_begin` a per-kind cap: keep 64 MiB for `binary`/`assets_tar`, allow `DEVD_MAX_BUNDLE` for `update_bundle`.
 - Finalise by `fsync` + `rename()` into `/data/updates/`; reject if the target exists with a different SHA.
-- Implement a minimal control-socket client in devd: `socket(AF_UNIX, SOCK_SEQPACKET)`, 4-byte `"PLOS"` + `le32` length + JSON, `SO_PEERCRED` is init's side; read the ack, then read until EOF with a bounded timeout.
-- After EOF, read `/EFI/playos/boot.json` and return `active_slot`, `version`, `health`. If `boot.json` cannot be read, report `applied_unknown` rather than success.
-- `reboot` sends the frame and returns without waiting for a graceful goodbye.
+- Implement a minimal control-socket client in devd: `socket(AF_UNIX, SOCK_SEQPACKET)`, `uint32_t magic = 0x504C4F53` + native little-endian length + JSON. `SO_PEERCRED` is checked by init; devd is root. Read the ack, then read until EOF with a bounded timeout (300 s; the handler blocks for the whole apply).
+- Snapshot `/EFI/playos/boot.json` **before** sending `ApplyUpdate`; after EOF read it again and return `active_slot`, `version`, `health`. Success requires a slot flip and `health == "pending"`; otherwise `apply_failed` (read the last `ApplyUpdate failed` line from `/data/log/init.log` for the reason). If `boot.json` cannot be read, report `applied_unknown`, never success.
+- Finalise `update_bundle` uploads with `rename()` from `/data/devd/staging/<id>/<name>` to `/data/updates/<sanitized>.playosb` (same filesystem), clean the staging directory, and return the absolute path. Keep the 64 MiB cap for binary/assets and give `update_bundle` its own cap (256 MiB).
+- `reboot` sends `Reboot` and treats any reply or EOF as success (`Shutdown` is the ack).
 - Log every transition through `log_line()`; never log the token.
 
 ### CLI implementation notes
@@ -142,9 +149,9 @@ playos-dev update ../../playos-refdistro/output/images/playos-0.1.0.playosb
 playos-dev update --dry-run playos-0.1.0.playosb
 ```
 
-- `--from-squashfs` invokes `scripts/create-update-bundle.sh` with the version from `doctor` build-info.
-- Reuse the existing `push()` chunking; the value is `kind=update_bundle`.
-- `--reboot` waits for SSH to drop, then polls `doctor` with a bounded retry window.
+- `--from-squashfs` invokes `scripts/create-update-bundle.sh`; resolve the refdistro via `--refdistro`/`PLAYOS_REFDISTRO` (default sibling `../../playos-refdistro`). Take the version from `--version` (default `dev-<UTC date>`) or `etc/playos/build-info` inside the squashfs — never from the device's current build.
+- Reuse the existing `push()` chunking with `kind=update_bundle`; the resulting path is `/data/updates/<name>.playosb`.
+- `--reboot` waits for SSH to drop, then polls `doctor` with a bounded retry window. Do not issue status calls while the update op is in flight (devd is single-threaded).
 - Add `dev_update`/`dev_reboot` tools to the MCP server for symmetry with the other ops.
 
 ### File plan
@@ -178,7 +185,7 @@ playos-dev update --dry-run playos-0.1.0.playosb
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
 | S31-T1 | devd: `update_bundle` upload kind with its own cap, sanitised name, stage-then-rename, SHA-256; unit tests | `playos-refdistro` | not started |
-| S31-T2 | devd: control-socket client; `update` op (ApplyUpdate + boot.json read-back) and `reboot` op; error mapping; unit tests | `playos-refdistro` | not started |
+| S31-T2 | devd: control-socket client (`0x504C4F53` native-LE magic, bounded 300 s wait); `update` op (boot.json snapshot → ApplyUpdate → EOF → compare slot/health/version) and `reboot` op (`Shutdown` ack); error mapping incl. `apply_failed`; unit tests | `playos-refdistro` | not started |
 | S31-T3 | CLI: `playos-dev update` (`--from-squashfs`, `--dry-run`, `--reboot`), post-reboot polling; MCP tools; tests | `playos-tools` | not started |
 | S31-T4 | Protocol doc: ops, limits, security; update the `rogallydeveloper` skill and recipe 13 | `playos-spec`, `playos-refdistro` | not started |
 | S31-T5 | On-device acceptance: apply a fresh bundle to the installed dev image, verify slot flip, reboot, `/data`, tamper rejection, game-running rejection | `playos-refdistro` | not started |
