@@ -4,7 +4,7 @@
 
 **Primary outcome:** a user can open System → Screenshots, page through captures newest-first, view one full-screen, and delete it — without a keyboard, file manager or network.
 
-**Status:** 🟡 Specified (2026-12-04) — implementation not started.
+**Status:** 🟡 Specified, implementation-ready (2026-12-05) — depends only on shipped S32/S33/S37.
 
 **Sequencing:** Builds on [Sprint 29](Sprint-29.md) (Media Bar look), [Sprint 32](Sprint-32.md) (toast), [Sprint 33](Sprint-33.md) (System rows) and [Sprint 37](Sprint-37.md) (settings store, optional sort preference). Touches `playos-shell`, `playos-spec`, `playos-refdistro` pins.
 
@@ -27,9 +27,11 @@ Then read [Sprint 33](Sprint-33.md), `playos-shell/src/main.c` (screenshot captu
 
 - Screenshots are PNGs at `/data/screenshots/playos-<epoch>.<ms>.png`, written by the screencopy path (`ExportImage`).
 - The screenshot reserved button is gated by `/data/config/screenshot` (default on).
-- System is a Media Bar column; S33 adds an About row (8 items), so the gallery entry becomes row 9.
+- System is a Media Bar column with **8 rows today** (0–7, About is 7); the gallery entry becomes row 8 (nine rows).
 - Rail-less panels exist (`SCREEN_SETTINGS`, S33 `SCREEN_ABOUT`), drawn over `media_bar_background_draw()` with the theme.
-- Raylib can load PNGs into `Texture2D`; textures must be unloaded explicitly.
+- Raylib can load PNGs into `Texture2D`; textures must be unloaded explicitly. The API is `IsTextureValid()`, not `IsTextureReady()`.
+- `include/shell.h` does **not** include raylib, so `Texture2D` fields cannot live in `struct playos_shell`. Gallery state belongs in a screen-local struct like `screen_network.c`.
+- The shell has a `BUILD_TESTS` target (library_view/theme/settings), so the scan/sort logic must be a pure module to be testable without raylib.
 - The shell is suspended while a game is foreground; the gallery is unreachable then.
 
 ### Gotchas that will cost hours
@@ -75,7 +77,13 @@ cmake --build build. Commit per task.
 6. **Y deletes** the focused capture after a confirm modal; deletion refreshes the scan and clamps the cursor.
 7. **Empty state:** "No screenshots yet" + "Press the Command button to capture".
 8. **No sharing, uploading or editing** — local viewing and deletion only.
-9. **Scan cap:** read at most 512 filenames, keep the newest 512; if more exist, the page indicator appends "showing newest 512".
+9. **Scan cap:** read up to 4096 names, keep the newest 512; if more existed, the page indicator appends "showing newest 512".
+10. **State is screen-local**, not in `struct playos_shell`: a static `gallery_state` in `screen_gallery.c` holds entries, cursor, page and textures (same pattern as Network).
+11. **Scan/sort is pure:** `src/gallery_scan.c/.h` parses, sorts and clamps names without raylib; `tests/test_gallery.c` covers it.
+12. **Filename grammar is strict:** `playos-<epoch>.<msec>.png`, digits only; anything else is ignored.
+13. **Cursor is global (0..count-1); the page is derived** (`cursor / 6`). d-pad moves the global cursor and the page follows; no empty trailing page.
+14. **The viewer uses one full-size texture**, loaded on A / step and unloaded on close. Thumbnails stay six-slot.
+15. **A dev route `gallery`** starts the shell there for screenshot verification.
 
 ---
 
@@ -84,47 +92,80 @@ cmake --build build. Commit per task.
 ### Screen and data
 
 ```c
-#define SHELL_GALLERY_PAGE 6
-struct gallery_entry { char name[64]; long epoch; };
-struct playos_shell {
-    int gallery_count;
-    struct gallery_entry gallery[512];  /* newest first */
-    int gallery_page;                   /* 0-based */
-    int gallery_cursor;                 /* 0..page count-1 within the page */
-    int gallery_viewing;                /* 1 = full-screen viewer */
-    Texture2D gallery_tex[SHELL_GALLERY_PAGE];
-    bool      gallery_tex_ok[SHELL_GALLERY_PAGE];
+/* screen_gallery.c — static, like screen_network.c */
+#define GALLERY_PAGE 6
+#define GALLERY_MAX  512
+
+struct gallery_entry {
+    char name[64];      /* basename */
+    long epoch;
+    long msec;
+};
+
+struct gallery_state {
+    struct gallery_entry entries[GALLERY_MAX];
+    int  count;
+    int  cursor;        /* global 0..count-1 */
+    int  confirm_delete;
+    int  truncated;     /* more than GALLERY_MAX existed */
+    int  viewing;
+    Texture2D thumb[GALLERY_PAGE];
+    bool      thumb_ok[GALLERY_PAGE];
+    int       thumb_page;     /* which page the thumb slots hold */
+    Texture2D full;
+    bool      full_ok;
 };
 ```
 
-- `screen_gallery_enter()` scans, sorts, clamps and loads page 0.
-- `screen_gallery_update()` handles navigation, delete confirm, viewer transitions.
-- `screen_gallery_draw()` draws the grid or the viewer, then the toast.
+`src/gallery_scan.c/.h` (pure):
+
+```c
+int  gallery_parse_name(const char *name, long *epoch, long *msec);
+int  gallery_scan(const char *dir, struct gallery_entry *out, int max,
+                  int *truncated);      /* newest first */
+int  gallery_clamp(int cursor, int count);
+int  gallery_page_for(int cursor);
+```
+
+- `screen_gallery_enter()` scans (IO), clamps, loads page 0.
+- `screen_gallery_update()` handles d-pad/page (derived), delete confirm, viewer transitions.
+- `screen_gallery_draw()` draws the grid or viewer; empty state via `shell_draw_empty_state`.
 
 ### Input map
 
 | Context | Input | Action |
 |---|---|---|
-| Grid | d-pad | move focus; left/right across columns, up/down across rows |
-| Grid | L1/R1 | previous/next page |
+| Grid | d-pad | move the global cursor (page follows); left/right by column, up/down by row |
+| Grid | L1/R1 | previous/next page (sets the cursor to that page) |
 | Grid | A | open viewer |
 | Grid | Y | delete confirm |
 | Grid | B | back to System |
 | Confirm | A | delete; B cancels |
-| Viewer | left/right | previous/next capture |
+| Viewer | left/right | previous/next capture (loads its full-size texture) |
 | Viewer | B | back to grid |
 
 ### Thumbnails
 
-- Load with `LoadTexture()` from the PNG path; if it fails, mark `ok=false` and draw a placeholder.
-- Unload all before scanning a new page.
+- Load with `LoadTexture()` from the PNG path; check `IsTextureValid()`; on failure mark `ok=false` and draw a placeholder.
+- Unload all six before loading a new page (`thumb_page != current_page`); unload on screen exit.
 - Cell size derived from output fractions: `cell_w = 0.26 * w`, `cell_h = cell_w * 9/16`.
-- Focus ring uses the System category accent.
+- Focus ring uses `media_bar_accent_rgb(MEDIA_BAR_SYSTEM)`.
+- Viewer: load one full-size `Texture2D` for the selected capture; unload the previous one on step/close. Draw preserving aspect (letterbox).
 
 ### Delete
 
 - Confirm modal: `Delete this screenshot?  A: Delete   B: Cancel`.
 - `unlink()`; on failure toast "Delete failed"; on success rescan, reload page, clamp `gallery_cursor`, toast "Screenshot deleted".
+
+### File plan
+
+| File | Work |
+|---|---|
+| `src/gallery_scan.c/.h` | strict name parse, scan/cap/sort, clamp/page helpers (no raylib) |
+| `src/screen_gallery.c` | state, grid, thumbnails, viewer, delete confirm, empty state |
+| `include/shell.h`, `src/main.c` | `SCREEN_GALLERY` enum + 3 switch sites + `gallery` debug route |
+| `src/media_bar.c`, `src/screen_system.c` | ninth System row and activation |
+| `tests/test_gallery.c`, `CMakeLists.txt` | parse/sort/cap/clamp tests |
 
 ---
 
@@ -143,11 +184,11 @@ struct playos_shell {
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S38-T1 | Screen enum/dispatch, System row, scan + sort + page model | `playos-shell` | not started |
-| S38-T2 | Grid layout, focus, paging, empty state | `playos-shell` | not started |
-| S38-T3 | Per-page texture load/unload with placeholder fallback | `playos-shell` | not started |
-| S38-T4 | Full-screen viewer navigation | `playos-shell` | not started |
-| S38-T5 | Delete confirm, refresh, clamp, toasts | `playos-shell` | not started |
+| S38-T1 | `gallery_scan.c/.h` + `test_gallery` (parse, cap, sort, clamp, page) | `playos-shell` | not started |
+| S38-T2 | `SCREEN_GALLERY` enum/dispatch/debug, ninth System row, entry/back | `playos-shell` | not started |
+| S38-T3 | Grid layout, derived paging, empty state, per-page textures + placeholder | `playos-shell` | not started |
+| S38-T4 | Full-screen viewer with one full-size texture, step/unload | `playos-shell` | not started |
+| S38-T5 | Delete confirm, rescan, clamp, toasts | `playos-shell` | not started |
 | S38-T6 | Close-out: result, pins, roadmap/STATUS | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
 
 ---
@@ -156,19 +197,20 @@ struct playos_shell {
 
 1. System shows a ninth row "Screenshots"; A opens the gallery, B returns to the System column.
 2. With 0 files the empty state and capture hint render; with 1–6 files one page renders; with more, paging works and the indicator is correct.
-3. Order is newest-first by filename epoch, independent of directory order.
-4. At most six textures exist at any time; flipping 20 pages does not grow RSS or leak textures (verified by logs/diagnostics).
+3. Order is newest-first by `(epoch, msec)`, independent of directory order.
+4. At most six thumbnail textures plus one viewer texture exist at any time; flipping 20 pages and stepping the viewer does not grow RSS or leak textures.
 5. A broken/truncated PNG shows a placeholder and does not crash or abort navigation.
 6. A opens the viewer; left/right steps through captures; B returns to the same focus.
-7. Y asks for confirmation, deletes on A, cancels on B; the grid refreshes and the cursor stays in range.
-8. Status bar visibility follows the resolved mode; the gallery respects reduce motion (S32) if present.
-9. Spec result section filled; pins bumped; STATUS updated.
+7. Y asks for confirmation, deletes on A, cancels on B; the grid rescans and the global cursor stays in range (page derived).
+8. Status bar visibility follows the resolved mode.
+9. `tests/test_gallery` covers name parsing, newest-first order, the 512 cap and clamp/page math.
+10. Spec result section filled; pins bumped; STATUS updated.
 
 ---
 
 ## Test Strategy
 
-- **Host build:** compile/link; unit-test scan/sort/clamp with a temp directory of fake names.
+- **Host build:** `-DBUILD_TESTS=ON`; `tests/test_gallery` with fake names (strict grammar, ms ordering, cap, clamp/page).
 - **QEMU:** capture 8 screenshots via SIGUSR1, open the gallery, page, view and delete one.
 - **On device (ROG Ally):** texture memory over repeated paging, delete on `/data`, viewer sharpness. Hardware-only claims stay parked until measured.
 
@@ -178,10 +220,10 @@ struct playos_shell {
 
 | Risk | Mitigation |
 |---|---|
-| Texture leak / memory growth | Fixed six-slot array, unload on page change and exit; RSS check |
-| Corrupt PNG crashes load | Check `IsTextureReady`; placeholder |
+| Texture leak / memory growth | Six-slot thumb array + one viewer texture; unload on page change/step/exit; RSS check |
+| Corrupt PNG crashes load | Check `IsTextureValid`; placeholder |
 | Delete loses the wrong file | Confirm modal plus filename display; clamp after rescan |
-| Large directories slow enter | 512-entry scan cap; sort once on enter |
+| Large directories slow enter | Read up to 4096, keep newest 512; sort once on enter |
 | Status bar overlap | Follow the resolved mode; keep the viewer chrome minimal |
 
 ---
