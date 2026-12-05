@@ -34,6 +34,7 @@ Then read [Sprint 29](Sprint-29.md), `media_bar_theme.c/.h`, `media_bar.c`
 - `media_bar_background.c` draws the layered wave; it is the only background owner.
 - Typography: `render_font_init()` loads **Silkscreen-Regular.ttf once at 32 px** and every string uses that atlas. `render_draw_text()` computes `fontSize = scale * 7` and `spacing = scale`, with no rounding, no bold weight and no position snapping. Actual sizes are non-integer (title 53.5 px, body 31.5, hints 26.5, status bar 41.3), so the pixel font gets uneven stems — the "fonts feel off" report.
 - `Silkscreen-Bold.ttf`, `VT323-Regular.ttf` and `PressStart2P-Regular.ttf` are in `assets/`; there is **no font license file** in the repo.
+- `LoadFontEx(..., 95)` loads **ASCII 32–126 only**, but several UI strings use non-ASCII: `"%s · %d dBm"` and `"Settings  ·  %s"` (U+00B7), `"Search: \"…\""` (U+2026), `"Scanning…"`, `"Rolling back — rebooting"` and the installer disk label `"%s — %llu GB"` (U+2014). Those glyphs are currently missing from the atlas.
 - Rail baseline is `MB_CATEGORY_BASELINE_FRAC 0.40f`; item focus is `MB_ITEM_FOCUS_FRAC` and pitch is `MB_ITEM_PITCH_FRAC` in `media_bar.c`.
 
 ### Gotchas that will cost hours
@@ -94,6 +95,18 @@ debug selector when the Ally is reachable.
 15. **Positions snap to whole pixels** (`floorf` on x/y) and spacing becomes an integer derived from the size (`size/16`, minimum 1); `render_text_width()` uses the identical attrs so layout and drawing agree.
 16. **Bold headings are explicit:** `render_draw_text_bold()` / `render_text_width_bold()`; update Settings headings, About title, Game Detail title, Installer/Recovery titles and modal titles. Body stays Regular.
 17. **Licenses:** add the Silkscreen OFL text to `assets/fonts/LICENSE-Silkscreen.txt` (both weights) and verify it is installed in the image.
+18. **UI text is ASCII-only.** Replace every non-ASCII UI literal (`·` → `-`, `…` → `...`, `—` → `-`) rather than extending the atlas; comments/logs may keep typographic characters. A grep check is part of the task.
+19. **Accent application rule:** rail icons use their own category accent; column chrome (`focus_glow`, selected-row wash, hint accent, search chip) uses the **active category** accent; rail-less panels (Settings/About/Installer/Recovery) use the accent of the category that opened them, falling back to the palette accent. `media_bar_accent_rgb(category, &r,&g,&b)` is the only resolver.
+20. **Testable seams:** `media_bar_theme_apply(id)` (no file I/O), `media_bar_accent_rgb()`, and `render_font_size(scale)` (the quantizer) are pure functions covered by `tests/test_theme.c`; persistence and drawing stay out of the tests.
+21. **Palette values are fixed:**
+
+| Id | bg | text | dim | base accent |
+|---|---|---|---|---|
+| blue | 0.03,0.05,0.10 | 0.93,0.95,1.00 | 0.43,0.49,0.61 | 0.30,0.60,1.00 |
+| dark | 0.025,0.025,0.035 | 0.94,0.94,0.96 | 0.50,0.51,0.56 | 0.91,0.70,0.35 |
+| high-contrast | 0,0,0 | 1,1,1 | 0.72,0.72,0.72 | 1.00,0.85,0.20 |
+| oled | 0,0,0 | 0.98,0.98,0.98 | 0.55,0.55,0.60 | user accent |
+| midnight | 0.02,0.04,0.31 | 0.78,0.83,0.91 | 0.45,0.50,0.62 | 0.35,0.75,0.95 |
 
 ---
 
@@ -152,22 +165,37 @@ void media_bar_accent_rgb(int category, float *r, float *g, float *b);
 ### Appearance layout
 
 ```text
-Theme                        Accent
-[Blue] [Dark] [High contrast]  [Auto] [Blue] [Teal] [Amber] [Violet]
-[OLED] [Midnight]
-
-Status bar: Full/Compact/Off     Reduce motion: On/Off
+Palette     [Blue] [Dark] [Contrast] [OLED] [Midnight]
+Accent      [Auto] [Blue] [Teal] [Amber] [Violet]
+Status bar  Full / Compact / Off
+Reduce motion   On / Off
+UI sounds       On / Off
 ```
 
-- Palette cards keep the preview swatch plus ACTIVE marker; lay the five cards out as a 3 + 2 grid so Midnight fits without scrolling.
-- Accent swatches are filled circles/squares with the resolved colour; the selected swatch has a white ring.
-- Selection order: palette grid → accent row → (existing rows).
+- Five cards in one row at `x = 0.10w + i*0.16w`, `y = 0.29h`, `w = 0.15w`, `h = 0.14h`; label at `base*0.42`, preview swatch inside, ACTIVE ring on the selected card.
+- Accent swatches at `y = 0.47h`, `x = 0.12w + i*0.15w`, size `base*2.2`; selected swatch has a white ring; label beneath at `base*0.36`.
+- Toggle rows move to `0.56h / 0.63h / 0.70h`; hint `0.76h`; back `0.87h`.
+- Cursor rows: `0` palette, `1` accent, `2` status, `3` reduce motion, `4` UI sounds. Up/Down moves rows; Left/Right or A changes the current row (palette: previous/next; accent: previous/next). No 2-D grid navigation.
+- All coordinates are fractions of the output; re-check after the typography size snap.
 
 ### Persistence
 
 - `/data/config/theme` (existing) and `/data/config/accent` (new).
 - Missing/corrupt files fall back to `blue`/`auto` and log a warning.
 - Sprint 37 will migrate both into the settings store; keep read/write behind the theme/`accent` helpers so migration is mechanical.
+
+### File plan
+
+| File | Work |
+|---|---|
+| `src/media_bar_theme.c/.h` | 3 new palettes, `media_bar_theme_apply()`, `media_bar_accent_rgb()`, persistence for `accent`, unknown-id fallback |
+| `src/render_util.c` + `include/shell.h` | 96 px Regular/Bold atlases, `render_font_size()` quantizer, integer positions/spacing, `render_draw_text_bold()` / `render_text_width_bold()` |
+| `src/media_bar_background.c` | precomputed sparkle points, reduce-motion gate |
+| `src/media_bar.c` | category accent in chrome; rail baseline constant; ASCII UI strings |
+| `src/screen_settings.c` | five palette cards, accent swatch row, five-row cursor, bold heading |
+| `src/screen_about.c`, `screen_installer.c`, `screen_recovery.c`, `screen_game_detail.c`, `screen_system.c` | bold titles where applicable; ASCII strings; accent reads |
+| `assets/fonts/LICENSE-Silkscreen.txt` | OFL license for both weights |
+| `tests/test_theme.c`, `CMakeLists.txt` | palette/apply/fallback, accent mapping, font quantizer |
 
 ---
 
@@ -190,9 +218,9 @@ Status bar: Full/Compact/Off     Reduce motion: On/Off
 | S36-T2 | Accent resolver and apply to rail/column/hint chrome | `playos-shell` | not started |
 | S36-T3 | `/data/config/accent` persistence and fallbacks | `playos-shell` | not started |
 | S36-T4 | Appearance palette grid and accent swatch row with cursor navigation | `playos-shell` | not started |
-| S36-T5 | Apply palette + accent to Settings panels, Recovery and Installer; verify contrast | `playos-shell` | not started |
+| S36-T5 | Apply palette + accent rule to Settings/About/Recovery/Installer and all chrome; verify contrast | `playos-shell` | not started |
 | S36-T6 | Sparkle layer (precomputed, reduce-motion gated) and rail-baseline evaluation with screenshots | `playos-shell` | not started |
-| S36-T7 | Typography: 96 px Regular+Bold atlases, snapped sizes/positions, bold headings, license file | `playos-shell`, `playos-refdistro` | not started |
+| S36-T7 | Typography: 96 px Regular+Bold atlases, quantized sizes/positions, bold headings, ASCII UI strings, license file, `test_theme` | `playos-shell`, `playos-refdistro` | not started |
 | S36-T8 | Close-out: result, pins, roadmap/STATUS; record the S24 token contract | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
 
 ---
@@ -209,15 +237,17 @@ Status bar: Full/Compact/Off     Reduce motion: On/Off
 8. The chosen rail baseline renders all four columns and the detail panel without clipping; the constant is documented.
 9. Typography: hints/status/body render at 24/32/48 px from a 96 px atlas with no uneven stems; headings use Silkscreen-Bold; no text overlaps or clips on Settings, About, Game Detail, Installer or Recovery.
 10. The Silkscreen OFL license ships in `assets/fonts/` and inside the image.
-9. Recovery remains GL-free and draws correctly under the software compositor.
-11. Idle FPS is unchanged; switching themes marks one busy window only.
-12. Spec result section filled; pins bumped; the S24 token list is documented.
+11. No UI string contains a non-ASCII character; a grep over `src/*.c` string literals finds none, so the 95-glyph atlas covers every drawn character.
+12. `tests/test_theme` covers palette apply/fallback, accent resolution per category, and the font-size quantizer.
+13. Recovery remains GL-free and draws correctly under the software compositor.
+14. Idle FPS is unchanged; switching themes marks one busy window only.
+15. Spec result section filled; pins bumped; the S24 token list is documented.
 
 ---
 
 ## Test Strategy
 
-- **Host build:** compile/link; unit-test palette lookup, unknown-id fallback and accent resolution.
+- **Host build:** `-DBUILD_TESTS=ON`; `tests/test_theme` for palette apply/fallback, accent mapping and `render_font_size()`; a grep check for non-ASCII UI literals.
 - **QEMU:** screenshot each palette at HOME, Settings, Network, System, Recovery and Installer.
 - **On device (ROG Ally):** perceptual check of dim text and OLED black in a dark room; typography pass with 1:1 crops of headings/hints/status to confirm crisp stems; touch/controller navigation of the grid. Subjective contrast remains a human check.
 
