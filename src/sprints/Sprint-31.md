@@ -4,7 +4,7 @@
 
 **Primary outcome:** a dev-signed `.playosb` uploaded by the companion tools is written to the inactive slot by `playos-init`, `boot.json` flips to it, the device reboots into the new rootfs with `/data` intact, and a tampered bundle leaves the active slot untouched.
 
-**Status:** 🟡 Specified (2026-12-04) — implementation deliberately deferred.
+**Status:** 🟡 Specified (2026-12-04; implementation-readiness reviewed 2026-12-05 against devd, init IPC and the CLI).
 
 **Sequencing:** Builds on [Sprint 11](Sprint-11.md) (signed A/B engine), [Sprint 29](Sprint-29.md) (current shell surface) and [Sprint 30](Sprint-30.md) (dev companion). It touches `playos-refdistro` (`playos-devd`), `playos-tools` (`playos-dev` CLI/MCP) and `playos-spec` (this sprint + protocol doc). It does **not** replace [Sprint 23](Sprint-23.md) (production internet updates) and must never ship in a production image. Parallel-safe with product sprints.
 
