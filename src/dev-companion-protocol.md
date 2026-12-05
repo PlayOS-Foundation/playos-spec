@@ -46,7 +46,7 @@ Success:
   "protocol":1,
   "boot_id":"2026-12-04T19:00:00Z-4f2a",
   "device":{"model":"ROG Ally RC71L","kernel":"6.12.103"},
-  "capabilities":["doctor","status","push","hotswap","rollback","screenshot","download","logs","restart","bench"]
+  "capabilities":["doctor","status","push","hotswap","rollback","screenshot","download","logs","restart","bench","update","reboot"]
 }}
 ```
 
@@ -184,7 +184,9 @@ commands.
 
 Result: `{"upload_id":"u-7","max_chunk":65536}`.
 
-`kind` is `binary` or `assets_tar`. `mode` applies to binaries only.
+`kind` is `binary`, `assets_tar` or `update_bundle`. `mode` applies to binaries only.
+`update_bundle` requires a name ending in `.playosb` and is finalised at
+`/data/updates/<name>`; its upload cap is 256 MiB (see §7).
 
 `push_chunk`:
 
@@ -210,7 +212,11 @@ Result: `{"upload_id":"u-7","max_chunk":65536}`.
   `0644`/`0755`; ownership is ignored. The extracted tree is re-walked to reject a symlink that
   appeared during extraction.
 - Result: `{"path":"staging/u-7/playos-shell","kind":"binary","sha256":"..."}`.
-  The path is relative to `/data/devd/` and is the value accepted by `hotswap`.
+  For `binary`/`assets_tar` the path is relative to `/data/devd/` and is the value
+  accepted by `hotswap`. For `update_bundle` the result path is absolute:
+  `{"path":"/data/updates/playos-0.3.0.playosb","kind":"update_bundle",...}` and is the
+  value accepted by `update`. An existing file is accepted only if its SHA-256 matches;
+  otherwise the upload is rejected.
 
 `push_abort` removes a partial upload.
 
@@ -321,6 +327,41 @@ Result: `{"duration_ms":10000,"fps_avg":7.4,"fps_min":6.9,"frame_ms_avg":6.8,
 "frame_ms_p95":9.1,"cpu_percent":2.1,"boot_id":"…"}`. If the shell logs no FPS lines in the
 window, return `internal` rather than zeros.
 
+### 5.11 `update`
+
+```json
+{"v":1,"id":13,"op":"update","args":{"path":"/data/updates/playos-0.3.0.playosb"}}
+```
+
+Path must be exactly `/data/updates/<name>.playosb`. The service snapshots
+`/EFI/playos/boot.json`, sends `ApplyUpdate` over `/run/playos/control.sock`
+(`SOCK_SEQPACKET`, 32-bit magic `0x504C4F53` native little-endian, JSON body), and waits
+for EOF. init runs the signed A/B apply synchronously and closes the connection on success
+**and** failure.
+
+Result:
+
+```json
+{"accepted":true,"active_slot":"b","version":"0.3.0","health":"pending"}
+```
+
+Success requires the active slot to have flipped and the new slot to be `pending` with the
+bundle header's version; otherwise the reply is `apply_failed` with a detail taken from the
+last `ApplyUpdate failed` line in `/data/log/init.log`. Synchronous init errors map to
+`invalid_bundle` or `game_running`. `not_found` and `update_in_progress` are devd-local.
+The operation blocks the service event loop while the apply runs (bounded 300 s); clients
+must not issue concurrent status calls.
+
+### 5.12 `reboot`
+
+```json
+{"v":1,"id":14,"op":"reboot","args":{}}
+```
+
+Sends `Reboot` to init and returns `{"reboot":"requested"}`. init acknowledges with a
+`Shutdown` frame and reboots; the client may see EOF instead of a reply, which is success.
+The connection to devd drops with the reboot.
+
 ---
 
 ## 6. Streaming rules
@@ -343,7 +384,8 @@ window, return `internal` rather than zeros.
 |---|---|
 | Control frame | 1 MiB |
 | Upload chunk (raw) | 64 KiB |
-| Upload total | 64 MiB |
+| Upload total (`binary`/`assets_tar`) | 64 MiB |
+| Upload total (`update_bundle`) | 256 MiB |
 | Download chunk | 64 KiB |
 | Concurrent clients | 2 |
 | Concurrent uploads | 1 |
@@ -364,8 +406,10 @@ window, return `internal` rather than zeros.
    canonicalisation.
 4. Paths are relative to allowlisted roots:
    - reads: `/data/screenshots/`, `/data/log/`, `/data/devd/staging/`
-   - writes: `/data/devd/staging/`, `/data/shell-hotswap/`
+   - writes: `/data/devd/staging/`, `/data/shell-hotswap/`, `/data/updates/`
    Reject `..`, absolute paths, and symlinks whose resolved target leaves the root (`denied`).
+   `update` accepts only a `/data/updates/<name>.playosb` path and never writes the A/B slots
+   itself; init remains the only writer.
 5. Mutating operations are audited in `/data/log/devd.log` as JSON lines:
    `{"ts":"…","peer":"…","op":"hotswap","ok":true,"ms":42,"old_pid":335,"new_pid":686}`.
    Tokens and base64 payloads are never logged.

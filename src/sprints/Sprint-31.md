@@ -4,7 +4,7 @@
 
 **Primary outcome:** a dev-signed `.playosb` uploaded by the companion tools is written to the inactive slot by `playos-init`, `boot.json` flips to it, the device reboots into the new rootfs with `/data` intact, and a tampered bundle leaves the active slot untouched.
 
-**Status:** 🟡 Specified (2026-12-04; implementation-readiness reviewed 2026-12-05 against devd, init IPC and the CLI).
+**Status:** 🟢 In progress (2026-12-05) — T1–T4 landed; T5 parked until the Ally is back online.
 
 **Sequencing:** Builds on [Sprint 11](Sprint-11.md) (signed A/B engine), [Sprint 29](Sprint-29.md) (current shell surface) and [Sprint 30](Sprint-30.md) (dev companion). It touches `playos-refdistro` (`playos-devd`), `playos-tools` (`playos-dev` CLI/MCP) and `playos-spec` (this sprint + protocol doc). It does **not** replace [Sprint 23](Sprint-23.md) (production internet updates) and must never ship in a production image. Parallel-safe with product sprints.
 
@@ -184,11 +184,11 @@ playos-dev update --dry-run playos-0.1.0.playosb
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S31-T1 | devd: `update_bundle` upload kind with its own cap, sanitised name, stage-then-rename, SHA-256; unit tests | `playos-refdistro` | not started |
-| S31-T2 | devd: control-socket client (`0x504C4F53` native-LE magic, bounded 300 s wait); `update` op (boot.json snapshot → ApplyUpdate → EOF → compare slot/health/version) and `reboot` op (`Shutdown` ack); error mapping incl. `apply_failed`; unit tests | `playos-refdistro` | not started |
-| S31-T3 | CLI: `playos-dev update` (`--from-squashfs`, `--dry-run`, `--reboot`), post-reboot polling; MCP tools; tests | `playos-tools` | not started |
-| S31-T4 | Protocol doc: ops, limits, security; update the `rogallydeveloper` skill and recipe 13 | `playos-spec`, `playos-refdistro` | not started |
-| S31-T5 | On-device acceptance: apply a fresh bundle to the installed dev image, verify slot flip, reboot, `/data`, tamper rejection, game-running rejection | `playos-refdistro` | not started |
+| S31-T1 | devd: `update_bundle` upload kind with its own cap, sanitised name, stage-then-rename, SHA-256; unit tests | `playos-refdistro` | done — 256 MiB cap, `/data/updates/` rename, devd-util tests |
+| S31-T2 | devd: control-socket client (`0x504C4F53` native-LE magic, bounded 300 s wait); `update` op (boot.json snapshot → ApplyUpdate → EOF → compare slot/health/version) and `reboot` op (`Shutdown` ack); error mapping incl. `apply_failed`; unit tests | `playos-refdistro` | done — ops + capabilities + boot.json tests |
+| S31-T3 | CLI: `playos-dev update` (`--from-squashfs`, `--dry-run`, `--reboot`), post-reboot polling; MCP tools; tests | `playos-tools` | done — bundle build + dry-run + MCP; 5 unit tests pass |
+| S31-T4 | Protocol doc: ops, limits, security; update the `rogallydeveloper` skill and recipe 13 | `playos-spec`, `playos-refdistro` | done — protocol §5.11/§5.12, limits, security; recipe 13 + skill updated |
+| S31-T5 | On-device acceptance: apply a fresh bundle to the installed dev image, verify slot flip, reboot, `/data`, tamper rejection, game-running rejection | `playos-refdistro` | parked — Ally offline; devd/tools built |
 | S31-T6 | Close-out: result write-up, pins, roadmap/STATUS | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
 
 ---
