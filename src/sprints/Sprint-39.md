@@ -226,7 +226,7 @@ The shell rescans `/data/games` on HOME entry; launch from the Games column. No 
 | S39-T1 | Add the `.gitignore` guard; verify `git status` stays clean; choose the local build dir | `playos-samples` | done — `galaga-psp/` ignored (`a9cbd87`); `git status` clean |
 | S39-T2 | Platform layer: portable main + bullet-hell lifecycle, remove PSP module/stats/vsync/format calls | local tree | done — `Game.cpp` rewritten; B/Esc quit, TERMINATE exits |
 | S39-T3 | Strip `pspkernel`/`sceKernel` usage from Actor/Stage/Enemy/Path/AudioPlayer | local tree | done — `TimeCompat.hpp` replaces the diagnostic timer only |
-| S39-T4 | Render texture 480×272 + integer 4× fill + point filters; widen the world from 224 to 480 px | local tree | done — 1920×1088 centered; formation spans x 25–455, UI re-centred |
+| S39-T4 | Render texture 480×272 + integer 4× fill + point filters; widen the world from 224 to 480 px; 20-column formation | local tree | done — 1920×1088 centered; 80 enemies over 20 columns, UI re-centred |
 | S39-T5 | Asset root, font/audio paths (`format44k`), SDK-profile CMake (`PLAYOS_PLATFORM_API_DIR`/`RAYLIB_DIR`), desktop+device builds | local tree | done — both profiles build from the SDK |
 | S39-T6 | SDK build; exact local manifest + original icon; install `bin/game`, `res/`, `assets/` to `/data/games/local.galaga` | local tree | done — 9.3 MB installed, shell scans 15 games |
 | S39-T7 | On-device validation: controls, audio, 60 fps, fill, suspend/resume, exit | local tree | done (automated) — launch, render, 4× fill, ≥60 fps, clean `DONE`; physical controls/audio/suspend parked |
@@ -288,12 +288,13 @@ Implementation:
   logical rows 0 and 271, both empty. The source rectangle uses a negative
   height, matching the shipped samples.
 - Widescreen field: `SCREEN_WIDTH` is 480 (the canvas width) and the renderer
-  offset is 0, so the former 224 px playfield uses the whole width. The 10-column
-  formation is spaced 46 px apart with 25 px margins (span 25–455), its breathing
-  animation is reduced to ±5% so edge columns stay on screen, and the 224-space
-  entry paths are mapped onto the widened field around x=240. DIAG logging of
-  formation cells confirmed the layout (`col3≈163`, `col4≈209`, `col5≈255`,
-  `col7≈345`).
+  offset is 0, so the former 224 px playfield uses the whole width. The formation
+  uses 20 columns at 22 px spacing with 23 px margins (span 23–457); each
+  authored enemy cell becomes two adjacent columns, so a stage fields 80 enemies
+  and the guard table is widened to 20 entries. The breathing animation is
+  reduced to ±5% so edge columns stay on screen, and the 224-space entry paths
+  are mapped onto the widened field around x=240. A temporary hold-formation
+  build confirmed the settled 20-column grid spans the panel.
 - HUD: 1UP/score and lives sit at the left edge, HI-SCORE is centred, stage
   symbols are right-aligned with a 16 px margin. Title art, intro letters and
   gameplay labels are centred for the 480 px field.
@@ -320,10 +321,10 @@ Device evidence (Ally `192.168.0.115`, S38 image `shell c3e87c5`):
 - Screen geometry from screenshots: the 480×272 canvas covers 1920×1088 at 4×;
   the title screen spans x 8–1902 on the 1920 panel and the HUD red text sits at
   the left edge and centre (x≈80–160 and ≈800–1120). HUD rows reach screen y=0
-  and the lives text ends above the last overscan row. The widened formation
-  spans x 25–455 logical (100–1820 device); a full formation is transient in
-  normal play (groups spawn every 3 s, then dive), so the spread was verified by
-  the DIAG position log rather than a single screenshot.
+  and the lives text ends above the last overscan row. The settled 20-column
+  formation spans x 23–457 logical (92–1828 device) with 80 enemies; a full
+  formation is transient in normal play, so a temporary hold-formation build was
+  used for the geometry screenshot.
 - Frame pacing: `GALAGA_TARGET_FPS` defaults to 0 because `SetTargetFPS(60)` fights
   the 120 Hz backend swap and measured a steady 55.6 fps. The loop measures
   **119.9 fps render / 60 Hz logic**; the accumulator still advances at exactly
