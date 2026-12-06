@@ -391,6 +391,8 @@ No defconfig change. `playos_ally_production_defconfig` stays without devd.
   `missing_cap:hdmi`.
 - MCP: `dev_targets` returns the live registry; `dev_test` accepts `target`/`all`.
 
-**Open:** the workflow has not been executed on a registered runner (none is configured in
-this workspace). YAML and the scanner are validated locally; a green run remains the last
-acceptance check. The Ally currently needs an image rebuild to persist the new devd.
+**CI:** workflow run `47635048701` on the self-hosted `playos-ally` runner passed
+(preflight, smoke, scan, upload). The uploaded artifact contained only the aggregate report,
+the per-target report and `home.png`; `scan-artifacts.sh` reported clean. A green nightly is
+now possible; the runner is repo-level with labels `self-hosted, Linux, X64, playos-ally`
+and `PLAYOS_ALLY_HOST` set as a repository variable.
