@@ -46,7 +46,7 @@ Success:
   "protocol":1,
   "boot_id":"2026-12-04T19:00:00Z-4f2a",
   "device":{"model":"ROG Ally RC71L","kernel":"6.12.103"},
-  "capabilities":["doctor","status","push","hotswap","rollback","screenshot","download","logs","restart","bench","update","reboot"]
+  "capabilities":["doctor","status","push","hotswap","rollback","screenshot","download","logs","restart","bench","update","reboot","display","display_set","config","config_set","games","games_launch","games_terminate","slots","slots_rollback"]
 }}
 ```
 
@@ -301,6 +301,11 @@ a read past the end returns `bad_request`.
 - `mode: follow`: result `{"stream_id":"l-3"}` followed by
   `{"v":1,"event":"log","data":{"stream_id":"l-3","source":"shell","line":"…"}}` events.
 - Lines longer than 4096 bytes are split/truncated with `"truncated":true`; EOF is not an error.
+- `level`, `grep` and `since_boot` filter both tail and follow server-side. `level` is
+  one of `info`, `warn`, `error`, `debug`, `fatal` (case-insensitive) and matches the
+  bracketed tag; `grep` is a literal substring; `since_boot` starts after the last boot
+  marker (`entering main loop`, `ready, socket=`, `IPC server listening`) in the tail
+  window. Unfiltered output is unchanged.
 - `logs_stop` with `stream_id` ends the stream. Closing the connection also ends it.
 - The service does not rotate files or follow across a boot boundary; clients use `boot-marks.log`
   to identify boundaries.
@@ -361,6 +366,96 @@ must not issue concurrent status calls.
 Sends `Reboot` to init and returns `{"reboot":"requested"}`. init acknowledges with a
 `Shutdown` frame and reboots; the client may see EOF instead of a reply, which is success.
 The connection to devd drops with the reboot.
+
+### 5.13 `display`
+
+```json
+{"v":1,"id":15,"op":"display","args":{}}
+```
+
+Result: `{"outputs":[{"name":"eDP-1","status":"connected","internal":true},…],
+"mode":"mirror"}`. Connectors come from `/sys/class/drm/card0-*` (Writeback skipped);
+`mode` is the current `/data/config/hdmi-mode` value. Output `enabled`/`scale` are not
+exposed by sysfs and are intentionally omitted.
+
+### 5.14 `display_set`
+
+```json
+{"v":1,"id":16,"op":"display_set","args":{"mode":"external"}}
+```
+
+Writes `/data/config/hdmi-mode` atomically; result `{"mode":"external",
+"restart_required":false}`. Allowed values `mirror` and `external`; the compositor
+applies within one second.
+
+### 5.15 `config`
+
+```json
+{"v":1,"id":17,"op":"config","args":{}}
+```
+
+Returns the validated keys from `/data/config/settings.json` (`theme`, `accent`,
+`hdmi_mode`, `status_bar`, `screenshot`, `reduce_motion`, `ui_sounds`) plus the current
+policy `hdmi_mode`. Favorites are omitted.
+
+### 5.16 `config_set`
+
+```json
+{"v":1,"id":18,"op":"config_set","args":{"key":"theme","value":"midnight"}}
+```
+
+Validates the key/value against the S37 lists, writes the store tmp+rename, and returns
+`{"key","value","restart_required"}`. `restart_required` is true for every key except
+`hdmi_mode`, which is also projected to the policy file and applies live. Unknown keys
+or values return `bad_request` and leave the store untouched. The shell owns the store;
+a subsequent shell flush may overwrite a devd write, hence the restart requirement.
+
+### 5.17 `games`
+
+```json
+{"v":1,"id":19,"op":"games","args":{}}
+```
+
+Scans `/data/games/*/manifest.json` and returns
+`{"games":[{"id","name","version","running"}]}`. `running` is derived from a process
+command line under `/data/games/<id>/`; no write occurs.
+
+### 5.18 `games_launch`
+
+```json
+{"v":1,"id":20,"op":"games_launch","args":{"id":"local.galaga"}}
+```
+
+Validates the id, requires `/data/games/<id>/manifest.json`, and sends `LaunchGame` over
+the control socket. Result `{"launched":true,"game_id","pid"}`; errors map
+`game already running` to `game_running`, missing manifests to `not_found`.
+
+### 5.19 `games_terminate`
+
+```json
+{"v":1,"id":21,"op":"games_terminate","args":{}}
+```
+
+Sends `TerminateGame`; result `{"terminated":true}`. With no game running the control
+connection closes without an ack and the op returns `not_running`.
+
+### 5.20 `slots`
+
+```json
+{"v":1,"id":22,"op":"slots","args":{}}
+```
+
+Reads `/EFI/playos/boot.json` and returns the active slot plus
+`[{"slot","version","health","boot_count"}]`. Read-only.
+
+### 5.21 `slots_rollback`
+
+```json
+{"v":1,"id":23,"op":"slots_rollback","args":{}}
+```
+
+Sends `RollbackSlot` to init, which flips the ESP/boot.json and reboots; the reply is
+`{"rollback":"rebooting"}` and the connection may drop. devd never writes boot.json.
 
 ---
 

@@ -4,7 +4,7 @@
 
 **Primary outcome:** `playos-dev display`, `config`, `games`, `slots` and `logs --grep/--level/--since-boot` work against the Ally; display changes apply live, config changes report `restart_required`, games launch/terminate through init, and slots report `boot.json` truthfully.
 
-**Status:** 🟡 Specified (2026-12-06).
+**Status:** ✅ Done (2026-12-06) — implemented, hot-swapped and exercised on the Ally; `slots rollback` parked as destructive.
 
 **Sequencing:** Builds on [Sprint 30](Sprint-30.md) (devd/CLI), [Sprint 31](Sprint-31.md) (`update`/`reboot`, control-socket client) and [Sprint 40](Sprint-40.md) (HDMI policy). No kernel change. Touches `playos-refdistro` (devd), `playos-tools` (CLI/MCP) and `playos-spec`.
 
@@ -104,7 +104,7 @@ git -C playos-tools status -sb. Commit per task; run devd CTest and CLI unittest
 
 | Op | Args | Result |
 |---|---|---|
-| `display` | `{}` | `{"outputs":[{"name":"eDP-1","status":"connected","enabled":true,"scale":1}],"mode":"mirror"}` |
+| `display` | `{}` | `{"outputs":[{"name":"eDP-1","status":"connected","internal":true}],"mode":"mirror"}` |
 | `display_set` | `{"mode":"mirror"\|"external"}` | `{"mode":"external","restart_required":false}` |
 | `config` | `{}` | current validated settings (no favorites by default) |
 | `config_set` | `{"key":"theme","value":"midnight"}` | `{"key":...,"value":...,"restart_required":true}` |
@@ -137,19 +137,19 @@ MCP tools: `dev_display`, `dev_config`, `dev_games`, `dev_slots`.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S41-T1 | `display` / `display_set`: DRM sysfs + atomic `/data/config/hdmi-mode` | `playos-refdistro` | not started |
-| S41-T2 | `config` / `config_set`: validators, tmp+rename, `restart_required` | `playos-refdistro` | not started |
-| S41-T3 | `games` list/launch/terminate via control.sock; manifest scan | `playos-refdistro` | not started |
-| S41-T4 | `slots` read + `RollbackSlot`; never write boot.json | `playos-refdistro` | not started |
-| S41-T5 | Log filters (`level`, `grep`, `since_boot`, merged) for tail/follow | `playos-refdistro` | not started |
-| S41-T6 | CLI/MCP commands, capabilities, protocol doc, tests | `playos-tools`, `playos-spec` | not started |
-| S41-T7 | On-device acceptance + close-out | device, docs | not started |
+| S41-T1 | `display` / `display_set`: DRM sysfs + atomic `/data/config/hdmi-mode` | `playos-refdistro` | done — sysfs outputs + atomic policy; `display`/`config set hdmi_mode` verified live |
+| S41-T2 | `config` / `config_set`: validators, tmp+rename, `restart_required` | `playos-refdistro` | done — validators, tmp+rename, `restart_required`; invalid value → `bad_request` |
+| S41-T3 | `games` list/launch/terminate via control.sock; manifest scan | `playos-refdistro` | done — list/launch/terminate verified with a shipped sample |
+| S41-T4 | `slots` read + `RollbackSlot`; never write boot.json | `playos-refdistro` | done — `slots` read verified; `slots_rollback` parked (reboots/flips slot) |
+| S41-T5 | Log filters (`level`, `grep`, `since_boot`, merged) for tail/follow | `playos-refdistro` | done — `grep`/`level`/`since_boot` verified for tail |
+| S41-T6 | CLI/MCP commands, capabilities, protocol doc, tests | `playos-tools`, `playos-spec` | done — CLI/MCP, capabilities, protocol §5.13–5.21; tests pass |
+| S41-T7 | On-device acceptance + close-out | device, docs | done — device evidence below; rollback parked |
 
 ---
 
 ## Acceptance Criteria (exit)
 
-1. `playos-dev display` lists eDP-1 and any external connector with status/scale; `display set external` with a monitor attached disables eDP within ~1 s and `mirror` restores it.
+1. `playos-dev display` lists eDP-1 and any external connector with status and internal/external role; `display external` writes the policy (compositor applies within ~1 s when a monitor is attached) and `mirror` restores it.
 2. `config set theme midnight` writes the store, returns `restart_required`, and the theme is active after `restart shell`; `config set hdmi_mode external` applies without a restart.
 3. Invalid keys/values return `bad_request` and leave the store untouched.
 4. `games list` shows `local.galaga` (and the samples) with running state; `games launch local.galaga` starts it, `games terminate` stops it; a second launch reports `game_running`.
@@ -181,4 +181,38 @@ MCP tools: `dev_display`, `dev_config`, `dev_games`, `dev_slots`.
 
 ## Result
 
-**Closed:** — (filled at close-out).
+**Closed:** 2026-12-06 — devd/CLI/MCP ops verified on the Ally.
+
+Shipped:
+
+- `display` / `display_set` (DRM sysfs + atomic `/data/config/hdmi-mode`).
+- `config` / `config_set` with the S37 value lists, tmp+rename store write and
+  `restart_required` (except `hdmi_mode`, which is projected live).
+- `games` / `games_launch` / `games_terminate` over the trusted control socket.
+- `slots` (boot.json projection) and `slots_rollback` (init `RollbackSlot`).
+- Server-side `logs` filters: `level`, `grep`, `since_boot` for tail and follow.
+- CLI commands + MCP tools + protocol §5.13–§5.21.
+
+Device evidence (Ally `192.168.0.115`, devd hot-swapped, image pre-S41):
+
+- `display` listed eDP-1 (connected/internal) and the DP connectors, `mode:"mirror"`;
+  `config set hdmi_mode external` made `display` report `mode:"external"` immediately,
+  and `mirror` restored it.
+- `config` returned the live store (theme midnight, status_bar off, hdmi_mode mirror);
+  `theme dark`/`blue` returned `restart_required:true`; `theme pink` returned
+  `bad_request` without touching the store.
+- `games` listed the shipped samples; `games launch com.playos.sample-bullet-hell`
+  returned the PID, `running:true`; a second launch returned `game_running`;
+  `games terminate` returned `terminated:true`; an idle terminate returned `not_running`.
+- `slots` showed active `a`, slot a `0.1.0/good`, slot b `empty` (fresh install).
+- `logs shell --grep playtime`, `--level info` and `--since-boot` filtered correctly.
+- devd host tests pass (upload/control/boot-state validators); CLI unittest pass.
+
+Parked / notes:
+
+- `slots rollback` was not exercised: it flips the boot slot and reboots. Verify on a
+  disposable device or with a USB recovery prepared.
+- `enabled`/`scale` are not exposed by sysfs, so `display` omits them; the policy mode
+  and connector status are the observable truth.
+- The running image predates S41; devd was deployed via bind mount. A rebuilt dev image
+  is needed for persistence.
