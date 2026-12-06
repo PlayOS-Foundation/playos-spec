@@ -213,12 +213,12 @@ No change to the live/installer USB layout.
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
 | S46-T1 | ADR-0016 against the decision brief; accepted with the failure-path tests named | `playos-spec` | done — [accepted](../adr/ADR-0016-boot-chain-ab.md) |
-| S46-T2 | Boot manager: selector read, attempt counter, chainload, fallback; host/QEMU tests | `playos-refdistro` | in progress — `efi_main` ABI fixed; QEMU harness blocked by OVMF boot/menu timing |
+| S46-T2 | Boot manager: selector read, attempt counter, chainload, fallback; host/QEMU tests | `playos-refdistro` | done — logic tests + both QEMU fallback cases pass |
 | S46-T3 | ESP layout + installer (fresh install) + existing-install migration | `playos-refdistro` | done — installer/generators/migration code |
 | S46-T4 | Bundle v2 writer/reader (kinds, per-payload SHA, one signature); v1 compatibility | `playos-refdistro` | done — script + init verifier + host tests |
 | S46-T5 | init: verify/write inactive boot payload, flip selector+boot.json atomically, paired rollback, clear attempts | `playos-init` | done — host-tested |
 | S46-T6 | devd/CLI `update --boot`, status/slot fields; tamper and resume tests | `playos-tools` | done — `boot_slots`/`update_boot`, auto boot payload |
-| S46-T7 | QEMU proof: update, tamper rejection, broken-payload rollback, migration | `playos-refdistro` | in progress — manager harness + full-image update proof |
+| S46-T7 | QEMU proof: update, tamper rejection, broken-payload rollback, migration | `playos-refdistro` | in progress — manager fallback proven; v2 apply/v1 rejection host-tested; full-image update proof open |
 | S46-T8 | Ally rollout with USB recovery; docs, recipe, STATUS, pins | device/docs | not started |
 
 ---
@@ -283,11 +283,11 @@ No change to the live/installer USB layout.
 the Ally rollout (T8) remain.
 
 - **Manager:** `src/playos-boot` (gnu-efi, 56 KB) selects A/B payloads, persists attempts,
-  chainloads, and falls back on `StartImage` error or three unproven boots. Host logic tests
-  pass and the Buildroot package builds. `efi_main` was declared `EFIAPI` while gnu-efi's
-  `entry.c` calls it with the C ABI; that is fixed. **The app is still not proven under
-  OVMF** — the firmware sometimes loads it directly and sometimes only reaches the shell,
-  and the harness has not produced a trustworthy run yet. The QEMU proof remains open.
+  chainloads, and falls back on `StartImage` error or three unproven boots. The QEMU harness
+  now proves both fallback paths: an immediate `StartImage` error and three simulated panics
+  each end on slot A with `boot-failed=b`. The root cause of the earlier failures was a
+  stale objcopy list that dropped `.rodata` (all strings), plus `efi_main` using the wrong
+  ABI; both are fixed.
 - **Layout:** installer writes the manager, `boot-a.efi`, selector, attempts and the
   `playos/manager` marker; Ally/Intel generators stage `BOOTX64-MANAGER.EFI`. The live ESP
   is unchanged.
@@ -298,8 +298,8 @@ the Ally rollout (T8) remain.
   payload) and the selector/attempt helpers.
 - **Tools:** `update --boot`/`--no-boot`; `--from-squashfs` picks `bzImage.install`; devd
   reports `boot_slots`/`update_boot`.
-- **Open:** the QEMU manager harness runs OVMF but does not yet drive the boot manager
-  reliably; the full-image update/tamper/rollback proof and the Ally rollout are next. No
-  on-device test has been attempted.
+- **Open:** the full-image update → reboot → tamper → rollback proof over devd/SSH (the
+  QEMU guest's wired DHCP policy currently blocks this) and the Ally rollout. No on-device
+  test has been attempted.
 
 **Closed:** — (filled at close-out).
