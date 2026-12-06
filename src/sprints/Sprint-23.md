@@ -4,8 +4,8 @@
 manifest on GitHub Releases, download the `.playosb` over HTTPS, verify it, and hand it to
 the existing apply flow — user-initiated, with the offline USB path untouched.
 
-**Primary outcome:** on a network-connected Ally whose clock is valid, Settings → System →
-Check for Update reports the newest published version and size; the user confirms; the
+**Primary outcome:** on a network-connected Ally whose clock is valid, the Media Bar System
+column → Check for Update reports the newest published version and size; the user confirms; the
 download shows progress and resumes after an interruption; Apply Update writes the inactive
 slot; Restart to Apply reboots into it; automatic rollback still works.
 
