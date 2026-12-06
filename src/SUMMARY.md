@@ -120,6 +120,7 @@
 - [Sprint 45 — Device Farm and CI](sprints/Sprint-45.md)
 - [Sprint 46 — Network Kernel/EFI Updates (ADR-gated)](sprints/Sprint-46.md)
 - [Sprint 47 — System Time and a Trustworthy Clock](sprints/Sprint-47.md)
+- [Sprint 48 — Wi-Fi Profiles That Survive](sprints/Sprint-48.md)
 - [Post-MVP Features](post-mvp.md)
 - [Networking Options — Wi-Fi & Bluetooth](sprints/network-options.md)
 - [ROG Ally Input Handling](sprints/input-handling.md)

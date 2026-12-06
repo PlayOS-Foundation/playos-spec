@@ -94,6 +94,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [45](Sprint-45.md) | Device Farm and CI | targets/labels/locks, test --all, self-hosted CI runner |
 | [46](Sprint-46.md) | Network Kernel/EFI Updates (ADR-gated) | boot-chain A/B over SSH after the ADR; QEMU first, USB recovery |
 | [47](Sprint-47.md) | System Time and a Trustworthy Clock | Kernel RTC, non-blocking SNTP in init, floor file, one status contract, suspend-safe |
+| [48](Sprint-48.md) | Wi-Fi Profiles That Survive | Saved key reused on reconnect and boot; retry instead of one-shot auto-connect; forget |
 
 ---
 
@@ -148,7 +149,8 @@ user-facing feature of their own, so they are easy to defer and expensive to def
 
 | Order | Sprint | Status | Gates |
 |---|---|---|---|
-| C0 | [47](Sprint-47.md) — System Time and a Trustworthy Clock | **specified** (2026-12-06) | S23, S24, S25 (all need a plausible clock for TLS) |
+| C0 | [47](Sprint-47.md) — System Time and a Trustworthy Clock | **done** (2026-12-06; suspend wake parked) | S23, S24, S25 (all need a plausible clock for TLS) |
+| C0b | [48](Sprint-48.md) — Wi-Fi Profiles That Survive | **specified** (2026-12-06) | nothing; removes the password prompt and the unreachable-after-boot loop from every later sprint |
 
 ### Dependency diagram
 

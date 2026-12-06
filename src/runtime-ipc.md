@@ -465,8 +465,10 @@ control socket is `/run/playos/net/<ifname>`.
 | net → shell | `ScanResults` | `networks[]` of `{ssid, security, signal_dbm}` |
 | shell → init → net | `ConnectNetwork` | `ssid`, `psk`, `security` (`open`\|`wpa2`\|`wpa3`) |
 | net → shell | `ConnectNetworkAck` | `ssid` |
-| net → shell | `ConnectNetworkError` | `ssid`, `reason` (`auth_failed`, `no_wpa`, …) |
-| shell → init → net | `DisconnectNetwork` | — |
+| net → shell | `ConnectNetworkError` | `ssid`, `reason` (`auth_failed`, `no_wpa`, `no_credentials`, …). An empty `psk` means "use the stored profile for this SSID" — S48 |
+| shell → init → net | `DisconnectNetwork` | — (keeps the stored profile; S48) |
+| shell → init → net | `ForgetNetwork` | `ssid` (deletes the stored profile; S48) |
+| net → shell | `ForgetNetworkAck` \| `ForgetNetworkError` | `ssid` (error adds `reason`) |
 | shell → init → net | `NetworkStatus` | — |
 | net → shell | `NetworkStatusReport` | `state`, `ssid`, `ip`, `signal_dbm` |
 | net → shell (async) | `NetworkStateChanged` | `state` (`connecting`\|`connected`\|`disconnected`) |
