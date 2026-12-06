@@ -4,9 +4,9 @@
 
 **Primary outcome:** `playos-dev input` injects gamepad/keyboard events and a JSON sequence can navigate HOME → Settings → Display, toggle the HDMI mode, launch a game and return; `playos-dev test` runs a suite with artifacts and a pass/fail exit code.
 
-**Status:** 🟡 Specified (2026-12-06) — needs one USB image with `CONFIG_INPUT_UINPUT=y`.
+**Status:** 🟡 Specified (2026-12-06) — implementation-ready (reviewed against `input.c`, the kernel config and the S41/S42 ops); first image must be USB for `UINPUT`.
 
-**Sequencing:** Builds on [Sprint 41](Sprint-41.md) (display/config/games/slots) and [Sprint 42](Sprint-42.md) (screenshots/discovery). Touches `playos-refdistro` (devd, kernel fragment), `playos-tools` (CLI/MCP/suites), `playos-spec`.
+**Sequencing:** Builds on [Sprint 41](Sprint-41.md) (display/config/games/slots) and [Sprint 42](Sprint-42.md) (screenshots/discovery). Touches `playos-refdistro` (devd, kernel config), `playos-shell` (virtual-pad preference), `playos-tools` (CLI/MCP/suites), `playos-spec`.
 
 ---
 
@@ -26,14 +26,21 @@ backend, reserved buttons), the S30/S31 control client, and the shell screen map
 
 ### State of the world (condensed — still authoritative)
 
-- The kernel config (`br2-external/board/ally/linux.config`) has `CONFIG_INPUT_EVDEV=y`
-  but **no `CONFIG_INPUT_UINPUT`**. The kernel lives in `EFI/BOOT/BOOTX64.EFI`, so
-  enabling UINPUT needs a **one-time USB image**; after that, rootfs updates are enough.
-- devd is root; it can open `/dev/uinput` once the module/device exists (built-in is
-  simplest; a module needs the matching kernel).
-- The shell reads evdev directly (`playos-shell/src/input.c`); it expects a standard
-  gamepad (Xbox-style mapping) plus reserved SYSTEM/QUICK_MENU. The compositor seats
-  pointer/touch.
+- The kernel config (`br2-external/board/ally/linux.config`) has `CONFIG_INPUT=y`,
+  `CONFIG_INPUT_EVDEV=y`, `CONFIG_INPUT_JOYSTICK=y` but **no `CONFIG_INPUT_UINPUT`**.
+  The kernel lives in `EFI/BOOT/BOOTX64.EFI`, so enabling UINPUT needs a **one-time USB
+  image**; after that, rootfs updates are enough.
+- devd is root; it can open `/dev/uinput` once the device exists (built-in is simplest).
+- The shell reads evdev directly (`playos-shell/src/input.c`). `find_gamepad_device()`
+  requires `ABS_X/Y/RX/RY` + `BTN_SOUTH`, then returns the **first** device whose name
+  contains Xbox/Microsoft/ASUS/Gamepad/Sony — directory order, not a score. A virtual
+  pad created later would therefore be ignored while the real Ally pad is present.
+- The shell accepts a standard Xbox mapping; the Ally's real pad resolves as
+  `Microsoft X-Box 360 pad` (BUS_USB `045e:028e`). A virtual pad must match that profile.
+- The shell is not restarted on device hotplug once a gamepad fd exists; the harness must
+  create the virtual pad and then restart the shell.
+- The compositor seats input too; games get it through libplayos. The shell does not
+  consume compositor gamepad events for navigation.
 - Settings → Display navigation is controller-only: D-pad moves, A selects, B backs.
 - Screenshots are 1920×1080 PNG via the shell SIGUSR1 path; no OCR in the stack.
 - There is no `/dev/uinput` today, which is why UI checks are manual.
@@ -42,8 +49,15 @@ backend, reserved buttons), the S30/S31 control client, and the shell screen map
 
 - **UINPUT is a kernel-image change.** The first sprint image must be flashed by USB;
   do not promise “no USB” for this step.
-- **Gamepad mapping matters.** Emit a virtual Xbox-compatible pad with the same
-  button/axis codes the shell/games expect; test A/B/X/Y, D-pad, sticks, triggers.
+- **The shell picks the first matching pad.** Without a preference change it will keep
+  the real Ally pad and ignore the virtual one. Add a two-pass preference for the exact
+  name `PlayOS Virtual Gamepad` (before the generic name match) to `playos-shell/src/input.c`.
+- **The virtual pad must be created before the shell scans.** Create it with
+  `input_attach`, then restart the shell; the suite must do this before any navigation.
+- **Device profile is fixed:** name `PlayOS Virtual Gamepad`, BUS_USB `045e:028e`
+  (Xbox HD mapping), keys BTN_SOUTH/EAST/NORTH/WEST, TL/TR, TL2/TR2, SELECT, START,
+  MODE, DPAD_*, THUMBL/THUMBR; axes ABS_X/Y/RX/RY (-32768..32767), ABS_Z/RZ
+  (0..255), ABS_HAT0X/Y (-1..1). Missing capabilities make the shell skip the device.
 - **Timing.** Sequences need settle time; a screenshot immediately after a press can
   capture the previous frame. Wait for stable frame/hash or a fixed dwell.
 - **Reserved buttons** must not be simulated into games; they are seat-level.
@@ -63,11 +77,13 @@ You are implementing Sprint 43 — Dev Companion Input Injection and Test Harnes
 START HERE: read playos-spec/src/sprints/Sprint-43.md, playos-refdistro/src/playos-devd/main.c,
 playos-shell/src/input.c, and the S41/S42 ops.
 
-DELIVERABLE: CONFIG_INPUT_UINPUT=y in the Ally kernel; devd `input` and `input_seq`
-(uinput gamepad/keyboard, timed steps, release-on-error); CLI `input`/`seq` and
-`playos-dev test` with JSON suites, screenshots/hashes, log assertions and a non-zero
-exit on failure. A suite must navigate Settings → Display, toggle HDMI, launch and
-terminate Galaga, and leave the device on HOME.
+DELIVERABLE: CONFIG_INPUT_UINPUT=y in the Ally kernel; a shell two-pass preference for the
+exact name `PlayOS Virtual Gamepad`; devd `input_attach`/`input_destroy`, `input` and
+`input_seq` (uinput gamepad/keyboard with the fixed Xbox profile, timed steps,
+release-on-error); CLI `input`/`seq` and `playos-dev test` with JSON suites, screenshots,
+effect assertions and a non-zero exit on failure. A suite must attach the pad, restart
+the shell, navigate Settings → Display, toggle HDMI, launch/terminate a game, and leave
+the device on HOME.
 
 FIRST ACTIONS: git status in both repos; enable UINPUT; implement devd input; then the
 harness; build a USB image once; run the suite on the Ally.
@@ -88,8 +104,14 @@ harness; build a USB image once; run the suite on the Ally.
 5. **Harness lives in the CLI**: suites are JSON files; steps are `input`, `seq`,
    `screenshot`, `expect_hash`, `expect_log`, `launch`, `terminate`, `bench`, `wait`.
    Artifacts under `output/tests/<timestamp>/`; exit non-zero on any failure.
-6. **No OCR dependency.** Visual assertions use PNG SHA/pixel probes; text checks use
-   logs.
+6. **No OCR dependency.** Assertions use effects: after navigating Settings → Display,
+   toggle HDMI with Left/Right and check `display` reports the new mode; game steps use
+   `games` running state; screenshots/baselines are artifacts. Log checks use `logs`.
+7. **Shell preference is a product change.** `find_gamepad_device()` gains a pre-scan for
+   the exact name `PlayOS Virtual Gamepad`; otherwise behaviour is unchanged. The first
+   S43 image must carry it (USB), after which S31 updates it normally.
+8. **`input_attach` / `input_destroy`** create/destroy the virtual devices without emitting
+   events, so the suite can attach and restart the shell deterministically.
 
 ---
 
@@ -121,7 +143,8 @@ harness; build a USB image once; run the suite on the Ally.
 
 | Repo | Work |
 |---|---|
-| `playos-refdistro` | kernel `UINPUT`, devd uinput devices + `input`/`input_seq`, tests |
+| `playos-refdistro` | kernel `CONFIG_INPUT_UINPUT=y`, devd uinput devices, `input`/`input_seq`/`input_attach`/`input_destroy`, tests |
+| `playos-shell` | two-pass preference for `PlayOS Virtual Gamepad` in `find_gamepad_device()` |
 | `playos-tools` | CLI `input`/`seq`/`test`, suite schema, artifacts, MCP tools, tests |
 | `playos-spec` | sprint, protocol §5.21–§5.22, security note, roadmap/SUMMARY |
 
@@ -131,8 +154,8 @@ harness; build a USB image once; run the suite on the Ally.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S43-T1 | Enable `CONFIG_INPUT_UINPUT=y`; build/flash one USB image; verify `/dev/uinput` | `playos-refdistro` | not started |
-| S43-T2 | devd virtual gamepad+keyboard, `input`, `input_seq`, release-on-error, tests | `playos-refdistro` | not started |
+| S43-T1 | Enable `CONFIG_INPUT_UINPUT=y`; shell two-pass virtual-pad preference; build/flash one USB image; verify `/dev/uinput` and selection | `playos-refdistro`, `playos-shell` | not started |
+| S43-T2 | devd uinput gamepad+keyboard (fixed profile), `input_attach`/`input_destroy`, `input`, `input_seq`, release-on-error, tests | `playos-refdistro` | not started |
 | S43-T3 | CLI `input`/`seq` + MCP tools | `playos-tools` | not started |
 | S43-T4 | `playos-dev test` suite runner, artifacts, exit codes; first suite | `playos-tools` | not started |
 | S43-T5 | On-device suite: Settings→Display→HDMI toggle; launch/terminate Galaga; HOME return | device | not started |
@@ -143,8 +166,8 @@ harness; build a USB image once; run the suite on the Ally.
 ## Acceptance Criteria (exit)
 
 1. `/dev/uinput` exists on the Ally dev image; a virtual gamepad appears to the shell/input stack.
-2. `playos-dev input button SOUTH` presses and releases A; a sequence navigates from HOME to Settings → Display without a human.
-3. The Display suite toggles HDMI Mirror/External and back, with screenshots at each step.
+2. `playos-dev input button SOUTH` presses and releases A; with the virtual pad attached and the shell restarted, a sequence navigates from HOME to Settings → Display without a human.
+3. The Display suite attaches the virtual pad, restarts the shell, navigates HOME → Settings → Display with D-pad, toggles HDMI with Left/Right, and asserts the mode via the `display` op (screenshots at each step).
 4. A game suite launches `local.galaga`, waits for foreground, captures a frame, and terminates it; a second launch fails cleanly.
 5. Any failed step releases all inputs and leaves the shell on HOME; the harness exits non-zero and stores artifacts.
 6. Host unit tests (devd/CLI) pass; production absence is unchanged (no devd).
@@ -154,7 +177,7 @@ harness; build a USB image once; run the suite on the Ally.
 ## Test Strategy
 
 - Host: devd CTest for sequence validation/release-on-error; CLI unittest for suite parsing/artifacts.
-- Device: UINPUT presence, navigation suite, game suite, failure injection (kill devd mid-sequence → inputs released).
+- Device: `/dev/uinput`, shell selects `PlayOS Virtual Gamepad` over the real pad, navigation suite, game suite, failure injection (kill devd mid-sequence → inputs released), reboot recovery.
 - Human check: run one suite while watching to confirm timing/settle feels right.
 
 ---
