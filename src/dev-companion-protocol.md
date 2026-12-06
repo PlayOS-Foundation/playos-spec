@@ -46,7 +46,7 @@ Success:
   "protocol":1,
   "boot_id":"2026-12-04T19:00:00Z-4f2a",
   "device":{"model":"ROG Ally RC71L","kernel":"6.12.103"},
-  "capabilities":["doctor","status","push","hotswap","rollback","screenshot","download","logs","restart","bench","update","reboot","display","display_set","config","config_set","games","games_launch","games_terminate","slots","slots_rollback"]
+  "capabilities":["doctor","status","push","hotswap","rollback","screenshot","download","logs","restart","bench","update","reboot","display","display_set","config","config_set","games","games_launch","games_terminate","slots","slots_rollback","input_attach","input_destroy","input","input_seq"]
 }}
 ```
 
@@ -469,6 +469,51 @@ Reads `/EFI/playos/boot.json` and returns the active slot plus
 
 Sends `RollbackSlot` to init, which flips the ESP/boot.json and reboots; the reply is
 `{"rollback":"rebooting"}` and the connection may drop. devd never writes boot.json.
+
+### 5.23 `input_attach` / `input_destroy`
+
+```json
+{"v":1,"id":24,"op":"input_attach","args":{}}
+{"v":1,"id":25,"op":"input_destroy","args":{}}
+```
+
+`input_attach` creates the virtual devices if needed and returns
+`{"gamepad":true,"keyboard":true}`. The gamepad is named `PlayOS Virtual Gamepad`
+(BUS_USB `045e:028e`, Xbox profile) and the keyboard `PlayOS Virtual Keyboard`. The shell
+must be restarted after attach so its evdev selection picks the virtual pad by name.
+`input_destroy` releases all inputs, resets axes and destroys both devices.
+
+### 5.24 `input`
+
+```json
+{"v":1,"id":26,"op":"input","args":{
+  "kind":"gamepad","event":"button","code":"DPAD_DOWN","value":1,"hold_ms":90}}
+```
+
+- `kind`: `gamepad` (default) or `keyboard`.
+- `event`: `button` (default), `axis`, or `key`.
+- Button/key codes: face `SOUTH/EAST/NORTH/WEST`, `TL/TR/TL2/TR2`, `SELECT/START/MODE`,
+  `THUMBL/THUMBR`, `DPAD_UP/DOWN/LEFT/RIGHT`; keyboard letters, digits, `ENTER/ESC/
+  SPACE/TAB/BACKSPACE`, arrows.
+- Axis codes: `LEFT_X/LEFT_Y/RIGHT_X/RIGHT_Y` (-32768..32767), `LEFT_TRIGGER/
+  RIGHT_TRIGGER` (0..255), `DPAD_X/DPAD_Y` (-1..1).
+- `hold_ms` (0–5000) presses, waits and releases; without it the value is emitted as-is.
+- Result `{"injected":true,"code":...,"value":...}`. Missing `/dev/uinput`, an unknown
+  code or a write failure returns `bad_request`.
+
+### 5.25 `input_seq`
+
+```json
+{"v":1,"id":27,"op":"input_seq","args":{"steps":[
+  {"op":"button","code":"DPAD_DOWN","hold_ms":90},
+  {"op":"wait","ms":300},
+  {"op":"button","code":"SOUTH","hold_ms":90}]}}
+```
+
+Runs the steps server-side for timing. Supported steps are `button`, `axis`, `key` and
+`wait` (`ms`), up to 256. On failure the service releases every pressed button/key,
+resets the stick axes and returns `input_failed` with the failing index. A successful
+sequence ends with the same release/reset.
 
 ### 5.22 Discovery beacon (UDP, unsolicited)
 

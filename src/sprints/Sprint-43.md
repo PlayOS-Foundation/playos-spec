@@ -4,7 +4,7 @@
 
 **Primary outcome:** `playos-dev input` injects gamepad/keyboard events and a JSON sequence can navigate HOME → Settings → Display, toggle the HDMI mode, launch a game and return; `playos-dev test` runs a suite with artifacts and a pass/fail exit code.
 
-**Status:** 🟡 Specified (2026-12-06) — implementation-ready (reviewed against `input.c`, the kernel config and the S41/S42 ops); first image must be USB for `UINPUT`.
+**Status:** 🟢 In progress (2026-12-06) — T1–T4 landed in code; T5 awaits the one-time USB image install.
 
 **Sequencing:** Builds on [Sprint 41](Sprint-41.md) (display/config/games/slots) and [Sprint 42](Sprint-42.md) (screenshots/discovery). Touches `playos-refdistro` (devd, kernel config), `playos-shell` (virtual-pad preference), `playos-tools` (CLI/MCP/suites), `playos-spec`.
 
@@ -154,12 +154,12 @@ harness; build a USB image once; run the suite on the Ally.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S43-T1 | Enable `CONFIG_INPUT_UINPUT=y`; shell two-pass virtual-pad preference; build/flash one USB image; verify `/dev/uinput` and selection | `playos-refdistro`, `playos-shell` | not started |
-| S43-T2 | devd uinput gamepad+keyboard (fixed profile), `input_attach`/`input_destroy`, `input`, `input_seq`, release-on-error, tests | `playos-refdistro` | not started |
-| S43-T3 | CLI `input`/`seq` + MCP tools | `playos-tools` | not started |
-| S43-T4 | `playos-dev test` suite runner, artifacts, exit codes; first suite | `playos-tools` | not started |
-| S43-T5 | On-device suite: Settings→Display→HDMI toggle; launch/terminate Galaga; HOME return | device | not started |
-| S43-T6 | Protocol/security docs, recipes, close-out | docs | not started |
+| S43-T1 | Enable `CONFIG_INPUT_UINPUT=y`; shell two-pass virtual-pad preference; build/flash one USB image; verify `/dev/uinput` and selection | `playos-refdistro`, `playos-shell` | code done — UINPUT + shell preference; image build pending |
+| S43-T2 | devd uinput gamepad+keyboard (fixed profile), `input_attach`/`input_destroy`, `input`, `input_seq`, release-on-error, tests | `playos-refdistro` | code done — uinput profile/ops; host tests pass |
+| S43-T3 | CLI `input`/`seq` + MCP tools | `playos-tools` | code done — CLI input/seq; syntax + unit tests |
+| S43-T4 | `playos-dev test` suite runner, artifacts, exit codes; first suite | `playos-tools` | code done — suite runner + display/game/smoke suites |
+| S43-T5 | On-device suite: Settings→Display→HDMI toggle; launch/terminate Galaga; HOME return | device | pending — needs the UINPUT image installed |
+| S43-T6 | Protocol/security docs, recipes, close-out | docs | pending |
 
 ---
 
