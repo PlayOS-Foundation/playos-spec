@@ -67,12 +67,13 @@ sprint, `security-model.md` (the trust zones this must not weaken), `playos-init
   the built rootfs and dhcpcd writes through it, so hostname servers resolve.
 - **init has no synchronous view of the network.** `NetworkStatus` is relayed to `playos-net`
   (`relay_network_request`, `ipc_handler.c:309`); init never learns the route state itself.
-- **The busybox applet set is not reproducible.** `playos_ally_defconfig:58` points
-  `BR2_PACKAGE_BUSYBOX_CONFIG` at `board/common/busybox.config`, which is the 24-line Sprint 0
-  initramfs config with no `date`. Yet the built
-  `output/ally/build/busybox-1.38.0/.config` has 891 `=y` symbols including `CONFIG_DATE=y` and
-  `CONFIG_NTPD=y` — residue from an earlier build that `make oldconfig` preserved. A clean build
-  ships a different applet set than the device.
+- **The busybox applet set is implicit.** `playos_ally_defconfig:58` points
+  `BR2_PACKAGE_BUSYBOX_CONFIG` at `board/common/busybox.config`, which names only 24 options.
+  Everything else takes **busybox's own `default y`** — `coreutils/Config.in:150` (date),
+  `networking/Config.in:810` (ntpd) and `util-linux/Config.in:318` (hwclock) are all `default y`
+  — which is why the built `output/ally/build/busybox-1.38.0/.config` has 891 `=y` symbols. So
+  the set is reproducible in practice but pinned by upstream defaults, not by us: a busybox bump
+  can change it silently. T10 names what we depend on and disables what ADR-0017 rejects.
 
 ### Gotchas that will cost hours
 
@@ -178,10 +179,11 @@ br2-external/board/common/busybox.config. Commit per task. Run `cmake -B build -
     time-independent. A wrong or spoofed clock may break TLS, and therefore availability or
     confidentiality, but it must never make a forged bundle verify. See §Trust model.
 
-11. **The busybox applet set becomes explicit.** The rootfs busybox config is completed so that
-    `date`, `sleep` and the shell applets are named rather than inherited from a stale build
-    directory, and `ntpd` is *not* depended on. A clean build must reproduce the device's applet
-    set. (`hwclock` is deliberately not required — decision 1.)
+11. **The busybox applet set is pinned where it matters.** The rootfs config names `date`
+    explicitly, disables busybox `ntpd` and `hwclock` (ADR-0017 uses neither, and shipping them
+    invites a second time policy), and leaves the rest on busybox's defaults — reproducing 891
+    applets in our config would be maintenance without benefit. `date` must exist in a clean
+    build; nothing may assume it came from a previous build directory.
 
 12. **Dev tooling gets first-class verbs.** The `playos-devd` daemon (dev images only) gains
     `time status|sync|set <epoch>` ops, and the CLI/MCP in `playos-tools` mirror them, so the
@@ -376,7 +378,7 @@ without changing callers.
 | S47-T7 | `PLAYOS_IPC_TYPE_*` in `ipc/ipc.h`, dispatch in `handle_message()`, runtime client helpers, host tests | `init`, `runtime` | not started |
 | S47-T8 | `screen_time.c` + `SCREEN_TIME`; the four-place System-column edit (`media_bar.c` ×2, `screen_system.c`, `shell.h`); `time_offset_min` in the store; status-bar offset and ≈ marker | `shell` | not started |
 | S47-T9 | devd ops + capabilities, CLI subcommands, MCP wrappers | `refdistro`, `tools` | not started |
-| S47-T10 | Explicit rootfs busybox config (`date` and friends, no `ntpd` dependency); clean-build applet diff | `refdistro` | not started |
+| S47-T10 | Pin the rootfs busybox time applets (`date` on, `ntpd`/`hwclock` off); verify `date` in the built squashfs | `refdistro` | not started |
 | S47-T11 | QEMU harness (local SNTP server, no-network, implausible clock), Ally E2E incl. suspend | all | not started |
 | S47-T12 | Close-out: STATUS, recipe, gotcha, pins, S23 unblock, release note | docs | coordinator |
 
@@ -402,8 +404,8 @@ without changing callers.
    file, and reports `source:"manual"`.
 8. PID 1 never blocks on time: with an unreachable NTP server, supervision, reaping and the
    shell stay responsive throughout the retry rounds.
-9. A clean image build reproduces the applet set: `busybox --list` inside the built squashfs is
-   identical before and after `make distclean`, and includes `date`.
+9. `busybox --list` inside the built squashfs contains `date` and does **not** contain `ntpd`
+   or `hwclock`; the config file names each of those three decisions.
 10. `playos-devd time status|sync|set` works over LAN and the CLI/MCP mirror it.
 11. Host tests cover packet validation (mode, stratum, leap, origin, zero timestamps), offset and
     delay math, the clamp, floor-file parsing and rejection, and status JSON.

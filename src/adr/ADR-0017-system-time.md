@@ -142,8 +142,9 @@ is never treated as proof of correctness by verification code.
 
 **Neutral**
 
-- The busybox applet set must become explicit as a prerequisite; the current set is an accident of
-  a stale build directory and is not reproducible.
+- The busybox applet set is pinned only where PlayOS depends on it: `date` is enabled and busybox
+  `ntpd`/`hwclock` are disabled, because this ADR uses neither. The remaining applets follow
+  busybox's own defaults, so a busybox upgrade can still change them.
 - `playos-devd` gains `time` verbs, which exist only on dev images.
 
 ## Alternatives considered
