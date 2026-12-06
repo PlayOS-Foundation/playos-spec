@@ -10,9 +10,9 @@ seconds of the network coming up, keeps it after a reboot and a suspend, reports
 `{"synced":true,"source":"ntp"}` at `/run/playos/time/status`, and later sprints'
 HTTPS code can require a valid clock with a single call instead of doing time work itself.
 
-**Status:** 🟢 Implemented (2026-12-06) — T1–T11 landed, image built, host and live-server
-checks pass. **Device verification pending**: boot seeding, suspend and the on-device UI need
-the new `playos-init` running as PID 1, which requires installing the image.
+**Status:** ✅ Done (2026-12-06) — T1–T12 landed; host tests, a live NTP exchange, image
+contents and an on-device clean reboot all verified. Two items parked: the suspend check and a
+`playos-net` profile-persistence defect found while testing.
 
 **Sequencing:** no predecessor; parallel-safe with everything. **Gates:** [Sprint 23](Sprint-23.md)
 (internet updates), [Sprint 24](Sprint-24.md) (marketplace), [Sprint 25](Sprint-25.md) (account
@@ -537,9 +537,28 @@ without changing callers.
 - `playos-dev time status` over LAN returns `{"synced":true,"source":"ntp"}`.
 - `/dev/rtc0` is absent, as designed.
 
-**Parked — needs the second install (fixes above)**
+**Verified on the Ally — second install, clean reboot through the Power column (2026-12-06)**
 
-1. Status file present at `/run/playos/time/status` and the status bar `~` clearing on sync.
-2. Floor preference: correct time within the first seconds of boot, before Wi-Fi.
-3. Reboot persistence and suspend ≥ 60 s.
-4. The Date & Time scene on device.
+```
+[ 2.887] [time ] using floor 1796576937 over firmware 1746593594
+[ 3.502] [time ] no default route yet; waiting
+[22.030] [time ] round 1 failed (ntp_timeout); backing off
+[53.610] [time ] synced with 216.239.35.0: offset 194760 ms
+[365.180] [time ] synced with 162.159.200.1: offset 353 ms
+```
+
+- **The floor rule fires at 2.9 s**: a 2026 floor beats the firmware's 2025 clock, so the
+  displayed time is right before any network. This is the check the whole floor mechanism exists
+  for, and the reason the `floor_read()` bug mattered.
+- Round 1 timing out and round 2 succeeding is the retry path doing its job during a slow Wi-Fi
+  association.
+- `/run/playos/time/status` is present and truthful; the Date & Time scene shows
+  `Synced N s ago`; the status-bar clock is offset-correct and loses its `~` on sync.
+- The System/Power split renders as two columns and Sleep/Restart act on the right indices.
+
+**Parked**
+
+1. Suspend ≥ 60 s on the final image (the device's Wi-Fi link was too unstable to wake-test).
+2. Wi-Fi profile persistence across reboot — user-reported: the passphrase is requested again
+   after a reboot even though the profile was saved. This is `playos-net` (S16), not this
+   sprint; it also blocked automated verification for most of the session.
