@@ -104,9 +104,12 @@ Read: this doc, `Sprint-46.md` (bundle v2 + manager), `playos-init/src/update.c`
    libcurl/TLS and writes bytes; init owns policy, verification, staging and apply. The
    helper is started only after the rootfs pivot (it lives in the squashfs), streams
    JSON progress on stdout, and is reaped by init. No libcurl in the initramfs PID 1.
-5. **TLS with a valid clock.** `ca-certificates` is packaged; before a check/download init
-   requires a plausible clock (year ≥ 2024) and, if not, attempts a one-shot NTP sync
-   through the current network. Failure returns `clock_invalid`; no verification bypass.
+5. **TLS with a valid clock, after the network is up.** `ca-certificates` is packaged. Before
+   any HTTPS request init first waits for network readiness (default route present, bounded
+   timeout) and returns `no_network` if it never appears; then it requires a plausible clock
+   (year ≥ 2024) and, if not, attempts a one-shot NTP sync over that network. Failure returns
+   `clock_invalid`; no verification bypass. The two failures are distinct so the shell can say
+   "not connected" instead of "clock wrong".
    `http://` is accepted only when `/data/config/allow-http-update` exists (dev/local tests).
 6. **Manual, user-initiated flow.** Check when the user asks; download only after confirm;
    no timers, no background checks, no auto-apply. Download while a game runs is allowed;
@@ -190,17 +193,28 @@ playos-update-fetch download --url URL --sha256 HEX --size N --dest PATH --part 
 | `DownloadComplete` | init → shell | `{"path","version","size"}` |
 | `UpdateError` | init → shell | `{"step","reason"}` |
 
-Reasons: `manifest_fetch_failed`, `manifest_signature_invalid`, `channel_mismatch`,
+Reasons: `no_network`, `manifest_fetch_failed`, `manifest_signature_invalid`, `channel_mismatch`,
 `same_or_older_version`, `clock_invalid`, `tls_failed`, `download_failed`,
 `checksum_mismatch`, `insufficient_space`, `bundle_staged`, `busy`, `invalid_bundle`.
 `ApplyUpdate` is unchanged.
 
-### Time preflight
+### Network and time preflight
 
-Before any HTTPS request, init checks `CLOCK_REALTIME` year ≥ 2024. If not, it runs the
-existing network stack's NTP client once (`sntp`/`ntpd -q`, packaged) against a small pool;
-on failure the check returns `clock_invalid` and the shell offers Retry. The QEMU/local
-test path may use the HTTP override, but TLS verification is never disabled.
+Both run at the start of `CheckForUpdate` and `StartDownload`, in this order:
+
+1. **Network readiness.** Wait until a non-loopback interface has a default route
+   (`/proc/net/route` or a `RTM_GETROUTE` netlink query — no new dependency), polling every
+   250 ms up to 20 s. Timeout returns `no_network`. Do not assume `playos-net` has finished;
+   Wi-Fi association on the Ally takes several seconds after boot.
+2. **Clock sanity.** `CLOCK_REALTIME` year ≥ 2024. If not, run the packaged NTP client once
+   (`sntp`/`ntpd -q`, chosen in T4) against a small pool with a 5 s timeout, then re-check.
+   Still implausible → `clock_invalid`.
+
+There is no RTC source in the image today and no `hwclock` call at boot, so the clock is
+implausible on essentially every fresh boot: expect preflight step 2 to run the NTP client
+before the first check of each session, not just once per install. That is why the NTP call
+must be bounded and non-fatal to supervision. The QEMU/local test path may use the HTTP
+override, but TLS verification is never disabled.
 
 ### Shell flow (`screen_system.c`)
 
@@ -240,7 +254,7 @@ bundle (`staged`). Apply remains disabled while a game runs.
 | S23-T5 | Manifest format + signing script + `release.yml` publishes v3 + fixed manifest assets | `refdistro` | not started |
 | S23-T6 | `CheckForUpdate`: fetch, verify, channel/newer checks, staged detection | `init` | not started |
 | S23-T7 | `StartDownload`: helper lifecycle, space, `.part`, resume, SHA, rename | `init` | not started |
-| S23-T8 | Time preflight + NTP retry + `clock_invalid`/`tls_failed` mapping | `init` | not started |
+| S23-T8 | Network-ready wait (`no_network`) + time preflight + NTP retry + reason mapping | `init` | not started |
 | S23-T9 | Shell UI: check → available → download progress → staged → apply/reboot | `shell` | not started |
 | S23-T10 | Runtime IPC types + host tests for messages/worker parsing | `runtime`, `init` | not started |
 | S23-T11 | QEMU local HTTP end-to-end; Ally GitHub E2E + tamper + rollback | all | not started |
@@ -252,8 +266,9 @@ bundle (`staged`). Apply remains disabled while a game runs.
 
 1. With a valid clock and network, Check reports the published version + size, or
    `up_to_date`; manifest signature and channel are enforced.
-2. An invalid clock returns `clock_invalid`; a successful NTP sync allows the check. TLS
-   verification is never bypassed.
+2. With no route, Check returns `no_network` (distinct from `clock_invalid`); with an
+   invalid clock and an NTP sync available it succeeds, and with no sync it returns
+   `clock_invalid`. TLS verification is never bypassed.
 3. Confirmed download streams progress, resumes from `.part` after interruption, verifies
    size + SHA-256, and leaves exactly one staged bundle.
 4. A tampered manifest or bundle is rejected with a specific reason before any write.
