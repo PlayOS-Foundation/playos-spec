@@ -4,7 +4,7 @@
 
 **Primary outcome:** `playos-dev input` injects gamepad/keyboard events and a JSON sequence can navigate HOME → Settings → Display, toggle the HDMI mode, launch a game and return; `playos-dev test` runs a suite with artifacts and a pass/fail exit code.
 
-**Status:** 🟢 In progress (2026-12-06) — T1–T4 landed in code; T5 awaits the one-time USB image install.
+**Status:** ✅ Done (2026-12-06) — implemented and verified on the Ally with the one-time USB image.
 
 **Sequencing:** Builds on [Sprint 41](Sprint-41.md) (display/config/games/slots) and [Sprint 42](Sprint-42.md) (screenshots/discovery). Touches `playos-refdistro` (devd, kernel config), `playos-shell` (virtual-pad preference), `playos-tools` (CLI/MCP/suites), `playos-spec`.
 
@@ -157,12 +157,12 @@ harness; build a USB image once; run the suite on the Ally.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S43-T1 | Enable `CONFIG_INPUT_UINPUT=y`; shell two-pass virtual-pad preference; build/flash one USB image; verify `/dev/uinput` and selection | `playos-refdistro`, `playos-shell` | code done — UINPUT + shell preference; image build pending |
-| S43-T2 | devd uinput gamepad+keyboard (fixed profile), `input_attach`/`input_destroy`, `input`, `input_seq`, release-on-error, tests | `playos-refdistro` | code done — uinput profile/ops; host tests pass |
-| S43-T3 | CLI `input`/`seq` + MCP tools | `playos-tools` | code done — CLI input/seq; syntax + unit tests |
-| S43-T4 | `playos-dev test` suite runner, artifacts, exit codes; first suite | `playos-tools` | code done — suite runner + display/game/smoke suites |
-| S43-T5 | On-device suite: Settings→Display→HDMI toggle; launch/terminate Galaga; HOME return | device | pending — needs the UINPUT image installed |
-| S43-T6 | Protocol/security docs, recipes, close-out | docs | pending |
+| S43-T1 | Enable `CONFIG_INPUT_UINPUT=y`; shell two-pass virtual-pad preference; build/flash one USB image; verify `/dev/uinput` and selection | `playos-refdistro`, `playos-shell` | done — INPUT_MISC+UINPUT, shell preference; image flashed |
+| S43-T2 | devd uinput gamepad+keyboard (fixed profile), `input_attach`/`input_destroy`, `input`, `input_seq`, release-on-error, tests | `playos-refdistro` | done — uinput profile/ops; device verified |
+| S43-T3 | CLI `input`/`seq` + MCP tools | `playos-tools` | done — CLI input/seq; device verified |
+| S43-T4 | `playos-dev test` suite runner, artifacts, exit codes; first suite | `playos-tools` | done — suites run: display and game pass |
+| S43-T5 | On-device suite: Settings→Display→HDMI toggle; launch/terminate Galaga; HOME return | device | done — display/game suites pass on device |
+| S43-T6 | Protocol/security docs, recipes, close-out | docs | done — protocol §5.23–5.25, recipe/skill, close-out |
 
 ---
 
@@ -199,4 +199,38 @@ harness; build a USB image once; run the suite on the Ally.
 
 ## Result
 
-**Closed:** — (filled at close-out).
+**Closed:** 2026-12-06 — virtual input and suite runner verified on the Ally.
+
+Shipped:
+
+- Kernel `CONFIG_INPUT_MISC=y` + `CONFIG_INPUT_UINPUT=y`; the first S43 image was
+  flashed by USB, and `/dev/uinput` (10:223) is present on the dev image.
+- Shell `find_gamepad_device()` prefers the exact name `PlayOS Virtual Gamepad`
+  before the generic Xbox/ASUS scan, so the harness can drive the UI while the real
+  pad stays connected.
+- devd creates an Xbox-profile virtual gamepad (`045e:028e`) and a keyboard, with
+  `input_attach`/`input_destroy`, `input`, and `input_seq` (release-on-error, axis
+  reset) and the corresponding capabilities.
+- CLI/MCP `input`, `seq`, `test --suite`; committed `display`, `game` and `smoke`
+  suites; reports and screenshots under `output/tests/<timestamp>/<host>/` (ignored).
+
+Device evidence (S43 image, Ally `192.168.0.115`):
+
+- Shell log: `selected virtual gamepad 'PlayOS Virtual Gamepad' (fd=11)` and
+  `gamepad DB entry matched … vendor=045e product=028e`.
+- `test --suite suites/display.json`: attach → restart shell → DPAD_RIGHT (Settings)
+  → SOUTH (enter) → DPAD_DOWN (HDMI row) → DPAD_RIGHT; `expect_display` reported
+  `external`, then `mirror` after the second toggle; screenshots captured at each
+  step; report `ok:true`.
+- `test --suite suites/game.json`: launched `com.playos.sample-bullet-hell`, saw
+  `running:true`, captured a frame, terminated it and saw `running:false`; `ok:true`.
+
+Caveats / notes:
+
+- Media Bar axes: left/right changes the category, up/down moves the item. The first
+  display-suite draft used down/right and failed; the committed suite uses right/down.
+- `input_attach` must precede `restart shell`; the shell does not rescan while a pad
+  is open.
+- `/dev/uinput` is root-only; production images have UINPUT but no devd/CLI.
+- The one-time USB flash was required for the kernel; later shell/devd changes go over
+  S31.

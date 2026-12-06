@@ -89,7 +89,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [40](Sprint-40.md) | HDMI Hotplug Safety and Display Output Policy | Per-output lifecycle fix plus Mirror / Only External display choice in Settings → Display — **complete 2026-12-05** (runtime deploy) |
 | [41](Sprint-41.md) | Dev Companion: Device Control Ops | display/config/games/slots/log filters so device state is scriptable |
 | [42](Sprint-42.md) | Dev Companion: Deploy, Discovery and Visual Workflow | compositor/overlay hot-swap, deploy --all, discovery beacon, burst/region/baseline screenshots |
-| [43](Sprint-43.md) | Input Injection and Automated Test Harness | uinput gamepad/keyboard, sequences and a suite runner (needs one USB kernel image) |
+| [43](Sprint-43.md) | Input Injection and Automated Test Harness | uinput gamepad/keyboard, sequences and a suite runner — **complete 2026-12-06** |
 | [44](Sprint-44.md) | Dev Companion: Observability and Transport | crash triage, richer perf, raw/resumable uploads, low-rate screen stream |
 | [45](Sprint-45.md) | Device Farm and CI | targets/labels/locks, test --all, self-hosted CI runner |
 | [46](Sprint-46.md) | Network Kernel/EFI Updates (ADR-gated) | boot-chain A/B over SSH after the ADR; QEMU first, USB recovery |
@@ -163,7 +163,7 @@ Tooling-only; it does not gate the product lanes and must never ship in producti
 | D3 | [39](Sprint-39.md) — Galaga PSP sample port (local-only) | done (local-only, 2026-12-05) | SDK/raylib; **not a release artifact** |
 | D4 | [41](Sprint-41.md) — Device control ops | specified | D1/D2; settings.c, control.sock, boot.json |
 | D5 | [42](Sprint-42.md) — Deploy/discovery/visual | specified | D4; compositor hot-swap recipe (S40) |
-| D6 | [43](Sprint-43.md) — Input injection + harness | specified | D4 + D5; one USB kernel image (UINPUT) |
+| D6 | [43](Sprint-43.md) — Input injection + harness | **done** (2026-12-06; display/game suites pass) | D4 + D5; one USB kernel image (UINPUT) |
 | D7 | [44](Sprint-44.md) — Observability/transport | specified | D4; S31 upload path |
 | D8 | [45](Sprint-45.md) — Device farm/CI | specified | D5 (discover) + D6 (harness) |
 | D9 | [46](Sprint-46.md) — Kernel/EFI network updates | ADR-gated | D2; boot-chain ADR; QEMU first |
