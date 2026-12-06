@@ -1,6 +1,6 @@
 # ADR-0017 — System Time: Platform Clock, User-Space SNTP, One Status Contract
 
-**Status:** Proposed (2026-12-06)
+**Status:** Accepted (2026-12-06)
 **Related:** [ADR-0005](ADR-0005-update-engine.md) (A/B update engine),
 [ADR-0002](ADR-0002-ipc-transport.md) (control-socket trust boundary),
 [Sprint 12](../sprints/Sprint-12.md) (Ed25519 primitives),
