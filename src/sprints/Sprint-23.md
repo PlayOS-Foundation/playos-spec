@@ -302,9 +302,9 @@ bundle (`staged`). Apply remains disabled while a game runs.
   space check.
 - **QEMU/local:** HTTP override + a local static server; test check/download/resume/staging
   and error paths without GitHub. TLS path is exercised on hardware.
-- **Ally:** NTP/time preflight, real GitHub release check, download with an interrupted
-  network, apply, reboot, rollback of a deliberately bad boot payload, and the offline USB
-  path.
+- **Ally:** clock precondition against S47 (synced, unsynced, no route), real GitHub release
+  check, download with an interrupted network, apply, reboot, rollback of a deliberately bad
+  boot payload, and the offline USB path.
 
 ---
 

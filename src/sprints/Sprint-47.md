@@ -217,9 +217,9 @@ idle → wait_network → send(server i) → await_reply (deadline 1500 ms)
 - Offset `= ((T2−T1) + (T3−T4)) / 2`, delay `= (T4−T1) − (T3−T2)`. Discard when
   `|delay| > 1.5 s`.
 - Resulting year must fall in `[2024, build_year + 5]`; otherwise `ntp_bad_reply`.
-- Servers: `/data/config/ntp.conf` (one host per line) else
-  `0.playos.pool.ntp.org` is **not** a real pool — the default is `pool.ntp.org`,
-  `time.cloudflare.com`, `time.google.com`. Resolution uses the resolver `playos-net` writes.
+- Servers come from `/data/config/ntp.conf` (one host per line) when present, else
+  `pool.ntp.org`, `time.cloudflare.com`, `time.google.com`. Resolution uses the resolver
+  `playos-net` writes; there is no PlayOS-run pool and no hardcoded IP.
 
 ### Persistence
 
