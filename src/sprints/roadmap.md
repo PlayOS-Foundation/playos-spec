@@ -96,6 +96,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [47](Sprint-47.md) | System Time and a Trustworthy Clock | Kernel RTC, non-blocking SNTP in init, floor file, one status contract, suspend-safe |
 | [48](Sprint-48.md) | Wi-Fi Profiles That Survive | Saved key reused on reconnect and boot; retry instead of one-shot auto-connect; forget |
 | [49](Sprint-49.md) | Time Zone Selection with Real DST | IANA zones in Date & Time, tzdata in the image, manual entry in local time |
+| [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
 
@@ -140,7 +141,11 @@ is retired. Only small device-verification closes remain for 13 / 13.6 / 13.7 /
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
 | C1 | [21](Sprint-21.md) — Local User Profiles | ready | — (foundation for S25's `linked_account_id`) |
-| C2 | [23](Sprint-23.md) — Internet Update Delivery | **reviewed ready** (2026-12-06) — PBS3 bundle, separate update key, consumes S47's clock contract | **C0** (a valid clock) |
+| C2a | [23.1](Sprint-23.1.md) — Bundle v3 and the update key | **ready** | C0 (clock not needed yet — no network) |
+| C2b | [23.2](Sprint-23.2.md) — Release artifacts and the signed manifest | **ready** | C2a |
+| C2c | [23.3](Sprint-23.3.md) — Fetch, preflight and staging | **ready** | C2a, C2b, C0 (clock) |
+| C2d | [23.4](Sprint-23.4.md) — Shell flow and end-to-end | **ready** | C2c |
+| C2 | [23](Sprint-23.md) — umbrella: decisions, contract, definition of done | **split** (2026-12-06) | C2a–C2d |
 | C3 | [24](Sprint-24.md) — Marketplace v1 (P1 + P2) | ready | C2 + S28 (Store screen); later P2 entitlements consume B1's roles |
 
 ### Lane C0 — Platform foundations (gates C and B)
