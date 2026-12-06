@@ -4,7 +4,7 @@
 
 **Primary outcome:** after a crash `playos-dev crashes` shows dmesg/coredump/log context; `bench/status` report frame percentiles, GPU/temps and per-service CPU/RSS; large bundles transfer without base64 overhead and resume after a drop; an opt-in stream shows the screen at 1–2 fps.
 
-**Status:** 🟡 Specified (2026-12-06).
+**Status:** ✅ Done (2026-12-06) — implemented and verified on the Ally.
 
 **Sequencing:** Builds on [Sprint 41](Sprint-41.md) (ops) and [Sprint 42](Sprint-42.md) (deploy/screens). Touches `playos-refdistro` (devd), `playos-tools`, `playos-spec`.
 
@@ -141,13 +141,13 @@ MCP `dev_crashes`, `dev_perf`, `dev_stream`.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S44-T1 | Detach/clean stale uploads on disconnect; `resume_id` with prefix rehash; tests | `playos-refdistro` | not started |
-| S44-T2 | Raw frame parser/mode switch + JSON acks; CLI/MCP `--raw`; tests | both | not started |
-| S44-T3 | `crashes` op: /dev/kmsg tail, log context, best-effort `/data/cores` | `playos-refdistro` | not started |
-| S44-T4 | Shell p50/p95/max logging + devd `perf` (fps, frames, CPU/RSS, GPU/temp) | `playos-shell`, `playos-refdistro` | not started |
-| S44-T5 | `screen_stream` (1–2 fps, ≤60 s, drop policy, stop) | `playos-refdistro` | not started |
-| S44-T6 | CLI/MCP, protocol doc, tests, on-device evidence | `playos-tools`, `playos-spec` | not started |
-| S44-T7 | Close-out: result, STATUS, roadmap, pins if an image is rebuilt | docs | not started |
+| S44-T1 | Detach/clean stale uploads on disconnect; `resume_id` with prefix rehash; tests | `playos-refdistro` | done — detach/resume; drop + resume verified |
+| S44-T2 | Raw frame parser/mode switch + JSON acks; CLI/MCP `--raw`; tests | both | done — raw frames + CLI `--raw`; 1 MB push verified |
+| S44-T3 | `crashes` op: /dev/kmsg tail, log context, best-effort `/data/cores` | `playos-refdistro` | done — dmesg/log context verified; coredumps empty |
+| S44-T4 | Shell p50/p95/max logging + devd `perf` (fps, frames, CPU/RSS, GPU/temp) | `playos-shell`, `playos-refdistro` | done — shell p50/p95/max + devd perf verified |
+| S44-T5 | `screen_stream` (1–2 fps, ≤60 s, drop policy, stop) | `playos-refdistro` | done — 3-frame stream at 1 fps, no drops |
+| S44-T6 | CLI/MCP, protocol doc, tests, on-device evidence | `playos-tools`, `playos-spec` | done — protocol §5.26–5.28, recipe/skill |
+| S44-T7 | Close-out: result, STATUS, roadmap, pins if an image is rebuilt | docs | done — result below |
 
 ---
 
@@ -183,4 +183,36 @@ MCP `dev_crashes`, `dev_perf`, `dev_stream`.
 
 ## Result
 
-**Closed:** — (filled at close-out).
+**Closed:** 2026-12-06 — observability and transport verified on the Ally.
+
+Shipped:
+
+- Upload lifecycle: disconnects detach instead of wedging `g_upload`; `push_begin`
+  `resume_id` reopens the staging file, rehashes the prefix and continues. Raw mode
+  (`encoding:"raw"`, `u32 len | u64 offset` frames, zero-length finalise) with JSON acks;
+  CLI/MCP `push --raw`/`update --raw` and `--resume-id`.
+- `crashes`: `/dev/kmsg` tail, best-effort `/data/cores` metadata, per-service context
+  around the newest crash marker.
+- Shell logs p50/p95/max frame times over its 5 s window; `perf` reports those plus
+  per-service CPU/RSS and GPU busy/clock/temp.
+- `screen_stream`: 1–2 fps, ≤60 s, base64 PNG events, drop counter, `logs_stop`.
+
+Device evidence (Ally, devd and shell hot-swapped):
+
+- Raw push of 1 KiB and 1 MiB files succeeded with correct SHA-256.
+- Resume: 1 MiB upload, first 256 KiB sent, connection closed; a new connection with
+  `resume_id` reported `received:262144`, sent the rest, final SHA matched.
+- `stream --seconds 3 --fps 1` wrote three PNG frames with `dropped:0`.
+- `perf`: `fps 8.2`, p50 8.0 ms, p95 8.3 ms, max 11.2 ms; shell 4% CPU / 34 MB RSS;
+  GPU 0% busy, 800 MHz, 36 °C.
+- `crashes`: `dmesg_available:true`, coredumps `[]`, context populated.
+
+Caveats:
+
+- Resume is scoped to one devd process; a devd restart loses the upload metadata.
+- Coredumps are not produced (`core_pattern=core`, no RLIMIT_CORE); enabling them is a
+  follow-up needing init changes.
+- The running image predates S44; devd is bind-mounted and the shell hot-swapped. A
+  rebuilt image is needed for persistence.
+- During bring-up a double free (`send_json` already frees) crashed devd on raw/stream;
+  fixed before the acceptance above.

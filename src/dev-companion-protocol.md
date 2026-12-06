@@ -46,7 +46,7 @@ Success:
   "protocol":1,
   "boot_id":"2026-12-04T19:00:00Z-4f2a",
   "device":{"model":"ROG Ally RC71L","kernel":"6.12.103"},
-  "capabilities":["doctor","status","push","hotswap","rollback","screenshot","download","logs","restart","bench","update","reboot","display","display_set","config","config_set","games","games_launch","games_terminate","slots","slots_rollback","input_attach","input_destroy","input","input_seq"]
+  "capabilities":["doctor","status","push","hotswap","rollback","screenshot","download","logs","restart","bench","update","reboot","display","display_set","config","config_set","games","games_launch","games_terminate","slots","slots_rollback","input_attach","input_destroy","input","input_seq","crashes","perf","screen_stream"]
 }}
 ```
 
@@ -219,6 +219,18 @@ Result: `{"upload_id":"u-7","max_chunk":65536}`.
   otherwise the upload is rejected.
 
 `push_abort` removes a partial upload.
+
+**Raw uploads.** `push_begin` accepts `"encoding":"raw"`; the JSON result then carries
+`"raw":true` and `"max_raw_chunk":262144`. The next bytes on the connection are frames
+`u32 len | u64 offset | <len bytes>`; each is acknowledged with one JSON line
+(`{"v":1,"raw_ack":true,"received":N}`). A zero-length frame finalises the upload and
+returns the same result shape as `push_end`. Any error closes the connection.
+
+**Resume.** A disconnected upload is detached, not deleted; the staging file stays.
+`push_begin` with `"resume_id":"u-…"` reopens it, rehashes the prefix into the SHA
+context, returns `"received":<bytes>` and accepts chunks from that offset. A new upload
+without `resume_id` removes the previous detached partial. The final SHA covers the whole
+file. Resume is scoped to one devd process.
 
 ### 5.4 `hotswap`
 
@@ -514,6 +526,41 @@ Runs the steps server-side for timing. Supported steps are `button`, `axis`, `ke
 `wait` (`ms`), up to 256. On failure the service releases every pressed button/key,
 resets the stick axes and returns `input_failed` with the failing index. A successful
 sequence ends with the same release/reset.
+
+### 5.26 `crashes`
+
+```json
+{"v":1,"id":28,"op":"crashes","args":{"lines":200}}
+```
+
+Tails `/dev/kmsg` via `klogctl` (last `lines`, 10–500), lists `/data/cores/*` metadata
+best-effort (empty today; enabling cores needs init's RLIMIT_CORE/core_pattern), and
+returns per-service log context around the newest `Assertion`/`segfault`/`signal=` line
+(±10 lines), or the last 10 lines when no crash marker exists.
+
+### 5.27 `perf`
+
+```json
+{"v":1,"id":29,"op":"perf","args":{}}
+```
+
+Parses the shell's newest `fps (… p50=… p95=… max=…)` line (the shell logs a 5 s window,
+≤600 samples), samples shell/compositor/overlay CPU and RSS over 250 ms, and reads
+`gpu_busy_percent`, `pp_dpm_sclk` and `hwmon*/temp1_input`. Missing values are `null`;
+old log lines without percentiles still parse.
+
+### 5.28 `screen_stream`
+
+```json
+{"v":1,"id":30,"op":"screen_stream","args":{"seconds":10,"fps":2}}
+```
+
+Result `{"stream_id":"s-3","fps":2,"seconds":10}` followed by
+`{"v":1,"event":"screen_frame","data":{"stream_id","index","width","height",
+"sha256","image":"<base64 PNG>"}}` events and a final
+`{"event":"screen_end","data":{"frames","dropped"}}`. fps is clamped to 1–2, seconds to
+1–60; captures slower than the interval are dropped (counted), never buffered.
+`logs_stop` with the stream id stops it.
 
 ### 5.22 Discovery beacon (UDP, unsolicited)
 
