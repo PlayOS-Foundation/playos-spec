@@ -156,10 +156,13 @@ br2-external/board/common/busybox.config. Commit per task. Run `cmake -B build -
    init.
 
 5. **A stored last-known-good time is the persistence mechanism.** `/data/system/clock` records
-   the last accepted time atomically, and init restores it at boot when the firmware clock is
-   implausible. This is the *only* mechanism: a clock step does not reach the CMOS, and adding
-   one would require enabling the RTC class driver that decision 1 rejects. A restored value is
-   reported as `source:"floor"` and never counts as synced.
+   the last accepted time atomically. At boot init uses it when the firmware clock is
+   implausible **or when the floor is ahead of it** — time only moves forward, so a firmware
+   clock behind a time we once synced is demonstrably wrong. (Learned on device: a 2025 firmware
+   clock clears the ≥ 2024 plausibility bar, and trusting it left the device 578 days wrong for
+   the whole Wi-Fi association.) This is the *only* persistence mechanism: a clock step does not
+   reach the CMOS, and adding one would require enabling the RTC class driver that decision 1
+   rejects. A restored value is reported as `source:"floor"` and never counts as synced.
 
 6. **Step, never slew.** If the absolute offset exceeds 500 ms, set the clock; below that,
    ignore the reply. PlayOS is not a time server and has no long-running discipline loop.
@@ -214,7 +217,8 @@ next consumer request triggers a re-sync but the state stays `synced` until it f
 ```
 kernel: timekeeping_init → read_persistent_clock64() → CMOS/EFI wall clock
 init:
-  1. if year < 2024 and /data/system/clock exists → clock_settime(floor), source=floor
+  1. if year < 2024, or the floor file is ahead of the firmware clock by > 5 s
+     → clock_settime(floor), source=floor
   2. if year < 2024 → source=unsynced, log once, continue boot (never fail boot on time)
   3. otherwise source=firmware
   4. write /run/playos/time/status
@@ -480,6 +484,15 @@ without changing callers.
   would have reset `time_offset_min` to 0. Fixed by carrying the value over.
 - A refused `clock_settime` was reported as a successful sync. It now fails the round.
 
+**Bugs found on device (first install, 2026-12-06)**
+
+- `/run/playos/time/` was never created, so the status file silently never existed. Both
+  directories are now made before the first write.
+- `offset_ms` was an `int`; a 578-day correction wrapped to `-1556070852` in the API. It is now
+  64-bit end to end (init, devd).
+- The floor file was ignored for 60 s because a 2025 firmware clock passes "plausible". Fixed by
+  the ahead-of-firmware rule in decision 5.
+
 **Drift from the specification text, corrected above**
 
 - Servers must be numeric addresses (no DNS in PID 1); the draft said hostnames resolve through
@@ -487,10 +500,17 @@ without changing callers.
 - `SetClock` carries no `offset_min`; the offset is a shell setting.
 - The post-resume sync is conditional (implausible or stale), not unconditional.
 
-**Parked — needs the new init as PID 1**
+**Verified on the Ally (first install, 2026-12-06)**
 
-1. Boot seeding on the Ally: implausible firmware clock → floor restore → sync.
-2. Reboot persistence through `/data/system/clock`.
-3. Suspend ≥ 60 s, resume, clock still correct.
-4. Status-bar clock and the Date & Time scene on device.
-5. `playos-devd time` verbs over LAN.
+- `date` read `2025-05-07` at boot and `2026-12-06 16:12 UTC` after sync; the log shows
+  `synced with 162.159.200.1: offset 49983536700 ms`.
+- `/data/system/clock` contains the synced epoch.
+- `playos-dev time status` over LAN returns `{"synced":true,"source":"ntp"}`.
+- `/dev/rtc0` is absent, as designed.
+
+**Parked — needs the second install (fixes above)**
+
+1. Status file present at `/run/playos/time/status` and the status bar `~` clearing on sync.
+2. Floor preference: correct time within the first seconds of boot, before Wi-Fi.
+3. Reboot persistence and suspend ≥ 60 s.
+4. The Date & Time scene on device.
