@@ -51,6 +51,10 @@ touches no C, and 23.4 is the only part that needs a running device with a real 
    `playos-update.json.sig`; the signature covers the exact manifest bytes.
 4. **Network work runs outside PID 1.** `/usr/bin/playos-update-fetch` owns libcurl/TLS and
    writes bytes; init owns policy, verification, staging and apply. No libcurl in PID 1.
+   The helper reports over the **trusted control socket**, exactly like
+   `playos-install-worker` (`src/playos-installer/worker.c`), not over stdout: that pattern
+   already exists, carries framing and peer checks, and keeps init's loop free of pipe
+   bookkeeping. Its messages are internal; init maps them to the shell-facing events.
 5. **TLS with a clock S47 vouches for.** `ca-certificates` is packaged; init asks the time
    contract before any HTTPS request and requests a sync when needed. `no_network`,
    proceed, and `clock_invalid` are kept distinct. No NTP client is added here. `http://` only

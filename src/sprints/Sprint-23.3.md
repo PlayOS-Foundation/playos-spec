@@ -36,6 +36,12 @@ contract), and `playos-refdistro/scripts/qemu-boot-check.sh` (the harness patter
 - There is **no HTTP client** in the image: no libcurl, no `ca-certificates` in any defconfig.
 - `ApplyUpdate` runs synchronously inside the IPC handler. It is fine for a local file; a network
   download there would stall PID 1, which is why decision 4 puts fetching in a helper.
+- **There is an existing helper pattern to copy:** `playos-install-worker` runs for minutes,
+  redirects its stderr to `/data/log/install-worker.log`, and reports progress **over the trusted
+  control socket** (`worker.c`), which init relays to the shell. Use it rather than inventing a
+  stdout protocol or a pipe in init's loop.
+- `UpdateProgress` is emitted today with `"stage":"verify"` at `ipc_handler.c:1108` — the only
+  producer, so the `step` rename is a one-site change plus the shell's reader.
 - The clock contract from S47 is live: `TimeStatus` / `SyncClock`, and
   `/run/playos/time/status` reports `synced`, `source`, `last_sync`.
 - `/data/updates` already exists (`playos_data_create_dirs`) and the shell already scans it for
@@ -43,8 +49,13 @@ contract), and `playos-refdistro/scripts/qemu-boot-check.sh` (the harness patter
 
 ### Gotchas that will cost hours
 
-- **PID 1 must not block.** Start the helper, poll its stdout in the existing loop, reap it. Do not
-  `popen()` and read to EOF in the handler.
+- **PID 1 must not block.** Spawn the helper, return from the handler immediately, and let the
+  socket messages drive the state machine. Do not `popen()` and read to EOF in the handler.
+- **No semver helper exists.** `boot.json` carries the active slot's version as a string; compare
+  it numerically as `MAJOR.MINOR.PATCH`, and treat an empty value or `dev` (a fresh USB install)
+  as `0.0.0`, so any signed release is newer.
+- **The route check already exists** as a static in `src/time_sync.c` (S47). Expose it
+  (`playos_time_has_default_route()`) instead of copying `/proc/net/route` parsing.
 - **libcurl needs a valid clock**, not just a CA bundle: with a 2025 clock every certificate looks
   invalid. Ask S47 first; never set `CURLOPT_SSL_VERIFYPEER` to 0.
 - **A resumed download may be a different object.** Resume only when the remote size matches the
@@ -86,15 +97,23 @@ playos-update-fetch check    --url URL --out-dir DIR
 playos-update-fetch download --url URL --sha256 HEX --size N --dest PATH --part PATH
 ```
 
-- `check` fetches `URL` and `URL.sig`, writes both into `DIR`, prints
-  `{"event":"fetched","manifest":"…","sig":"…"}`. Non-2xx, oversized (>256 KiB), or a redirect to
+Both modes report **over `/run/playos/control.sock`**, like `playos-install-worker`:
+
+| Internal message | Body | init turns it into |
+|---|---|---|
+| `UpdateFetchFetched` | `manifest`, `sig` paths | verification, then `UpdateCheckResult` |
+| `UpdateFetchProgress` | `step` (`manifest`/`download`), `percent` | `UpdateProgress` to the shell |
+| `UpdateFetchComplete` | `path`, `size` | size/SHA check, rename, `DownloadComplete` |
+| `UpdateFetchError` | `reason` | `UpdateError` with the mapped reason |
+
+- `check` fetches `URL` and `URL.sig` into `DIR`. Non-2xx, oversized (>256 KiB), or a redirect to
   `http://` is an error.
-- `download` streams into `.part`, emits `{"event":"progress","percent":N}`, resumes with
-  `CURLOPT_RESUME_FROM` when the partial's size is below the expected size, prints
-  `{"event":"done"}` on completion. It never renames — init owns staging.
-- Limits: 15 s connect, 300 s total, bundle ≤ 512 MiB, CA bundle from the image, TLS on.
-- Failures print `{"event":"error","reason":"…"}` and exit non-zero; init maps that to a
-  `UpdateError` reason.
+- `download` streams into `.part`, emits progress, resumes with `CURLOPT_RESUME_FROM` only when
+  the remote length matches the expected size, and never renames — init owns staging.
+- Limits: 15 s connect, 300 s total, bundle ≤ 512 MiB, TLS on with the image's
+  `/etc/ssl/certs/ca-certificates.crt`.
+- Exit codes still matter (a helper that dies without a message must surface as
+  `download_failed`), but the messages are the contract.
 
 ### Init policy
 
@@ -137,14 +156,15 @@ bundles of other versions are removed when a new check or download starts.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S23.3-T1 | libcurl + CA in defconfigs; measure the image delta | `refdistro` | not started |
-| S23.3-T2 | `playos-update-fetch` (check/download, resume, progress, limits) | `refdistro` | not started |
-| S23.3-T3 | Init preconditions: route + S47 clock, distinct reasons | `init` | not started |
-| S23.3-T4 | `CheckForUpdate` + helper lifecycle, reaped in the loop | `init` | not started |
-| S23.3-T5 | `StartDownload` + staging (.part, space, one bundle, stale cleanup) | `init` | not started |
-| S23.3-T6 | Runtime client helpers + `UpdateProgress` `step` fix | `runtime`, `init` | not started |
-| S23.3-T7 | QEMU harness: local server, happy path, every reason | `refdistro` | not started |
-| S23.3-T8 | Close-out: STATUS, recipe, result, pins | docs | coordinator |
+| S23.3-T1 | libcurl + `ca-certificates` in the dev/prod defconfigs; measure the image delta | `refdistro` | not started |
+| S23.3-T2 | `playos-update-fetch`: check/download, resume, progress over the control socket, limits | `refdistro` | not started |
+| S23.3-T3 | Expose the S47 route check; semver compare with empty/`dev` = 0.0.0 | `init` | not started |
+| S23.3-T4 | Init preconditions: route + clock, distinct reasons | `init` | not started |
+| S23.3-T5 | `CheckForUpdate` + helper lifecycle, socket messages drive the state | `init` | not started |
+| S23.3-T6 | `StartDownload` + staging (.part, space, one bundle, stale cleanup) | `init` | not started |
+| S23.3-T7 | Runtime client helpers + the `stage`→`step` fix at `ipc_handler.c:1108` | `runtime`, `init` | not started |
+| S23.3-T8 | QEMU harness: local HTTP server, happy path, every reason | `refdistro` | not started |
+| S23.3-T9 | Close-out: STATUS, recipe, result, pins | docs | coordinator |
 
 ---
 
@@ -162,7 +182,8 @@ bundles of other versions are removed when a new check or download starts.
    reaches the network.
 7. `http://` is refused unless `/data/config/allow-http-update` exists; TLS verification is never
    disabled.
-8. Insufficient free space returns `insufficient_space` before any bytes are written.
+8. Insufficient free space returns `insufficient_space` before any bytes are written
+   (`statvfs("/data")` with a 16 MiB margin over the bundle size).
 9. PID 1 stays responsive throughout: supervision, input and the shell keep running.
 10. The image-size delta for libcurl + CA is measured and recorded.
 
@@ -180,7 +201,8 @@ bundles of other versions are removed when a new check or download starts.
 
 | Risk | Mitigation |
 |---|---|
-| PID 1 blocks while the helper runs | the helper is a child polled in the main loop; the handler returns immediately |
+| PID 1 blocks while the helper runs | the handler returns after spawning; progress arrives as socket messages, and a helper that exits without one becomes `download_failed` |
+| A helper message arrives after the shell gave up | init ignores messages whose request id does not match the current fetch |
 | Resume corrupts a bundle | resume only when the remote size matches; SHA-256 still decides |
 | CA bundle missing in production | S23.3-T1 adds it to both defconfigs and the acceptance test checks TLS on the prod image |
 | Reason sprawl between init and shell | one table in this sprint; 23.4 only renders it |
