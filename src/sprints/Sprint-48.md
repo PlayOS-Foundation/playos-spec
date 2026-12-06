@@ -12,8 +12,9 @@ connects with no on-screen keyboard. Selecting a network never joined still asks
 **Status:** 🟡 Specified (2026-12-06) — implementation not started.
 
 **Sequencing:** independent; parallel-safe with S23/S24/S25. Touches `playos-refdistro`
-(`playos-net`, devd), `playos-shell`, `playos-tools` and `playos-runtime` (no wire change
-expected — see decision 2). No predecessor; benefits every later sprint that needs the device
+(`playos-net`, devd), `playos-init` (relay whitelist), `playos-shell`, `playos-runtime` (one new
+client helper) and `playos-tools`. Only `ForgetNetwork` is new on the wire; `ConnectNetwork`
+keeps its shape (decision 2). No predecessor; benefits every later sprint that needs the device
 reachable over LAN.
 
 ---
@@ -46,6 +47,16 @@ Then read: this sprint, `playos-refdistro/src/playos-net/{src/main.c,src/profile
   interface is not ready, the attempt fails and is never repeated until the next boot. This is
   the leading hypothesis for "the passphrase is required again after a reboot" — **confirm it
   in T1 before changing anything**.
+- **`wpa_connect()` treats an empty psk as an open network.** `wpa_bridge.c:359` sets
+  `key_mgmt NONE` when `!psk || security=="open"`. So passing `""` for a secured AP with no
+  profile does not fail fast — it starts an open association and surfaces as a 20 s timeout. The
+  daemon must refuse *before* calling it (decision 3).
+- **Networks in wpa_supplicant are transient.** Every `wpa_connect()` starts with
+  `REMOVE_NETWORK all` (`wpa_bridge.c:337`), so "forget" has nothing to clean up there — deleting
+  the file is the whole operation.
+- **`wpa_connect()` returning 0 means "commands accepted", not "associated".** Authentication
+  failure arrives later as a `failed` state event, so any retry policy must read the event
+  stream, not the return code.
 - **`DisconnectNetwork`** calls `wpa_disconnect()`; the profile file is untouched, but nothing
   re-reads it, so the UI cannot offer a silent reconnect.
 - The device's Wi-Fi log is `/data/log/playos-net-stderr.log`. During S47 testing it was
@@ -78,9 +89,9 @@ START HERE: read /home/nikmes/playos/playos-spec/src/sprints/Sprint-48.md, then
 playos-refdistro/src/playos-net/src/main.c and src/profiles.c, and
 playos-shell/src/screen_network.c.
 
-WORK ISOLATED: you may change playos-refdistro (playos-net, devd), playos-shell and
-playos-tools. playos-runtime only if the wire format must change; prefer not to. The close-out
-task S48-T9 is coordinator-owned — do NOT do it.
+WORK ISOLATED: you may change playos-refdistro (playos-net, devd), playos-init (the relay
+whitelist only), playos-shell, playos-runtime (the forget client helper) and playos-tools. The
+close-out task S48-T9 is coordinator-owned — do NOT do it.
 
 DELIVERABLE: a network joined once reconnects after a reboot and after Disconnect/Connect with
 no passphrase prompt; a never-used network still prompts; a wrong key never overwrites a stored
@@ -101,24 +112,32 @@ tests in playos-refdistro and `tools/check-sprints.sh` in playos-spec before fin
    No second mechanism, no duplicated parse.
 
 2. **The daemon owns credentials; the shell never holds a stored key.** For a saved network the
-   shell sends `psk:""` and `playos-net` substitutes the stored value. This keeps the key inside
-   one process and means the wire format does not change: empty `psk` simply becomes
-   "use the profile if there is one".
+   shell sends `psk:""` and `playos-net` substitutes the stored value — **and the stored
+   `security`**, because a scan can report `wpa3` for a profile saved as `wpa2` and the mismatch
+   fails the handshake. This keeps the key inside one process and leaves the wire format alone:
+   an empty `psk` means "use the profile if there is one".
 
-3. **`no_credentials` is the only prompt trigger.** If the psk is empty and no profile exists,
-   the daemon replies `ConnectNetworkError{reason:"no_credentials"}`; the shell then opens the
-   OSK. Any other error is shown, not retried through the prompt.
+3. **`no_credentials` is the only prompt trigger — and open networks are exempt.** If the psk is
+   empty, `security` is not `open`, and no profile exists, the daemon replies
+   `ConnectNetworkError{reason:"no_credentials"}` **before** touching `wpa_connect()`; the shell
+   then opens the OSK. Without the `security=="open"` exemption every open network would start
+   demanding a password, because the open path legitimately sends an empty psk. Any other error
+   is shown, not retried through the prompt.
 
 4. **Scan results carry `"saved":true`.** Cheap `stat` per AP; the shell uses it to skip the
    prompt and to render the row as already-known.
 
-5. **Auto-connect retries with a budget.** Replace the one-shot with: try immediately, then every
-   5 s for up to 90 s; stop on success, stop on an authentication failure (a wrong stored key
-   must not hammer the AP), keep trying while the failure is "not ready"/"no interface".
+5. **Auto-connect retries with a budget, gated on state.** Replace the one-shot with: try
+   immediately, then every 5 s for up to 90 s. A retry is only issued when
+   `wpa_status()` reports `disconnected`/`inactive` — **never** while the previous attempt is
+   still associating. Stop on `connected`; stop on a `failed` event (a wrong stored key must not
+   hammer the AP); keep going on "not ready"/"no interface". The attempt counter and deadline
+   live in `net_state` next to `auto_connected`.
 
 6. **Disconnect ≠ forget.** `DisconnectNetwork` keeps the profile. A new `ForgetNetwork{ssid}`
-   deletes it (and `last` if it pointed there). The UI exposes forget as a row action with a
-   confirmation, because it is destructive.
+   deletes it and clears `last` when it pointed there — that is the whole operation, because
+   `wpa_connect()` already drops every network from wpa_supplicant on each attempt. The UI
+   exposes forget as a row action with a confirmation, because it is destructive.
 
 7. **Never overwrite a good profile with a failed attempt.** Keep save-on-connect; a later
    failure leaves the stored file alone.
@@ -134,8 +153,9 @@ tests in playos-refdistro and `tools/check-sprints.sh` in playos-spec before fin
 
 ```
 ConnectNetwork {ssid, psk:"", security}
-  ├─ profiles_load(dir, ssid) → psk := stored        (log: using saved credential)
-  └─ no profile → ConnectNetworkError{reason:"no_credentials"}
+  ├─ security == "open"            → connect with an empty key, as today
+  ├─ profiles_load(dir, ssid) ok   → psk, security := stored   (log: using saved credential)
+  └─ no profile                    → ConnectNetworkError{reason:"no_credentials"}
 
 boot / ensure_wpa:
   attempt := 0
@@ -177,8 +197,10 @@ on the wire changes; `ConnectNetwork` keeps its shape (decision 2).
 
 | Repo | Work |
 |---|---|
-| `playos-refdistro` | `profiles_load`/`profiles_exists`/`profiles_forget`; psk fallback; auto-connect retry; `ForgetNetwork`; scan `saved` flag; devd `wifi` op |
+| `playos-refdistro` | `profiles_load`/`profiles_exists`/`profiles_forget`; psk + security fallback; auto-connect retry; `ForgetNetwork`; scan `saved` flag; devd `wifi` op |
+| `playos-init` | relay whitelist: `ForgetNetwork` must be added beside the four network types at `ipc_handler.c:309`, or the request dies at init |
 | `playos-shell` | skip the prompt for saved APs; handle `no_credentials`; key marker; Forget action with confirmation |
+| `playos-runtime` | `playos_trusted_forget_network()` — the shell cannot hand-build a frame |
 | `playos-tools` | `playos-dev wifi status|saved|forget` + MCP wrappers |
 | `playos-spec` | This sprint; `runtime-ipc.md` message table entry |
 | `playos-memorymap` | STATUS row, a recipe update (`13-dev-companion` or a new wifi recipe) |
@@ -190,11 +212,11 @@ on the wire changes; `ConnectNetwork` keeps its shape (decision 2).
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
 | S48-T1 | Read the device log and classify the real failure mode (save / auto-connect / never ran); record it in this sprint | device | not started |
-| S48-T2 | `profiles_load`, `profiles_exists`, `profiles_forget` + host tests (parse, lookup, forget, `last` pointer) | `refdistro` | not started |
+| S48-T2 | `profiles_load`, `profiles_exists`, `profiles_forget` + host tests (parse, lookup, forget, `last` pointer); reject or escape `"`/`\` in an SSID so the file stays valid JSON | `refdistro` | not started |
 | S48-T3 | `ConnectNetwork` psk fallback and `no_credentials` reason; keep save-on-connect | `refdistro` | not started |
 | S48-T4 | Auto-connect retry loop with retryable/non-retryable classification and one-line logs | `refdistro` | not started |
 | S48-T5 | Scan `saved` flag; shell silent connect, `no_credentials` prompt, key marker | `refdistro`, `shell` | not started |
-| S48-T6 | `ForgetNetwork` request + shell action with confirmation + `last` cleanup | `refdistro`, `shell` | not started |
+| S48-T6 | `ForgetNetwork` end to end: net handler, **init relay whitelist**, runtime client helper, shell action with confirmation, `last` cleanup | `refdistro`, `init`, `runtime`, `shell` | not started |
 | S48-T7 | devd `wifi` op; CLI `wifi status|saved|forget`; MCP wrappers | `refdistro`, `tools` | not started |
 | S48-T8 | Tests: QEMU two-boot persistence; device reboot, disconnect/reconnect, wrong key, forget | all | not started |
 | S48-T9 | Close-out: STATUS, recipe, result, pins | docs | coordinator |
@@ -207,6 +229,8 @@ on the wire changes; `ConnectNetwork` keeps its shape (decision 2).
    connected without user input.
 2. **Disconnect**, then select the same SSID: connects with no on-screen keyboard.
 3. Select a network never joined: prompts once, and exactly once.
+3b. Select an **open** network: connects immediately with no prompt, and no `no_credentials`
+   error — the exemption in decision 3 holds.
 4. Enter a wrong key for a network that has a stored profile: the attempt fails visibly, the
    stored profile is unchanged, and the next boot still connects.
 5. `Forget` on a saved network deletes its profile (and the `last` pointer if it referred to
@@ -240,6 +264,8 @@ on the wire changes; `ConnectNetwork` keeps its shape (decision 2).
 | PSK stored in plaintext at `/data/config/network/*.json` | already true today, `0600`, device-local, same exposure as the wpa_supplicant config; recorded, not changed here |
 | Silent connect makes a failed join invisible | the attempt still runs the existing 20 s timeout and error surface; only the *prompt* is skipped |
 | OSK state machine left armed after a silent connect | explicit branch that never opens a text request; verified in T5 on device |
+| An empty psk accidentally starts an open association on a secured AP | the `no_credentials` check runs before `wpa_connect()`; covered by acceptance 3 and a host test on the decision function |
+| A retry fires while the previous association is still in progress | retries gated on `wpa_status()` reporting `disconnected`/`inactive` (decision 5) |
 
 ---
 
