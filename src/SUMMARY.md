@@ -121,6 +121,7 @@
 - [Sprint 46 — Network Kernel/EFI Updates (ADR-gated)](sprints/Sprint-46.md)
 - [Sprint 47 — System Time and a Trustworthy Clock](sprints/Sprint-47.md)
 - [Sprint 48 — Wi-Fi Profiles That Survive](sprints/Sprint-48.md)
+- [Sprint 49 — Time Zone Selection with Real DST](sprints/Sprint-49.md)
 - [Post-MVP Features](post-mvp.md)
 - [Networking Options — Wi-Fi & Bluetooth](sprints/network-options.md)
 - [ROG Ally Input Handling](sprints/input-handling.md)
@@ -147,6 +148,7 @@
 - [ADR-0016 — Boot-Chain A/B with a PlayOS Boot Manager](adr/ADR-0016-boot-chain-ab.md)
 - [ADR-0017 — System Time: Kernel RTC, Unauthenticated SNTP, One Status Contract](adr/ADR-0017-system-time.md)
 - [ADR-0018 — LVGL Stays for the Overlay On-Screen Keyboard](adr/ADR-0018-lvgl-overlay-osk.md)
+- [ADR-0019 — Time Zones by IANA Name, Backed by tzdata](adr/ADR-0019-time-zone-tzdata.md)
 
 ---
 

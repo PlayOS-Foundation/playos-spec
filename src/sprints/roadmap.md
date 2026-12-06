@@ -95,6 +95,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [46](Sprint-46.md) | Network Kernel/EFI Updates (ADR-gated) | boot-chain A/B over SSH after the ADR; QEMU first, USB recovery |
 | [47](Sprint-47.md) | System Time and a Trustworthy Clock | Kernel RTC, non-blocking SNTP in init, floor file, one status contract, suspend-safe |
 | [48](Sprint-48.md) | Wi-Fi Profiles That Survive | Saved key reused on reconnect and boot; retry instead of one-shot auto-connect; forget |
+| [49](Sprint-49.md) | Time Zone Selection with Real DST | IANA zones in Date & Time, tzdata in the image, manual entry in local time |
 
 ---
 
@@ -151,6 +152,7 @@ user-facing feature of their own, so they are easy to defer and expensive to def
 |---|---|---|---|
 | C0 | [47](Sprint-47.md) — System Time and a Trustworthy Clock | **done** (2026-12-06; suspend wake parked) | S23, S24, S25 (all need a plausible clock for TLS) |
 | C0b | [48](Sprint-48.md) — Wi-Fi Profiles That Survive | **specified** (2026-12-06) | nothing; removes the password prompt and the unreachable-after-boot loop from every later sprint |
+| C0c | [49](Sprint-49.md) — Time Zone Selection with Real DST | **specified** (2026-12-06) | S47; replaces the fixed display offset |
 
 ### Dependency diagram
 
