@@ -1,6 +1,6 @@
 # ADR-0016 — Boot-Chain A/B with a PlayOS Boot Manager
 
-**Status:** Proposed (2026-12-06)
+**Status:** Accepted (2026-12-06)
 **Related:** [ADR-0005](ADR-0005-update-engine.md) (custom A/B update engine),
 [ADR-0011](ADR-0011-recovery-ui.md) (recovery), [Sprint 11](../sprints/Sprint-11.md),
 [Sprint 31](../sprints/Sprint-31.md), [Sprint 46](../sprints/Sprint-46.md),

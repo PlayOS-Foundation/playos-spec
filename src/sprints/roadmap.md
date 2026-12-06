@@ -166,7 +166,7 @@ Tooling-only; it does not gate the product lanes and must never ship in producti
 | D6 | [43](Sprint-43.md) — Input injection + harness | **done** (2026-12-06; display/game suites pass) | D4 + D5; one USB kernel image (UINPUT) |
 | D7 | [44](Sprint-44.md) — Observability/transport | **done** (2026-12-06; image rebuild for persistence) | D4; S31 upload path |
 | D8 | [45](Sprint-45.md) — Device farm/CI | **done** (2026-12-06; runner green; image rebuild for persistence) | D5 (discover) + D6 (harness) |
-| D9 | [46](Sprint-46.md) — Kernel/EFI network updates | reviewed ready (2026-12-06); [ADR-0016](../adr/ADR-0016-boot-chain-ab.md) proposed, gates code | D2; boot-chain ADR; QEMU first |
+| D9 | [46](Sprint-46.md) — Kernel/EFI network updates | **in progress** (2026-12-06); [ADR-0016](../adr/ADR-0016-boot-chain-ab.md) accepted | D2; boot-chain ADR; QEMU first |
 
 ### Housekeeping / later
 
