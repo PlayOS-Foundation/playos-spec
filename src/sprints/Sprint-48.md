@@ -301,10 +301,22 @@ on the wire changes; `ConnectNetwork` keeps its shape (decision 2).
 - `playos-net` host tests (1/1), `playos-init` 7/7, `playos-shell` 4/4, `playos-runtime` 1/1.
 - `playos-refdistro` builds; devd `wifi` op compiles clean.
 
+**T1 answered (2026-12-06, first boot of this image)**
+
+```
+[playos-net] INFO: no saved network to auto-connect
+[playos-net] INFO: connecting to 'messaritisnikhouse' (wpa2)   ← the user's manual connect
+```
+
+The boot that had no auto-connect attempt was a **fresh install**: `/data` was empty, so there was
+nothing to load. The old code gave up without a word, which is why this took a session to
+establish — the new line makes the same situation obvious. Every earlier "auto-connect is silent"
+observation is now explained by one of three logged states, none of them a mystery.
+
 **Pending**
 
-1. **T1** — read `/data/log/playos-net-stderr.log` on the device and record which failure mode is
-   real. The fix is additive and safe either way, but this is the one fact the sprint was written
-   to establish.
+1. Boot with the profile present (the reboot test): expect
+   `auto-connecting to saved network '<ssid>' (attempt 1)` within a few seconds, then
+   `state -> connected` with no manual step.
 2. Device: reboot → rejoin with no prompt; Disconnect → select → no prompt; never-used network →
    prompt once; wrong key → stored profile untouched; Forget → two presses then a prompt.
