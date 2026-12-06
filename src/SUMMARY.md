@@ -146,6 +146,7 @@
 - [ADR-0015 — Dev Companion Channel (Dev Images Only)](adr/ADR-0015-dev-companion.md)
 - [ADR-0016 — Boot-Chain A/B with a PlayOS Boot Manager](adr/ADR-0016-boot-chain-ab.md)
 - [ADR-0017 — System Time: Kernel RTC, Unauthenticated SNTP, One Status Contract](adr/ADR-0017-system-time.md)
+- [ADR-0018 — LVGL Stays for the Overlay On-Screen Keyboard](adr/ADR-0018-lvgl-overlay-osk.md)
 
 ---
 
