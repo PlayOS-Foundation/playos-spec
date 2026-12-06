@@ -176,6 +176,24 @@ playos-ctl query-status
 
 Run after every release candidate build. Document results in a test report.
 
+### Automated smoke (dev images)
+On a dev image the `playos-dev` suite runner covers the non-interactive checks
+below. The same suite runs nightly from `playos-refdistro`'s
+`.github/workflows/device-test.yml` on a self-hosted runner labelled
+`playos-ally`:
+
+```sh
+cd playos-tools/tools/playos-dev
+python3 playos_dev.py targets --refresh          # stable ids, labels, caps
+python3 playos_dev.py --host <ally> test --suite smoke
+```
+
+A suite holds a per-device `flock` for its whole run, so a second run against the
+same device fails with `device_busy` (or waits with `--wait-lock`). CI uploads
+only the JSON report and screenshots; `scripts/scan-artifacts.sh` rejects token
+files and PEM private keys before upload. Input-timing, audio and visual checks
+still need a human.
+
 ### Boot tests
 - [ ] Cold boot from power-off to shell: ≤ 5 seconds
 - [ ] Repeated boot (×5): consistent boot time, no regressions

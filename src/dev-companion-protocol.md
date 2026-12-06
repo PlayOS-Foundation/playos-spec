@@ -568,12 +568,24 @@ Every 2 s devd sends one UDP datagram to port **7789** on each non-loopback IPv4
 broadcast address:
 
 ```json
-{"v":1,"device":"PlayOS","model":"ROG Ally RC71L","build":{"version":"dev",
- "spec":"…","shell":"…"},"ip":"192.168.0.115","port":7788,"ifname":"wlp6s0"}
+{"v":1,"device":"PlayOS","id":"1a2b3c4d5e6f7081","model":"ROG Ally RC71L",
+ "build":{"version":"dev","spec":"…","shell":"…"},
+ "caps":{"input":true,"drm":true,"audio":true,"network":true},
+ "ip":"192.168.0.115","port":7788,"ifname":"wlp6s0"}
 ```
 
-It carries no token or secret and is dev-only. The CLI `discover` listens for up to 3 s and
-caches targets in `~/.config/playos-dev/targets.json`; `--host last` uses the newest entry.
+`id` is a stable 16-hex device identity persisted by devd in
+`/data/config/device-id` (first start creates it). `caps` reports what devd can
+observe at send time: `input` (`/dev/uinput`), `drm` (`/dev/dri/card*`), `audio`
+(`/dev/snd/controlC*`) and `network` (any non-loopback IPv4 interface up).
+`hdmi` is not advertised — it cannot be detected reliably and is a registry
+label. Both fields are additive; `v` stays 1 and clients that predate them
+ignore them.
+
+It carries no token or secret and is dev-only. The CLI `discover` and
+`targets --refresh` listen for up to 3 s and cache targets in
+`~/.config/playos-dev/targets.json`, merging beacon updates into user labels and
+overrides; `--host last` uses the newest entry.
 
 ---
 

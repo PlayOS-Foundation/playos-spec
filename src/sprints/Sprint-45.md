@@ -8,7 +8,7 @@ and capabilities; `playos-dev test --all` runs suites in parallel with per-devic
 per-step timeouts/retries and an aggregate JSON report; a GitHub Actions self-hosted job runs
 the smoke suite on the Ally and uploads only sanitized artifacts.
 
-**Status:** 🟡 Specified — reviewed implementation-ready (2026-12-06).
+**Status:** 🟡 Implemented — host and Ally verified 2026-12-06; CI runner run pending.
 
 **Sequencing:** Builds on [Sprint 42](Sprint-42.md) (discovery/deploy/screens) and
 [Sprint 43](Sprint-43.md) (test harness). No kernel change, no defconfig change. Touches
@@ -298,14 +298,14 @@ No defconfig change. `playos_ally_production_defconfig` stays without devd.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S45-T1 | devd `device-id` persistence, beacon `id`/`caps`, `status` exposure; protocol §5.22 | `playos-refdistro`, `playos-spec` | not started |
-| S45-T2 | Registry: merge/fold, labels/caps, `targets --refresh/add/remove/set`, `--json`, `ssh_port` plumbing into `Transport`; tests | `playos-tools` | not started |
-| S45-T3 | Device flock (`device_busy`, `--wait-lock`), stale-release test | `playos-tools` | not started |
-| S45-T4 | Suite resolver + step `timeout_ms`/`retries`/`requires`/`optional`; skip/retry tests | `playos-tools` | not started |
-| S45-T5 | Parallel `test --all`, aggregate/per-target report, exit codes, `--fail-fast`; fake-transport tests | `playos-tools` | not started |
-| S45-T6 | CLI/MCP (`dev_targets`, extended `dev_test`), redaction + artifacts, docs | `playos-tools`, `playos-spec` | not started |
-| S45-T7 | `scan-artifacts.sh`, `device-test.yml`, runner prerequisites in `testing.md` | `playos-refdistro`, `playos-spec` | not started |
-| S45-T8 | Close-out: live lock contention, green workflow run, recipe, STATUS, pins | device/docs | not started |
+| S45-T1 | devd `device-id` persistence, beacon `id`/`caps`, `status` exposure; protocol §5.22 | `playos-refdistro`, `playos-spec` | done |
+| S45-T2 | Registry: merge/fold, labels/caps, `targets --refresh/add/remove/set`, `--json`, `ssh_port` plumbing into `Transport`; tests | `playos-tools` | done |
+| S45-T3 | Device flock (`device_busy`, `--wait-lock`), stale-release test | `playos-tools` | done |
+| S45-T4 | Suite resolver + step `timeout_ms`/`retries`/`requires`/`optional`; skip/retry tests | `playos-tools` | done |
+| S45-T5 | Parallel `test --all`, aggregate/per-target report, exit codes, `--fail-fast`; fake-transport tests | `playos-tools` | done |
+| S45-T6 | CLI/MCP (`dev_targets`, extended `dev_test`), redaction + artifacts, docs | `playos-tools`, `playos-spec` | done |
+| S45-T7 | `scan-artifacts.sh`, `device-test.yml`, runner prerequisites in `testing.md` | `playos-refdistro`, `playos-spec` | done |
+| S45-T8 | Close-out: live lock contention, green workflow run, recipe, STATUS, pins | device/docs | partial — runner run open |
 
 ---
 
@@ -363,4 +363,34 @@ No defconfig change. `playos_ally_production_defconfig` stays without devd.
 
 ## Result
 
-**Closed:** — (filled at close-out).
+**Implemented 2026-12-06; one verification open.**
+
+- **devd:** `/data/config/device-id` created on first start (16 hex, atomic write);
+  beacon and `status`/`doctor` carry `id` and `caps`; host tests cover creation,
+  persistence and corrupt-file regeneration.
+- **Registry:** merge keeps user labels/`ssh_port`/cap overrides; an explicit alias adopts
+  a beacon id by host; two real ids on one host are rejected.
+- **Locking:** `DeviceLock` uses `flock` on `<config>/locks/<id>.lock`; a conflict returns
+  `device_busy` with the holder, `--wait-lock` polls at 0.5 s, and the kernel releases the
+  lock if the process dies.
+- **Runner:** suite names resolve from `./suites` and the tool's `suites/`; steps support
+  `timeout_ms`, `retries`, `requires`, `optional`; `test --all` runs targets in parallel
+  with one transport per target; aggregate + per-target reports; exit `0/1/2`.
+- **CI:** `playos-refdistro/.github/workflows/device-test.yml` (self-hosted `playos-ally`,
+  manual + nightly, `concurrency` group) and `scripts/scan-artifacts.sh` (token files, PEM
+  keys). The scanner was exercised with a synthetic token file and fails as intended.
+
+**Evidence**
+
+- Host: `devd-util` ctest 1/1; `playos-dev` 24 unit tests (9 existing + 15 farm) pass.
+- Ally (dev image, S45 devd bind-mounted): beacon reports
+  `id=9c2b20e8a3517029`, `caps={audio,drm,input,network}`; `targets --refresh` folds the
+  old host-only alias into that id; `smoke` passes (screenshot + 8 fps bench + log check)
+  in ~1 s; two concurrent runs → one `device_busy` with holder metadata; `--wait-lock 15`
+  acquired after the holder and passed; a `requires:["hdmi"]` step was skipped with
+  `missing_cap:hdmi`.
+- MCP: `dev_targets` returns the live registry; `dev_test` accepts `target`/`all`.
+
+**Open:** the workflow has not been executed on a registered runner (none is configured in
+this workspace). YAML and the scanner are validated locally; a green run remains the last
+acceptance check. The Ally currently needs an image rebuild to persist the new devd.
