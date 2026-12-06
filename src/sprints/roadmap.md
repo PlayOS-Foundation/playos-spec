@@ -137,7 +137,7 @@ is retired. Only small device-verification closes remain for 13 / 13.6 / 13.7 /
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
 | C1 | [21](Sprint-21.md) — Local User Profiles | ready | — (foundation for S25's `linked_account_id`) |
-| C2 | [23](Sprint-23.md) — Internet Update Delivery | ready | — (HTTPS/verify patterns reused by S24/S25) |
+| C2 | [23](Sprint-23.md) — Internet Update Delivery | **reviewed ready** (2026-12-06) — PBS3 bundle, separate update key, clock preflight | — (HTTPS/verify patterns reused by S24/S25) |
 | C3 | [24](Sprint-24.md) — Marketplace v1 (P1 + P2) | ready | C2 + S28 (Store screen); later P2 entitlements consume B1's roles |
 
 ### Dependency diagram

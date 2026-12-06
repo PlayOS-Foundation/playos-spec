@@ -1,161 +1,218 @@
 # Sprint 23 — Internet Update Delivery (GitHub Releases)
 
-**Goal:** Deliver the already-built A/B update engine an internet delivery path:
-the device discovers a signed update manifest on GitHub Releases, downloads the
-`.playosb` bundle over HTTPS, verifies it, and hands it to the existing
-`ApplyUpdate` flow — all user-initiated (no background downloads), with the
-offline USB staging path untouched.
+**Goal:** Give the existing A/B update engine an internet path: discover a signed
+manifest on GitHub Releases, download the `.playosb` over HTTPS, verify it, and hand it to
+the existing apply flow — user-initiated, with the offline USB path untouched.
 
-**Primary outcome:** on a Wi-Fi-connected ROG Ally, Settings → Check for Update
-shows the newest published version and size, the user confirms, a progress bar
-tracks the download, and Restart to Apply performs the existing atomic A/B
-update with automatic rollback still intact.
+**Primary outcome:** on a network-connected Ally whose clock is valid, Settings → System →
+Check for Update reports the newest published version and size; the user confirms; the
+download shows progress and resumes after an interruption; Apply Update writes the inactive
+slot; Restart to Apply reboots into it; automatic rollback still works.
 
-**Status:** Specified — implementation not started (2026-09-27). S23-T1 (spec
-wiring) is done; T2–T10 are pending.
+**Status:** 🟡 Reviewed implementation-ready (2026-12-06). **T1 amended**; T2–T12 pending.
 
-**Prerequisites:** Sprint 11 (A/B update engine, `.playosb` format, `ApplyUpdate`
-IPC), Sprint 12 (Ed25519 key infrastructure), Sprint 16 (`playos-net` Wi-Fi for
-on-device validation), and the tag-triggered release pipeline
-(`playos-refdistro/.github/workflows/release.yml`).
+**Prerequisites:** S11 (A/B engine), S12 (Ed25519 primitives + dev key pattern), S16
+(`playos-net`), S31/S44/S45/S46 (network bundle delivery, raw/resume upload, farm, boot-chain
+v2 with rootfs+boot payloads and the manager), and the tag-driven release pipeline.
 
 ---
 
 ## Handover for a new agent — start here
 
-This sprint is specified; implementation has not started. S23-T1 (spec wiring)
-is done — see the task grid. Everything below is locked by decision
-(2026-09-27): **GitHub Releases as the update source, discovery + download
-inside `playos-init`, manual check only.** Do not re-litigate; raise a
-measurement or a contradiction if you find one.
-
 ### First action (mandatory)
 
 ```sh
-cd ~/playos && for d in playos-spec playos-init playos-refdistro playos-shell; do
+cd ~/playos && for d in playos-spec playos-init playos-refdistro playos-shell playos-runtime; do
   git -C "$d" status -sb && git -C "$d" log --oneline -3; done
 ```
 
-Then read: this doc, `sprints/Sprint-11.md` (the A/B engine + `.playosb` format),
-`playos-refdistro/scripts/create-update-bundle.sh` (bundle layout),
-`scripts/sign-manifest.sh` (Ed25519 dev key), `playos-init/src/ipc_handler.c`
-(`ApplyUpdate` at ~line 948), and `playos-shell/src/screen_settings.c` (the
-update rows + `scan_updates()`).
+Read: this doc, `Sprint-46.md` (bundle v2 + manager), `playos-init/src/update.c` (verifier),
+`playos-init/src/security/ed25519.c` + `manifest_verify.c`, `playos-init/src/ipc_handler.c`
+(`ApplyUpdate` ~948), `playos-runtime/src/trusted_control.c`,
+`playos-shell/src/screen_system.c` (update actions), `scripts/create-update-bundle.sh`,
+`scripts/sign-manifest.sh`, `.github/workflows/release.yml`, and the defconfigs.
 
-### What already exists (do not rebuild)
+### State of the world (verified 2026-12-06 — authoritative)
 
-- `.playosb` bundle: `PBS1` magic + JSON header (`version`, `payload_size`,
-  `payload_sha256`) + squashfs payload + HMAC-SHA256 signature (**dev key**).
-- `ApplyUpdate` IPC → verify → write inactive slot → `boot.json` → reboot;
-  `UpdateProgress {step, percent}`; 3-strike rollback + ShellReady marks good.
-- Shell rows: Check for Update / Apply Update / Restart to Apply (check today
-  only scans `/data/updates/`).
-- Release pipeline publishes `.playosb` + `SHA256SUMS.txt` to GitHub Releases.
-- Ed25519 dev key + init-embedded public key (Sprint 12 game manifests).
+- **The bundle is now v2 with two payloads.** S46's `create-update-bundle.sh` emits
+  `format:"playosb-2"` with `payloads:[rootfs,boot]` and a **hex HMAC-SHA256** signature
+  (`sig_alg:"hmac-sha256-dev"`). init's verifier accepts `playosb-1` (rootfs only) and
+  `playosb-2`, and requires `sig_alg == hmac-sha256-dev`. `make update-bundle` now passes
+  `bzImage.install` when present.
+- **`ApplyUpdate` is synchronous in the IPC handler** and blocks PID 1 for the whole write.
+  `UpdateProgress` is emitted with `"stage":"verify"` (not `step`), and no download progress
+  exists. There is one update at a time; a game blocks apply.
+- **The shell update UI lives in `screen_system.c`**, not `screen_settings.c`:
+  Check for Update only scans `/data/updates/*.playosb`; Apply calls
+  `playos_trusted_apply_update()`; Restart to Apply only reboots after a separate apply.
+- **Ed25519 exists but is game-only and warn-only.** `security/ed25519.c` and
+  `manifest_verify.c` verify `manifest.json.sig` against `game_key.h`; failures only log.
+  The dev seed is `keys/dev/manifest-key.sec`; there is **no update key**.
+- **libcurl and CA certificates are not selected** in any defconfig. There is no HTTPS
+  client in the image today.
+- **The device clock is wrong after a fresh install.** On 2026-12-06 the Ally reported
+  `Wed May 7 03:04:01 UTC 2025`; there is no NTP client. TLS certificate validation will
+  fail until time is synchronized.
+- **`release.yml` still builds a v1 bundle** (`create-update-bundle.sh` with three args), no
+  boot payload, and publishes no update manifest.
+- **No channel value is baked in.** `/etc/playos/build-info` has version/spec/shell/kernel,
+  no `dev`/`prod` channel.
+- GitHub's stable `releases/latest/download/<asset>` URL works only for **fixed asset
+  names**; tag-named bundles are reachable through the tag URL in the manifest.
+
+### Gotchas that will cost hours
+
+- **Do not reuse the game manifest key for OS updates.** A compromised game-signing key
+  must not be able to sign an OS image. Add a separate update key and public key.
+- **Do not call this format "PBS2" or "v2".** v2 already exists (S46). The Ed25519 on-disk
+  format is **`PBS3`/`playosb-3`** and must carry both payloads.
+- **TLS without time is a false positive/negative factory.** Certificates have validity
+  windows; a 2025 clock cannot validate a 2026 certificate. Add an explicit time preflight
+  and NTP retry; never disable verification in a product path.
+- **PID 1 must not block on curl.** Fork a fetch/download worker (or exec a helper) and
+  stream progress over a pipe; supervision and input keep running.
+- **Manifest canonicalisation is a trap.** Do not embed a `signature` field in JSON and
+  hope every producer serialises identically. Publish a **detached**
+  `playos-update.json.sig` over the exact bytes.
+- **`releases/latest/download/playos-update.json` is only stable if the asset name never
+  changes.** Keep `playos-update.json` and `playos-update.json.sig` fixed; version the
+  bundle asset inside the manifest.
+- **A resumed download may be a different object** if the URL is not version-pinned. Use the
+  version-pinned bundle URL from the manifest and verify size+SHA at the end.
+- **One verified bundle only.** A stale `.part` or a second bundle makes the apply state
+  ambiguous; clean/refuse explicitly.
+- **The production image has a shell but no debug tools.** The update path must work from
+  the shell UI with no SSH/curl CLI; keep the helper packaged in both dev and prod.
+- **Do not change the offline path.** USB-installed `.playosb` files must still be found and
+  applied.
 
 ---
 
-## Decisions Locked
+## Decisions locked (revised 2026-12-06)
 
-1. **Source:** GitHub Releases for the first cut, via the stable
-   `releases/latest/download/<asset>` URL (no API, no rate limits). The
-   manifest URL is configurable (`/data/config/update-url`), so a self-hosted
-   server later is a config change, not a code change.
-2. **Owner:** `playos-init` performs discovery + download. It is already trusted,
-   already applies updates, and already embeds the Ed25519 public key. No new
-   `playos-update` daemon.
-3. **Policy:** manual check only. The user opens Settings → Check for Update,
-   sees version + size, and confirms the download. No timers, no background
-   download, no auto-apply.
-4. **Trust = signature, not server.** Manifest and bundle are Ed25519-signed.
-   TLS protects privacy; any mirror/CDN may serve the bytes. HTTPS is still
-   required (no plaintext HTTP except an explicit dev override).
-5. **Bundle format v2 (`PBS2`)** replaces the HMAC-SHA256 dev signature with an
-   Ed25519 detached signature, reusing the Sprint 12 key infrastructure.
-   `create-update-bundle.sh` and init's verifier are updated together.
-6. **libcurl** provides HTTPS (CA bundle, resume, progress callbacks). A
-   hand-rolled TLS client is explicitly rejected for this sprint.
+1. **Format is `PBS3`/`playosb-3`.** Layout: `PBS3` magic, u32 header length, JSON header
+   (`format:"playosb-3"`, `version`, `payloads:[rootfs,boot]`, `sig_alg:"ed25519"`), the
+   concatenated payloads, u32 `sig_len` = 64, and a **raw 64-byte Ed25519 signature** over
+   every preceding byte. v1/v2 remain readable for development; release/CI only publishes
+   v3. The S46 payload order and rootfs/boot verification are reused.
+2. **A dedicated update key.** `keys/dev/update-key.sec` (dev) with the public key embedded
+   in init (`update_key.h`). The game manifest key is untouched. Production key management
+   stays post-MVP.
+3. **Manifest is signed detached.** Fixed asset names `playos-update.json` and
+   `playos-update.json.sig`; the signature covers the exact manifest bytes.
+4. **Network work runs outside PID 1.** A small `/usr/bin/playos-update-fetch` helper owns
+   libcurl/TLS and writes bytes; init owns policy, verification, staging and apply. The
+   helper is started only after the rootfs pivot (it lives in the squashfs), streams
+   JSON progress on stdout, and is reaped by init. No libcurl in the initramfs PID 1.
+5. **TLS with a valid clock.** `ca-certificates` is packaged; before a check/download init
+   requires a plausible clock (year ≥ 2024) and, if not, attempts a one-shot NTP sync
+   through the current network. Failure returns `clock_invalid`; no verification bypass.
+   `http://` is accepted only when `/data/config/allow-http-update` exists (dev/local tests).
+6. **Manual, user-initiated flow.** Check when the user asks; download only after confirm;
+   no timers, no background checks, no auto-apply. Download while a game runs is allowed;
+   Apply remains rejected while a game runs.
+7. **One staged bundle.** `/data/updates/<version>.playosb` is written via `.part` + fsync +
+   rename. A verified bundle makes Check report `staged`; a second download is refused
+   (`bundle_staged`). Stale partials are removed on version change or failure.
+8. **Newer-only.** A manifest is accepted only if its version is strictly greater than the
+   active slot's version. Equal/older returns `up_to_date`; downgrade stays a recovery/USB
+   operation.
+9. **Channel is baked in.** `PLAYOS_CHANNEL=dev|prod` in `/etc/playos/build-info`; a
+   manifest whose `channel` differs is rejected with `channel_mismatch`.
+10. **UI semantics.** Check → shows available version/size; Confirm → download and stage;
+    **Apply Update** writes the inactive slot (existing `ApplyUpdate`); **Restart to
+    Apply** reboots. This matches today's split and keeps apply/reboot explicit.
+11. **`UpdateProgress` uses `step`,** values `manifest`, `verify`, `download`, `apply`;
+    the existing `"stage":"verify"` emit site is corrected.
+12. **GitHub Releases is the first source.** The manifest URL defaults to
+    `https://github.com/PlayOS-Foundation/playos-refdistro/releases/latest/download/playos-update.json`;
+    `/data/config/update-url` overrides it (self-hosted later is config, not code).
 
 ---
 
 ## Design
 
-### Manifest (`update.json`)
+### Bundle `playosb-3`
 
-Published as a GitHub Release asset, signed with the same Ed25519 dev key:
+```
+[4B "PBS3"][u32 header_len][JSON header][rootfs payload][boot payload]
+[u32 sig_len=64][64B Ed25519 signature over all preceding bytes]
+```
 
 ```json
-{
-  "manifest_version": 1,
-  "channel": "dev",
-  "version": "0.4.0",
-  "bundle_url": "https://github.com/PlayOS-Foundation/playos-refdistro/releases/download/v0.4.0/playos-v0.4.0-rog-ally-update.playosb",
-  "bundle_size": 373293056,
-  "bundle_sha256": "…",
-  "signature": "…ed25519 over the canonical JSON with signature omitted…"
-}
+{"format":"playosb-3","version":"0.4.0","sig_alg":"ed25519",
+ "payloads":[{"kind":"rootfs","size":…,"sha256":"…"},
+             {"kind":"boot","size":…,"sha256":"…"}]}
 ```
 
-- Stable latest URL: `https://github.com/PlayOS-Foundation/playos-refdistro/releases/latest/download/playos-update.json`
-- Device channel (`dev`/`prod`) comes from the image; a manifest whose
-  `channel` differs is rejected.
-- Version compare is semantic (`0.3.0` → `0.4.0`); the manifest is ignored if
-  its version is **not strictly newer** than the active slot's version.
+The signature is verified before any partition/ESP write. Payload SHA-256 checks remain
+per-payload. `create-update-bundle.sh` gains a `--key` (dev default) and always emits v3 when
+a boot payload is present; a rootfs-only v3 is not published.
 
-### IPC additions (shell ⇄ init)
+### Manifest and signature
 
-| Message | Direction | Purpose |
+`playos-update.json` (exact bytes, no trailing whitespace churn):
+
+```json
+{"manifest_version":1,"channel":"dev","version":"0.4.0",
+ "bundle_url":"https://github.com/PlayOS-Foundation/playos-refdistro/releases/download/v0.4.0/playos-v0.4.0-rog-ally-update.playosb",
+ "bundle_size":138000000,"bundle_sha256":"…"}
+```
+
+`playos-update.json.sig` is the raw 64-byte Ed25519 signature over the manifest bytes.
+Version strings are normalized by stripping a leading `v` and compared as
+`MAJOR.MINOR.PATCH` (numeric; pre-release ordering is not needed in v1).
+
+### Fetch helper (`/usr/bin/playos-update-fetch`)
+
+```
+playos-update-fetch check    --url URL --out-dir DIR
+playos-update-fetch download --url URL --sha256 HEX --size N --dest PATH --part PATH
+```
+
+- `check` fetches `URL` and `URL.sig` with libcurl, writes them to `DIR`, prints
+  `{"event":"fetched","manifest":"…","sig":"…"}`; non-2xx/too-large is an error.
+- `download` streams to `.part` with `CURLOPT_RESUME_FROM` when the file exists, emits
+  `{"event":"progress","percent":N}`, and on completion prints `{"event":"done"}`. The
+  caller verifies size/SHA; the helper does not rename.
+- Limits: manifest ≤ 256 KiB, bundle ≤ 512 MiB; timeouts 15 s connect / 300 s total;
+  TLS verification on, CA bundle `/etc/ssl/certs/ca-certificates.crt`.
+- Exit codes plus JSON `{"event":"error","reason":"…"}`; init maps them to `UpdateError`.
+
+### IPC additions (exact)
+
+| Message | Direction | Body |
 |---|---|---|
-| `CheckForUpdate { url? }` | shell → init | Fetch manifest, verify signature, compare version. `url` is optional; when absent init uses `/data/config/update-url` if present, else the baked-in default |
-| `UpdateCheckResult { status: up_to_date\|update_available\|error, version, size, reason? }` | init → shell | Check outcome |
-| `StartDownload { url, sha256, version }` | shell → init | Download the bundle |
-| `UpdateProgress { step: "download", percent }` | init → shell | Existing event, reused |
-| `DownloadComplete { path: "/data/updates/<v>.playosb" }` | init → shell | Staged and verified |
-| `UpdateError { step, reason }` | init → shell | Extended reasons: `manifest_fetch_failed`, `manifest_signature_invalid`, `channel_mismatch`, `same_or_older_version`, `download_failed`, `checksum_mismatch`, `insufficient_space` |
+| `CheckForUpdate` | shell → init | `{"url": optional}` |
+| `UpdateCheckResult` | init → shell | `{"status":"up_to_date\|update_available\|staged\|error","version","size","reason"}` |
+| `StartDownload` | shell → init | `{"url","sha256","size","version"}` |
+| `UpdateProgress` | init → shell | `{"step":"manifest\|verify\|download\|apply","percent"}` |
+| `DownloadComplete` | init → shell | `{"path","version","size"}` |
+| `UpdateError` | init → shell | `{"step","reason"}` |
 
-`ApplyUpdate` and the rest of the engine are unchanged.
+Reasons: `manifest_fetch_failed`, `manifest_signature_invalid`, `channel_mismatch`,
+`same_or_older_version`, `clock_invalid`, `tls_failed`, `download_failed`,
+`checksum_mismatch`, `insufficient_space`, `bundle_staged`, `busy`, `invalid_bundle`.
+`ApplyUpdate` is unchanged.
 
-> **Field-name note:** the S11 `UpdateProgress` event is documented (Sprint 11,
-> `runtime-ipc.md`) as `{step, percent}`, but the current emit site in
-> `playos-init/src/ipc_handler.c` writes `"stage"`. S23 standardizes on **`step`**;
-> T5/T6 align the emit site while adding the download step.
+### Time preflight
 
-### Download and staging
+Before any HTTPS request, init checks `CLOCK_REALTIME` year ≥ 2024. If not, it runs the
+existing network stack's NTP client once (`sntp`/`ntpd -q`, packaged) against a small pool;
+on failure the check returns `clock_invalid` and the shell offers Retry. The QEMU/local
+test path may use the HTTP override, but TLS verification is never disabled.
 
-1. Free-space pre-check: `/data` free ≥ `bundle_size` + 64 MiB, else
-   `insufficient_space`.
-2. Download to `/data/updates/.part` with `CURLOPT_RESUME_FROM` (resume after
-   interruption) and a progress callback feeding `UpdateProgress`.
-3. Verify `bundle_sha256`; delete `.part` on mismatch.
-4. `fsync` + rename to `/data/updates/<version>.playosb` (atomic). Exactly one
-   ready bundle — if one exists, refuse a second until applied.
+### Shell flow (`screen_system.c`)
 
-### Verification chain
-
-```
-TLS (libcurl + CA bundle) → manifest Ed25519 signature → bundle Ed25519
-signature (PBS2) → payload_sha256 inside the bundle header → ApplyUpdate's
-existing verification → inactive slot write → boot.json → reboot → 3-strike
-rollback
-```
-
-### Shell UI (Settings → System tab)
-
-- **Check for Update** → `CheckForUpdate` → shows `v0.4.0 available (356 MB)`
-  or `Up to date`.
-- Confirm → `StartDownload` → progress row reuses the existing gauge.
-- **Restart to Apply** becomes enabled on `DownloadComplete` (same state as
-  today's staged-bundle scan).
-- While a game is running, download is allowed but apply is not (existing
-  `game running` rejection stays).
+States: `idle → checking → available(version,size) → downloading(%) → staged → applying →
+reboot`. Errors show the reason and a Retry action. Check also detects an existing staged
+bundle (`staged`). Apply remains disabled while a game runs.
 
 ### Config
 
-- `/data/config/update-url` — overrides the baked-in default
-  (`https://github.com/PlayOS-Foundation/playos-refdistro/releases/latest/download/playos-update.json`).
-- Channel from image (`dev` defconfig vs `prod` defconfig).
-- `http://` URLs rejected unless `/data/config/allow-http-update` exists (dev
-  override for local testing).
+- `/data/config/update-url` — manifest URL override.
+- `/data/config/allow-http-update` — dev-only HTTP override (rejected in production builds).
+- `PLAYOS_CHANNEL` — written into `/etc/playos/build-info` from the defconfig.
 
 ---
 
@@ -163,19 +220,12 @@ rollback
 
 | Repo | Work |
 |---|---|
-| `playos-refdistro` | `libcurl` + `ca-certificates` in dev and prod defconfigs; `create-update-bundle.sh` → PBS2/Ed25519; `release.yml` publishes signed `playos-update.json`; update URL + channel baked in |
-| `playos-init` | PBS2 verifier; `CheckForUpdate` + `StartDownload` IPC; libcurl download worker; staging/rename/free-space logic |
-| `playos-shell` | Check-for-Update flow UI (version/size → confirm → progress → restart), IPC wiring |
-| `playos-spec` | This doc, roadmap/post-mvp/SUMMARY updates |
-| `playos-tools` | (optional) host helper to print the signed manifest for a given release for debugging |
-
-## Explicitly Out of Scope
-
-- Self-hosted update server (config-ready, not built)
-- Background auto-check / auto-download
-- Delta updates, content-addressed CDN, signed `.play` content packages
-- Production signing key rotation (dev key until release engineering decides)
-- The offline USB/SD staging path (unchanged, regression-tested)
+| `playos-spec` | This doc, format v3 + manifest, roadmap/SUMMARY |
+| `playos-init` | PBS3 verifier + update key, `CheckForUpdate`/`StartDownload`, fetch-helper lifecycle, staging/space/one-bundle, time preflight, `step` progress |
+| `playos-refdistro` | `libcurl` + `ca-certificates` + NTP client in dev/prod defconfigs; `playos-update-fetch` package; PBS3 script + update key; release manifest/signing; channel in build-info |
+| `playos-shell` | Check/download/stage UI and IPC wiring in `screen_system.c` |
+| `playos-runtime` | Trusted control functions and event names for the new messages |
+| `playos-tools` | Optional host helper to print/verify a published manifest |
 
 ---
 
@@ -183,48 +233,72 @@ rollback
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S23-T1 | This spec + roadmap/post-mvp/SUMMARY wiring | `playos-spec` | done | `4dae738`: doc authored + roadmap/post-mvp/SUMMARY wired; links verified |
-| S23-T2 | Bundle v2 (`PBS2`): Ed25519 signature in `create-update-bundle.sh` + init verifier | `playos-refdistro`, `playos-init` | not started |
-| S23-T3 | Manifest format + signing; `release.yml` publishes signed `playos-update.json` | `playos-refdistro` | not started |
-| S23-T4 | `libcurl` + `ca-certificates` in defconfigs; update URL + channel baked in | `playos-refdistro` | not started |
-| S23-T5 | `CheckForUpdate` IPC: fetch, verify, compare | `playos-init` | not started |
-| S23-T6 | `StartDownload` IPC: resume-capable download, sha256, staging, free-space | `playos-init` | not started |
-| S23-T7 | Shell Check-for-Update UI flow + progress | `playos-shell` | not started |
-| S23-T8 | Config handling: `/data/config/update-url`, channel, http dev override | `playos-init` | not started |
-| S23-T9 | End-to-end validation on the Ally + USB-path regression | all | not started |
-| S23-T10 | Result write-up, pins, spec close | `playos-spec`, `playos-refdistro` | not started |
+| S23-T1 | Spec + format/manifest decisions (this review) | `playos-spec` | done 2026-12-06 |
+| S23-T2 | Update keypair + PBS3 writer/verifier + host tests | `refdistro`, `init` | not started |
+| S23-T3 | `playos-update-fetch` helper (libcurl/TLS, resume, progress) + size measurement | `refdistro` | not started |
+| S23-T4 | libcurl + CA + NTP client in defconfigs; channel in build-info; prod measurement | `refdistro` | not started |
+| S23-T5 | Manifest format + signing script + `release.yml` publishes v3 + fixed manifest assets | `refdistro` | not started |
+| S23-T6 | `CheckForUpdate`: fetch, verify, channel/newer checks, staged detection | `init` | not started |
+| S23-T7 | `StartDownload`: helper lifecycle, space, `.part`, resume, SHA, rename | `init` | not started |
+| S23-T8 | Time preflight + NTP retry + `clock_invalid`/`tls_failed` mapping | `init` | not started |
+| S23-T9 | Shell UI: check → available → download progress → staged → apply/reboot | `shell` | not started |
+| S23-T10 | Runtime IPC types + host tests for messages/worker parsing | `runtime`, `init` | not started |
+| S23-T11 | QEMU local HTTP end-to-end; Ally GitHub E2E + tamper + rollback | all | not started |
+| S23-T12 | Result, recipes, STATUS, pins, close | docs | not started |
 
 ---
 
 ## Acceptance Criteria (exit)
 
-1. On Wi-Fi, Settings → Check for Update reports `up_to_date` or
-   `update_available` with correct version + size for the published release.
-2. Confirmed download shows live progress, resumes after an interruption, and
-   lands exactly one verified bundle in `/data/updates/`.
-3. Signature chain enforced end-to-end: a tampered manifest or bundle is
-   rejected with a specific `UpdateError` reason; no partition is written.
-4. Newer-only policy: equal/older versions report `up_to_date`; downgrade still
-   possible via recovery rollback (unchanged).
-5. Restart to Apply → existing `ApplyUpdate` → reboot into the new slot;
-   3-strike rollback verified intact afterwards.
-6. Offline USB/SD staging path still works (regression).
-7. Prod image retains update capability while keeping its no-shell/no-debug
-   hygiene (update flows through the shell UI, not a CLI).
-8. Spec result section filled; roadmap/post-mvp/SUMMARY updated; pins bumped.
+1. With a valid clock and network, Check reports the published version + size, or
+   `up_to_date`; manifest signature and channel are enforced.
+2. An invalid clock returns `clock_invalid`; a successful NTP sync allows the check. TLS
+   verification is never bypassed.
+3. Confirmed download streams progress, resumes from `.part` after interruption, verifies
+   size + SHA-256, and leaves exactly one staged bundle.
+4. A tampered manifest or bundle is rejected with a specific reason before any write.
+5. Apply writes the inactive slot and Restart reboots into it; both payloads move together
+   and 3-strike rollback still works.
+6. A staged bundle makes a second download fail with `bundle_staged`; equal/older versions
+   report `up_to_date`.
+7. Offline USB/SD staging still works; the production image (no SSH/CLI) can update from the
+   shell UI.
+8. Host tests cover PBS3, manifest signature/version/channel, staging and progress parsing;
+   the image-size delta for libcurl/CA is measured and recorded.
+9. The release pipeline publishes `playos-update.json` + `.sig` and a v3 bundle; pins are
+   bumped.
+
+---
 
 ## Test Strategy
 
-- Host: unit-test PBS2 verify + manifest sign/verify + version compare.
-- QEMU: dev-rig with a local HTTP server + dev override URL (fast loop).
-- Ally: real GitHub release → download over Wi-Fi → apply → rollback check;
-  screenshot evidence per step.
+- **Host:** PBS3 sign/verify (tamper, truncation, bad payload), manifest detached signature,
+  semver comparison, channel/version rejection, staging state machine, worker JSON parsing,
+  space check.
+- **QEMU/local:** HTTP override + a local static server; test check/download/resume/staging
+  and error paths without GitHub. TLS path is exercised on hardware.
+- **Ally:** NTP/time preflight, real GitHub release check, download with an interrupted
+  network, apply, reboot, rollback of a deliberately bad boot payload, and the offline USB
+  path.
+
+---
 
 ## Risks
 
 | Risk | Mitigation |
 |---|---|
-| `libcurl` + CA bundle inflates the image | Measured at S23-T4; dev-only override for local testing |
-| GitHub rate limits / availability | Stable `releases/latest/download` URL; configurable source |
-| Interrupted large download | `CURLOPT_RESUME_FROM` + `.part` staging |
-| Signature/verifier mismatch | PBS2 format bumps make old/new bundles unambiguously distinct |
+| libcurl + CA size in image | Separate helper outside PID 1; measure both dev/prod; report delta |
+| Wrong clock breaks TLS | Explicit preflight + NTP retry + `clock_invalid`; never disable verification |
+| PID 1 stalls during download | Helper process + pipe progress; apply stays synchronous |
+| Key separation failure | Dedicated update key; game key untouched; host tests use both |
+| Manifest canonicalisation | Detached `.sig` over exact bytes |
+| GitHub outage/rate limits | Stable latest manifest URL; configurable source; no API calls |
+| Resumed object changed | Version-pinned bundle URL + final size/SHA verification |
+| Stale/partial staging | `.part`, atomic rename, one-bundle policy, cleanup |
+| Release pipeline drift | Task T5 updates `release.yml` and asserts v3 + manifest assets |
+
+---
+
+## Result
+
+**Closed:** — (filled at close-out).
