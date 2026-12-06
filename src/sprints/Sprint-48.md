@@ -347,11 +347,23 @@ Two lessons worth keeping: a boolean field read with a string parser fails *sile
 always*, and the UI path and the boot path used different consumers of the same data — testing
 one did not test the other.
 
-**Pending (all need the UI)**
+**Verified on device — the UI reconnect (2026-12-06, shell hot-swapped)**
 
-1. Disconnect, then select the same SSID — expect no on-screen keyboard (acceptance 2).
-2. A never-used network — expect one prompt, and only one (acceptance 3).
-3. Wrong key on a saved network — stored profile must survive (acceptance 4).
-4. `Forget` — two A presses, then a prompt on the next connect (acceptance 5).
+```
+[playos-net] INFO: state -> disconnected
+[playos-net] INFO: using saved credential for 'messaritisnikhouse'
+[playos-net] INFO: connecting to 'messaritisnikhouse' (wpa2)
+[playos-net] INFO: state -> connected
+```
+
+Disconnect, then selecting the same SSID: **no on-screen keyboard**, and the daemon substituted
+the stored key. Acceptance 2 holds. (Acceptance 1, boot, was verified separately above.)
+
+**Pending**
+
+1. A never-used network — expect one prompt, and only one (acceptance 3).
+2. `Forget` — two A presses, then a prompt on the next connect (acceptance 5).
+3. Wrong key on a saved network — stored profile must survive (acceptance 4); needs a second AP
+   or a deliberately wrong key, so it is a manual check at leisure.
 2. Device: reboot → rejoin with no prompt; Disconnect → select → no prompt; never-used network →
    prompt once; wrong key → stored profile untouched; Forget → two presses then a prompt.
