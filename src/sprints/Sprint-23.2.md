@@ -28,10 +28,20 @@ Then read: umbrella [Sprint 23](Sprint-23.md) §Contract (manifest shape, decisi
 
 ### State of the world (verified 2026-12-06)
 
-- `release.yml` still builds a **v1 rootfs-only** bundle and publishes no manifest at all.
-- `/etc/playos/build-info` carries version, spec, shell and kernel commits but **no channel**.
+- `release.yml` builds the bundle **without a boot payload** — i.e. v1 rootfs-only — and
+  publishes it as `playos-<tag>-rog-ally-update.playosb`. It publishes **no manifest**.
+- **`/etc/playos/build-info` is written by the `playos-devd` package hook**, and devd is
+  dev-only. So the production image has **no build-info at all**: no version, no channel. Adding
+  the channel there would put it exactly where it is useless.
+- Only the production defconfig sets `BR2_ROOTFS_POST_BUILD_SCRIPT` (the debug-artifact lint);
+  the dev/qemu/intel/emulator defconfigs run no post-build script. A shared post-build step is
+  therefore new plumbing, not an edit.
+- `PLAYOS_VERSION` in build-info is the literal string `dev`; it is **display only** (the About
+  screen). The version 23.3 compares against is the **active slot's**, which `update_apply()`
+  writes into `boot.json` (`newactive->version = info.version`) — a separate value that a fresh
+  USB install seeds separately.
 - `sign-manifest.sh` exists for the game-manifest key; the update manifest needs its own key
-  (23.1) and a detached-signature mode.
+  (23.1) and the same detached-signature pattern.
 
 ### Gotchas that will cost hours
 
@@ -90,11 +100,33 @@ covers exact bytes and CI must reproduce them.
    `playos-update.json.sig` with `--clobber`;
 4. fail the job if any of the three is missing afterwards.
 
-### Channel
+### Channel and version in build-info
 
-`PLAYOS_CHANNEL` is set per defconfig (`dev` for the dev images, `prod` for production) and written
-into `/etc/playos/build-info` by the existing devd metadata hook. Releases from `dev-v*` tags carry
-`channel:"dev"`; `v*` carries `prod`. The device rejects a manifest whose channel differs.
+A single shared post-build script owns `/etc/playos/build-info` for **all five defconfigs**, because
+the current writer (the devd package hook) only exists in dev images:
+
+| Field | Source |
+|---|---|
+| `PLAYOS_VERSION` | `PLAYOS_RELEASE_VERSION` from the environment when the pipeline sets it (the tag), else `dev` |
+| `PLAYOS_CHANNEL` | `BR2_TARGET_PLAYOS_CHANNEL` from `.config` |
+| `PLAYOS_SPEC_COMMIT` / `PLAYOS_SHELL_COMMIT` / `PLAYOS_KERNEL` | `versions.lock`, as today |
+| `PLAYOS_BUILD_DATE` | `date -u` |
+
+The script reads the channel from `$BR2_CONFIG` rather than relying on an exported symbol, so a
+bare `make -C buildroot playos_ally_production_defconfig` build is labelled correctly too. The devd
+hook keeps only `devd.enable`. Releases from `dev-v*` carry `channel:"dev"`; `v*` carries `prod`;
+the device rejects a manifest whose channel differs.
+
+Two versions exist and must not be confused:
+
+| Where | What | Used by |
+|---|---|---|
+| `boot.json` per-slot `version` | what the slot actually contains | 23.3's newer-only rule |
+| `/etc/playos/build-info` `PLAYOS_VERSION` | what was built (display, support) | About screen, release triage |
+
+This sprint fixes the second (it must exist in production, and must say the tag rather than
+`dev`), and leaves the first to 23.3, which also has to decide what "newer" means when a fresh
+install's `boot.json` carries no version yet.
 
 ---
 
@@ -114,7 +146,7 @@ into `/etc/playos/build-info` by the existing devd metadata hook. Releases from 
 | S23.2-T1 | `write-update-manifest.sh` (byte-exact JSON, hash, size) | `refdistro` | not started |
 | S23.2-T2 | `sign-update-manifest.sh` (detached, raw 64 bytes) | `refdistro` | not started |
 | S23.2-T3 | `release.yml`: v3 assert, manifest + sig, fixed names, `--clobber` | `refdistro` | not started |
-| S23.2-T4 | `PLAYOS_CHANNEL` in every defconfig and in `build-info` | `refdistro` | not started |
+| S23.2-T4 | One build-info writer for **every** image: `BR2_TARGET_PLAYOS_CHANNEL` (Config.in, default `dev`; `prod` in the production defconfig) and an optional `PLAYOS_RELEASE_VERSION` for the tag; a shared `board/common/post-build.sh`; **remove the build-info generation from the devd hook** so there is one writer | `refdistro` | not started |
 | S23.2-T5 | `playos-update-verify` host tool + a local dry-run recipe | `refdistro` | not started |
 | S23.2-T6 | Close-out: STATUS, recipe 12 (releases), result | docs | coordinator |
 
@@ -128,8 +160,11 @@ into `/etc/playos/build-info` by the existing devd metadata hook. Releases from 
 3. Flipping one byte in the manifest makes the signature check fail; flipping one byte in the
    bundle makes the hash check fail.
 4. A tag build uploads the three assets under the fixed names and fails if any is absent.
-5. `/etc/playos/build-info` in a dev image says `PLAYOS_CHANNEL=dev`, and a production image says
-   `prod`.
+5. `/etc/playos/build-info` **exists in every image**: a dev image says `PLAYOS_CHANNEL=dev`, a
+   production image says `prod` and is built without devd. `PLAYOS_VERSION` equals the tag when
+   the pipeline sets `PLAYOS_RELEASE_VERSION`, and `dev` otherwise.
+6. The production image contains no build-info writer other than the shared post-build script —
+   the devd hook no longer writes it (one writer, no race).
 6. CI asserts the bundle is `playosb-3`; a v1/v2 artifact fails the job.
 
 ---
@@ -149,3 +184,6 @@ into `/etc/playos/build-info` by the existing devd metadata hook. Releases from 
 | Signing before a byte-changing upload step | sign and hash the file that gets uploaded; verify the published asset afterwards |
 | Two channels sharing one release | separate tag prefixes and a channel field checked on the device (23.3) |
 | A stale asset from an earlier run | `--clobber` upload and an explicit post-upload presence check |
+| A production image labelled `dev` because nobody set the channel | the post-build script reads `BR2_TARGET_PLAYOS_CHANNEL` from `$BR2_CONFIG`, so a bare Buildroot build is still labelled correctly; default is `dev` and only the production defconfig overrides it |
+| Two writers for build-info | the devd hook stops writing it in T4; the post-build script is the only writer |
+| Signing a manifest whose bundle URL will change | the URL is built from the final tag name before upload; `playos-update-verify` re-reads the published asset |
