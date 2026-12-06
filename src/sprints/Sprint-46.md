@@ -213,12 +213,12 @@ No change to the live/installer USB layout.
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
 | S46-T1 | ADR-0016 against the decision brief; accepted with the failure-path tests named | `playos-spec` | done — [accepted](../adr/ADR-0016-boot-chain-ab.md) |
-| S46-T2 | Boot manager: selector read, attempt counter, chainload, fallback; host/QEMU tests | `playos-refdistro` | not started |
-| S46-T3 | ESP layout + installer (fresh install) + existing-install migration | `playos-refdistro` | not started |
-| S46-T4 | Bundle v2 writer/reader (kinds, per-payload SHA, one signature); v1 compatibility | `playos-refdistro` | not started |
-| S46-T5 | init: verify/write inactive boot payload, flip selector+boot.json atomically, paired rollback, clear attempts | `playos-init` | not started |
-| S46-T6 | devd/CLI `update --boot`, status/slot fields; tamper and resume tests | `playos-tools` | not started |
-| S46-T7 | QEMU proof: update, tamper rejection, broken-payload rollback, migration | `playos-refdistro` | not started |
+| S46-T2 | Boot manager: selector read, attempt counter, chainload, fallback; host/QEMU tests | `playos-refdistro` | done — host logic + build; QEMU harness open |
+| S46-T3 | ESP layout + installer (fresh install) + existing-install migration | `playos-refdistro` | done — installer/generators/migration code |
+| S46-T4 | Bundle v2 writer/reader (kinds, per-payload SHA, one signature); v1 compatibility | `playos-refdistro` | done — script + init verifier + host tests |
+| S46-T5 | init: verify/write inactive boot payload, flip selector+boot.json atomically, paired rollback, clear attempts | `playos-init` | done — host-tested |
+| S46-T6 | devd/CLI `update --boot`, status/slot fields; tamper and resume tests | `playos-tools` | done — `boot_slots`/`update_boot`, auto boot payload |
+| S46-T7 | QEMU proof: update, tamper rejection, broken-payload rollback, migration | `playos-refdistro` | in progress — manager harness + full-image update proof |
 | S46-T8 | Ally rollout with USB recovery; docs, recipe, STATUS, pins | device/docs | not started |
 
 ---
@@ -278,5 +278,25 @@ No change to the live/installer USB layout.
 ---
 
 ## Result
+
+**In progress (2026-12-06).** Accepted ADR and T2–T6 code are in place; QEMU proof (T7) and
+the Ally rollout (T8) remain.
+
+- **Manager:** `src/playos-boot` (gnu-efi, 56 KB) selects A/B payloads, persists attempts,
+  chainloads, and falls back on `StartImage` error or three unproven boots. Host logic tests
+  pass; the Buildroot package builds for the Ally.
+- **Layout:** installer writes the manager, `boot-a.efi`, selector, attempts and the
+  `playos/manager` marker; Ally/Intel generators stage `BOOTX64-MANAGER.EFI`. The live ESP
+  is unchanged.
+- **Init:** selector is authoritative and reconciled before boot counting; attempts clear at
+  the pivot; pivot failure flips slots and reboots once; `update_apply` writes the boot
+  payload, performs the one-time migration and flips the selector last; v1 is rejected once
+  the manager exists. Host tests cover v1/v2 verification (including a tampered boot
+  payload) and the selector/attempt helpers.
+- **Tools:** `update --boot`/`--no-boot`; `--from-squashfs` picks `bzImage.install`; devd
+  reports `boot_slots`/`update_boot`.
+- **Open:** the QEMU manager harness runs OVMF but does not yet drive the boot manager
+  reliably; the full-image update/tamper/rollback proof and the Ally rollout are next. No
+  on-device test has been attempted.
 
 **Closed:** — (filled at close-out).
