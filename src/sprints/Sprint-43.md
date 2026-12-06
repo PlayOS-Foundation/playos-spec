@@ -49,6 +49,9 @@ backend, reserved buttons), the S30/S31 control client, and the shell screen map
 
 - **UINPUT is a kernel-image change.** The first sprint image must be flashed by USB;
   do not promise “no USB” for this step.
+- **`CONFIG_INPUT_UINPUT` is hidden behind `menuconfig INPUT_MISC`.** Set both
+  `CONFIG_INPUT_MISC=y` and `CONFIG_INPUT_UINPUT=y`; otherwise `olddefconfig` silently
+  drops UINPUT and the image boots without `/dev/uinput`.
 - **The shell picks the first matching pad.** Without a preference change it will keep
   the real Ally pad and ignore the virtual one. Add a two-pass preference for the exact
   name `PlayOS Virtual Gamepad` (before the generic name match) to `playos-shell/src/input.c`.
