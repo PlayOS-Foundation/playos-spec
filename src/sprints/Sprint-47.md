@@ -42,8 +42,10 @@ sprint, `security-model.md` (the trust zones this must not weaken), `playos-init
   (`kernel/time/timekeeping.c:1869`, `:1880`) read it again to account for sleep time. That is
   where the Ally's `2025-05-07` came from: a wrong firmware clock, not an absent one.
 - **`CONFIG_RTC_CLASS` is not set** (`output/ally/build/linux-6.12.103/.config`), so there is no
-  `/dev/rtc0` and `hwclock` cannot work. This is harmless and must stay that way — see the next
-  two points.
+  `/dev/rtc0` and `hwclock` cannot work. Verified on the Ally on 2026-12-06: `/sys/class/rtc`
+  does not exist, `dmesg` shows `efi: EFI v2.8 by American Megatrends`, and the running clock read
+  `2025-05-07 03:22 UTC` at 2593 s of uptime. This is harmless and must stay that way — see the
+  next two points.
 - **A clock step does not reach the CMOS.** `sync_hw_clock()` (`kernel/time/ntp.c:617`) returns
   early while `!ntp_synced()`; a plain `settimeofday` leaves the kernel unsynced, so the
   firmware clock is **not** rewritten. Persistence therefore comes from our own floor file, not
@@ -288,10 +290,23 @@ Reasons: `no_network`, `ntp_timeout`, `ntp_bad_reply`, `clock_implausible`, `man
 
 ### Shell
 
-- **System column, not a Settings tab.** The Media Bar root's System column (`screen_system.c`)
-  gains a **Date & Time** item that opens a new `SCREEN_TIME` scene in `screen_time.c` — copy the
-  simple-scene shape of `screen_about.c` (`screen_time_enter/update/draw`, one value in the
-  `SCREEN_*` enum, `include/shell.h:31`). The five Settings tabs are not touched.
+- **System column, not a Settings tab.** The Media Bar root's System column gains a **Date &
+  Time** item that opens a new `SCREEN_TIME` scene in `screen_time.c` — copy the simple-scene
+  shape of `screen_about.c` (`screen_time_enter/update/draw`, one value in the `SCREEN_*` enum,
+  `include/shell.h:31`). The five Settings tabs are not touched.
+- **The System column is positional and lives in three places.** Adding one item is a
+  four-place edit, and the indices are positional, so inserting in the middle renumbers every
+  later `case`:
+
+  | Place | Change |
+  |---|---|
+  | `src/media_bar.c:124` | `return 9;` → `10` for `MEDIA_BAR_SYSTEM` |
+  | `src/media_bar.c:198` | `static const char *names[9]` → `[10]`, plus the label and the `idx > 8` bound |
+  | `src/screen_system.c:25` | the `switch (item)` gains a case — **append at index 9** rather than inserting, to avoid renumbering |
+  | `include/shell.h:31` | one `SCREEN_TIME` value in the `SCREEN_*` enum |
+
+  The existing order is Check for Update, Apply Update, Restart to Apply, Install PlayOS,
+  Screenshot, Restart, Power Off, About, Screenshots — *Date & Time* goes after *Screenshots*.
 - **The scene** shows the status line (`Synced 2 min ago` / `Not set` / `Manual`), **Sync now**,
   a **UTC offset** stepper (±15 min), and **Set manually** as D/M/Y and HH:MM steppers — no OSK
   and no text entry. A confirms, B backs out.
@@ -359,7 +374,7 @@ without changing callers.
 | S47-T5 | Persistence: atomic floor write on sync/manual/shutdown, reject a bad or future file | `init` | not started |
 | S47-T6 | Suspend hook: verify after `playos_suspend()` returns, re-seed from floor if needed, arm one sync | `init` | not started |
 | S47-T7 | `PLAYOS_IPC_TYPE_*` in `ipc/ipc.h`, dispatch in `handle_message()`, runtime client helpers, host tests | `init`, `runtime` | not started |
-| S47-T8 | `screen_time.c` + `SCREEN_TIME`, System-column item, `time_offset_min` in the store, status-bar offset and ≈ marker | `shell` | not started |
+| S47-T8 | `screen_time.c` + `SCREEN_TIME`; the four-place System-column edit (`media_bar.c` ×2, `screen_system.c`, `shell.h`); `time_offset_min` in the store; status-bar offset and ≈ marker | `shell` | not started |
 | S47-T9 | devd ops + capabilities, CLI subcommands, MCP wrappers | `refdistro`, `tools` | not started |
 | S47-T10 | Explicit rootfs busybox config (`date` and friends, no `ntpd` dependency); clean-build applet diff | `refdistro` | not started |
 | S47-T11 | QEMU harness (local SNTP server, no-network, implausible clock), Ally E2E incl. suspend | all | not started |
