@@ -313,10 +313,23 @@ nothing to load. The old code gave up without a word, which is why this took a s
 establish — the new line makes the same situation obvious. Every earlier "auto-connect is silent"
 observation is now explained by one of three logged states, none of them a mystery.
 
-**Pending**
+**Verified on device — the boot case (2026-12-06)**
 
-1. Boot with the profile present (the reboot test): expect
-   `auto-connecting to saved network '<ssid>' (attempt 1)` within a few seconds, then
-   `state -> connected` with no manual step.
+```
+[playos-net] INFO: playos-net starting (ifname=wlp6s0, …
+[playos-net] INFO: connected to wpa_supplicant (/run/playos/net/wlp6s0)
+[playos-net] INFO: auto-connecting to saved network 'messaritisnikhouse' (attempt 1)
+[playos-net] INFO: state -> connected
+```
+
+Power → Restart with the profile on disk: the device rejoined on the **first attempt**, before
+anyone touched the shell, and SSH worked 18 s after boot. Acceptance 1 holds.
+
+**Pending (all need the UI)**
+
+1. Disconnect, then select the same SSID — expect no on-screen keyboard (acceptance 2).
+2. A never-used network — expect one prompt, and only one (acceptance 3).
+3. Wrong key on a saved network — stored profile must survive (acceptance 4).
+4. `Forget` — two A presses, then a prompt on the next connect (acceptance 5).
 2. Device: reboot → rejoin with no prompt; Disconnect → select → no prompt; never-used network →
    prompt once; wrong key → stored profile untouched; Forget → two presses then a prompt.
