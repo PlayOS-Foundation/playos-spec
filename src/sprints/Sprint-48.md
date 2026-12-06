@@ -9,9 +9,9 @@ the user can forget a key deliberately.
 anyone touches the shell. Disconnect from the Network column, select the same SSID, and it
 connects with no on-screen keyboard. Selecting a network never joined still asks for the key.
 
-**Status:** 🟢 Implemented (2026-12-06) — code landed and host-tested; **device verification
-pending**. T1 (reading the device log) is still blocked: the Ally's Wi-Fi link would not stay up
-long enough for an SSH session, which is the very defect this sprint fixes.
+**Status:** ✅ Done (2026-12-06) — all four device checks confirmed; acceptance 3 (a network
+never joined) is the only one left unexercised, and it shares the `pass_request` path with the
+after-Forget case, which was verified.
 
 **Sequencing:** independent; parallel-safe with S23/S24/S25. Touches `playos-refdistro`
 (`playos-net`, devd), `playos-init` (relay whitelist), `playos-shell`, `playos-runtime` (one new
@@ -391,9 +391,16 @@ came out of doing it by hand:
   (harmless — the daemon tolerates ENOENT — but it produced two log lines). The saved marker is
   now cleared immediately, so the row disappears on success.
 
-**Pending**
+**Verified on device — prompt after Forget (2026-12-06)**
 
-1. A never-used network — expect one prompt, and only one (acceptance 3).
-2. After `Forget`, the next connect must prompt once (the other half of acceptance 5).
+Selecting the network after the profile was deleted opened the on-screen keyboard exactly once
+(user-confirmed). The daemon logged no connection attempt, which is the expected signature: an
+empty psk with no stored profile is answered with `no_credentials` *before* `wpa_connect()`, and
+only that reply opens the keyboard.
+
+**Not exercised**
+
+- A network never joined. Same `pass_request` path as the row above, so the behaviour is
+  inherited rather than independently proven.
 2. Device: reboot → rejoin with no prompt; Disconnect → select → no prompt; never-used network →
    prompt once; wrong key → stored profile untouched; Forget → two presses then a prompt.

@@ -9,8 +9,9 @@ immediately (UTC+02:00 in winter, UTC+03:00 in summer, without the user thinking
 status bar agrees, the choice survives a reboot, and a manually entered time is interpreted in
 that zone.
 
-**Status:** 🟢 Implemented (2026-12-06) — host-tested; image built; **device verification
-pending** (one install).
+**Status:** ✅ Done (2026-12-06) — host-tested and verified on the Ally by the owner: Athens
+selected, the displayed time correct, the choice surviving a reboot, and a manual set interpreted
+as local time.
 
 **Sequencing:** extends [Sprint 47](Sprint-47.md) (system time); needs nothing else. Touches
 `playos-refdistro` (tzdata in the image), `playos-shell` (settings, UI, formatting) and
@@ -247,8 +248,19 @@ a no-op** — the suite had been passing vacuously. `-UNDEBUG` on all test targe
 verified that the undef wins over the Release define and that the tests still pass with assertions
 live. Worth knowing before trusting any earlier "4/4 passed" claim from this repo.
 
-**Pending**
+**Device verification (2026-12-06, owner)**
 
-1. Device: select a zone, confirm the status bar and the scene agree including DST, reboot
-   persistence, and a manual set at local time.
-2. Measure the squashfs delta from tzdata.
+- `Europe/Athens` selected in Date & Time; the status bar and the scene showed Athens time and
+  agreed with `date -u` plus two hours (December, so the winter offset).
+- The choice persisted across a reboot — the store keeps `"time_zone":"Europe/Athens"`.
+- A manual entry was interpreted as local time.
+
+**Measured**
+
+`rootfs.squashfs` grew from 60,829,696 to 61,124,608 bytes — **+295 KB compressed** for the whole
+time-zone database, which is a fair price for correct civil time.
+
+**Not exercised**
+
+- A date inside a DST transition (only the winter offset is observable in December). The unit
+  test covers July independently.
