@@ -508,6 +508,11 @@ without changing callers.
   64-bit end to end (init, devd).
 - The floor file was ignored for 60 s because a 2025 firmware clock passes "plausible". Fixed by
   the ahead-of-firmware rule in decision 5.
+- **The floor rule then could not fire at all.** `floor_read()` rejected any value more than a
+  day in the future *relative to `time(NULL)`* — but when the firmware clock is the broken thing,
+  a correct floor is legitimately "in the future" by months, so it was always discarded. Validity
+  is now bounded against the **build year**, not the current clock, and covered by
+  `test_floor_validity` (a 2026 floor must be accepted while the clock says 2025).
 
 **Drift from the specification text, corrected above**
 
