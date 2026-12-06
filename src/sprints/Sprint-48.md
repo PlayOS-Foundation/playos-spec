@@ -9,7 +9,9 @@ the user can forget a key deliberately.
 anyone touches the shell. Disconnect from the Network column, select the same SSID, and it
 connects with no on-screen keyboard. Selecting a network never joined still asks for the key.
 
-**Status:** 🟡 Specified (2026-12-06) — implementation not started.
+**Status:** 🟢 Implemented (2026-12-06) — code landed and host-tested; **device verification
+pending**. T1 (reading the device log) is still blocked: the Ally's Wi-Fi link would not stay up
+long enough for an SSH session, which is the very defect this sprint fixes.
 
 **Sequencing:** independent; parallel-safe with S23/S24/S25. Touches `playos-refdistro`
 (`playos-net`, devd), `playos-init` (relay whitelist), `playos-shell`, `playos-runtime` (one new
@@ -271,4 +273,38 @@ on the wire changes; `ConnectNetwork` keeps its shape (decision 2).
 
 ## Result
 
-_To be filled at close-out._
+**Shipped (2026-12-06)**
+
+| Repo | Commit | Content |
+|---|---|---|
+| `playos-refdistro` | `50d52d2` | `profiles_load`/`exists`/`forget` + tests, stored-key fallback, auto-connect retry, `saved` flag, `ForgetNetwork`, devd `wifi` op |
+| `playos-init` | `81f48fd` | `ForgetNetwork*` message types and the relay whitelist entry |
+| `playos-runtime` | `2e2c8b5` | `playos_trusted_forget_network()` |
+| `playos-shell` | see pins | silent reconnect for saved APs, `no_credentials` prompt, `saved` marker, Forget row |
+| `playos-tools` | `f614c53` | `playos-dev wifi status|saved|forget`, MCP `dev_wifi` |
+
+**Deviations from the text above, and why**
+
+- **Forget is a column row, not a per-AP action.** The Network column has no per-row secondary
+  action model — rows are items, A activates. Adding a fourth synthetic row
+  (`Forget <ssid>`) reuses the existing "Rescan"/"Disconnect" pattern instead of inventing a
+  button binding.
+- **It takes two presses.** A single A press deleting the key would reintroduce exactly the
+  password prompt this sprint removes, on a stray press. The row reads `Forget <ssid>` then
+  `Forget? A again` within a 5 s window.
+- **`playos-net` gained host tests.** The package had none; `tests/host/test_profiles.c` covers
+  save/lookup/forget/`last` and the unrepresentable-SSID refusal. The executable is now gated on
+  `wpa_ctrl.h` so the tests build on a host without wpa_supplicant.
+
+**Verified here**
+
+- `playos-net` host tests (1/1), `playos-init` 7/7, `playos-shell` 4/4, `playos-runtime` 1/1.
+- `playos-refdistro` builds; devd `wifi` op compiles clean.
+
+**Pending**
+
+1. **T1** — read `/data/log/playos-net-stderr.log` on the device and record which failure mode is
+   real. The fix is additive and safe either way, but this is the one fact the sprint was written
+   to establish.
+2. Device: reboot → rejoin with no prompt; Disconnect → select → no prompt; never-used network →
+   prompt once; wrong key → stored profile untouched; Forget → two presses then a prompt.
