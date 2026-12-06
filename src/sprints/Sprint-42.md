@@ -4,7 +4,7 @@
 
 **Primary outcome:** `playos-dev discover` finds the device after a reboot, `deploy --all` installs shell, compositor and overlay from the Buildroot output (or rolls back), and `shot --burst/--region/--baseline` produces comparable captures.
 
-**Status:** 🟡 Specified (2026-12-06).
+**Status:** 🟡 Specified (2026-12-06) — implementation-ready (reviewed against devd hotswap/screenshot/poll code and the CLI).
 
 **Sequencing:** Builds on [Sprint 30](Sprint-30.md), [Sprint 40](Sprint-40.md) and [Sprint 41](Sprint-41.md) (device-control ops). No kernel change. Touches `playos-refdistro` (devd), `playos-tools` (CLI/MCP), `playos-spec`.
 
@@ -25,11 +25,19 @@ Read `playos-devd/main.c` (`op_hotswap`, `op_rollback`, transport/beacon candida
 
 ### State of the world (condensed — still authoritative)
 
-- `hotswap` today applies only shell binary/assets; the compositor needs a manual bind
-  mount + kill + client restart (proved in S40).
-- `rollback` unmounts shell/assets and restarts the shell.
-- The CLI resolves the Ally by `--host`; discovery is manual (ARP/nmap) after reboots.
-- Screenshots come from the shell's SIGUSR1 path via devd; one full 1920×1080 PNG per call.
+- `op_hotswap`/`op_rollback` are hardcoded to `/usr/bin/playos-shell`,
+  `/usr/share/playos-shell/assets` and `/data/shell-hotswap/playos-shell`; there is one
+  staging dir and one `wait_new_process("playos-shell", …)`.
+- `op_restart` accepts only `shell` and `overlay`; the compositor is respawned by init
+  after a kill, but shell/overlay hang on the old Wayland connection and must be
+  restarted afterwards (the S40 manual recipe).
+- The CLI requires `--host` for the SSH tunnel and has no target cache; discovery after a
+  reboot is a manual ARP/nmap scan.
+- Screenshots come from SIGUSR1 + waiting for a new `/data/screenshots/playos-*.png`.
+  Files are **8-bit RGBA (PNG color type 6), non-interlaced, 1920×1080**; one per call.
+  The CLI has no image library (no third-party dependencies).
+- devd polls the Unix/TCP listeners and clients with a 100 ms tick; `getifaddrs()` is
+  already used elsewhere, so a non-blocking UDP beacon fd can join the poll set.
 - Uploads are base64 JSON chunks; 58 MB bundles are accepted (S31).
 - devd binds `0.0.0.0`? No: Unix socket + loopback TCP behind SSH; a discovery beacon must
   be a separate UDP socket with no token material.
@@ -40,11 +48,14 @@ Read `playos-devd/main.c` (`op_hotswap`, `op_rollback`, transport/beacon candida
 - **Restarting the compositor hangs shell/overlay** (old Wayland connection). Always
   restart both clients after a compositor swap; keep an unmount rollback path.
 - **Bind mounts are per-boot.** State it in the CLI output; a reboot restores the image.
-- **A beacon must carry no secrets** and must be dev-only; bind to the LAN interface and
-  rate-limit it.
-- **Burst screenshots are large.** Write to a directory, cap N, and never keep them in RAM.
-- **Baseline comparison must be deterministic.** Hash the PNG bytes for exact checks; a
-  pixel diff is host-side and optional (no new Python dependencies).
+- **A beacon must carry no secrets** and must be dev-only; broadcast only on non-loopback
+  IPv4 interfaces and rate-limit it.
+- **Screenshots are RGBA8 non-interlaced.** A crop/diff helper must parse PNG scanline
+  filters itself (no Pillow); reject interlaced/16-bit/palette files with a clear error.
+- **Burst screenshots are large.** Cap N and total bytes; write files, never hold frames
+  in RAM; download sequentially.
+- **Baseline comparison must be deterministic.** SHA of the PNG for exact checks; the
+  pixel diff uses the same pure-Python PNG module and writes an artifact.
 
 ---
 
@@ -70,17 +81,27 @@ Run devd CTest and CLI unittest; verify deploy/rollback on the Ally.
 ## Decisions locked
 
 1. **`hotswap` gains a `service` field** (`shell` default, `compositor`, `overlay`).
-   Compositor/overlay use a bind mount + kill; init respawns; result includes old/new PID.
-   `rollback` accepts the same service and unmounts.
+   Paths: shell `/usr/bin/playos-shell` + assets, compositor
+   `/usr/bin/playos-compositor`, overlay `/usr/bin/playos-overlay`; staging
+   `/data/<service>-hotswap/<binary>`. A compositor swap kills it, waits for init's new
+   PID, then restarts shell and overlay. `rollback` accepts the same service, unmounts and
+   restarts it (and the clients for compositor).
 2. **`deploy --all` is a CLI orchestration**, not a new privileged op: push each binary
-   (`binary` kind), call `hotswap` per service in order (compositor → shell/overlay),
-   verify the musl interpreter first, and stop on the first failure.
-3. **Discovery is a UDP beacon** from devd (`255.255.255.255` or the interface broadcast,
-   port 7789) carrying `{device, build, ip, port}`; the CLI listens/caches in
-   `~/.config/playos-dev/targets.json`. No token or secret in the beacon.
-4. **Screenshots:** `burst` N frames at an interval; `region` crop is applied host-side;
-   `baseline` compares the PNG SHA and, when requested, a host-side pixel diff. No new
-   runtime dependency.
+   (`binary` kind), verify the ELF `PT_INTERP` contains `ld-musl`, call `hotswap` in order
+   **compositor → shell → overlay** (compositor first restarts clients), and stop on the
+   first failure. Defaults come from `output/ally/target/usr/bin`; `--from` overrides.
+3. **Discovery is a UDP beacon** from devd, port **7789**, sent every 2 s on each
+   non-loopback IPv4 interface's broadcast address, carrying
+   `{"v":1,"device","model","build":{...},"ip":"...","port":7788}`. The devd UDP fd joins
+   the existing poll loop; the CLI `discover` listens up to 3 s, dedupes, and caches in
+   `~/.config/playos-dev/targets.json` (or `$XDG_CONFIG_HOME`). `--host last` resolves the
+   newest cache entry. No token or secret in the beacon.
+4. **Screenshots:** the op gains `burst` (≤20) and `interval_ms`, reusing the
+   wait-for-new-file logic; the CLI downloads each path. `--region x,y,w,h` crops and
+   `--baseline NAME`/`--diff` compare host-side through a committed
+   `playos-tools/tools/playos-dev/pngutil.py` (pure Python: 8-bit RGB/RGBA,
+   non-interlaced; decode/crop/encode, no third-party dependencies). Baselines live in
+   `~/.config/playos-dev/baselines/`.
 5. **Compositor/overlay swaps are dev-only and reversible.** No init restart through devd.
 
 ---
@@ -108,7 +129,7 @@ Run devd CTest and CLI unittest; verify deploy/rollback on the Ally.
 | Repo | Work |
 |---|---|
 | `playos-refdistro` | devd service-aware hotswap/rollback, burst screenshots, UDP beacon, tests; production-absence still true |
-| `playos-tools` | `discover`, `deploy --all`, shot options, target cache, MCP tools, tests |
+| `playos-tools` | `discover`/`--host last`, `deploy --all`, shot burst/region/baseline, `pngutil.py` + tests, target cache, MCP tools |
 | `playos-spec` | sprint, protocol §5.18–§5.20, recipe 13/skill updates |
 
 ---
@@ -120,7 +141,7 @@ Run devd CTest and CLI unittest; verify deploy/rollback on the Ally.
 | S42-T1 | Service-aware `hotswap`/`rollback` (bind, kill, restart clients, typed errors) | `playos-refdistro` | not started |
 | S42-T2 | `deploy --all` CLI from Buildroot output (musl check, order, stop-on-error) | `playos-tools` | not started |
 | S42-T3 | UDP discovery beacon + CLI target cache (`discover`, `--host last`) | `playos-refdistro`, `playos-tools` | not started |
-| S42-T4 | Screenshot burst/region/baseline SHA + optional host pixel diff | both | not started |
+| S42-T4 | Screenshot burst/interval in devd; CLI region/baseline/diff via pure-Python `pngutil.py`; tests | both | not started |
 | S42-T5 | Tests, protocol/recipe/skill updates | all | not started |
 | S42-T6 | On-device acceptance + close-out | device, docs | not started |
 
@@ -131,7 +152,7 @@ Run devd CTest and CLI unittest; verify deploy/rollback on the Ally.
 1. `playos-dev deploy --all` on the Ally swaps compositor, shell and overlay from one command; `conf.d`/hashes are reported; shell and overlay end in new PIDs; a failed step leaves the previous binaries mounted.
 2. `rollback --service compositor` restores the image compositor and restarts clients.
 3. After a reboot, `playos-dev discover` lists the Ally without a manual IP scan; `--host last` connects.
-4. `shot --burst 5 --interval 300` writes five PNGs and their hashes; `--region` crops; `--baseline` reports equal/different and `--diff` produces a diff artifact.
+4. `shot --burst 5 --interval 300` writes five PNGs and their hashes; `--region` crops a real 1920×1080 RGBA8 capture; `--baseline` reports equal/different and `--diff` writes an artifact; unsupported PNG formats fail with a clear error.
 5. The beacon contains no token/secret and is absent in production.
 6. devd CTest, CLI unittest, and the deploy/rollback path on device pass.
 
