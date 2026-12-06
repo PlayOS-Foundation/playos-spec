@@ -9,7 +9,8 @@ immediately (UTC+02:00 in winter, UTC+03:00 in summer, without the user thinking
 status bar agrees, the choice survives a reboot, and a manually entered time is interpreted in
 that zone.
 
-**Status:** 🟡 Specified (2026-12-06) — implementation not started.
+**Status:** 🟢 Implemented (2026-12-06) — host-tested; image built; **device verification
+pending** (one install).
 
 **Sequencing:** extends [Sprint 47](Sprint-47.md) (system time); needs nothing else. Touches
 `playos-refdistro` (tzdata in the image), `playos-shell` (settings, UI, formatting) and
@@ -226,4 +227,28 @@ The editor title becomes `Set date and time (Europe/Athens)`; fields feed `mktim
 
 ## Result
 
-_To be filled at close-out._
+**Shipped**
+
+| Repo | Content |
+|---|---|
+| `playos-shell` | `timezone.c/h` (curated list, offsets via `localtime_r`, city labels), `time_zone` in the store, Time zone list in Date & Time, `mktime` manual entry, `test_timezone` |
+| `playos-refdistro` | `BR2_TARGET_TZ_INFO` + default zonelist in all five defconfigs |
+
+**Verified here**
+
+- `test_timezone`: Athens +120/+180 min, New York −300/−240, UTC 0, junk ids rejected, every
+  offered zone exists under `/usr/share/zoneinfo` (32 entries).
+- Shell suite 5/5.
+
+**A defect found while testing this**
+
+Every `playos-shell` test was compiled with `-DNDEBUG` (CMake Release), so **every `assert()` was
+a no-op** — the suite had been passing vacuously. `-UNDEBUG` on all test targets restores them;
+verified that the undef wins over the Release define and that the tests still pass with assertions
+live. Worth knowing before trusting any earlier "4/4 passed" claim from this repo.
+
+**Pending**
+
+1. Device: select a zone, confirm the status bar and the scene agree including DST, reboot
+   persistence, and a manual set at local time.
+2. Measure the squashfs delta from tzdata.
