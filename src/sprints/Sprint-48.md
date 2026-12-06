@@ -375,9 +375,25 @@ state -> connected
 Acceptance 4 holds, and it incidentally proved the re-arm fix in the field: the failed attempt
 dropped the link, auto-connect re-armed, and the user's single tap then connected with no prompt.
 
+**Verified on device — Forget (2026-12-06)**
+
+```
+[playos-net] INFO: forgot 'messaritisnikhouse'
+```
+
+The row armed on the first press and the second removed the profile and `last`. Two refinements
+came out of doing it by hand:
+
+- the confirmation window was **5 s**, and a lapse re-armed silently — easy to miss when the
+  label is the only feedback. Now 10 s, with `net: forget armed for '…'` logged so a lapse is
+  visible in the log instead of looking like a dead button.
+- the row stayed tappable until the next scan, so a second press fired the forget again
+  (harmless — the daemon tolerates ENOENT — but it produced two log lines). The saved marker is
+  now cleared immediately, so the row disappears on success.
+
 **Pending**
 
 1. A never-used network — expect one prompt, and only one (acceptance 3).
-2. `Forget` — two A presses, then a prompt on the next connect (acceptance 5).
+2. After `Forget`, the next connect must prompt once (the other half of acceptance 5).
 2. Device: reboot → rejoin with no prompt; Disconnect → select → no prompt; never-used network →
    prompt once; wrong key → stored profile untouched; Forget → two presses then a prompt.
