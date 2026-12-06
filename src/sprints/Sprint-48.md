@@ -336,6 +336,17 @@ Fixed by adding `json_bool_field()` and using it for `saved`, plus the same hono
 `ap->saved` in the full-screen panel path. The daemon side was correct all along; only the
 consumer was wrong, which is why the boot auto-connect worked while the UI did not.
 
+Confirmed with a probe against the running daemon before changing the shell:
+
+```json
+{"ssid":"messaritisnikhouse","security":"wpa2","signal_dbm":-66,"saved":true}
+{"ssid":"Mary House","security":"wpa2","signal_dbm":-76,"saved":false}
+```
+
+Two lessons worth keeping: a boolean field read with a string parser fails *silently and
+always*, and the UI path and the boot path used different consumers of the same data — testing
+one did not test the other.
+
 **Pending (all need the UI)**
 
 1. Disconnect, then select the same SSID — expect no on-screen keyboard (acceptance 2).
