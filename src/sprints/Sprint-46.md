@@ -46,8 +46,10 @@ Read `playos-init/src/boot_slot.c`, `playos-init/src/update.c`,
   fit in the installed ESP; the live medium keeps one payload and must stay unchanged.
 - init mounts the ESP **read-write** at `/EFI` (mount.c) and mounts efivarfs.
 - `boot.json` is init-owned and created on the first installed boot when missing (default
-  slot A, `health:"good"`). Schema v1: `active_slot`, `slot_a`/`slot_b` with
-  `version`, `boot_count`, `health`. Three failed boots of a non-good slot roll back.
+  slot A, `health:"good"`). It lives **ESP-relative at `playos/boot.json`**
+  (`/EFI/playos/boot.json` when the ESP is mounted at `/EFI`). Schema v1: `active_slot`,
+  `slot_a`/`slot_b` with `version`, `boot_count`, `health`. Three failed boots of a
+  non-good slot roll back.
 - Boot counting runs only in the first (initramfs) init and is skipped for live-USB boots.
 - `update_apply_at()` verifies the bundle, writes the **inactive rootfs partition**, flips
   `active_slot`, marks the new slot `pending`, and syncs. `write_efi` is an explicit stub;
@@ -60,7 +62,8 @@ Read `playos-init/src/boot_slot.c`, `playos-init/src/update.c`,
 - `efibootmgr` is already in the dev/qemu/production defconfigs. No EFI application source
   and no `gnu-efi` package are selected today.
 - **Existing installs have no manager and no boot slots.** The Ally in this workspace has
-  `EFI/BOOT/BOOTX64.EFI` only; `EFI/playos/` contains boot.json, not payloads.
+  `EFI/BOOT/BOOTX64.EFI` (77 MB) and `playos/boot.json` only; there is no
+  `EFI/playos/boot-a.efi` or `boot-b.efi`.
 - `qemu-install-check.sh` already produces an installed disk and boots it under OVMF; it
   asserts a single `EFI/BOOT/BOOTX64.EFI`.
 
@@ -175,13 +178,12 @@ cannot select a kernel when init does not start, so it does not satisfy the goal
 
 ## Design (to be finalized by the ADR)
 
-```
-ESP (installed)
+ESP (installed; paths are ESP-relative)
   EFI/BOOT/BOOTX64.EFI        <- PlayOS boot manager (frozen)
   EFI/playos/boot-a.efi       <- installed-path kernel + initramfs, slot A
   EFI/playos/boot-b.efi       <- slot B (absent/empty until first update)
-  EFI/playos/boot.json        <- rootfs A/B accounting (init-owned)
-  EFI/playos/boot-slot        <- selector (format chosen by ADR; tentative)
+  playos/boot.json            <- rootfs A/B accounting (init-owned, existing path)
+  playos/boot-slot            <- selector (format chosen by ADR; tentative)
 playos-a / playos-b           <- updated rootfs squashfs (unchanged)
 ```
 
