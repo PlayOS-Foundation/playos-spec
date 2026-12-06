@@ -233,23 +233,30 @@ No change to the live/installer USB layout.
 4. A tampered v2 boot payload is rejected before any ESP write; the active slot is unchanged.
 5. A deliberately unbootable payload falls back to the previous slot after the ADR's attempt
    limit, and the previous rootfs still boots; no manual intervention.
-6. An existing install (manager absent, single `BOOTX64.EFI`) migrates on its first v2
-   update and remains recoverable by USB.
-7. v1 bundles still apply rootfs-only against an old devd; a v2 bundle against an old devd is
-   rejected with a clear `unsupported format` reason.
+6. An existing install upgrades in two steps — a final v1 rootfs-only update, then a v2
+   update that migrates (adopting the running kernel as slot A) — and can still boot the old
+   pair if the new one fails.
+7. A v2 bundle against a pre-S46 init is rejected, not partially applied; a v1 bundle after
+   migration is rejected with `boot_ab_requires_v2`.
 8. Live USB boot never writes the installed ESP; production defconfig is unchanged except
    for the manager package decision.
+9. A selector pointing at a missing/non-squashfs rootfs makes init flip slots and reboot
+   once, then the manager's fallback brings up the previous pair.
 
 ---
 
 ## Test Strategy
 
-- **Host:** selector parser/writer, bundle v2 header (bounds, truncated, bad SHA), migration
-  decision function, paired slot logic, attempt counter (mock files in temp dirs).
+- **Host:** selector parser/writer, bundle v2 header (bounds, truncated, bad SHA, missing
+  payload kind), migration decision function, paired slot logic, boot-count ordering
+  (reconcile before increment), attempt counter and atomic write (mock files in temp dirs),
+  v1-rejection-after-migration.
 - **QEMU:** extend `qemu-install-check.sh` to assert the manager/slots; add
   `qemu-update-check.sh` for update → reboot → slot agreement, tamper rejection, broken
-  payload rollback, and v1 compatibility. The fake bad payload must be a real EFI binary
-  that fails to start (not a truncated file) so the fallback path is exercised.
+  payload rollback, invalid-rootfs pivot failure, the two-step migration, and v1 rejection
+  after migration. The fake bad payload must be a real EFI binary that fails to start (not a
+  truncated file) so the fallback path is exercised; a `ResetSystem` payload simulates a
+  panic without clearing attempts.
 - **Ally:** only after QEMU; verify the same three flows with a USB recovery stick prepared
   and tested first.
 - **Not tested:** Secure Boot; production signing.

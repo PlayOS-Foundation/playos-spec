@@ -39,9 +39,9 @@ Constraints and facts that shape the decision:
 | Bundle | `PBS1` v1, one rootfs payload, dev HMAC; devd cap 256 MiB |
 
 The decision must deliver: two bootable payload slots, a selector, automatic rollback when a
-payload does not reach the shell, no possibility of a manager bug bricking both slots, and a
-migration for existing installs. It must work on firmware that only follows the removable
-fallback path `EFI/BOOT/BOOTX64.EFI`.
+payload does not boot to a mounted rootfs, no possibility of a manager bug bricking both
+slots, and a migration for existing installs. It must work on firmware that only follows the
+removable fallback path `EFI/BOOT/BOOTX64.EFI`.
 
 ## Decision
 
@@ -58,7 +58,14 @@ playos/boot.json          init accounting (existing; rootfs slots, health, boot_
 playos/boot-slot          selector: one byte 'a' or 'b' + '\n'
 playos/boot-attempts      decimal count for the selected slot + '\n'
 playos/boot-failed        optional: 'a' or 'b' — a slot the manager declared failed
+playos/manager            present when the manager is installed; its first line is the
+                          manager format version ("1"). Written by the installer/migration,
+                          never by an update.
 ```
+
+`playos/manager` is how software distinguishes a boot-A/B install from a legacy one without
+inspecting the 77 MB `BOOTX64.EFI`: manager mode = `playos/manager` **and**
+`EFI/playos/boot-a.efi` exist.
 
 State lives under `playos/` to match the existing `boot.json`; EFI images live under
 `EFI/playos/` by UEFI convention. The manager locates its own ESP through the loaded-image
@@ -74,7 +81,9 @@ shell, no network, no JSON parser and no crypto. It runs in this order:
 2. Read `playos/boot-attempts` (garbage/missing = 0). If `attempts >= 3`, declare the
    selected slot failed (step 4) and switch to the other slot before loading; do not attempt
    the failing slot a fourth time.
-3. Otherwise write `attempts + 1` and flush it to the volume **before** chainloading.
+3. Otherwise write `attempts + 1` through a temp file + rename and flush it to the volume
+   **before** chainloading; a torn direct write could read as garbage and silently reset
+   the counter.
 4. `LoadImage` + `StartImage` the selected payload with **no load options**. On
    `LoadImage`/`StartImage` error, declare the slot failed, reset attempts to 0, switch the
    selector and try the other slot once. If that also fails, print
@@ -93,22 +102,37 @@ writable.
 
 ### 3. Selector is authoritative for the rootfs too
 
-`playos/boot-slot` decides both the EFI payload and the rootfs partition. On startup init:
+`playos/boot-slot` decides both the EFI payload and the rootfs partition. The first-init
+order changes to:
 
-1. reads the selector (installed boots only; live USB has none and keeps today's path);
-2. reconciles `boot.json.active_slot` to the selector (the selector wins; this covers a
-   power loss between writes);
-3. mounts `playos-<slot>` as the rootfs.
+1. read the selector **in manager mode only** (installed boots where `playos/manager` and
+   `EFI/playos/boot-a.efi` exist); legacy installs and live USB keep today's path. If the
+   selector is missing in manager mode, write `a`;
+2. **before any boot counting**, reconcile `boot.json.active_slot` to the selector (the
+   selector wins). Doing this after `boot_slot_increment()` would count and roll back the
+   slot the manager just failed over *from*;
+3. run the existing `boot_slot_increment()`/rollback logic for the reconciled slot;
+4. pivot: mount `playos-<slot>` as the rootfs.
 
-Every write that changes the slot updates the selector **and** `boot.json` in that order, so
-a crash leaves the selector pointing at a slot whose rootfs is already valid. `boot.json`
-rollback (three strikes) also rewrites the selector. The manager writes only the selector,
-attempts and failed marker; init owns `boot.json`.
+Every write that changes the slot updates `boot.json` first and the selector last, so a
+crash leaves the selector pointing at a slot whose rootfs is already valid. `boot.json`
+rollback (three strikes) also rewrites the selector, resets `boot-attempts` and records the
+failed slot in `boot-failed`. The manager writes only the selector, attempts and failed
+marker; init owns `boot.json`.
 
-Health is proven the same way as today: init marks the slot good only after the rootfs is
-mounted squashfs and the shell is started. At that point init resets `boot-attempts` to `0`
-and removes `boot-failed`. If `boot-failed` names the other slot, init marks that slot
-`bad` in `boot.json`.
+**Pivot failure must hand back to the manager.** If the selector points at a slot whose
+rootfs is missing or not squashfs, init cannot pivot. With a manager installed it marks that
+slot `bad` in `boot.json`, sets `active_slot` to the other slot, writes `boot.json`, flips
+the selector, resets `boot-attempts`, syncs and reboots once. If the other slot also fails,
+it stays in the initramfs for USB recovery instead of rebooting forever. Without this, a bad
+rootfs would sit in the initramfs and the manager would never see an unproven boot again.
+
+**Two health thresholds.** The manager's `boot-attempts` are cleared as soon as the second
+init is running from a mounted squashfs rootfs: that proves the boot payload and the rootfs
+pair work, which is the boot chain's health. `boot.json` still marks the slot `good` only
+after the shell is started (today's 60 s mark-good), because that is about the session, not
+the boot chain. If `boot-failed` names the other slot, init marks it `bad` in `boot.json`
+and removes the marker.
 
 ### 4. Bundle v2
 
@@ -129,23 +153,31 @@ and removes `boot-failed`. If `boot-failed` names the other slot, init marks tha
 ```
 
 - Payloads are concatenated in header order. `kind` is `rootfs` or `boot`; the boot payload
-  is the **installed-path** kernel (`playos.installed=1`), never the live kernel.
+  is the **installed-path** kernel (`playos.installed=1`), never the live kernel, and the
+  build asserts that string is present in the payload before signing. v2 carries exactly
+  one `rootfs` and one `boot` payload; a bundle missing either is rejected.
 - The HMAC covers every byte before the trailing `sig_len`, exactly as v1.
 - v2 deliberately **omits** the v1 top-level `payload_size` / `payload_sha256` keys. An old
   init requires them, so it rejects v2 instead of applying only the first payload. The new
-  init accepts v1 (rootfs only) and v2.
-- devd/CLI advertise `update_boot:2` in `doctor`/`status`; a new CLI refuses to send v2 to a
-  device without it with a clear `unsupported format` reason.
+  init accepts v1 (rootfs only) **only in legacy mode** — no `playos/manager` marker — and
+  rejects it once the manager is installed (see §6).
+- devd/CLI advertise `update_boot:2` and `boot_slots:true` (manager mode) in
+  `doctor`/`status`; a new CLI refuses to send v2 to a device without the former, or v1 to a
+  device with the latter, with a clear `unsupported format` reason.
 
 ### 5. Update order and point of no return
 
-init verifies the whole bundle (bounds, every payload SHA, HMAC) before any write. Then:
+init verifies the whole bundle (bounds, every payload SHA, HMAC) before any write. It also
+checks that the ESP has room for the temp payload (~77 MB) plus the existing slot before
+starting, and removes stale `boot-*.efi.tmp` files. Then:
 
 1. write the rootfs payload to the inactive `playos-<x>` partition (existing path);
 2. write `EFI/playos/boot-<x>.efi.tmp`, flush, rename to `boot-<x>.efi`, flush the
    directory;
 3. write `playos/boot.json` with `active_slot` = `<x>`, slot health `pending`, count 0;
-4. write `playos/boot-slot` = `<x>` (temp + rename + flush); reset `boot-attempts` to 0;
+4. reset `boot-attempts` to 0, **then** write `playos/boot-slot` = `<x>` (temp + rename +
+   flush). Resetting attempts before the selector matters: if a stale count survived the
+   flip, the manager could reject the new slot on its very first boot;
 5. sync and reboot.
 
 Steps 1–3 are reversible (the old selector still points at the old slot). Step 4 is the
@@ -157,7 +189,8 @@ unchanged.
 
 **Fresh install.** The installer writes:
 
-- the manager to `EFI/BOOT/BOOTX64.EFI`;
+- the manager (`BOOTX64-MANAGER.EFI` from the install payload) to `EFI/BOOT/BOOTX64.EFI`,
+  then `playos/manager` = `1` (marker written last);
 - the installed-path payload to `EFI/playos/boot-a.efi`;
 - no `boot-b.efi`; `boot-slot` = `a`; `boot-attempts` = `0`;
 - `boot.json` is left to init's first-boot creation, as today.
@@ -165,17 +198,27 @@ unchanged.
 The installer payload gains `BOOTX64-MANAGER.EFI`; the live/installer USB layout is
 otherwise unchanged and still boots the live kernel directly.
 
-**Existing installs (first v2 update).** When init sees a v2 bundle and
-`EFI/playos/boot-a.efi` is missing, it performs a one-time migration before step 5.2:
+**Existing installs (two-step upgrade).** A pre-S46 init cannot apply v2 — it requires
+`format == "playosb-1"` — and it has no manager. The supported path is:
 
-1. copy the running `EFI/BOOT/BOOTX64.EFI` (the old installed kernel) to
-   `EFI/playos/boot-a.efi` (temp + rename + flush) — the known-good fallback;
-2. install the manager **only if `EFI/BOOT/BOOTX64.EFI` is not already a manager** (no
-   `playos/boot-slot` exists), from `/usr/lib/playos/bootx64.efi` in the rootfs;
-3. write the new payload to `EFI/playos/boot-b.efi` and continue with the normal order.
+1. **Rootfs-only update (v1) to an S46-capable image.** This is the last v1 update the
+   device accepts. After reboot, init is S46-capable; `EFI/BOOT/BOOTX64.EFI` is still the
+   old kernel, there is no selector and no boot slot.
+2. **First v2 update.** init, now running from the new rootfs, migrates before the normal
+   write order:
 
-The same rule makes a reinstall idempotent: an existing manager is never overwritten by an
-update.
+   1. copy the running `EFI/BOOT/BOOTX64.EFI` (the old installed kernel) to
+      `EFI/playos/boot-a.efi` (temp + rename + flush) — the known-good fallback;
+   2. install the manager from `/usr/lib/playos/bootx64.efi` in the new rootfs and write
+      `playos/manager` = `1`, only because the marker does not exist yet;
+   3. write the new payload to `EFI/playos/boot-b.efi` and continue with the normal order
+      (selector last).
+
+**After migration, v1 is rejected.** Once `playos/manager` exists, init refuses a v1
+bundle with `boot_ab_requires_v2`: a rootfs-only flip would select a rootfs whose paired
+boot payload is stale. devd/CLI report `boot_slots:true` and the CLI refuses v1 in that
+state. The same rule makes a reinstall idempotent: an existing manager is never overwritten
+by an update.
 
 ### 7. Manager updates are not network updates
 
@@ -216,8 +259,15 @@ a corrupt payload fails `StartImage`/boot and falls back.
   clear attempts on health. These are new failure points and need host tests.
 - `boot.json` gains no new schema field; the selector is separate. Every reader must
   tolerate a missing selector (live boots, pre-migration installs).
-- Existing installs get a one-time migration on their first v2 update. That path is the
-  riskiest part of the rollout and is tested in QEMU before the Ally.
+- Existing installs get a one-time, **two-step** upgrade: a final v1 rootfs-only update, then
+  the first v2 update performs the migration. That path is the riskiest part of the rollout
+  and is tested in QEMU before the Ally. v1 is rejected once the selector exists.
+- init's boot path changes: selector read and `boot.json` reconciliation happen before boot
+  counting, rootfs rollback rewrites the selector, and a pivot failure with a manager
+  installed flips slots and reboots once. These are new failure points for host tests.
+- The boot chain and the session have separate health thresholds: attempts clear when the
+  rootfs pivot succeeds; `boot.json` marks good when the shell starts. They must not be
+  conflated, or quick reboots would falsely exhaust the attempt counter.
 - The installer and both image generators change; the production image gains `gnu-efi` and
   the manager, and a post-build check should assert its presence.
 - QEMU must prove four flows: fresh install, update, tamper rejection, and fallback after
@@ -247,7 +297,12 @@ a corrupt payload fails `StartImage`/boot and falls back.
 3. A tampered boot payload is rejected before any ESP write.
 4. A payload that returns an error from `StartImage` falls back immediately.
 5. A payload that resets the machine (simulated panic) falls back after three attempts.
-6. An existing single-payload install migrates on its first v2 update and can still boot the
-   old payload if the new one fails.
+6. An existing single-payload install upgrades in two steps: a v1 rootfs-only update, then a
+   v2 update that migrates (adopting the old kernel as slot A) and can still boot the old
+   pair if the new one fails.
 7. The manager is never overwritten by an update; a second update keeps it byte-identical.
-8. A v2 bundle against an old init is rejected, not partially applied.
+8. A v2 bundle against an old init is rejected, not partially applied; a v1 bundle after
+   migration is rejected with `boot_ab_requires_v2`.
+9. A selector pointing at a missing/non-squashfs rootfs makes init record the failure, flip
+   the selector and reboot once; the fallback pair then boots.
+10. The build rejects a boot payload without `playos.installed=1`.
