@@ -43,7 +43,7 @@ for f in "${files[@]}"; do
     done
 
     # Task IDs must belong to this sprint and be unique.
-    ids=$(grep -oE '^\| S[0-9]+(\.[0-9]+)?-T[0-9]+' "$f" | sed 's/^| //' | sort)
+    ids=$(grep -oE '^\| S[0-9]+(\.[0-9]+)?-T[0-9]+' "$f" | sed 's/^| //' | sort -V)
     if [ -z "$ids" ]; then
         err "$base: no task ID rows (expected '| S${num}-T1 | … |')"
     else

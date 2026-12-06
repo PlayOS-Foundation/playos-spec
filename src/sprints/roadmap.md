@@ -93,6 +93,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [44](Sprint-44.md) | Dev Companion: Observability and Transport | crash triage, richer perf, raw/resumable uploads, low-rate screen stream |
 | [45](Sprint-45.md) | Device Farm and CI | targets/labels/locks, test --all, self-hosted CI runner |
 | [46](Sprint-46.md) | Network Kernel/EFI Updates (ADR-gated) | boot-chain A/B over SSH after the ADR; QEMU first, USB recovery |
+| [47](Sprint-47.md) | System Time and a Trustworthy Clock | Kernel RTC, non-blocking SNTP in init, floor file, one status contract, suspend-safe |
 
 ---
 
@@ -137,12 +138,23 @@ is retired. Only small device-verification closes remain for 13 / 13.6 / 13.7 /
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
 | C1 | [21](Sprint-21.md) — Local User Profiles | ready | — (foundation for S25's `linked_account_id`) |
-| C2 | [23](Sprint-23.md) — Internet Update Delivery | **reviewed ready** (2026-12-06) — PBS3 bundle, separate update key, clock preflight | — (HTTPS/verify patterns reused by S24/S25) |
+| C2 | [23](Sprint-23.md) — Internet Update Delivery | **reviewed ready** (2026-12-06) — PBS3 bundle, separate update key, consumes S47's clock contract | **C0** (a valid clock) |
 | C3 | [24](Sprint-24.md) — Marketplace v1 (P1 + P2) | ready | C2 + S28 (Store screen); later P2 entitlements consume B1's roles |
+
+### Lane C0 — Platform foundations (gates C and B)
+
+Small cross-cutting capabilities that several lanes need at once. They produce no
+user-facing feature of their own, so they are easy to defer and expensive to defer.
+
+| Order | Sprint | Status | Gates |
+|---|---|---|---|
+| C0 | [47](Sprint-47.md) — System Time and a Trustworthy Clock | **specified** (2026-12-06) | S23, S24, S25 (all need a plausible clock for TLS) |
 
 ### Dependency diagram
 
 ```text
+Lane C0  S47 system time ──┬──▶ S23 internet updates
+                           └──▶ S24 marketplace v1 / S25 account linking (TLS clocks)
 Lane A   S28 Media Bar core ─▶ S29 completion ─┐
 Lane C   S21 local profiles ─────────┤
          S23 internet updates ───────┼──▶ S25 PlayOSUniverse P1 (device)

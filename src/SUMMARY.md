@@ -119,6 +119,7 @@
 - [Sprint 44 — Dev Companion: Observability and Transport](sprints/Sprint-44.md)
 - [Sprint 45 — Device Farm and CI](sprints/Sprint-45.md)
 - [Sprint 46 — Network Kernel/EFI Updates (ADR-gated)](sprints/Sprint-46.md)
+- [Sprint 47 — System Time and a Trustworthy Clock](sprints/Sprint-47.md)
 - [Post-MVP Features](post-mvp.md)
 - [Networking Options — Wi-Fi & Bluetooth](sprints/network-options.md)
 - [ROG Ally Input Handling](sprints/input-handling.md)
@@ -143,6 +144,7 @@
 - [ADR-0014 — Shell UI: Raylib Media Bar, LVGL Shell Withdrawn](adr/ADR-0014-shell-ui-media-bar.md)
 - [ADR-0015 — Dev Companion Channel (Dev Images Only)](adr/ADR-0015-dev-companion.md)
 - [ADR-0016 — Boot-Chain A/B with a PlayOS Boot Manager](adr/ADR-0016-boot-chain-ab.md)
+- [ADR-0017 — System Time: Kernel RTC, Unauthenticated SNTP, One Status Contract](adr/ADR-0017-system-time.md)
 
 ---
 

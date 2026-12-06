@@ -13,7 +13,8 @@ slot; Restart to Apply reboots into it; automatic rollback still works.
 
 **Prerequisites:** S11 (A/B engine), S12 (Ed25519 primitives + dev key pattern), S16
 (`playos-net`), S31/S44/S45/S46 (network bundle delivery, raw/resume upload, farm, boot-chain
-v2 with rootfs+boot payloads and the manager), and the tag-driven release pipeline.
+v2 with rootfs+boot payloads and the manager), **S47 (system time — this sprint consumes its
+clock contract and never runs NTP itself)**, and the tag-driven release pipeline.
 
 ---
 
@@ -51,8 +52,9 @@ Read: this doc, `Sprint-46.md` (bundle v2 + manager), `playos-init/src/update.c`
 - **libcurl and CA certificates are not selected** in any defconfig. There is no HTTPS
   client in the image today.
 - **The device clock is wrong after a fresh install.** On 2026-12-06 the Ally reported
-  `Wed May 7 03:04:01 UTC 2025`; there is no NTP client. TLS certificate validation will
-  fail until time is synchronized.
+  `Wed May 7 03:04:01 UTC 2025`. Time is **not this sprint's problem** — [Sprint 47](Sprint-47.md)
+  owns the kernel RTC, the SNTP client and the `/run/playos/time/status` contract. This sprint
+  requires a valid clock and reports why it has none; it must never sync time itself.
 - **`release.yml` still builds a v1 bundle** (`create-update-bundle.sh` with three args), no
   boot payload, and publishes no update manifest.
 - **No channel value is baked in.** `/etc/playos/build-info` has version/spec/shell/kernel,
@@ -67,8 +69,9 @@ Read: this doc, `Sprint-46.md` (bundle v2 + manager), `playos-init/src/update.c`
 - **Do not call this format "PBS2" or "v2".** v2 already exists (S46). The Ed25519 on-disk
   format is **`PBS3`/`playosb-3`** and must carry both payloads.
 - **TLS without time is a false positive/negative factory.** Certificates have validity
-  windows; a 2025 clock cannot validate a 2026 certificate. Add an explicit time preflight
-  and NTP retry; never disable verification in a product path.
+  windows; a 2025 clock cannot validate a 2026 certificate. Ask S47 for a usable clock and
+  fail with a specific reason; never disable verification in a product path and never add an
+  NTP client here.
 - **PID 1 must not block on curl.** Fork a fetch/download worker (or exec a helper) and
   stream progress over a pipe; supervision and input keep running.
 - **Manifest canonicalisation is a trap.** Do not embed a `signature` field in JSON and
@@ -104,12 +107,18 @@ Read: this doc, `Sprint-46.md` (bundle v2 + manager), `playos-init/src/update.c`
    libcurl/TLS and writes bytes; init owns policy, verification, staging and apply. The
    helper is started only after the rootfs pivot (it lives in the squashfs), streams
    JSON progress on stdout, and is reaped by init. No libcurl in the initramfs PID 1.
-5. **TLS with a valid clock, after the network is up.** `ca-certificates` is packaged. Before
-   any HTTPS request init first waits for network readiness (default route present, bounded
-   timeout) and returns `no_network` if it never appears; then it requires a plausible clock
-   (year ≥ 2024) and, if not, attempts a one-shot NTP sync over that network. Failure returns
-   `clock_invalid`; no verification bypass. The two failures are distinct so the shell can say
-   "not connected" instead of "clock wrong".
+5. **TLS with a clock S47 vouches for.** `ca-certificates` is packaged. Before any HTTPS
+   request init asks the time contract (`TimeStatus`, [Sprint 47](Sprint-47.md)) whether the
+   clock is usable, and requests a sync (`SyncClock`) if it is not. Three outcomes are kept
+   distinct so the shell can say the right thing:
+
+   | S47 state | This sprint's reason |
+   |---|---|
+   | no default route | `no_network` |
+   | `synced`/`manual`/`rtc` with a plausible clock | proceed |
+   | sync attempted, still implausible | `clock_invalid` |
+
+   This sprint adds no NTP client, no server list and no clock persistence of its own.
    `http://` is accepted only when `/data/config/allow-http-update` exists (dev/local tests).
 6. **Manual, user-initiated flow.** Check when the user asks; download only after confirm;
    no timers, no background checks, no auto-apply. Download while a game runs is allowed;
@@ -198,22 +207,23 @@ Reasons: `no_network`, `manifest_fetch_failed`, `manifest_signature_invalid`, `c
 `checksum_mismatch`, `insufficient_space`, `bundle_staged`, `busy`, `invalid_bundle`.
 `ApplyUpdate` is unchanged.
 
-### Network and time preflight
+### Preconditions (delegated to Sprint 47)
 
-Both run at the start of `CheckForUpdate` and `StartDownload`, in this order:
+`CheckForUpdate` and `StartDownload` begin with one call into the time contract
+([Sprint 47](Sprint-47.md) §Status and IPC) and do no network or clock work of their own:
 
-1. **Network readiness.** Wait until a non-loopback interface has a default route
-   (`/proc/net/route` or a `RTM_GETROUTE` netlink query — no new dependency), polling every
-   250 ms up to 20 s. Timeout returns `no_network`. Do not assume `playos-net` has finished;
-   Wi-Fi association on the Ally takes several seconds after boot.
-2. **Clock sanity.** `CLOCK_REALTIME` year ≥ 2024. If not, run the packaged NTP client once
-   (`sntp`/`ntpd -q`, chosen in T4) against a small pool with a 5 s timeout, then re-check.
-   Still implausible → `clock_invalid`.
+```text
+TimeStatus {}                       → {"synced","source","last_sync",...}
+if !usable(clock): SyncClock {force:false} → re-read TimeStatus
+usable = source ∈ {ntp, manual, rtc, floor} AND year ≥ 2024
+```
 
-There is no RTC source in the image today and no `hwclock` call at boot, so the clock is
-implausible on essentially every fresh boot: expect preflight step 2 to run the NTP client
-before the first check of each session, not just once per install. That is why the NTP call
-must be bounded and non-fatal to supervision. The QEMU/local test path may use the HTTP
+Mapping to this sprint's reasons: no default route → `no_network`; S47 reports a sync failure
+or an implausible clock → `clock_invalid`. Everything else proceeds.
+
+Rationale for delegating rather than duplicating: S24 and S25 need the same answer, and a
+wrong clock is a device-wide condition, not an update-specific one. If S47 has not landed, this
+sprint is blocked — do not add a temporary NTP call. The QEMU/local test path may use the HTTP
 override, but TLS verification is never disabled.
 
 ### Shell flow (`screen_system.c`)
@@ -235,8 +245,8 @@ bundle (`staged`). Apply remains disabled while a game runs.
 | Repo | Work |
 |---|---|
 | `playos-spec` | This doc, format v3 + manifest, roadmap/SUMMARY |
-| `playos-init` | PBS3 verifier + update key, `CheckForUpdate`/`StartDownload`, fetch-helper lifecycle, staging/space/one-bundle, time preflight, `step` progress |
-| `playos-refdistro` | `libcurl` + `ca-certificates` + NTP client in dev/prod defconfigs; `playos-update-fetch` package; PBS3 script + update key; release manifest/signing; channel in build-info |
+| `playos-init` | PBS3 verifier + update key, `CheckForUpdate`/`StartDownload`, fetch-helper lifecycle, staging/space/one-bundle, S47 precondition mapping, `step` progress |
+| `playos-refdistro` | `libcurl` + `ca-certificates` in dev/prod defconfigs; `playos-update-fetch` package; PBS3 script + update key; release manifest/signing; channel in build-info |
 | `playos-shell` | Check/download/stage UI and IPC wiring in `screen_system.c` |
 | `playos-runtime` | Trusted control functions and event names for the new messages |
 | `playos-tools` | Optional host helper to print/verify a published manifest |
@@ -250,11 +260,11 @@ bundle (`staged`). Apply remains disabled while a game runs.
 | S23-T1 | Spec + format/manifest decisions (this review) | `playos-spec` | done 2026-12-06 |
 | S23-T2 | Update keypair + PBS3 writer/verifier + host tests | `refdistro`, `init` | not started |
 | S23-T3 | `playos-update-fetch` helper (libcurl/TLS, resume, progress) + size measurement | `refdistro` | not started |
-| S23-T4 | libcurl + CA + NTP client in defconfigs; channel in build-info; prod measurement | `refdistro` | not started |
+| S23-T4 | libcurl + CA certificates in defconfigs; channel in build-info; prod measurement (NTP is S47's) | `refdistro` | not started |
 | S23-T5 | Manifest format + signing script + `release.yml` publishes v3 + fixed manifest assets | `refdistro` | not started |
 | S23-T6 | `CheckForUpdate`: fetch, verify, channel/newer checks, staged detection | `init` | not started |
 | S23-T7 | `StartDownload`: helper lifecycle, space, `.part`, resume, SHA, rename | `init` | not started |
-| S23-T8 | Network-ready wait (`no_network`) + time preflight + NTP retry + reason mapping | `init` | not started |
+| S23-T8 | Preconditions: call `TimeStatus`/`SyncClock`, map `no_network` vs `clock_invalid`, no clock code here | `init` | not started |
 | S23-T9 | Shell UI: check → available → download progress → staged → apply/reboot | `shell` | not started |
 | S23-T10 | Runtime IPC types + host tests for messages/worker parsing | `runtime`, `init` | not started |
 | S23-T11 | QEMU local HTTP end-to-end; Ally GitHub E2E + tamper + rollback | all | not started |
@@ -266,9 +276,9 @@ bundle (`staged`). Apply remains disabled while a game runs.
 
 1. With a valid clock and network, Check reports the published version + size, or
    `up_to_date`; manifest signature and channel are enforced.
-2. With no route, Check returns `no_network` (distinct from `clock_invalid`); with an
-   invalid clock and an NTP sync available it succeeds, and with no sync it returns
-   `clock_invalid`. TLS verification is never bypassed.
+2. With no route, Check returns `no_network` (distinct from `clock_invalid`). With S47
+   reporting an unsynced clock, Check asks it to sync once; success proceeds, failure returns
+   `clock_invalid`. TLS verification is never bypassed and no clock code exists in this sprint.
 3. Confirmed download streams progress, resumes from `.part` after interruption, verifies
    size + SHA-256, and leaves exactly one staged bundle.
 4. A tampered manifest or bundle is rejected with a specific reason before any write.
@@ -303,7 +313,7 @@ bundle (`staged`). Apply remains disabled while a game runs.
 | Risk | Mitigation |
 |---|---|
 | libcurl + CA size in image | Separate helper outside PID 1; measure both dev/prod; report delta |
-| Wrong clock breaks TLS | Explicit preflight + NTP retry + `clock_invalid`; never disable verification |
+| Wrong clock breaks TLS | S47 provides and repairs the clock; this sprint only maps its reasons (`no_network`/`clock_invalid`); verification is never disabled |
 | PID 1 stalls during download | Helper process + pipe progress; apply stays synchronous |
 | Key separation failure | Dedicated update key; game key untouched; host tests use both |
 | Manifest canonicalisation | Detached `.sig` over exact bytes |
