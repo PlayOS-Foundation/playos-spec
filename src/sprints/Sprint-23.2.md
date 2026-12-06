@@ -8,7 +8,9 @@ release channel baked into the image it belongs to.
 manifest's bundle hash and size match the published bundle, and the signature verifies with the
 update public key.
 
-**Status:** 🟡 Specified (2026-12-06) — implementation not started.
+**Status:** ✅ Done (2026-12-06) — scripts, workflow and build-info plumbing landed; a local dry
+run verifies end to end. The GitHub job itself is exercised by a manual dry run, not by this
+machine.
 
 **Sequencing:** after [23.1](Sprint-23.1.md) (it produces the v3 bundle this publishes). Purely
 supply-side: shell scripts and CI, no C. [23.3](Sprint-23.3.md) consumes the manifest it creates.
@@ -187,3 +189,38 @@ install's `boot.json` carries no version yet.
 | A production image labelled `dev` because nobody set the channel | the post-build script reads `BR2_TARGET_PLAYOS_CHANNEL` from `$BR2_CONFIG`, so a bare Buildroot build is still labelled correctly; default is `dev` and only the production defconfig overrides it |
 | Two writers for build-info | the devd hook stops writing it in T4; the post-build script is the only writer |
 | Signing a manifest whose bundle URL will change | the URL is built from the final tag name before upload; `playos-update-verify` re-reads the published asset |
+
+---
+
+## Result
+
+**Shipped**
+
+| Repo | Commit | Content |
+|---|---|---|
+| `playos-refdistro` | `e76e3df` | `write-update-manifest.sh`, `sign-update-manifest.sh`, `playos-update-verify`, `board/common/post-build.sh`, `BR2_TARGET_PLAYOS_CHANNEL`, post-build wiring in all five defconfigs, devd hook trimmed, `release.yml` (v3 + manifest + verification + dry run), header version normalised |
+
+**Verified locally**
+
+- End to end on a script-built bundle: manifest written, signed, then checked by
+  `playos-update-verify` — `VERIFIED` with all six checks (`manifest signature`, `manifest …`,
+  `bundle size`, `bundle sha256`, `bundle header`, `bundle header signature`, `payload hashes`).
+- Negative: a tampered manifest fails `manifest signature`; one flipped bundle byte fails
+  `bundle sha256`; `channel: beta` is refused by the writer.
+- `build-info` produced by the shared post-build for `channel=prod` and `channel=dev`, with
+  `PLAYOS_VERSION` following `PLAYOS_RELEASE_VERSION` (`v0.4.0` → `0.4.0`).
+
+**Two defects found while implementing**
+
+- The bundle header carried the tag **with** its leading `v` while the manifest normalised it,
+  so a correct release failed verification on the version. The writer now normalises, and the
+  verifier compares normalised for older bundles.
+- `post-build.sh` first resolved `versions.lock` one directory too shallow; caught by running the
+  script against a temp target before wiring it into Buildroot.
+
+**Not verified here**
+
+- The GitHub Actions job. A manual `workflow_dispatch` run is the intended first exercise: it
+  builds and verifies the artifacts and publishes nothing.
+- The production image's build-info at runtime (needs an image build). The script was exercised
+  standalone instead.
