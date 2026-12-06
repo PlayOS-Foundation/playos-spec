@@ -77,7 +77,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [28](Sprint-28.md) | PlayOS Media Bar Core (Cross-Media-Bar Shell UI) | Raylib-only shell with a category rail, item column and wave background; Games experience native |
 | [29](Sprint-29.md) | Media Bar Completion (Settings, Network, System, Recovery, Installer) | Convert the remaining shell surfaces; touch, polish and on-device acceptance |
 | [30](Sprint-30.md) | Dev Companion (`playos-devd` + `playos-dev`) | Dev-only service + CLI/MCP for verified hot-swap, screenshots, logs and bench |
-| [31](Sprint-31.md) | Network A/B Update via Dev Companion (dev-only) | Deliver a dev-signed rootfs to an installed dev Ally over SSH through init's A/B engine; kernel/EFI stay on USB |
+| [31](Sprint-31.md) | Network A/B Update via Dev Companion (dev-only) | Deliver a dev-signed rootfs to an installed dev Ally over SSH through init's A/B engine; kernel/EFI stay on USB — **complete 2026-12-06** (dev-only) |
 | [32](Sprint-32.md) | Shell Interaction & Feedback Polish | One toast path with screenshot thumbnails, shared focus treatment, reduce motion, optional private UI sounds |
 | [33](Sprint-33.md) | Information Surfaces (Status Bar, About, Game Detail) | Full/Compact/Off status modes with clock/Wi-Fi/battery, About build identity, playtime/last-played/size |
 | [34](Sprint-34.md) | Robust Flows and Empty/Error States | Distinct empty/working/unsupported/failed states, humanised update reasons, installer and recovery polish |
@@ -153,7 +153,7 @@ Tooling-only; it does not gate the product lanes and must never ship in producti
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
 | D1 | [30](Sprint-30.md) — Dev Companion | specified | — (`ADR-0015`; dev images only) |
-| D2 | [31](Sprint-31.md) — Network A/B update | specified (implementation deferred) | D1 (devd/CLI); S11 A/B engine; dev images only |
+| D2 | [31](Sprint-31.md) — Network A/B update | **done** (2026-12-06; dev-only, image rebuild for persistence) | D1 (devd/CLI); S11 A/B engine; dev images only |
 | D3 | [39](Sprint-39.md) — Galaga PSP sample port (local-only) | done (local-only, 2026-12-05) | SDK/raylib; **not a release artifact** |
 
 ### Housekeeping / later

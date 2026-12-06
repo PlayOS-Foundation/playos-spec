@@ -4,7 +4,7 @@
 
 **Primary outcome:** a dev-signed `.playosb` uploaded by the companion tools is written to the inactive slot by `playos-init`, `boot.json` flips to it, the device reboots into the new rootfs with `/data` intact, and a tampered bundle leaves the active slot untouched.
 
-**Status:** 🟢 In progress (2026-12-05) — T1–T4 landed; T5 parked until the Ally is back online.
+**Status:** ✅ Done (2026-12-06) — implemented and verified on the Ally (dev-only; the running image needs a rebuild to persist the new devd).
 
 **Sequencing:** Builds on [Sprint 11](Sprint-11.md) (signed A/B engine), [Sprint 29](Sprint-29.md) (current shell surface) and [Sprint 30](Sprint-30.md) (dev companion). It touches `playos-refdistro` (`playos-devd`), `playos-tools` (`playos-dev` CLI/MCP) and `playos-spec` (this sprint + protocol doc). It does **not** replace [Sprint 23](Sprint-23.md) (production internet updates) and must never ship in a production image. Parallel-safe with product sprints.
 
@@ -188,8 +188,8 @@ playos-dev update --dry-run playos-0.1.0.playosb
 | S31-T2 | devd: control-socket client (`0x504C4F53` native-LE magic, bounded 300 s wait); `update` op (boot.json snapshot → ApplyUpdate → EOF → compare slot/health/version) and `reboot` op (`Shutdown` ack); error mapping incl. `apply_failed`; unit tests | `playos-refdistro` | done — ops + capabilities + boot.json tests |
 | S31-T3 | CLI: `playos-dev update` (`--from-squashfs`, `--dry-run`, `--reboot`), post-reboot polling; MCP tools; tests | `playos-tools` | done — bundle build + dry-run + MCP; 5 unit tests pass |
 | S31-T4 | Protocol doc: ops, limits, security; update the `rogallydeveloper` skill and recipe 13 | `playos-spec`, `playos-refdistro` | done — protocol §5.11/§5.12, limits, security; recipe 13 + skill updated |
-| S31-T5 | On-device acceptance: apply a fresh bundle to the installed dev image, verify slot flip, reboot, `/data`, tamper rejection, game-running rejection | `playos-refdistro` | parked — Ally offline; devd/tools built |
-| S31-T6 | Close-out: result write-up, pins, roadmap/STATUS | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S31-T5 | On-device acceptance: apply a fresh bundle to the installed dev image, verify slot flip, reboot, `/data`, tamper rejection, game-running rejection | `playos-refdistro` | done — applied to slot b, health good, `/data` intact; tamper/oversize/name/game-running all rejected |
+| S31-T6 | Close-out: result write-up, pins, roadmap/STATUS | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done — spec/roadmap/STATUS; no pin bump (no image rebuilt) |
 
 ---
 
@@ -231,4 +231,45 @@ playos-dev update --dry-run playos-0.1.0.playosb
 
 ## Result
 
-**Closed:** — (filled at close-out).
+**Closed:** 2026-12-06 on `playos-refdistro 17d5faf`, `playos-tools c380662` and
+`playos-spec 5dad86e`.
+
+Shipped:
+
+- devd `update_bundle` upload kind (256 MiB cap, `.playosb` name rules, SHA-256,
+  staging → `/data/updates/` rename, same-hash idempotency) and `update`/`reboot`
+  ops with `update`/`reboot` capabilities.
+- A minimal control-socket client in devd: `SOCK_SEQPACKET`, native little-endian
+  magic `0x504C4F53`, 300 s bound. `update` snapshots `/EFI/playos/boot.json`, sends
+  `ApplyUpdate`, reads to EOF, then requires a slot flip + `health:"pending"` +
+  matching bundle version; otherwise `apply_failed` with the init-log reason.
+- `playos-dev update` (`--from-squashfs`, `--version`, `--refdistro`, `--dry-run`,
+  `--reboot` with post-reboot `doctor` polling) and MCP `dev_update`/`dev_reboot`.
+- Protocol §5.11/§5.12, limits, security rules; recipe 13 and the `rogallydeveloper`
+  skill.
+
+Device evidence (Ally `192.168.0.115`, old image active slot `a`, version `0.1.0`):
+
+1. `playos-dev update --from-squashfs --version s31-accept-20261206 --reboot`
+   uploaded the 58 MB bundle and returned `accepted`, `active_slot:"b"`,
+   `version:"s31-accept-20261206"`, `health:"pending"`. The CLI then polled `doctor`
+   and reported the device back online.
+2. After boot: `boot.json` shows active `b`, `slot_b.version` = the bundle version,
+   `health:"good"` (the shell marked it good); `/data` kept all 15 games and the
+   save directories; the shell now carries the S40 `External Only` row and
+   `/etc/playos/build-info` shows spec `7b74623`, shell `d8fc0b5`.
+3. Tampered bundle (one payload byte flipped): `apply_failed` with
+   `invalid_bundle`; `boot.json` unchanged.
+4. Wrong name (`bad.img`) and a 300 MiB `push_begin`: rejected with `bad_request`.
+5. Update while Galaga was running: `game_running`; the game was then terminated and
+   the slot state stayed unchanged.
+
+Caveats:
+
+- The bundle was built before S31 landed, so after the reboot the image's devd is the
+  pre-S31 one. The new devd was bind-mounted over `/usr/sbin/playos-devd` for the
+  rejection tests. Persisting the tooling needs a dev image rebuild; no pins or image
+  were rebuilt in this sprint.
+- Kernel, `BOOTX64.EFI`, initramfs and partition changes remain USB-only, as scoped.
+- devd is single-threaded while init applies; the CLI's post-reboot polling uses a new
+  connection, and concurrent status calls are intentionally not made during the apply.
