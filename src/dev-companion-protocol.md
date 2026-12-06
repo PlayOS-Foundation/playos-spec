@@ -222,28 +222,36 @@ Result: `{"upload_id":"u-7","max_chunk":65536}`.
 
 ### 5.4 `hotswap`
 
-Applies a verified shell binary and/or asset tree, restarts the shell, and waits for the new PID.
+Applies a verified binary (and, for the shell, its asset tree), restarts that service,
+and waits for the new PID. `service` is `shell` (default), `compositor` or `overlay`.
 
 ```json
 {"v":1,"id":6,"op":"hotswap","args":{
+  "service":"shell",
   "binary":"staging/u-7/playos-shell",
   "assets":"staging/u-8/assets",
   "restart":true}}
 ```
 
+Paths: shell `/usr/bin/playos-shell` + `/usr/share/playos-shell/assets`, staging
+`/data/shell-hotswap/`; compositor `/usr/bin/playos-compositor`, `/data/compositor-hotswap/`;
+overlay `/usr/bin/playos-overlay`, `/data/overlay-hotswap/`. Assets apply to `shell` only.
+
 Rules:
 
 - Both paths must be completed uploads under `/data/devd/staging/`; the service re-verifies the
-  `/data/shell-hotswap/` copy before mounting.
+  staged copy before mounting.
 - Previously mounted shell/assets are lazy-unmounted (`umount -l`) before the new bind mounts;
   a failed bind leaves the old mount in place and returns `internal`/`busy`.
 - The shell is killed only after both mounts succeed. Init supervises the restart.
+- A `compositor` swap also restarts `playos-shell` and `playos-overlay` (they hang on the
+  old Wayland connection) and reports their new PIDs.
 - The service waits up to 5 s for a new PID. Result:
 
 ```json
 {"v":1,"id":6,"ok":true,"result":{
-  "old_pid":335,"new_pid":686,"restarted":true,
-  "binary_sha256":"e1043d3d…","assets_sha256":"…"}}
+  "service":"compositor","old_pid":303,"new_pid":308,"restarted":true,
+  "binary_sha256":"e1043d3d…","shell_pid":740,"overlay_pid":748}}
 ```
 
 - If a mount or the SHA re-check fails, the response is an error, the previous mounts stay in
@@ -254,10 +262,11 @@ Rules:
 ### 5.5 `rollback`
 
 ```json
-{"v":1,"id":7,"op":"rollback","args":{"restart":true}}
+{"v":1,"id":7,"op":"rollback","args":{"service":"shell","restart":true}}
 ```
 
-Lazy-unmounts `/usr/bin/playos-shell` and `/usr/share/playos-shell/assets`, revealing the image
+`service` is `shell` (default), `compositor` or `overlay`. Lazy-unmounts that service's
+target (and the shell assets for `shell`), revealing the image
 files, then optionally restarts the shell. Result:
 `{"unmounted":["/usr/bin/playos-shell","/usr/share/playos-shell/assets"],"pid":702,"shell_sha256":"…"}`.
 No bind is an error only if `restart` is requested; otherwise it is a no-op success.
@@ -265,13 +274,17 @@ No bind is an error only if `restart` is requested; otherwise it is a no-op succ
 ### 5.6 `screenshot`
 
 ```json
-{"v":1,"id":8,"op":"screenshot","args":{"timeout_ms":3000}}
+{"v":1,"id":8,"op":"screenshot","args":{"timeout_ms":3000,"burst":1,"interval_ms":0}}
 ```
 
 - Before signalling, the service records the newest `playos-*.png` in `/data/screenshots/`.
 - It sends `SIGUSR1` to the shell (the dev screenshot hook) and waits for a **newer** file; an
   existing file is never returned as the result.
-- Result: `{"path":"screenshots/playos-....png","size":112000,"sha256":"...","width":1920,"height":1080}`.
+- `burst` (1–20) repeats the capture after `interval_ms` (0–5000) and returns a `shots`
+  array; for `burst:1` the legacy single fields are also present.
+- Result: `{"path":"screenshots/playos-….png","size":112000,"sha256":"…",
+  "width":1920,"height":1080,"burst":1,
+  "shots":[{"path","size","width","height","sha256"}]}`.
 - Timeout returns `internal`; no PNG is invented. If the pinned shell lacks the SIGUSR1 hook,
   `doctor.screenshot_hook` is false and `screenshot` returns `unsupported`.
 
@@ -456,6 +469,19 @@ Reads `/EFI/playos/boot.json` and returns the active slot plus
 
 Sends `RollbackSlot` to init, which flips the ESP/boot.json and reboots; the reply is
 `{"rollback":"rebooting"}` and the connection may drop. devd never writes boot.json.
+
+### 5.22 Discovery beacon (UDP, unsolicited)
+
+Every 2 s devd sends one UDP datagram to port **7789** on each non-loopback IPv4 interface's
+broadcast address:
+
+```json
+{"v":1,"device":"PlayOS","model":"ROG Ally RC71L","build":{"version":"dev",
+ "spec":"…","shell":"…"},"ip":"192.168.0.115","port":7788,"ifname":"wlp6s0"}
+```
+
+It carries no token or secret and is dev-only. The CLI `discover` listens for up to 3 s and
+caches targets in `~/.config/playos-dev/targets.json`; `--host last` uses the newest entry.
 
 ---
 

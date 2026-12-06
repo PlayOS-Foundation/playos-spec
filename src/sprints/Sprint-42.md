@@ -4,7 +4,7 @@
 
 **Primary outcome:** `playos-dev discover` finds the device after a reboot, `deploy --all` installs shell, compositor and overlay from the Buildroot output (or rolls back), and `shot --burst/--region/--baseline` produces comparable captures.
 
-**Status:** 🟡 Specified (2026-12-06) — implementation-ready (reviewed against devd hotswap/screenshot/poll code and the CLI).
+**Status:** ✅ Done (2026-12-06) — implemented and verified on the Ally.
 
 **Sequencing:** Builds on [Sprint 30](Sprint-30.md), [Sprint 40](Sprint-40.md) and [Sprint 41](Sprint-41.md) (device-control ops). No kernel change. Touches `playos-refdistro` (devd), `playos-tools` (CLI/MCP), `playos-spec`.
 
@@ -138,12 +138,12 @@ Run devd CTest and CLI unittest; verify deploy/rollback on the Ally.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S42-T1 | Service-aware `hotswap`/`rollback` (bind, kill, restart clients, typed errors) | `playos-refdistro` | not started |
-| S42-T2 | `deploy --all` CLI from Buildroot output (musl check, order, stop-on-error) | `playos-tools` | not started |
-| S42-T3 | UDP discovery beacon + CLI target cache (`discover`, `--host last`) | `playos-refdistro`, `playos-tools` | not started |
-| S42-T4 | Screenshot burst/interval in devd; CLI region/baseline/diff via pure-Python `pngutil.py`; tests | both | not started |
-| S42-T5 | Tests, protocol/recipe/skill updates | all | not started |
-| S42-T6 | On-device acceptance + close-out | device, docs | not started |
+| S42-T1 | Service-aware `hotswap`/`rollback` (bind, kill, restart clients, typed errors) | `playos-refdistro` | done — shell/compositor/overlay swaps; compositor restarts clients |
+| S42-T2 | `deploy --all` CLI from Buildroot output (musl check, order, stop-on-error) | `playos-tools` | done — musl pre-flight + compositor→shell→overlay order |
+| S42-T3 | UDP discovery beacon + CLI target cache (`discover`, `--host last`) | `playos-refdistro`, `playos-tools` | done — UDP 7789 beacon, cache, `--host last` |
+| S42-T4 | Screenshot burst/interval in devd; CLI region/baseline/diff via pure-Python `pngutil.py`; tests | both | done — burst/region/baseline/diff via pngutil; tests |
+| S42-T5 | Tests, protocol/recipe/skill updates | all | done — protocol §5.4–5.6, §5.22; recipe/skill; CLI tests |
+| S42-T6 | On-device acceptance + close-out | device, docs | done — device evidence below |
 
 ---
 
@@ -180,4 +180,38 @@ Run devd CTest and CLI unittest; verify deploy/rollback on the Ally.
 
 ## Result
 
-**Closed:** — (filled at close-out).
+**Closed:** 2026-12-06 — devd/CLI deploy, discovery and visual workflow verified on the Ally.
+
+Shipped:
+
+- Service-aware `hotswap`/`rollback` for `shell`, `compositor` and `overlay` with per-service
+  staging/mount paths; a compositor swap also restarts shell and overlay and reports their
+  new PIDs.
+- `deploy --all`: musl `PT_INTERP` pre-flight, then compositor → shell → overlay from
+  `output/ally/target/usr/bin`, stop-on-error.
+- UDP discovery beacon (port 7789, every 2 s, non-loopback IPv4 broadcasts, no secrets);
+  `playos-dev discover` caches targets in `~/.config/playos-dev/targets.json` and
+  `--host last` resolves the newest.
+- `shot --burst/--interval/--region/--baseline/--diff/--tolerance` with a committed
+  pure-Python `pngutil.py` (8-bit RGB/RGBA, non-interlaced) for crop/diff.
+
+Device evidence (Ally `192.168.0.115`, devd hot-swapped):
+
+- `discover` heard the beacon and printed `192.168.0.115:7788 ROG Ally RC71L_RC71L dev`;
+  the cache was written and `--host last status` connected.
+- `deploy --all` swapped compositor (303→308), restarted shell (740) and overlay (748),
+  then shell (740→764) and overlay (748→776); no compositor assertion.
+- `shot --burst 3 --interval 300` wrote three PNGs with hashes; `--region 100,100,320,180`
+  produced a 320×180 crop; `--baseline` created a baseline, a second run with
+  `--tolerance 16` reported `equal`, and a game screenshot reported `different` with
+  2,059,224 changed pixels and a diff artifact.
+- `rollback --service shell` unmounted and restarted the shell.
+
+Caveats:
+
+- Exact pixel baselines are noisy on animated UI; `--tolerance` (e.g. 16) or a region is
+  recommended for equality checks. The pure-Python PNG read is ~4 s for 1920×1080.
+- Shell rollback was exercised; compositor rollback shares the same path but was not
+  separately run.
+- The running image predates S42; devd is hot-swapped. A rebuilt image is needed for
+  persistence.
