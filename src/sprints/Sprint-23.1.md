@@ -8,7 +8,8 @@ key. Nothing here touches the network, the UI, or a partition.
 payloads; init accepts it, and flipping any single byte in the header, a payload, or the signature
 makes init reject it as `invalid_bundle`.
 
-**Status:** 🟡 Specified (2026-12-06) — implementation not started.
+**Status:** ✅ Done (2026-12-06) — writer, verifier and key material landed; host tests and a
+script-selftest cross-check pass.
 
 **Sequencing:** first of [Sprint 23](Sprint-23.md)'s four sub-sprints; nothing depends on it yet
 except 23.2 and 23.3. Touches `playos-refdistro` (scripts, dev key) and `playos-init`
@@ -188,3 +189,41 @@ step would be the wrong trade.
 | Writer and verifier disagree on a byte | the script's `--selftest` runs the C verifier on the script's own output |
 | A rejected bundle corrupts a slot | verification happens before `update_apply()` is called; no write path is added here |
 | Dev key leaks into a production path | the key lives in `keys/dev/`, and production key handling is explicitly post-MVP |
+
+---
+
+## Result
+
+**Shipped**
+
+| Repo | Commit | Content |
+|---|---|---|
+| `playos-init` | `70b0227` | `update_key.h` (embedded public key), v3 branch in `update_verify()`, shared streamed payload hashing, `update_verify_with_pk()` test seam, `test_update_v3` |
+| `playos-refdistro` | `4aa86e6` | `gen-update-key.sh`, `embed-update-key.sh`, dev `update-key.{sec,pub}`, v3 writer in `create-update-bundle.sh`, `--selftest` |
+
+**Verified**
+
+- `playos-init` 8/8, including the new `update_v3` target.
+- `create-update-bundle.sh --selftest` builds a bundle and has the **C verifier** check it
+  (`verified: format=playosb-3 version=0.0.0 payloads=2`), so writer and reader cannot drift
+  apart unnoticed.
+- A real bundle from the script (7378 bytes: 5000-byte rootfs + 2019-byte boot) verifies, and
+  the rejection matrix behaves as specified:
+
+| Mutation | Result |
+|---|---|
+| version digit flipped in the header (JSON still valid) | `signature_invalid` |
+| header made unparseable | `invalid_bundle` |
+| one payload byte flipped | `invalid_bundle` (hash) |
+| one signature byte flipped | `signature_invalid` |
+| truncated by one byte | `invalid_bundle` |
+| one byte appended | `invalid_bundle` |
+
+**Notes for the next sub-sprint**
+
+- 23.2 signs a manifest with the same dev seed; `sign-manifest.sh` already shows the python
+  pattern.
+- `update_verify()` still accepts v1/v2 (HMAC), so `make update-bundle` and the QEMU pivot checks
+  keep working until 23.2 flips the pipeline to publish v3 only.
+- A test that searches a bundle with `strstr()` from offset 0 stops inside the NUL bytes of the
+  header-length field — start at offset 8.
