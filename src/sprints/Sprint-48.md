@@ -325,6 +325,17 @@ observation is now explained by one of three logged states, none of them a myste
 Power → Restart with the profile on disk: the device rejoined on the **first attempt**, before
 anyone touched the shell, and SSH worked 18 s after boot. Acceptance 1 holds.
 
+**Device defect found on the first UI test (2026-12-06)**
+
+Disconnect → select the same SSID still opened the keyboard. Cause: the daemon sends
+`"saved":true|false` as a **JSON boolean**, and the shell parsed it with `json_str()`, which
+looks for `"key":"`. It never matched, so no AP was ever marked saved and every secure network
+prompted — the fallback path in the daemon was never reached from the UI.
+
+Fixed by adding `json_bool_field()` and using it for `saved`, plus the same honouring of
+`ap->saved` in the full-screen panel path. The daemon side was correct all along; only the
+consumer was wrong, which is why the boot auto-connect worked while the UI did not.
+
 **Pending (all need the UI)**
 
 1. Disconnect, then select the same SSID — expect no on-screen keyboard (acceptance 2).
