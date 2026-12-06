@@ -10,7 +10,9 @@ seconds of the network coming up, keeps it after a reboot and a suspend, reports
 `{"synced":true,"source":"ntp"}` at `/run/playos/time/status`, and later sprints'
 HTTPS code can require a valid clock with a single call instead of doing time work itself.
 
-**Status:** 🟡 Specified (2026-12-06) — implementation not started.
+**Status:** 🟢 Implemented (2026-12-06) — T1–T11 landed, image built, host and live-server
+checks pass. **Device verification pending**: boot seeding, suspend and the on-device UI need
+the new `playos-init` running as PID 1, which requires installing the image.
 
 **Sequencing:** no predecessor; parallel-safe with everything. **Gates:** [Sprint 23](Sprint-23.md)
 (internet updates), [Sprint 24](Sprint-24.md) (marketplace), [Sprint 25](Sprint-25.md) (account
@@ -164,8 +166,9 @@ br2-external/board/common/busybox.config. Commit per task. Run `cmake -B build -
 
 7. **Sync is event-driven, not a daemon.** Attempt a sync (a) once the network is up at boot,
    (b) after `playos_suspend()` returns — where the check is a *verification*, because the
-   kernel has already corrected the clock, and (c) on an explicit request from a consumer. There
-   is no `playos-timed` process and no periodic wakeup.
+   kernel has already corrected the clock; it re-syncs only when the clock is implausible or the
+   last sync is more than 6 hours old; and (c) on an explicit request from a consumer. There is
+   no `playos-timed` process and no periodic wakeup.
 
 8. **The system clock stays UTC.** The display offset is a setting (`time_offset_min`), applied
    by the shell when formatting; no `tzdata` package and no `TZ` string games. DST is explicitly
@@ -243,9 +246,10 @@ zeroed by `playos_init_state_init()` — no allocation, no new process.
 - Offset `= ((T2−T1) + (T3−T4)) / 2`, delay `= (T4−T1) − (T3−T2)`. Discard when
   `|delay| > 1.5 s`.
 - Resulting year must fall in `[2024, build_year + 5]`; otherwise `ntp_bad_reply`.
-- Servers come from `/data/config/ntp.conf` (one host per line) when present, else
-  `pool.ntp.org`, `time.cloudflare.com`, `time.google.com`. Resolution uses the resolver
-  `playos-net` writes; there is no PlayOS-run pool and no hardcoded IP.
+- Servers come from `/data/config/ntp.conf` (one **numeric address** per line) when present,
+  else Cloudflare `162.159.200.1`, Google `216.239.35.0`, Cloudflare `162.159.200.123`.
+  Hostnames are rejected with a log line: `getaddrinfo` can block for seconds against a dead
+  resolver, which PID 1 must never do. A site with its own NTP server puts its IP in the file.
 
 ### Persistence
 
@@ -263,8 +267,9 @@ see decisions 1 and 5.
 The kernel corrects the clock from the persistent clock on resume, so the expected drift is
 zero. `playos_suspend()` (`src/shutdown.c:131`) is a blocking call in PID 1 that returns after
 resume; on return, init re-reads `CLOCK_REALTIME`, re-checks plausibility, writes the status
-file, and arms one verification sync. If the firmware clock was implausible before suspend, the
-clock is re-seeded from the floor file first. Do not sleep or block here.
+file, and arms a sync only when the clock is implausible or the last sync is over 6 hours old.
+If the firmware clock was implausible, the clock is re-seeded from the floor file first. Do not
+sleep or block here.
 
 ### Status and IPC
 
@@ -285,10 +290,12 @@ broadcasts use `playos_ipc_emit_to_shell()`. Message-name constants belong in
 | `TimeStatus` | shell/devd → init | `{}` |
 | `TimeStatusResult` | init → caller | the status object above |
 | `SyncClock` | shell/devd → init | `{"force": false}` |
-| `SetClock` | shell/devd → init | `{"epoch": 1796512345, "offset_min": 120}` |
+| `SetClock` | shell/devd → init | `{"epoch": 1796512345}` |
 
 Reasons: `no_network`, `ntp_timeout`, `ntp_bad_reply`, `clock_implausible`, `manual`.
-`SetClock` sets `source:"manual"`, writes the floor file, and never clears an existing `last_sync`.
+`SetClock` sets `source:"manual"`, writes the floor file, and never clears an existing
+`last_sync`. The display offset is *not* part of this message: it is a shell setting
+(`time_offset_min`), persisted by the shell, and has no bearing on the system clock.
 
 ### Shell
 
@@ -448,4 +455,42 @@ without changing callers.
 
 ## Result
 
-_To be filled at close-out: what shipped, what was verified on device, what remains parked._
+**Shipped (2026-12-06):**
+
+| Repo | Commit | Content |
+|---|---|---|
+| `playos-init` | `da61a62` | `time_sync.c` state machine, floor file, status contract, IPC, resume hook; `test_time_sync` |
+| `playos-runtime` | `a633a82` | `playos_trusted_time_status`/`_sync_clock`/`_set_clock` |
+| `playos-shell` | `ca632fc` | `SCREEN_TIME`, System-column item, `time_offset_min`, approximate marker |
+| `playos-refdistro` | this change | devd `time` ops, busybox pins, `versions.lock` |
+| `playos-tools` | `4353664` | `playos-dev time status|sync|set`, MCP `dev_time` |
+
+**Verified**
+
+- Host tests: `playos-init` 7/7 (packet validation, offset/delay maths, plausibility, status
+  fields), `playos-runtime` 1/1, `playos-shell` 4/4.
+- **Live SNTP from the host**, through the real state machine: synced with `216.239.35.0` at
+  −3 ms after failing over from the first server, so the retry and validation paths ran.
+- Image contents inside `rootfs.squashfs`: the shell carries the scene, init carries the state
+  machine, busybox has `date` and no `ntpd`/`hwclock`.
+
+**Bugs found while implementing**
+
+- `capture_store()` rebuilt the settings store from UI state, so any unrelated settings change
+  would have reset `time_offset_min` to 0. Fixed by carrying the value over.
+- A refused `clock_settime` was reported as a successful sync. It now fails the round.
+
+**Drift from the specification text, corrected above**
+
+- Servers must be numeric addresses (no DNS in PID 1); the draft said hostnames resolve through
+  `playos-net`.
+- `SetClock` carries no `offset_min`; the offset is a shell setting.
+- The post-resume sync is conditional (implausible or stale), not unconditional.
+
+**Parked — needs the new init as PID 1**
+
+1. Boot seeding on the Ally: implausible firmware clock → floor restore → sync.
+2. Reboot persistence through `/data/system/clock`.
+3. Suspend ≥ 60 s, resume, clock still correct.
+4. Status-bar clock and the Date & Time scene on device.
+5. `playos-devd time` verbs over LAN.
