@@ -311,11 +311,17 @@ its update loop, the CLI polls for up to 12 s).` The display offset is *not* par
   Time** item that opens a new `SCREEN_TIME` scene in `screen_time.c` — copy the simple-scene
   shape of `screen_about.c` (`screen_time_enter/update/draw`, one value in the `SCREEN_*` enum,
   `include/shell.h:31`). The five Settings tabs are not touched.
-- **Sleep joins the System column** (user request during implementation). The Settings *Power*
-  tab is read-only — battery, temperatures, performance profile — so the corresponding action
-  belongs beside Restart and Power Off, not in the tab. It calls the same
+- **System splits into System and Power** (user request during implementation). The rail gains a
+  fifth category: *System* keeps maintenance (update, install, screenshot, about, screenshots,
+  Date & Time) and *Power* owns the shutdown-ish actions (sleep, restart, power off). The
+  Settings *Power* tab stays read-only — battery, temperatures, performance profile — so the
+  actions belong on the rail, not in the tab. Sleep calls the same
   `playos_trusted_suspend()` as the in-game overlay, so init's post-resume clock verification
-  applies. No confirmation: unlike power off, it is recoverable by pressing the power button.
+  applies. No confirmation: unlike power off, it is recoverable with the power button.
+  This changes `enum media_bar_category`, the label/icon tables, the per-category item lists in
+  `media_bar.c` and the action dispatch; `screen_power_activate()` is new and
+  `screen_system_activate()` loses its last three cases. A `sliders` category icon was added
+  (the `power` glyph now belongs to the Power column).
 - **The System column is positional and lives in three places.** Adding one item is a
   four-place edit, and the indices are positional, so inserting in the middle renumbers every
   later `case`:
@@ -327,8 +333,9 @@ its update loop, the CLI polls for up to 12 s).` The display offset is *not* par
   | `src/screen_system.c:25` | the `switch (item)` gains a case — **append at index 9** rather than inserting, to avoid renumbering |
   | `include/shell.h:31` | one `SCREEN_TIME` value in the `SCREEN_*` enum |
 
-  Final order: Check for Update, Apply Update, Restart to Apply, Install PlayOS, Screenshot,
-  **Sleep**, Restart, Power Off, About, Screenshots, Date & Time.
+  System column: Check for Update, Apply Update, Restart to Apply, Install PlayOS, Screenshot,
+  About, Screenshots, Date & Time.
+  Power column: Sleep, Restart, Power Off (each is three places: count, label array, case).
 - **The scene** shows the status line (`Synced 2 min ago` / `Not set` / `Manual`), **Sync now**,
   a **UTC offset** stepper (±15 min), and **Set manually** as D/M/Y and HH:MM steppers — no OSK
   and no text entry. A confirms, B backs out.
@@ -474,7 +481,7 @@ without changing callers.
 |---|---|---|
 | `playos-init` | `da61a62` | `time_sync.c` state machine, floor file, status contract, IPC, resume hook; `test_time_sync` |
 | `playos-runtime` | `a633a82` | `playos_trusted_time_status`/`_sync_clock`/`_set_clock` |
-| `playos-shell` | `30d8cc9` | `SCREEN_TIME`, `time_offset_min`, approximate marker, Sleep in the System column |
+| `playos-shell` | `8976842` | `SCREEN_TIME`, `time_offset_min`, approximate marker, System/Power column split |
 | `playos-refdistro` | this change | devd `time` ops, busybox pins, `versions.lock` |
 | `playos-tools` | `4353664` | `playos-dev time status|sync|set`, MCP `dev_time` |
 
