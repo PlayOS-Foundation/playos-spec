@@ -5,8 +5,8 @@ release scripts and verified by `playos-init`, using a key that is separate from
 key. Nothing here touches the network, the UI, or a partition.
 
 **Primary outcome:** `scripts/create-update-bundle.sh` emits a `playosb-3` bundle carrying both
-payloads; init accepts it, and flipping any single byte inside the signed region makes init reject
-it as `invalid_bundle`.
+payloads; init accepts it, and flipping any single byte in the header, a payload, or the signature
+makes init reject it as `invalid_bundle`.
 
 **Status:** 🟡 Specified (2026-12-06) — implementation not started.
 
@@ -32,8 +32,9 @@ Then read: the umbrella [Sprint 23](Sprint-23.md) §Contract, `scripts/create-up
 
 ### State of the world (verified 2026-12-06)
 
-- `create-update-bundle.sh` writes **v2** (`PBS2`? no — `playosb-2` as of S46) with two payloads
-  and a **hex HMAC**, verified by `update.c`. The S46 boot manager consumes that same bundle, so
+- `create-update-bundle.sh` writes **v2** — magic `PBS1`, `"format":"playosb-2"`, two payloads and
+  a **hex HMAC-SHA256** with a hardcoded dev key. `update.c` checks the magic once and then the
+  `format` string, which is why v3 keeps `PBS1`. The S46 boot manager consumes the same bundle, so
   v2 must keep working until v3 replaces it everywhere.
 - The only Ed25519 key today is the **game manifest key** (`manifest_verify.c`, `game_key.h`),
   and manifest signature checking is warn-only. It must not be reused (decision 2).
@@ -46,8 +47,14 @@ Then read: the umbrella [Sprint 23](Sprint-23.md) §Contract, `scripts/create-up
   signature offset — do not re-serialise the header and hope it matches.
 - **`u32` lengths are little-endian on the wire**; the existing framing helpers are a good model.
 - A 64-byte raw signature is *not* the hex form the manifest key uses. Do not copy the hex path.
-- Bundles are ~140 MB: hash and verify with a bounded buffer, never by reading the file into
-  memory (PID 1 has no heap to spare for that).
+- Bundles are ~140 MB, and **`playos_ed25519_sign`/`_verify` take the message in memory**
+  (`malloc(32 + msglen)`). Signing or verifying the file itself would need 140 MB in PID 1 — this
+  is why the signature covers the header, which commits to every payload hash. Do not "simplify"
+  it back to a whole-file signature.
+- Payload hashing must be streamed (the existing `sha256.c` is incremental); never `read()` a
+  payload into a buffer to hash it.
+- The magic stays `PBS1`; `update.c` already checks one magic and then the `format` string. A new
+  magic would force a dual-magic reader for v1/v2.
 - Keep v1/v2 readable: `make update-bundle` and the QEMU pivot checks still produce them until
   23.2 flips the pipeline.
 
@@ -80,25 +87,30 @@ and tests. Run `ctest` in playos-init before finishing.
 Writer (shell script) and verifier (C) must agree byte for byte:
 
 ```
-offset 0        4B   "PBS3"
+offset 0        4B   "PBS1"            (PLAYOS_UPDATE_MAGIC — unchanged)
 offset 4        4B   u32 LE header_len
-offset 8        ..   header JSON (no padding, no trailing newline)
+offset 8        ..   header JSON, exactly header_len bytes (no padding, no trailing newline)
                       then rootfs payload (payloads[0].size)
                       then boot payload   (payloads[1].size)
                       then 4B u32 LE sig_len = 64
-                      then 64B raw Ed25519 signature over bytes [0, sig_offset)
+                      then 64B raw Ed25519 signature over the header bytes [8, 8 + header_len)
 ```
+
+The signed message is the header byte range, not a rebuilt string: the writer must hand the exact
+bytes it wrote to the signer, and the verifier must pass the exact bytes it read.
 
 Header fields are exactly as in the umbrella. The verifier:
 
-1. checks magic and that `header_len` fits in the file;
+1. checks magic (`PBS1`) and that `header_len` fits in the file and under
+   `PLAYOS_UPDATE_HEADER_MAX`;
 2. parses the header, requires `format == "playosb-3"`, `sig_alg == "ed25519"`, exactly two
    payloads in order `rootfs`, `boot`;
-3. computes the file length from the sizes and requires it to equal the real size (so truncation
-   and trailing junk both fail);
-4. verifies the signature over `[0, sig_offset)`;
-5. verifies each payload's SHA-256 by streaming;
-6. returns the payload offsets so `update_apply()` can write them.
+3. requires `st_size == 8 + header_len + sizes + 4 + 64` (truncation and trailing junk both fail);
+4. reads the signature, and **verifies it over the header bytes** with the embedded update key;
+5. verifies each payload's SHA-256 by streaming from its offset;
+6. fills `struct update_info` (`format`, `version`, `payload_count`, `payloads[]` with offsets,
+   sizes and hashes) — `update_apply()` re-runs `update_verify()` today, so no new plumbing is
+   needed.
 
 Exit paths reuse the existing `UPDATE_*` codes; a new `UPDATE_ERR_SIGNATURE` maps to
 `invalid_bundle` for the IPC layer (23.3 uses it).
@@ -114,6 +126,11 @@ playos-init/include/playos-init/update_key.h   # generated, checked in
 
 `update_key.h` is generated from the `.pub` by a script the build can run
 (`scripts/embed-update-key.sh`), so rotating the dev key is one command, not an edit.
+
+Signing happens in the **writer script** via `python3` + `cryptography`, exactly as
+`scripts/sign-manifest.sh` already signs game manifests. No C signer is added: `playos_ed25519_sign`
+takes the message in memory, and adding a file-streaming signer to the trusted core for a build-time
+step would be the wrong trade.
 
 ---
 
@@ -131,8 +148,8 @@ playos-init/include/playos-init/update_key.h   # generated, checked in
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S23.1-T1 | Dev update keypair, generator, embedded `update_key.h` | `refdistro`, `init` | not started |
-| S23.1-T2 | v3 writer in `create-update-bundle.sh` (both payloads, header, signature) | `refdistro` | not started |
+| S23.1-T1 | Dev update keypair (`update-key.sec` = 64 hex chars of a 32-byte seed, `update-key.pub` = 32 raw bytes, matching the manifest key's convention), generator, embedded `update_key.h` | `refdistro`, `init` | not started |
+| S23.1-T2 | v3 writer in `create-update-bundle.sh` (both payloads, header, signature over the header bytes; `--selftest` runs the C verifier on its own output) | `refdistro` | not started |
 | S23.1-T3 | v3 verifier in `update.c` + payload offsets; keep v1/v2 readable | `init` | not started |
 | S23.1-T4 | Host tests: valid, tampered header/payload/sig, truncated, wrong key, v2 still loads | `init` | not started |
 | S23.1-T5 | Close-out: pins, STATUS, result | docs | coordinator |
@@ -141,11 +158,12 @@ playos-init/include/playos-init/update_key.h   # generated, checked in
 
 ## Acceptance Criteria (exit)
 
-1. `create-update-bundle.sh --rootfs X --boot Y --version V` emits a `PBS3` file whose signature
-   verifies against `update-key.pub`.
+1. `create-update-bundle.sh --rootfs X --boot Y --version V` emits a file whose `format` is
+   `playosb-3` and whose signature verifies against `update-key.pub` over the header bytes.
 2. The verifier returns both payload offsets and sizes matching the header.
 3. Flipping one bit in the header, in either payload, or in the signature is rejected
-   (`invalid_bundle`) before any write.
+   (`invalid_bundle`) before any payload is read — the header bit-flip fails the signature, the
+   payload bit-flips fail their hashes.
 4. Truncating the file by one byte, or appending one byte, is rejected.
 5. A bundle signed with a different key is rejected.
 6. A `playosb-2` bundle from the current pipeline still verifies (development path unbroken).

@@ -34,10 +34,17 @@ touches no C, and 23.4 is the only part that needs a running device with a real 
 
 ## Decisions locked (shared by all four sub-sprints — do not re-litigate)
 
-1. **Format is `PBS3`/`playosb-3`.** Layout: `PBS3` magic, u32 header length, JSON header
-   (`format:"playosb-3"`, `version`, `payloads:[rootfs,boot]`, `sig_alg:"ed25519"`), the
-   concatenated payloads, u32 `sig_len` = 64, and a **raw 64-byte Ed25519 signature** over
-   every preceding byte. v1/v2 remain readable for development; release/CI only publishes v3.
+1. **Format is `playosb-3`, identified by the header's `format` field — the magic stays `PBS1`.**
+   That is how v1 and v2 are already distinguished (`update.c` checks one magic, then the
+   `format` string), and it avoids a dual-magic reader. Layout: `PBS1` magic, u32 header length,
+   JSON header (`format:"playosb-3"`, `version`, `payloads:[rootfs,boot]`, `sig_alg:"ed25519"`),
+   the concatenated payloads, u32 `sig_len` = 64, then the 64-byte signature.
+   **The signature covers the header bytes, not the payloads.** The header carries every
+   payload's size and SHA-256 in order, so a signature over it commits to the whole bundle —
+   and the payloads are verified by streaming SHA-256, which `update.c` already does. Signing
+   140 MB directly is not possible here: `playos_ed25519_sign`/`_verify` take the message in
+   memory (`malloc(32 + msglen)`), and PID 1 must never allocate a bundle. v1/v2 remain readable;
+   release/CI publishes only v3.
 2. **A dedicated update key.** `keys/dev/update-key.sec` with the public key embedded in init
    (`update_key.h`). The game manifest key is untouched; production key management stays post-MVP.
 3. **Manifest is signed detached.** Fixed asset names `playos-update.json` and
@@ -71,9 +78,13 @@ touches no C, and 23.4 is the only part that needs a running device with a real 
 ### Bundle `playosb-3`
 
 ```
-[4B "PBS3"][u32 header_len][JSON header][rootfs payload][boot payload]
-[u32 sig_len=64][64B Ed25519 signature over all preceding bytes]
+[4B "PBS1"][u32 header_len][JSON header][rootfs payload][boot payload]
+[u32 sig_len=64][64B Ed25519 signature over the header bytes]
 ```
+
+The signature input is exactly the `header_len` bytes that follow the length field — the same
+bytes the verifier parses, never a re-serialisation. `file_size == 8 + header_len + Σ sizes + 4 + 64`
+is required, so truncation and trailing junk both fail.
 
 ```json
 {"format":"playosb-3","version":"0.4.0","sig_alg":"ed25519",
@@ -81,7 +92,8 @@ touches no C, and 23.4 is the only part that needs a running device with a real 
              {"kind":"boot","size":…,"sha256":"…"}]}
 ```
 
-The signature is verified before any partition/ESP write; per-payload SHA-256 checks remain.
+The signature is verified before any payload is read; per-payload SHA-256 checks (streamed) are
+what tie the payload bytes to the signed header.
 
 ### Manifest
 
