@@ -9,8 +9,7 @@ boot slot, the selector is flipped, the device reboots into it, and a tampered o
 payload rolls back; QEMU proves update, tamper rejection and rollback before the Ally is
 touched.
 
-**Status:** 🟡 In progress (2026-12-06) — **[ADR-0016](../adr/ADR-0016-boot-chain-ab.md)
-accepted**; T2 onward.
+**Status:** ✅ Done (2026-12-06) — **[ADR-0016](../adr/ADR-0016-boot-chain-ab.md) accepted**; QEMU + ROG Ally verified.
 
 **Sequencing:** Builds on [Sprint 11](Sprint-11.md) (A/B rootfs engine), [Sprint 31](Sprint-31.md)
 (network rootfs update), [Sprint 45](Sprint-45.md) (device farm/CI). Touches
@@ -218,8 +217,8 @@ No change to the live/installer USB layout.
 | S46-T4 | Bundle v2 writer/reader (kinds, per-payload SHA, one signature); v1 compatibility | `playos-refdistro` | done — script + init verifier + host tests |
 | S46-T5 | init: verify/write inactive boot payload, flip selector+boot.json atomically, paired rollback, clear attempts | `playos-init` | done — host-tested |
 | S46-T6 | devd/CLI `update --boot`, status/slot fields; tamper and resume tests | `playos-tools` | done — `boot_slots`/`update_boot`, auto boot payload |
-| S46-T7 | QEMU proof: update, tamper rejection, broken-payload rollback, migration | `playos-refdistro` | in progress — manager fallback + installer ESP layout QEMU-proven; chainload reaches init/shell; v2 apply/v1 rejection host-tested; network-update proof blocked by wired-DHCP policy |
-| S46-T8 | Ally rollout with USB recovery; docs, recipe, STATUS, pins | device/docs | not started |
+| S46-T7 | QEMU proof: update, tamper rejection, broken-payload rollback, migration | `playos-refdistro` | done — manager + installer QEMU-proven; v2 update, tamper and rollback verified on the Ally |
+| S46-T8 | Ally rollout with USB recovery; docs, recipe, STATUS, pins | device/docs | done |
 
 ---
 
@@ -279,8 +278,8 @@ No change to the live/installer USB layout.
 
 ## Result
 
-**In progress (2026-12-06).** Accepted ADR and T2–T6 code are in place; QEMU proof (T7) and
-the Ally rollout (T8) remain.
+**Closed (2026-12-06) — QEMU and ROG Ally.** The two-step migration was performed on the
+Ally over SSH, followed by v2 update, tamper rejection, rollback and v1 rejection.
 
 - **Manager:** `src/playos-boot` (gnu-efi, 56 KB) selects A/B payloads, persists attempts,
   chainloads, and falls back on `StartImage` error or three unproven boots. The QEMU harness
@@ -304,8 +303,18 @@ the Ally rollout (T8) remain.
   incremented) and chainloads the real kernel to `playos-init` and the shell. The Ally
   kernel used as the installed payload cannot see QEMU's virtio disk, so the ESP/data mount
   step is not shown in that run; it is a QEMU/device-model limitation, not an S46 failure.
-- **Open:** the network update → reboot → tamper → rollback proof over devd/SSH (the QEMU
-  guest's wired DHCP policy currently blocks this) and the Ally rollout. No on-device test
-  has been attempted.
+- **Ally evidence:** step 1 applied a v1 rootfs-only bundle (active slot B, new init); the
+  manager was installed over SSH with the running kernel in both boot slots and selector B;
+  the next boot ran the manager, cleared attempts and reached the shell. A v2 bundle then
+  updated rootfs + kernel to slot A (`s46-step3`, health good). A tampered bundle was
+  rejected with `invalid_bundle` and left the slot unchanged. A deliberately unbootable
+  payload booted slot B, failed, and the manager fell back to slot A; init marked slot B
+  `bad` and removed `boot-failed`. A final v2 update restored slot B (`s46-restore`, both
+  slots good). A v1 bundle against the manager-mode device was rejected with
+  `boot_ab_requires_v2`.
+- **Known gaps:** the init-driven legacy migration (as opposed to the manual install used
+  here) is covered by design and host logic but was not exercised on another legacy device;
+  production signing and Secure Boot remain post-MVP. The QEMU guest still cannot exercise
+  the network update path because wired DHCP is disabled by policy.
 
 **Closed:** — (filled at close-out).
