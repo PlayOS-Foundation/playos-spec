@@ -9,8 +9,8 @@ boot slot, the selector is flipped, the device reboots into it, and a tampered o
 payload rolls back; QEMU proves update, tamper rejection and rollback before the Ally is
 touched.
 
-**Status:** 🟡 Specified — reviewed implementation-ready 2026-12-06. **T1 (ADR-0016) gates
-all code**; this sprint does not choose the boot-chain design silently.
+**Status:** 🟡 Specified — reviewed implementation-ready 2026-12-06. **[ADR-0016](../adr/ADR-0016-boot-chain-ab.md)
+is proposed**; its acceptance gates all code in this sprint.
 
 **Sequencing:** Builds on [Sprint 11](Sprint-11.md) (A/B rootfs engine), [Sprint 31](Sprint-31.md)
 (network rootfs update), [Sprint 45](Sprint-45.md) (device farm/CI). Touches
@@ -212,7 +212,7 @@ No change to the live/installer USB layout.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S46-T1 | ADR-0016 against the decision brief; accepted with the failure-path tests named | `playos-spec` | not started |
+| S46-T1 | ADR-0016 against the decision brief; accepted with the failure-path tests named | `playos-spec` | in progress — [proposed](../adr/ADR-0016-boot-chain-ab.md) |
 | S46-T2 | Boot manager: selector read, attempt counter, chainload, fallback; host/QEMU tests | `playos-refdistro` | not started |
 | S46-T3 | ESP layout + installer (fresh install) + existing-install migration | `playos-refdistro` | not started |
 | S46-T4 | Bundle v2 writer/reader (kinds, per-payload SHA, one signature); v1 compatibility | `playos-refdistro` | not started |

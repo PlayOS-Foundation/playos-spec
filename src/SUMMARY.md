@@ -142,6 +142,7 @@
 - [ADR-0013 — Input Delivery Architecture](adr/ADR-0013-input-delivery.md)
 - [ADR-0014 — Shell UI: Raylib Media Bar, LVGL Shell Withdrawn](adr/ADR-0014-shell-ui-media-bar.md)
 - [ADR-0015 — Dev Companion Channel (Dev Images Only)](adr/ADR-0015-dev-companion.md)
+- [ADR-0016 — Boot-Chain A/B with a PlayOS Boot Manager](adr/ADR-0016-boot-chain-ab.md)
 
 ---
 
