@@ -305,7 +305,7 @@ No defconfig change. `playos_ally_production_defconfig` stays without devd.
 | S45-T5 | Parallel `test --all`, aggregate/per-target report, exit codes, `--fail-fast`; fake-transport tests | `playos-tools` | done |
 | S45-T6 | CLI/MCP (`dev_targets`, extended `dev_test`), redaction + artifacts, docs | `playos-tools`, `playos-spec` | done |
 | S45-T7 | `scan-artifacts.sh`, `device-test.yml`, runner prerequisites in `testing.md` | `playos-refdistro`, `playos-spec` | done |
-| S45-T8 | Close-out: live lock contention, green workflow run, recipe, STATUS, pins | device/docs | partial — runner run open |
+| S45-T8 | Close-out: live lock contention, green workflow run, recipe, STATUS, pins | device/docs | done |
 
 ---
 
@@ -393,6 +393,11 @@ No defconfig change. `playos_ally_production_defconfig` stays without devd.
 
 **CI:** workflow run `47635048701` on the self-hosted `playos-ally` runner passed
 (preflight, smoke, scan, upload). The uploaded artifact contained only the aggregate report,
-the per-target report and `home.png`; `scan-artifacts.sh` reported clean. A green nightly is
-now possible; the runner is repo-level with labels `self-hosted, Linux, X64, playos-ally`
-and `PLAYOS_ALLY_HOST` set as a repository variable.
+the per-target report and `home.png`; `scan-artifacts.sh` reported clean. The runner is
+repo-level with labels `self-hosted, Linux, X64, playos-ally`; `PLAYOS_ALLY_HOST` is a
+repository variable and the workflow builds its own `known_hosts`.
+
+**Closed:** the workflow passed on the self-hosted runner and a rebuilt dev USB image
+(`output/ally/images/playos-ally-dev-usb.img`) carries the S45 devd — the binary inside
+`rootfs.squashfs` hashes identically to the Buildroot target and contains the device-id
+code. No runtime bind-mount is needed after installing that image.
