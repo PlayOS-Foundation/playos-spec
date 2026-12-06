@@ -292,13 +292,17 @@ broadcasts use `playos_ipc_emit_to_shell()`. Message-name constants belong in
 | Message | Direction | Body |
 |---|---|---|
 | `TimeStatus` | shell/devd → init | `{}` |
-| `TimeStatusResult` | init → caller | the status object above |
+| `TimeStatusResult` | init → caller | the status object above, plus `"pending": true` while a round is in flight |
 | `SyncClock` | shell/devd → init | `{"force": false}` |
 | `SetClock` | shell/devd → init | `{"epoch": 1796512345}` |
 
 Reasons: `no_network`, `ntp_timeout`, `ntp_bad_reply`, `clock_implausible`, `manual`.
 `SetClock` sets `source:"manual"`, writes the floor file, and never clears an existing
-`last_sync`. The display offset is *not* part of this message: it is a shell setting
+`last_sync`.
+
+`SyncClock` arms a round and replies immediately with `"pending":true` — PID 1 must not block on
+a network exchange, so the caller polls `TimeStatus` until `pending` clears (the shell polls from
+its update loop, the CLI polls for up to 12 s).` The display offset is *not* part of this message: it is a shell setting
 (`time_offset_min`), persisted by the shell, and has no bearing on the system clock.
 
 ### Shell
@@ -499,6 +503,14 @@ without changing callers.
   `playos-net`.
 - `SetClock` carries no `offset_min`; the offset is a shell setting.
 - The post-resume sync is conditional (implausible or stale), not unconditional.
+
+**Verified on the Ally — manual path (first install, 2026-12-06)**
+
+- `playos-dev time set <epoch>` moved the clock, reported `source:"manual"`, `synced:false`, and
+  rewrote `/data/system/clock`.
+- `playos-dev time sync` brought it back: the log shows `synced with 162.159.200.1: offset
+  120950 ms`. The *reply* was stale because arming is instant — that produced the `pending`
+  field and the polling described above.
 
 **Verified on the Ally (first install, 2026-12-06)**
 
