@@ -359,11 +359,25 @@ one did not test the other.
 Disconnect, then selecting the same SSID: **no on-screen keyboard**, and the daemon substituted
 the stored key. Acceptance 2 holds. (Acceptance 1, boot, was verified separately above.)
 
+**Verified on device — wrong key leaves the profile intact (2026-12-06)**
+
+A probe sent `ConnectNetwork` with a deliberately wrong PSK:
+
+```
+connecting to 'messaritisnikhouse' (wpa2)        ← the bad key
+auto-connect waiting (radio is 'connecting')
+auto-connecting to saved network '…' (attempt 1) ← the re-arm fired on the link loss
+state -> failed                                  ← rejected, and NOT persisted
+using saved credential for 'messaritisnikhouse'  ← the next connect, from the profile
+state -> connected
+```
+
+Acceptance 4 holds, and it incidentally proved the re-arm fix in the field: the failed attempt
+dropped the link, auto-connect re-armed, and the user's single tap then connected with no prompt.
+
 **Pending**
 
 1. A never-used network — expect one prompt, and only one (acceptance 3).
 2. `Forget` — two A presses, then a prompt on the next connect (acceptance 5).
-3. Wrong key on a saved network — stored profile must survive (acceptance 4); needs a second AP
-   or a deliberately wrong key, so it is a manual check at leisure.
 2. Device: reboot → rejoin with no prompt; Disconnect → select → no prompt; never-used network →
    prompt once; wrong key → stored profile untouched; Forget → two presses then a prompt.
