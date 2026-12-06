@@ -115,10 +115,10 @@ is retired. Only small device-verification closes remain for 13 / 13.6 / 13.7 /
 |---|---|---|---|
 | A1 | [28](Sprint-28.md) — Media Bar core + Games | **done** (2026-12-04; Ally frame timings parked) | S29, and the shell base used by S24/S25/S26 |
 | A2 | [29](Sprint-29.md) — Media Bar completion | **done** (2026-12-04; input matrix parked) | the complete shell surface; S24 Store styling |
-| A3 | [32](Sprint-32.md) — Interaction & feedback | specified | A2; independent of S31 |
-| A4 | [33](Sprint-33.md) — Information surfaces | specified | A2 + A3 (toast); data consumed by A6 |
-| A5 | [34](Sprint-34.md) — Robust flows | specified | A2 + A3 (toast) |
-| A6 | [35](Sprint-35.md) — Library organization | ready (reviewed 2026-12-05) | A4 (playtime data) |
+| A3 | [32](Sprint-32.md) — Interaction & feedback | **done** (2026-12-05; tone/motion feel parked) | A2; independent of S31 |
+| A4 | [33](Sprint-33.md) — Information surfaces | **done** (2026-12-05; real playtime session parked) | A2 + A3 (toast); data consumed by A6 |
+| A5 | [34](Sprint-34.md) — Robust flows | **done** (2026-12-05; no-radio + destructive hold parked) | A2 + A3 (toast) |
+| A6 | [35](Sprint-35.md) — Library organization | **done** (2026-12-05; OSK typing/touch parked) | A4 (playtime data) |
 | A7 | [36](Sprint-36.md) — Theme, typography & accents | **done** (2026-12-05; perceptual checks parked) | A2; must land before S24 |
 | A8 | [37](Sprint-37.md) — Settings store | **done** (2026-12-05; device migration parked) | A3–A7 settings exist |
 | A9 | [38](Sprint-38.md) — Screenshot gallery | **done** (2026-12-05; device checks parked) | A3 (toast); A4 (System rows) |
@@ -158,15 +158,15 @@ Tooling-only; it does not gate the product lanes and must never ship in producti
 
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
-| D1 | [30](Sprint-30.md) — Dev Companion | specified | — (`ADR-0015`; dev images only) |
+| D1 | [30](Sprint-30.md) — Dev Companion | **done** (device + QEMU; Ally auto-spawn parked) | — (`ADR-0015`; dev images only) |
 | D2 | [31](Sprint-31.md) — Network A/B update | **done** (2026-12-06; dev-only, image rebuild for persistence) | D1 (devd/CLI); S11 A/B engine; dev images only |
 | D3 | [39](Sprint-39.md) — Galaga PSP sample port (local-only) | done (local-only, 2026-12-05) | SDK/raylib; **not a release artifact** |
-| D4 | [41](Sprint-41.md) — Device control ops | specified | D1/D2; settings.c, control.sock, boot.json |
-| D5 | [42](Sprint-42.md) — Deploy/discovery/visual | specified | D4; compositor hot-swap recipe (S40) |
+| D4 | [41](Sprint-41.md) — Device control ops | **done** (2026-12-06; destructive rollback parked) | D1/D2; settings.c, control.sock, boot.json |
+| D5 | [42](Sprint-42.md) — Deploy/discovery/visual | **done** (2026-12-06) | D4; compositor hot-swap recipe (S40) |
 | D6 | [43](Sprint-43.md) — Input injection + harness | **done** (2026-12-06; display/game suites pass) | D4 + D5; one USB kernel image (UINPUT) |
-| D7 | [44](Sprint-44.md) — Observability/transport | specified | D4; S31 upload path |
-| D8 | [45](Sprint-45.md) — Device farm/CI | specified | D5 (discover) + D6 (harness) |
-| D9 | [46](Sprint-46.md) — Kernel/EFI network updates | ADR-gated | D2; boot-chain ADR; QEMU first |
+| D7 | [44](Sprint-44.md) — Observability/transport | **done** (2026-12-06; image rebuild for persistence) | D4; S31 upload path |
+| D8 | [45](Sprint-45.md) — Device farm/CI | **done** (2026-12-06; runner green; image rebuild for persistence) | D5 (discover) + D6 (harness) |
+| D9 | [46](Sprint-46.md) — Kernel/EFI network updates | reviewed ready (2026-12-06); **ADR-0016 gates code** | D2; boot-chain ADR; QEMU first |
 
 ### Housekeeping / later
 
