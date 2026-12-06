@@ -26,24 +26,42 @@ evidence in the memory map, and `playos_dev.py` (`push`, `bench`, `logs_follow`)
 
 - Uploads are JSON lines with base64 chunks (64 KiB raw); bundles are ~58 MB, so ~33%
   overhead and no resume.
-- `bench` samples the shell's `fps (N frames, Xms/frame)` lines and `/proc/stat`.
-- `logs` returns raw lines; S41 adds filters.
-- Crash evidence today is manual: `dmesg`, `/data/log/compositor-stderr.log`,
-  `shell-stderr.log`, `init.log`. There is no coredump collection.
-- Screenshots are one full PNG per call; there is no streaming.
-- devd is single-threaded; a large blocking upload stalls other ops.
+- `client_read()` is strictly line-based (newline-delimited JSON). A raw mode must
+  switch the parser and consume any leftover bytes already buffered after the begin line.
+- `client_close()` does **not** call `upload_reset()`. A dropped upload leaves
+  `g_upload.active = 1` and a staging file, so the next `push_begin` returns `busy`.
+  Resume/cleanup is a prerequisite, not an optional extra.
+- `bench` parses the shell's five-second `fps (N frames, Xms/frame)` line; `X` is the
+  **last frame's** time (`s->frame_time`), not an average or a distribution. There are
+  no p50/p95 samples to parse today.
+- Crash evidence today is manual: `/dev/kmsg` (0444 root-readable), `/data/log/*.log`.
+  `kernel.core_pattern` is `core` and RLIMIT_CORE is not raised, so coredumps are not
+  produced; enabling them needs init changes (out of scope here).
+- Screenshots are one full PNG per call; there is no streaming. A capture costs roughly
+  100–300 ms, so streaming is capped at 1–2 fps.
+- GPU data exists: `/sys/class/drm/card0/device/gpu_busy_percent`,
+  `pp_dpm_sclk`, `hwmon*/temp1_input` (35 °C idle observed). Per-service CPU/RSS comes
+  from `/proc/<pid>/{stat,status}`.
+- devd is single-threaded; a large blocking upload or capture stalls other ops.
 
 ### Gotchas that will cost hours
 
-- **Do not corrupt the JSON-line protocol.** A raw mode must be a typed state machine
-  with a bounded frame size and a timeout; every error returns to line mode.
-- **Resume needs a stable staging file** and a hash check at end; never trust offsets
-  without checking the file size.
-- **Coredumps can be huge.** List metadata and let the CLI fetch on request; cap size.
-- **GPU/temp paths vary** (`/sys/class/drm/card*/device/hwmon*/`); missing values are
-  `null`, never zero.
-- **Frame percentiles need enough samples**; state the window and sample count.
-- **Streaming backpressure** must drop frames, not buffer unbounded.
+- **Raw uploads and the line parser must not fight.** After `push_begin` with
+  `encoding:"raw"`, the server sends the JSON result, then switches to fixed frames
+  `{u32 len, u64 offset, bytes}`; any bytes already in the client buffer are the first
+  frame. Replies are JSON lines. Any protocol error closes the connection.
+- **Resume needs identity and a hash rebuild.** Keep the staging file on disconnect,
+  let `push_begin` take the previous `upload_id` (`resume_id`), reopen at its size,
+  rehash the prefix into the SHA context, and continue. Clean stale partials when a new
+  non-resume upload starts. Resume is per-devd-process, not across a devd restart.
+- **Coredumps are not produced today.** `core_pattern=core` and no RLIMIT_CORE; crash
+  triage is dmesg + log context. List `/data/cores/*` only if a future init change
+  enables it; do not promise it now.
+- **GPU/temp paths vary**; missing values are `null`, never zero.
+- **Frame percentiles need shell samples.** Add a fixed 5 s window (≤600 samples) in
+  `playos-shell/src/main.c` and log `p50=… p95=… max=…`; devd parses the extended line.
+  Keep the old fields for compatibility.
+- **Streaming backpressure** must drop frames, not buffer unbounded; cap fps/duration.
 
 ---
 
@@ -69,18 +87,23 @@ before/after.
 
 ## Decisions locked
 
-1. **Raw upload is a connection mode**, entered by `push_begin` with `encoding:"raw"`;
-   subsequent frames are `u32 len | u64 offset | bytes`, each acknowledged; `push_end`
-   returns to JSON. The base64 path stays for compatibility.
-2. **Resume:** `push_begin` with `resume:true` returns the staged size; chunks may start
-   at that offset; the final SHA covers the whole file.
-3. **Crash triage** reads `/dev/kmsg` (bounded tail), lists coredump metadata without
-   auto-uploading, and returns the last N lines of each service log around the newest
-   `Assertion`/`signal` line.
-4. **Performance:** frame p50/p95/p99 from the shell's 1 s log lines, per-service CPU/RSS
-   from `/proc`, GPU clock/temp from sysfs; absent values are `null`.
-5. **Streaming** is opt-in, ≤2 fps, sends PNG frames as events, and drops frames under
-   backpressure; it never blocks the event loop.
+1. **Raw upload is a typed connection mode.** `push_begin` with `encoding:"raw"` returns
+   the JSON result; the next bytes are frames `u32 len | u64 offset | bytes`, each
+   acknowledged with one JSON line. `push_end` returns to line mode. The base64 path
+   stays. The CLI/MCP get `push --raw`/`update --raw`.
+2. **Resume is keyed by `upload_id`.** On disconnect devd closes the fd but keeps the
+   staging metadata; `push_begin` with `resume_id` reopens, rehashes the prefix, returns
+   `received`, and accepts chunks from that offset. A new upload without `resume_id`
+   cleans stale partials. The final SHA covers the whole file.
+3. **Crash triage** tails `/dev/kmsg` (bounded), reads the last N lines of each service
+   log around the newest `Assertion`/`signal`/`segfault` line, and reports
+   `/data/cores/*` metadata **best-effort** (empty today; enabling cores is a follow-up
+   requiring init's RLIMIT_CORE/core_pattern).
+4. **Performance:** the shell logs p50/p95/max frame times over its 5 s window; devd
+   reports those plus fps, per-service CPU/RSS and GPU clock/temp; absent values are
+   `null`. Old logs still parse (fields optional).
+5. **Streaming** is opt-in, 1–2 fps, ≤60 s, sends PNG frames as events, and drops frames
+   under backpressure; it never blocks the event loop; `stream_stop` ends it.
 
 ---
 
@@ -107,8 +130,9 @@ MCP `dev_crashes`, `dev_perf`, `dev_stream`.
 
 | Repo | Work |
 |---|---|
-| `playos-refdistro` | raw/resumable upload mode, crash triage, perf fields, stream op, tests |
-| `playos-tools` | CLI/MCP, raw push, stream writer, diff display, tests |
+| `playos-refdistro` | raw/resumable upload mode, crash triage, perf fields, stream op, stale-partial cleanup, tests |
+| `playos-shell` | frame-time p50/p95/max logging in the 5 s window |
+| `playos-tools` | CLI/MCP, raw push/resume, stream writer, tests |
 | `playos-spec` | sprint, protocol §5.23–§5.26, limits, roadmap/SUMMARY |
 
 ---
@@ -117,20 +141,21 @@ MCP `dev_crashes`, `dev_perf`, `dev_stream`.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S44-T1 | Raw upload mode + resume, bounded frames, fallback; tests | `playos-refdistro` | not started |
-| S44-T2 | `crashes` op (dmesg, coredump metadata, log context) | `playos-refdistro` | not started |
-| S44-T3 | `perf` fields (frame percentiles, GPU/temp, CPU/RSS) | `playos-refdistro` | not started |
-| S44-T4 | `screen_stream` with drop policy | `playos-refdistro` | not started |
-| S44-T5 | CLI/MCP, protocol doc, tests, on-device evidence | `playos-tools`, `playos-spec` | not started |
-| S44-T6 | Close-out | docs | not started |
+| S44-T1 | Detach/clean stale uploads on disconnect; `resume_id` with prefix rehash; tests | `playos-refdistro` | not started |
+| S44-T2 | Raw frame parser/mode switch + JSON acks; CLI/MCP `--raw`; tests | both | not started |
+| S44-T3 | `crashes` op: /dev/kmsg tail, log context, best-effort `/data/cores` | `playos-refdistro` | not started |
+| S44-T4 | Shell p50/p95/max logging + devd `perf` (fps, frames, CPU/RSS, GPU/temp) | `playos-shell`, `playos-refdistro` | not started |
+| S44-T5 | `screen_stream` (1–2 fps, ≤60 s, drop policy, stop) | `playos-refdistro` | not started |
+| S44-T6 | CLI/MCP, protocol doc, tests, on-device evidence | `playos-tools`, `playos-spec` | not started |
+| S44-T7 | Close-out: result, STATUS, roadmap, pins if an image is rebuilt | docs | not started |
 
 ---
 
 ## Acceptance Criteria (exit)
 
-1. A 58 MB bundle uploads in raw mode with no base64 overhead; an interrupted upload resumes and verifies the same SHA.
+1. A 58 MB bundle uploads in raw mode with no base64 overhead; an interrupted upload resumes by `upload_id` (prefix rehash) and verifies the same SHA; a disconnect no longer leaves the next upload `busy`.
 2. A deliberately crashed service (kill/abort test binary) appears in `crashes` with dmesg/context; coredump metadata is listed without auto-download.
-3. `perf` returns frame percentiles with a stated sample window, GPU clock/temp when available, and per-service CPU/RSS.
+3. `perf` returns frame p50/p95/max over the shell's 5 s window, GPU clock/temp when available, and per-service CPU/RSS; old logs without percentiles still parse.
 4. `stream --seconds 5` yields ~1–2 fps frames, drops rather than buffers, and stops cleanly.
 5. Base64 uploads still work; existing tests pass; production absence unchanged.
 
