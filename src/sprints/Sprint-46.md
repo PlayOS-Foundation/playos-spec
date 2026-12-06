@@ -213,7 +213,7 @@ No change to the live/installer USB layout.
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
 | S46-T1 | ADR-0016 against the decision brief; accepted with the failure-path tests named | `playos-spec` | done — [accepted](../adr/ADR-0016-boot-chain-ab.md) |
-| S46-T2 | Boot manager: selector read, attempt counter, chainload, fallback; host/QEMU tests | `playos-refdistro` | done — host logic + build; QEMU harness open |
+| S46-T2 | Boot manager: selector read, attempt counter, chainload, fallback; host/QEMU tests | `playos-refdistro` | in progress — builds + logic tests; crashes under OVMF |
 | S46-T3 | ESP layout + installer (fresh install) + existing-install migration | `playos-refdistro` | done — installer/generators/migration code |
 | S46-T4 | Bundle v2 writer/reader (kinds, per-payload SHA, one signature); v1 compatibility | `playos-refdistro` | done — script + init verifier + host tests |
 | S46-T5 | init: verify/write inactive boot payload, flip selector+boot.json atomically, paired rollback, clear attempts | `playos-init` | done — host-tested |
@@ -284,7 +284,8 @@ the Ally rollout (T8) remain.
 
 - **Manager:** `src/playos-boot` (gnu-efi, 56 KB) selects A/B payloads, persists attempts,
   chainloads, and falls back on `StartImage` error or three unproven boots. Host logic tests
-  pass; the Buildroot package builds for the Ally.
+  pass and the Buildroot package builds. **Under OVMF the app starts and then emits garbage
+  instead of its banner, so its EFI glue is not yet trustworthy; this is the next fix.**
 - **Layout:** installer writes the manager, `boot-a.efi`, selector, attempts and the
   `playos/manager` marker; Ally/Intel generators stage `BOOTX64-MANAGER.EFI`. The live ESP
   is unchanged.
