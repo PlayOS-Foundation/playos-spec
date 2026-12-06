@@ -218,7 +218,7 @@ No change to the live/installer USB layout.
 | S46-T4 | Bundle v2 writer/reader (kinds, per-payload SHA, one signature); v1 compatibility | `playos-refdistro` | done — script + init verifier + host tests |
 | S46-T5 | init: verify/write inactive boot payload, flip selector+boot.json atomically, paired rollback, clear attempts | `playos-init` | done — host-tested |
 | S46-T6 | devd/CLI `update --boot`, status/slot fields; tamper and resume tests | `playos-tools` | done — `boot_slots`/`update_boot`, auto boot payload |
-| S46-T7 | QEMU proof: update, tamper rejection, broken-payload rollback, migration | `playos-refdistro` | in progress — manager fallback QEMU-proven; v2 apply/v1 rejection host-tested; network-update proof blocked by wired-DHCP policy |
+| S46-T7 | QEMU proof: update, tamper rejection, broken-payload rollback, migration | `playos-refdistro` | in progress — manager fallback + installer ESP layout QEMU-proven; chainload reaches init/shell; v2 apply/v1 rejection host-tested; network-update proof blocked by wired-DHCP policy |
 | S46-T8 | Ally rollout with USB recovery; docs, recipe, STATUS, pins | device/docs | not started |
 
 ---
@@ -298,8 +298,14 @@ the Ally rollout (T8) remain.
   payload) and the selector/attempt helpers.
 - **Tools:** `update --boot`/`--no-boot`; `--from-squashfs` picks `bzImage.install`; devd
   reports `boot_slots`/`update_boot`.
-- **Open:** the full-image update → reboot → tamper → rollback proof over devd/SSH (the
-  QEMU guest's wired DHCP policy currently blocks this) and the Ally rollout. No on-device
-  test has been attempted.
+- **QEMU evidence:** the fallback harness passes both cases; the installer check produces a
+  target ESP with `EFI/BOOT/BOOTX64.EFI`, `EFI/playos/boot-a.efi`, `playos/manager` and
+  `selector=a`; booting that installed disk runs the manager (`slot=a a=1 b=0`, attempts
+  incremented) and chainloads the real kernel to `playos-init` and the shell. The Ally
+  kernel used as the installed payload cannot see QEMU's virtio disk, so the ESP/data mount
+  step is not shown in that run; it is a QEMU/device-model limitation, not an S46 failure.
+- **Open:** the network update → reboot → tamper → rollback proof over devd/SSH (the QEMU
+  guest's wired DHCP policy currently blocks this) and the Ally rollout. No on-device test
+  has been attempted.
 
 **Closed:** — (filled at close-out).
