@@ -218,7 +218,7 @@ No change to the live/installer USB layout.
 | S46-T4 | Bundle v2 writer/reader (kinds, per-payload SHA, one signature); v1 compatibility | `playos-refdistro` | done — script + init verifier + host tests |
 | S46-T5 | init: verify/write inactive boot payload, flip selector+boot.json atomically, paired rollback, clear attempts | `playos-init` | done — host-tested |
 | S46-T6 | devd/CLI `update --boot`, status/slot fields; tamper and resume tests | `playos-tools` | done — `boot_slots`/`update_boot`, auto boot payload |
-| S46-T7 | QEMU proof: update, tamper rejection, broken-payload rollback, migration | `playos-refdistro` | in progress — manager fallback proven; v2 apply/v1 rejection host-tested; full-image update proof open |
+| S46-T7 | QEMU proof: update, tamper rejection, broken-payload rollback, migration | `playos-refdistro` | in progress — manager fallback QEMU-proven; v2 apply/v1 rejection host-tested; network-update proof blocked by wired-DHCP policy |
 | S46-T8 | Ally rollout with USB recovery; docs, recipe, STATUS, pins | device/docs | not started |
 
 ---
