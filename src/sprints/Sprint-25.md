@@ -33,6 +33,7 @@ Then read, in this order: [Part XV](../playosuniverse.md),
 | **S21** profile registry (`profiles.json`, `/data/profiles/<pid>/auth/` reserved) | T5, T6, T7, T8 | there is no profile id or auth directory to link to |
 | **S27 T1–T4** (`playos` realm, `playos-device` client, device grant, social IdPs) | T3, T4, T8 | the daemon has no authorization server to talk to |
 | **S23** libcurl + CA bundle in the image | T2 (HTTP), T3 | TLS needs the client library and roots |
+| **S47** system time (`/run/playos/time/status`, `SyncClock`) | T2, T3 | JWT `exp` validation and TLS both need a plausible clock; the daemon must not run NTP itself — see decision 7 |
 | **S25-T1** OpenAPI + mock | T2, T8 | contracts must exist before the daemon/backend |
 
 Phase A = T1 + T2 + T9 tests. Phase B = T3 + T4 (after S27). Phase C = T5 + T6 + T7 (after S21). Phase D = T8 + T9 close-out.
