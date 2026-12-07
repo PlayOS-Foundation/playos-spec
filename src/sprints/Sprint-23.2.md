@@ -218,9 +218,31 @@ install's `boot.json` carries no version yet.
 - `post-build.sh` first resolved `versions.lock` one directory too shallow; caught by running the
   script against a temp target before wiring it into Buildroot.
 
+**Findings from the first real CI runs (2026-12-06/07)**
+
+The dry run could not get past `make setup` before this sprint; each fix uncovered the next
+layer. All four are pre-existing except the last:
+
+1. **`git.buildroot.net` no longer serves the repository** — `make setup` failed for everyone, so
+   *no* CI run could build anything. `BUILDROOT_SOURCE` now points at the official GitHub mirror
+   and the Makefile honours it instead of a hardcoded URL.
+2. **Production, Intel and emulator images could not build from clean**: `playos-overlay` lists
+   `playos-lvgl` as a dependency, but those defconfigs never selected it, so Buildroot aborted
+   the dependency check. Selected in all three.
+3. **`ally-prod-usb-image` never built the installed-path kernel** — the installer logged
+   `installed systems will use the live kernel` and staged no `BOOTX64-INSTALL.EFI`, so a
+   production install would boot `playos.live=1` from internal storage. The target now builds it
+   (and `build-install-kernel.sh` takes the output directory, because the production tree is
+   `output/ally-production`, not `output/ally`).
+4. **Mine:** the workflow invoked the Python verifier as `bash scripts/playos-update-verify`, which
+   bypasses the shebang and makes bash parse the docstring. The local rehearsal ran it by path,
+   so the difference was invisible until CI. Now `python3 …`.
+
+With those fixed, the run reached and passed the bundle, the manifest and the signature; the only
+remaining failure was item 4.
+
 **Not verified here**
 
-- The GitHub Actions job. A manual `workflow_dispatch` run is the intended first exercise: it
-  builds and verifies the artifacts and publishes nothing.
-- The production image's build-info at runtime (needs an image build). The script was exercised
-  standalone instead.
+- A fully green GitHub run at the time of writing; the run after item 4 is in flight.
+- The production image's build-info at runtime beyond the build log line
+  `post-build: build-info version=main channel=prod`, which the 21:44 run printed.
