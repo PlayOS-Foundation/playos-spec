@@ -191,7 +191,7 @@ Tooling-only; it does not gate the product lanes and must never ship in producti
 | D8 | [45](Sprint-45.md) — Device farm/CI | **done** (2026-12-06; runner green; image rebuild for persistence) | D5 (discover) + D6 (harness) |
 | D9 | [46](Sprint-46.md) — Kernel/EFI network updates | **done** (2026-12-06; QEMU + ROG Ally) | D2; boot-chain ADR; QEMU first |
 | D10 | [50](Sprint-50.md) — Galaga arcade polish (local-only) | **implemented** (2026-12-08; visual/input checks owner-observed) | D3; SDK/raylib; **not a release artifact** |
-| D11 | [51](Sprint-51.md) — Galaga cabinet pass (local-only) | **specified** (2026-12-08) | D10; SDK/raylib; **not a release artifact** |
+| D11 | [51](Sprint-51.md) — Galaga cabinet pass (local-only) | **implemented** (2026-12-08; timing/taste owner-observed) | D10; SDK/raylib; **not a release artifact** |
 
 ### Housekeeping / later
 

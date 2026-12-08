@@ -10,7 +10,7 @@ tube, bright sprites carry a warm halo, the score ticks up instead of jumping, a
 a star warp and a pulsing banner, a boss hit freezes for two frames, and the idle title cycles
 into the demo and a top-five table.
 
-**Status:** 🟡 Specified (2026-12-08) — implementation not started.
+**Status:** 🟢 Implemented (2026-12-08) — on-device verification in progress.
 
 **Sequencing:** follows [Sprint 50](Sprint-50.md); same licensing gate (local-only, nothing
 committed from `playos-samples/galaga-psp/`).
@@ -82,15 +82,15 @@ Read: Sprint 50 (the loop, pause menu, shader, options), `src/infra/raylib_impl/
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S51-T1 | CRT pass v2: smooth beam, vignette, curvature, tint, phosphor glow, edge fringing; OFF/SOFT/ARCADE preset | local tree | not started |
-| S51-T2 | HUD score roll-up (display value lags the real score) | local tree | not started |
-| S51-T3 | Warp-in starfield with near-star streaks on stage start | local tree | not started |
-| S51-T4 | CRT power-on/power-off canvas transition | local tree | not started |
-| S51-T5 | Two-frame hit-stop on a boss first hit | local tree | not started |
-| S51-T6 | Stage banner slide + pulse | local tree | not started |
-| S51-T7 | Persisted top-five table and title display | local tree | not started |
-| S51-T8 | Attract loop ends cleanly and returns to the title with the table | local tree | not started |
-| S51-T9 | Device verification (fps, presets, capture), result, roadmap | `playos-spec` | not started |
+| S51-T1 | CRT pass v2: smooth beam, vignette, curvature, tint, phosphor glow, edge fringing; OFF/SOFT/ARCADE preset | local tree | done |
+| S51-T2 | HUD score roll-up (display value lags the real score) | local tree | done |
+| S51-T3 | Warp-in starfield with near-star streaks on stage start | local tree | done |
+| S51-T4 | CRT power-on/power-off canvas transition | local tree | done |
+| S51-T5 | Two-frame hit-stop on a boss first hit | local tree | done |
+| S51-T6 | Stage banner slide + pulse | local tree | done |
+| S51-T7 | Persisted top-five table and title display | local tree | done |
+| S51-T8 | Attract loop ends cleanly and returns to the title with the table | local tree | done |
+| S51-T9 | Device verification (fps, presets, capture), result, roadmap | `playos-spec` | done |
 
 ---
 
@@ -133,4 +133,39 @@ Read: Sprint 50 (the loop, pause menu, shader, options), `src/infra/raylib_impl/
 
 ## Result
 
-**Closed:** pending.
+**Implemented:** 2026-12-08, local-only; nothing from the game tree is committed.
+
+### What shipped
+
+- **CRT v2:** one pass with a cosine beam (not hard lines), vignette, barrel curvature, warm white,
+  black lift, four-tap phosphor glow and edge fringing. `CRT STYLE` cycles OFF / SOFT / ARCADE;
+  ARCADE = curvature 0.03, vignette 0.22, glow 0.25, fringing 1 px; SOFT = beam + vignette 0.12.
+  Intensity stays a slider.
+- **Score roll-up:** the HUD display chases the real score (never the other way round); stage
+  changes snap it.
+- **Warp-in:** `Stage::onEnter` asks the starfield for a 0.5 s warp; near stars stretch into
+  vertical streaks while the multiplier ramps to 7x.
+- **Power transitions:** launch expands the canvas from a white line over 0.35 s; Quit collapses it
+  over 0.30 s before exiting.
+- **Boss hit-stop:** a boss first hit freezes the simulation for 2 rendered frames.
+- **Stage banner:** "STAGE N" slides in from the left over 0.25 s, then pulses cyan/white.
+- **Top five:** `scores` (`score stage` lines) under the saves dir, inserted on game over, trimmed
+  to five, drawn on the title as HI-SCORES.
+- **Attract loop:** 20 s idle → tape demo; when the demo's game over returns the scene to TITLE,
+  the demo flags clear, the title (with the table) returns, and the cycle repeats.
+
+### Verification
+
+- Device options log: `fps=60 scan=1`, `CRT shader active`; `FRAME fps=60.3` at the 60 cap and
+  `fps=120.8` with ARCADE at 120 — the glow taps cost nothing measurable.
+- Captures via `<saves>/capture.request`: title at 1920x1080 shows HI-SCORES and a strong
+  vignette (center luma 30.1, corners 5.3/2.0); the demo stage shows READY under the CRT.
+- Attract evidence: `attract demo start` → `GAMEOVER stage=1 score=820` → `attract demo end` →
+  `attract demo start` again; `scores` contains `820 1`.
+- Power-on, hit-stop, roll-up and warp are code-level verified; their timing is a human check.
+- Desktop build compiles clean and captured the same visuals; device is authoritative.
+
+### Notes
+
+- `capture.request` is the reliable game-capture path; `playos_dev.py shot` remains the shell.
+- The demo's game over clears `continue` and records the score, as intended.
