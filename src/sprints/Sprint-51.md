@@ -78,8 +78,9 @@ Read: Sprint 50 (the loop, pause menu, shader, options), `src/infra/raylib_impl/
    explosion glows, the shader glow and the starfield; 100 is the Sprint 50 look.
 8. **Starfield parallax follows the ship.** Layers shift by depth (0.35 / 0.70 / 1.0) up to
    14 logical px, smoothed at 8% per step, and recentre on the title.
-9. **Firing discharges a coil.** Three expanding additive rings at each muzzle, 0.20 s, cyan-white,
-   scaled by `FX GLOW`; dual fire emits one coil per barrel. No gameplay effect.
+9. **Firing kicks the hull.** Each shot adds 2.2 logical px of downward recoil (capped at 4 px)
+   which decays at 0.82 per 60 Hz step (~0.15 s return). The bullets leave from the kicked
+   muzzle; the collider and gameplay position do not move.
 10. **R2 is analog auto-fire.** Trigger pressure 0..1 maps to a 0.20 s → 0.06 s shot interval;
     A/space/keyboard keep one shot per press. No gameplay stats change beyond rate.
 11. Local-only remains in force.
@@ -189,12 +190,12 @@ Read: Sprint 50 (the loop, pause menu, shader, options), `src/infra/raylib_impl/
   `ol::triggerPressure`. `Fighter::update` uses it for an auto-fire interval of 0.20 s at the rim
   down to 0.06 s fully pressed; A and keyboard remain single-shot per press.
 
-### Muzzle coil (2026-12-08)
+### Recoil (2026-12-08)
 
-- `Fighter::fire` calls `spawnCoil` at each muzzle; the effect pool draws three expanding rings
-  (`r = 5..31` logical px, 0.20 s, three 35 ms stagger) with additive blending, scaled by
-  `FX GLOW`. Built for both desktop and device; deployment was blocked when the Ally left the
-  network mid-install.
+- `Fighter::fire` adds 2.2 logical px to `recoil_` (cap 4 px); `Fighter::update` decays it by
+  0.82 per step (~0.15 s), so the hull kicks down and eases back. `Fighter::draw` offsets the
+  single/dual hulls by `recoil_`, and the bullets spawn from the kicked muzzle. Collision and
+  movement stay on the true position. The earlier ring effect was removed.
 
 ### Parallax (2026-12-08)
 
