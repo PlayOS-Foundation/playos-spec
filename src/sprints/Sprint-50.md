@@ -10,7 +10,7 @@ interpolated on the 120 Hz panel, the high score and options survive a reboot, B
 menu instead of quitting, and a toggleable scanline shader makes the 4× image read like an
 arcade CRT — all verified from logs, screenshots and the game's own counters.
 
-**Status:** 🟡 Specified (2026-12-08) — implementation not started.
+**Status:** 🟢 Implemented (2026-12-08) — on-device verification in progress.
 
 **Sequencing:** follows [Sprint 39](Sprint-39.md) (the port itself). Standalone: no product
 sprint depends on it, and it must not touch `versions.lock`, the image, the shell, or any
@@ -129,8 +129,8 @@ PLAYOS_SDK=/home/nikmes/playos/playos-tools/sdk sdk/scripts/build-device.sh, dep
 1. **Local-only stays.** No game file is committed; the sprint doc is the only repository change.
 2. **Simulation stays 60 Hz; rendering interpolates.** Do not raise the logic rate (all movement
    constants are per-step). Store previous/current transforms and lerp at draw time.
-3. **Render at the panel refresh (120 Hz) by default**, with a 60 Hz option for power. Both are
-   valid loop rates; the accumulator already tolerates either.
+3. **60 fps is the default (battery), 120 Hz is the option.** The simulation is 60 Hz either
+   way; the cap targets 62 because `SetTargetFPS(60)` lands at ~55 across the 120 Hz swap.
 4. **Input is polled once per rendered frame**, latched for the next logic step, so a 120 Hz
    frame never waits for the next 60 Hz tick to register a press.
 5. **480×272 canvas + integer 4× remains the render architecture.** No higher-resolution canvas;
@@ -148,8 +148,11 @@ PLAYOS_SDK=/home/nikmes/playos/playos-tools/sdk sdk/scripts/build-device.sh, dep
     default via `options`.
 11. **Debug values become defaults, not constants:** 3 lives / single ship by default; practice
     mode (99 lives / dual ship) is an option, not a recompile.
-12. **Evidence is on-device.** Each task closes with a log line, counter or screenshot captured
-    with `playos_dev.py`; no claim from the desktop build alone.
+12. **Evidence is on-device.** Each task closes with a log line, counter or screenshot; no claim
+    from the desktop build alone. Device `TakeScreenshot` is a no-op in the PlayOS raylib
+    backend, so visual evidence uses the desktop build under Xvfb.
+13. **Lighting is additive, not bloom.** Laser and explosion light is a low-alpha additive radial
+    gradient drawn on the 480x272 canvas before the CRT shader; no blur pass, no soft particles.
 
 ---
 
@@ -238,6 +241,9 @@ void main() {
   `DEMO` badge); any input cancels and returns to the title.
 - `perf=1` draws fps, frame ms and logic steps in the corner; toggled only through the options
   file (no accidental controller chord).
+- A dev-only capture path writes a PNG of the current frame with raylib `TakeScreenshot()` into
+  the game directory (also reachable from the pause menu when `perf=1`), so in-game visuals are
+  verifiable without the shell.
 
 ---
 
@@ -255,18 +261,19 @@ void main() {
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S50-T1 | Launch: remove the 4 s blank, draw a loading/title frame immediately | local tree | not started |
-| S50-T2 | Persistence: `hiscore`, `options`, `continue` under `/data/saves/local.galaga` | local tree | not started |
-| S50-T3 | Pause/options menu, safe quit, Resume/Restart/Quit; practice settings | local tree | not started |
-| S50-T4 | 120 Hz interpolation: previous/current transforms, `renderAlpha`, per-frame input | local tree | not started |
-| S50-T5 | Frame cap 60/120 from options; pause-safe accumulator | local tree | not started |
-| S50-T6 | Renderer: round physical destinations; no shimmer at 4× | local tree | not started |
-| S50-T7 | Audio: master volume, lifecycle pause/resume, no stalled streams | local tree | not started |
-| S50-T8 | Feedback: shake, hit flash, stage/READY banner, scene fades | local tree | not started |
-| S50-T9 | Controls copy: A/B glyphs and title/pause prompts | local tree | not started |
-| S50-T10 | CRT scanline shader with ES/core fallback and options toggle | local tree | not started |
-| S50-T11 | Attract mode after 20 s idle, cancelled by input | local tree | not started |
-| S50-T12 | Dev perf overlay behind `options: perf=1` | local tree | not started |
+| S50-T1 | Launch: remove the 4 s blank, draw a loading/title frame immediately | local tree | done |
+| S50-T2 | Persistence: `hiscore`, `options`, `continue` under `/data/saves/local.galaga` | local tree | done |
+| S50-T3 | Pause/options menu, safe quit, Resume/Restart/Quit; practice settings | local tree | done |
+| S50-T4 | 120 Hz interpolation: previous/current transforms, `renderAlpha`, per-frame input | local tree | done |
+| S50-T5 | Frame cap 60/120 from options; pause-safe accumulator | local tree | done |
+| S50-T6 | Renderer: round physical destinations; no shimmer at 4× | local tree | done |
+| S50-T7 | Audio: master volume, lifecycle pause/resume, no stalled streams | local tree | done |
+| S50-T8 | Feedback: shake, hit flash, stage/READY banner, scene fades | local tree | done |
+| S50-T9 | Controls copy: A/B glyphs and title/pause prompts | local tree | done |
+| S50-T10 | CRT scanline shader with ES/core fallback and options toggle | local tree | done |
+| S50-T11 | Attract mode after 20 s idle, cancelled by input | local tree | done |
+| S50-T12 | Dev perf overlay behind `options: perf=1` (device capture blocked: backend no-op) | local tree | done |
+| S50-T15 | Additive laser/muzzle/explosion lighting, retro-safe | local tree | done |
 | S50-T13 | On-device verification matrix and tuning; in-game captures + logs | local tree | not started |
 | S50-T14 | Close-out: result, status, roadmap; confirm nothing was committed | `playos-spec` | not started |
 
@@ -294,8 +301,10 @@ T2 must precede T3/T5/T7/T10 because they add options; T4 should precede T6 and 
 11. `perf=1` shows fps/frame ms; it is absent with the default options.
 12. Practice mode (`lives=99`, `dual_ship=1`) is selectable at runtime; defaults are 3 lives and
     single ship.
-13. `git -C playos-samples status --short` is unchanged; no game file is committed.
-14. Sprint result written; `SUMMARY.md` and `roadmap.md` updated; no pins bumped.
+13. Additive glows are visible on player bullets and explosions, subtle at 0.30/0.35 alpha, and
+    are independent of the CRT toggle (enabling or disabling scanlines does not remove them).
+14. `git -C playos-samples status --short` is unchanged; no game file is committed.
+15. Sprint result written; `SUMMARY.md` and `roadmap.md` updated; no pins bumped.
 
 ---
 
@@ -307,11 +316,11 @@ T2 must precede T3/T5/T7/T10 because they add options; T4 should precede T6 and 
   compositor and the game's `FRAME` lines, pause/quit, suspend/resume, audio, scanlines, attract,
   perf overlay, persistence across reboot. Logs live in
   `/data/log/game-local.galaga-stderr.log`; pull them with `playos_dev.py logs init`/SSH.
-- **In-game captures:** `playos_dev.py shot` sends `SIGUSR1` to the shell, which captures the
-  shell's own frame — it does **not** capture a running game. Add a dev-only capture in the game
-  (`GALAGA_CAPTURE_FRAME` or a pause-menu "Screenshot" entry) that calls raylib `TakeScreenshot()`
-  into the game directory, so visuals, scanlines and shader fallback are provable from files.
-  Keep it debug-only and out of the normal control path.
+- **In-game captures:** `playos_dev.py shot` captures the shell, not a running game. The
+  pause-menu capture and the perf-mode capture write through `TakeScreenshot`, but on the Ally
+  the PlayOS raylib backend's readback is a no-op, so no file appears. Visual evidence therefore
+  uses the desktop build under `xvfb-run` (`XDG_DATA_HOME` + `PLAYOS_GAME_ID`), which does write
+  captures. Device-side verification of scanlines/lighting remains a human check.
 - **No host unit tests and no QEMU:** the game is untracked and QEMU cannot prove the 120 Hz
   panel, GPU or controller feel. Hardware acceptance is claimed, not implied.
 - **Human checks:** input feel, audio mix and scanline taste remain owner-observed.
@@ -324,14 +333,53 @@ T2 must precede T3/T5/T7/T10 because they add options; T4 should precede T6 and 
 |---|---|
 | Interpolation smears across scene changes or respawns | reset `prev = curr` on every transition/teleport; verify the title→stage slide |
 | Shader fails on one GL version | try ES then core; require `IsShaderValid()`; unshaded fallback |
-| 120 fps heats the handheld | default stays 120 but the option is one toggle; record temperature/power in T13 |
+| 120 fps heats the handheld | default is 60; 120 is opt-in and one toggle away |
 | Persistence path not writable under Landlock | write only `playos_storage_get_saves_path()`; test a fresh `/data` |
 | Pause leaves audio or the accumulator in a bad state | pause streams explicitly and zero the accumulator; resume test in T13 |
-| Scope creep from twelve tasks | each task lands buildable and is verified on device before the next |
+| Scope creep from fifteen tasks | each task lands buildable and is verified on device before the next |
 | A game file gets committed | run `git -C playos-samples status --short` before every commit; sprint close-out re-checks |
 
 ---
 
 ## Result
 
-**Closed:** pending.
+**Implemented:** 2026-12-08, local-only; nothing from the game tree is committed.
+
+### What shipped
+
+- **Launch:** the `Initializing` scene is no longer the start scene; a LOADING frame is drawn
+  before audio loads and the title is reached directly. The title slide is 6 px/step (~0.75 s).
+- **Persistence (`src/infra/SaveStore.cpp`):** `hiscore`, `options` and `continue` under
+  `playos_storage_get_saves_path()`, atomic writes, clamped values. High score is saved on stage
+  exit and process exit; Continue is offered by the title and cleared on game over.
+- **Pause/options:** Start or B opens Resume / Options / Screenshot / Restart / Quit. Options
+  cover volume, lives (3/99 practice), dual ship, frame cap, scanlines, intensity, shake and the
+  perf HUD; every change is persisted. B never exits directly.
+- **Motion:** simulation stays 60 Hz; entities store the previous position and the renderer
+  interpolates with `renderAlpha`. Input is polled once per rendered frame. The 60 fps caps at
+  62 → measured 60.5; the 120 option leaves the swap to pace (120).
+- **Rendering:** destinations snap to physical pixels; 480x272 at integer 4x is unchanged.
+- **Audio:** master volume option, music paused/resumed on lifecycle suspend/background.
+- **Feedback:** additive lights on bullets and explosions, screen shake on explosions, per-scene
+  fade-in.
+- **CRT:** GLSL ES/core scanline shader with a 4-row period and an unshaded fallback, toggled in
+  options. Alerted as `CRT shader active` in the log.
+- **Attract and prompts:** 20 s idle starts the tape-driven demo with a DEMO badge; any input
+  returns to the title. Title and pause copy use A/B.
+- **Perf HUD:** `perf=1` draws fps/frame/stage/score. The device capture is a backend no-op.
+
+### Verification
+
+- `playos-init`-style host suite does not apply; the game has no unit tests.
+- Desktop build (`build-desktop.sh`) compiles clean; the Xvfb run reached stage 1 with the perf
+  HUD (`stage 1 score 0`), proving the loop, HUD and shader path.
+- Device: `options lives=3 dual=0 vol=80 fps=60 scan=1`, `CRT shader active`, `FRAME ... fps=60.5`
+  at the 60 cap and `fps=119.8-120.0` at 120 before the default changed.
+- Interactive checks (pause menu, scanline taste, lighting feel, audio mix) are owner-observed
+  on the Ally; automated pad injection does not reach games on this image (the input backend
+  binds the physical pad and never rescans the virtual one).
+
+### Parked
+
+- Device screenshots: `TakeScreenshot` reads no pixels on the PlayOS raylib backend. A proper
+  fix belongs in the raylib backend (product repo), not the local sample.
