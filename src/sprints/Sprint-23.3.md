@@ -10,7 +10,7 @@ size, a confirmed download survives a killed helper and resumes, a tampered bund
 with no network or a bad clock the user gets `no_network` / `clock_invalid` instead of a generic
 failure.
 
-**Status:** 🟢 Implemented T1–T7 (2026-12-08) — QEMU harness (T8) and close-out (T9) pending.
+**Status:** 🟢 Implemented T1–T8 (2026-12-08) — guest end-to-end moves to 23.4.
 
 **Sequencing:** after [23.1](Sprint-23.1.md) (verifier) and [23.2](Sprint-23.2.md) (manifest to
 fetch). Touches `playos-refdistro` (packages, helper), `playos-init` (policy, IPC) and
