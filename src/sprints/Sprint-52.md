@@ -71,7 +71,10 @@ Read: `src/infra/raylib_impl/Game.cpp` (pollInput, pause, options), `src/infra/S
    the title; `continue` is not used in endless.
 7. **Mode is an option** (`mode`: 0 classic, 1 endless) and is persisted; the title, pause
    restart and the 20 s attract demo all route to the matching scene.
-8. Local-only remains in force.
+8. **Upright sprite frames.** The sheets begin with rotation/transition poses; the upright
+   fighter and butterfly are frame 6, which classic gameplay settles on. Endless draws frame 6
+   for both (frame 0 made the nose point right).
+9. Local-only remains in force.
 
 ---
 
