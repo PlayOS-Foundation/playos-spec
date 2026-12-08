@@ -320,11 +320,13 @@ T2 must precede T3/T5/T7/T10 because they add options; T4 should precede T6 and 
   compositor and the game's `FRAME` lines, pause/quit, suspend/resume, audio, scanlines, attract,
   perf overlay, persistence across reboot. Logs live in
   `/data/log/game-local.galaga-stderr.log`; pull them with `playos_dev.py logs init`/SSH.
-- **In-game captures:** `playos_dev.py shot` captures the shell, not a running game. The
-  pause-menu and `capture.request` paths use `LoadImageFromScreen` + `ExportImage`, but on the
-  Ally the backend's readback is a no-op, and the desktop readback only contains screen-space
-  draws (the render-texture canvas comes out black). Visual checks (scanlines, lighting,
-  starfield) are therefore owner-observed on the Ally; code and logs are the automated evidence.
+- **In-game captures:** `playos_dev.py shot` sends `SIGUSR1` to the shell, so it captures the
+  shell's frame, not a foreground game. The game has its own hook: `touch
+  /data/saves/<id>/capture.request` writes `capture.png` next to it via `LoadImageFromScreen` +
+  `ExportImage` (raylib's `TakeScreenshot` prefixes the CWD, which Landlock denies). Verified on
+  the Ally: a 1920x1080 capture of the title with `PRESS A TO CONTINUE`, plus the scanline
+  signature (1 of every 4 rows ~35% darker). The game must be in the foreground; a backgrounded
+  game blocks in `playos_lifecycle_wait` and never reaches the capture check.
 - **No host unit tests and no QEMU:** the game is untracked and QEMU cannot prove the 120 Hz
   panel, GPU or controller feel. Hardware acceptance is claimed, not implied.
 - **Human checks:** input feel, audio mix and scanline taste remain owner-observed.
@@ -371,20 +373,23 @@ T2 must precede T3/T5/T7/T10 because they add options; T4 should precede T6 and 
   options. Alerted as `CRT shader active` in the log.
 - **Attract and prompts:** 20 s idle starts the tape-driven demo with a DEMO badge; any input
   returns to the title. Title and pause copy use A/B.
-- **Perf HUD:** `perf=1` draws fps/frame/stage/score. The device capture is a backend no-op.
+- **Perf HUD:** `perf=1` draws fps/frame/stage/score; `<saves>/capture.request` writes a clean
+  capture with or without the HUD.
 
 ### Verification
 
 - `playos-init`-style host suite does not apply; the game has no unit tests.
 - Desktop build (`build-desktop.sh`) compiles clean; the Xvfb run reached stage 1 with the perf
   HUD (`stage 1 score 0`), proving the loop, HUD and shader path.
-- Device: `options lives=3 dual=0 vol=80 fps=60 scan=1`, `CRT shader active`, `FRAME ... fps=60.5`
-  at the 60 cap and `fps=119.8-120.0` at 120 before the default changed.
+- Device: `options lives=3 dual=0 vol=80 fps=60 scan=1`, `CRT shader active`, `FRAME ... fps=60.6`
+  at the 60 cap and `fps=119.8-120.0` at 120 before the default changed. A 1920x1080 capture from
+  `/data/saves/local.galaga/capture.png` shows the title, prompts and scanlines.
 - Interactive checks (pause menu, scanline taste, lighting feel, audio mix) are owner-observed
   on the Ally; automated pad injection does not reach games on this image (the input backend
   binds the physical pad and never rescans the virtual one).
 
-### Parked
+### Notes
 
-- Device screenshots: `TakeScreenshot` reads no pixels on the PlayOS raylib backend. A proper
-  fix belongs in the raylib backend (product repo), not the local sample.
+- Device screenshots work through the game's `capture.request` hook. `playos_dev.py shot` is
+  still the shell path; adding a game-capture op to `playos-devd` is dev-tooling work, not a
+  sample change.
