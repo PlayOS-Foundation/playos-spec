@@ -78,7 +78,9 @@ Read: Sprint 50 (the loop, pause menu, shader, options), `src/infra/raylib_impl/
    explosion glows, the shader glow and the starfield; 100 is the Sprint 50 look.
 8. **Starfield parallax follows the ship.** Layers shift by depth (0.35 / 0.70 / 1.0) up to
    14 logical px, smoothed at 8% per step, and recentre on the title.
-9. Local-only remains in force.
+9. **Firing discharges a coil.** Three expanding additive rings at each muzzle, 0.20 s, cyan-white,
+   scaled by `FX GLOW`; dual fire emits one coil per barrel. No gameplay effect.
+10. Local-only remains in force.
 
 ---
 
@@ -178,6 +180,13 @@ Read: Sprint 50 (the loop, pause menu, shader, options), `src/infra/raylib_impl/
   `attract demo start` again; `scores` contains `820 1`.
 - Power-on, hit-stop, roll-up and warp are code-level verified; their timing is a human check.
 - Desktop build compiles clean and captured the same visuals; device is authoritative.
+
+### Muzzle coil (2026-12-08)
+
+- `Fighter::fire` calls `spawnCoil` at each muzzle; the effect pool draws three expanding rings
+  (`r = 5..31` logical px, 0.20 s, three 35 ms stagger) with additive blending, scaled by
+  `FX GLOW`. Built for both desktop and device; deployment was blocked when the Ally left the
+  network mid-install.
 
 ### Parallax (2026-12-08)
 
