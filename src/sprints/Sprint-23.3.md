@@ -248,6 +248,19 @@ the message omits a field. This keeps the shell from handling unverified downloa
 - `scripts/qemu-update-check.sh` (T8) builds the helper, runs it against a Range-aware HTTP
   server and a `SOCK_SEQPACKET` control-socket stub, and asserts the `UpdateFetch*` messages and
   the downloaded bytes; with `--image` it also asserts the helper, CA bundle and libcurl are in
-  the built rootfs. 16/16 behavioural checks pass.
+  the built rootfs. 19/19 checks pass against the built Ally dev rootfs.
 - A booted-guest end-to-end (PID 1 responsive during a real download, network-backed check) is
   left to 23.4, which owns the shell flow and the E2E run.
+
+### Image delta (Ally dev, uncompressed)
+
+| Item | Bytes |
+|---|---|
+| `usr/lib/libcurl.so.4.8.0` | 716 808 |
+| `etc/ssl/certs/ca-certificates.crt` | 216 590 |
+| `usr/bin/playos-update-fetch` | 18 200 |
+| **Total** | **951 598 (~930 KiB)** |
+
+libcurl's remaining NEEDED entries (`libssl`, `libcrypto`, `libz`, `libatomic`) were already in
+the image for other packages, so no further broad dependency growth. The squashfs is `gzip`, so
+the on-disk delta is smaller than the uncompressed figure.
