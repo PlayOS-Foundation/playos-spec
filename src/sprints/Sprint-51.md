@@ -80,7 +80,9 @@ Read: Sprint 50 (the loop, pause menu, shader, options), `src/infra/raylib_impl/
    14 logical px, smoothed at 8% per step, and recentre on the title.
 9. **Firing discharges a coil.** Three expanding additive rings at each muzzle, 0.20 s, cyan-white,
    scaled by `FX GLOW`; dual fire emits one coil per barrel. No gameplay effect.
-10. Local-only remains in force.
+10. **R2 is analog auto-fire.** Trigger pressure 0..1 maps to a 0.20 s → 0.06 s shot interval;
+    A/space/keyboard keep one shot per press. No gameplay stats change beyond rate.
+11. Local-only remains in force.
 
 ---
 
@@ -180,6 +182,12 @@ Read: Sprint 50 (the loop, pause menu, shader, options), `src/infra/raylib_impl/
   `attract demo start` again; `scores` contains `820 1`.
 - Power-on, hit-stop, roll-up and warp are code-level verified; their timing is a human check.
 - Desktop build compiles clean and captured the same visuals; device is authoritative.
+
+### Analog rapid fire (2026-12-08)
+
+- `pollInput` normalises raylib's trigger axis (-1..1) to 0..1 with a 0.08 deadzone and exposes
+  `ol::triggerPressure`. `Fighter::update` uses it for an auto-fire interval of 0.20 s at the rim
+  down to 0.06 s fully pressed; A and keyboard remain single-shot per press.
 
 ### Muzzle coil (2026-12-08)
 
