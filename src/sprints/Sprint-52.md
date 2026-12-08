@@ -74,7 +74,12 @@ Read: `src/infra/raylib_impl/Game.cpp` (pollInput, pause, options), `src/infra/S
 8. **Upright sprite frames.** The sheets begin with rotation/transition poses; the upright
    fighter and butterfly are frame 6, which classic gameplay settles on. Endless draws frame 6
    for both (frame 0 made the nose point right).
-9. Local-only remains in force.
+9. **A chained wave engine.** Each wave is one of four master cubic curves (sweeping arc, top
+   loop/V, serpentine, wide loop); enemies follow it with a 90 ms per-slot delay, so they enter as
+   a snake/arc formation rather than a row, then break downward.
+10. **Enemies rotate into their flight vector** (smoothed 35% per step) using a GPU-rotated
+    draw of the upright frame 6; the player stays upright.
+11. Local-only remains in force.
 
 ---
 
@@ -174,6 +179,9 @@ change. States: PLAYING → GAME_OVER (2 s) → `recordScore` → TITLE.
 - Shared HUD drives score/lives/wave, so roll-up, HI-SCORE and the top-five table include endless
   runs; game over shows a 2 s banner, records the score with the wave as stage, returns to TITLE.
 - Classic mode is untouched.
+- **Wave engine and rotation:** four master cubic entry curves with a 90 ms slot delay (the
+  enemies follow each other as a formation), then a break into descent/seek; the enemy sprite
+  rotates into its velocity vector each step (frame 6, GPU rotation, centred draw).
 
 ### Verification
 
