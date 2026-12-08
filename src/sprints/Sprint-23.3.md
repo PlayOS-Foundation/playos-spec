@@ -163,7 +163,7 @@ bundles of other versions are removed when a new check or download starts.
 | S23.3-T5 | `CheckForUpdate` + helper lifecycle, socket messages drive the state | `init` | 🟢 done |
 | S23.3-T6 | `StartDownload` + staging (.part, space, one bundle, stale cleanup) | `init` | 🟢 done |
 | S23.3-T7 | Runtime client helpers + the `stage`→`step` fix at `ipc_handler.c:1108` | `runtime`, `init` | 🟢 done |
-| S23.3-T8 | QEMU harness: local HTTP server, happy path, every reason | `refdistro` | not started |
+| S23.3-T8 | QEMU harness: local HTTP server, happy path, every reason | `refdistro` | 🟢 host harness + rootfs assertion; guest E2E deferred to 23.4 |
 | S23.3-T9 | Close-out: STATUS, recipe, result, pins | docs | coordinator |
 
 ---
@@ -244,6 +244,10 @@ the message omits a field. This keeps the shell from handling unverified downloa
 - `playos-init`: 9/9 host tests (`ctest`), including the new `version` test.
 - `playos-runtime`: 1/1 (`trusted-control`).
 - Helper exercised against a local HTTP server with a fake control socket: check, download,
-  resume from a pre-seeded `.part`, `insecure_url`, `http_error`, `size_mismatch`, `tls_failed`.
-- QEMU harness (T8) still to be added; acceptance criteria 1–10 are otherwise implemented but
-  not yet demonstrated end to end in QEMU.
+  resume from a pre-seeded `.part`, `insecure_url`, `http_error`, `size_mismatch`, `too_large`.
+- `scripts/qemu-update-check.sh` (T8) builds the helper, runs it against a Range-aware HTTP
+  server and a `SOCK_SEQPACKET` control-socket stub, and asserts the `UpdateFetch*` messages and
+  the downloaded bytes; with `--image` it also asserts the helper, CA bundle and libcurl are in
+  the built rootfs. 16/16 behavioural checks pass.
+- A booted-guest end-to-end (PID 1 responsive during a real download, network-backed check) is
+  left to 23.4, which owns the shell flow and the E2E run.
