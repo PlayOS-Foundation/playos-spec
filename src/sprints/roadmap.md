@@ -96,6 +96,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [47](Sprint-47.md) | System Time and a Trustworthy Clock | Kernel RTC, non-blocking SNTP in init, floor file, one status contract, suspend-safe |
 | [48](Sprint-48.md) | Wi-Fi Profiles That Survive | Saved key reused on reconnect and boot; retry instead of one-shot auto-connect; forget |
 | [49](Sprint-49.md) | Time Zone Selection with Real DST | IANA zones in Date & Time, tzdata in the image, manual entry in local time |
+| [52](Sprint-52.md) | Endless Assault Mode (local-only) | Free-roaming vertical shooter mode for the local Galaga port; never shipped |
 | [51](Sprint-51.md) | Galaga Cabinet Pass (local-only) | CRT curvature/vignette/glow, score roll-up, warp-in, power transitions, hit-stop, hi-score table and attract loop; never shipped |
 | [50](Sprint-50.md) | Galaga Arcade Polish (local-only) | Launch, pause/options, persistence, interpolation, CRT scanlines, additive lighting and feedback for the local Galaga port; never committed or shipped — **implemented 2026-12-08** |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
@@ -192,6 +193,7 @@ Tooling-only; it does not gate the product lanes and must never ship in producti
 | D9 | [46](Sprint-46.md) — Kernel/EFI network updates | **done** (2026-12-06; QEMU + ROG Ally) | D2; boot-chain ADR; QEMU first |
 | D10 | [50](Sprint-50.md) — Galaga arcade polish (local-only) | **implemented** (2026-12-08; visual/input checks owner-observed) | D3; SDK/raylib; **not a release artifact** |
 | D11 | [51](Sprint-51.md) — Galaga cabinet pass (local-only) | **implemented** (2026-12-08; timing/taste owner-observed) | D10; SDK/raylib; **not a release artifact** |
+| D12 | [52](Sprint-52.md) — Endless Assault mode (local-only) | **specified** (2026-12-08) | D11; SDK/raylib; **not a release artifact** |
 
 ### Housekeeping / later
 
