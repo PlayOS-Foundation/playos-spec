@@ -79,7 +79,10 @@ Read: `src/infra/raylib_impl/Game.cpp` (pollInput, pause, options), `src/infra/S
    a snake/arc formation rather than a row, then break downward.
 10. **Enemies rotate into their flight vector** (smoothed 35% per step) using a GPU-rotated
     draw of the upright frame 6; the player stays upright.
-11. Local-only remains in force.
+11. **Enemy variety per wave.** A primary type rotates through the eight enemy sheets; every third
+    slot uses a secondary type, and every fifth wave is led by the boss (`ENEMY_1`). Points are
+    100 / 150 / 300 for minion / accent / boss.
+12. Local-only remains in force.
 
 ---
 
@@ -182,6 +185,8 @@ change. States: PLAYING → GAME_OVER (2 s) → `recordScore` → TITLE.
 - **Wave engine and rotation:** four master cubic entry curves with a 90 ms slot delay (the
   enemies follow each other as a formation), then a break into descent/seek; the enemy sprite
   rotates into its velocity vector each step (frame 6, GPU rotation, centred draw).
+- **Enemy variety:** a primary type per wave cycles through the eight sheets, every third slot
+  takes a secondary type, and every fifth wave leads with the boss; 100/150/300 points.
 
 ### Verification
 
