@@ -8,9 +8,8 @@ release channel baked into the image it belongs to.
 manifest's bundle hash and size match the published bundle, and the signature verifies with the
 update public key.
 
-**Status:** ✅ Done (2026-12-06) — scripts, workflow and build-info plumbing landed; a local dry
-run verifies end to end. The GitHub job itself is exercised by a manual dry run, not by this
-machine.
+**Status:** ✅ Done (2026-12-08) — **a green GitHub dry run** produced and verified the full
+release artifact set and published nothing (run `47773925266`, 1 h 01 m).
 
 **Sequencing:** after [23.1](Sprint-23.1.md) (it produces the v3 bundle this publishes). Purely
 supply-side: shell scripts and CI, no C. [23.3](Sprint-23.3.md) consumes the manifest it creates.
@@ -241,8 +240,32 @@ layer. All four are pre-existing except the last:
 With those fixed, the run reached and passed the bundle, the manifest and the signature; the only
 remaining failure was item 4.
 
-**Not verified here**
+**Green run (2026-12-08, `47773925266`)**
 
-- A fully green GitHub run at the time of writing; the run after item 4 is in flight.
-- The production image's build-info at runtime beyond the build log line
-  `post-build: build-info version=main channel=prod`, which the 21:44 run printed.
+All 18 steps succeeded; `Create GitHub Release` was **skipped** because a manual run never
+publishes.
+
+```
+post-build: build-info version=main channel=prod
+==> v3 rootfs=56295424 boot=76678144 header_len=290 sig=ed25519
+==> manifest: output/release/playos-update.json
+ok   manifest signature
+ok   manifest main channel=prod
+ok   bundle size
+ok   bundle sha256
+ok   bundle header playosb-3 main
+ok   bundle header signature
+ok   payload hashes
+VERIFIED
+```
+
+Artifact set (checksums from the run's own `SHA256SUMS.txt`):
+
+| Asset | Notes |
+|---|---|
+| `playos-main-rog-ally-update.playosb` | v3, 56295424 B rootfs + 76678144 B boot |
+| `playos-update.json` + `.sig` | `channel: prod`, the device's entry point |
+| `playos-main-rog-ally-installer.img.xz` | production installer/live image |
+| `playos-main-sdk-headers.tar.gz`, `BOOTX64.EFI.signed` | unchanged from before |
+
+The whole set uploads as the `playos-release-dry-run` artifact (470 MB, 7-day retention).
