@@ -10,7 +10,7 @@ size, a confirmed download survives a killed helper and resumes, a tampered bund
 with no network or a bad clock the user gets `no_network` / `clock_invalid` instead of a generic
 failure.
 
-**Status:** 🟡 Specified (2026-12-06) — implementation not started.
+**Status:** 🟢 Implemented T1–T7 (2026-12-08) — QEMU harness (T8) and close-out (T9) pending.
 
 **Sequencing:** after [23.1](Sprint-23.1.md) (verifier) and [23.2](Sprint-23.2.md) (manifest to
 fetch). Touches `playos-refdistro` (packages, helper), `playos-init` (policy, IPC) and
@@ -156,13 +156,13 @@ bundles of other versions are removed when a new check or download starts.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S23.3-T1 | libcurl + `ca-certificates` in the dev/prod defconfigs; measure the image delta | `refdistro` | not started |
-| S23.3-T2 | `playos-update-fetch`: check/download, resume, progress over the control socket, limits | `refdistro` | not started |
-| S23.3-T3 | Expose the S47 route check; semver compare with empty/`dev` = 0.0.0 | `init` | not started |
-| S23.3-T4 | Init preconditions: route + clock, distinct reasons | `init` | not started |
-| S23.3-T5 | `CheckForUpdate` + helper lifecycle, socket messages drive the state | `init` | not started |
-| S23.3-T6 | `StartDownload` + staging (.part, space, one bundle, stale cleanup) | `init` | not started |
-| S23.3-T7 | Runtime client helpers + the `stage`→`step` fix at `ipc_handler.c:1108` | `runtime`, `init` | not started |
+| S23.3-T1 | libcurl + `ca-certificates` in the dev/prod defconfigs; measure the image delta | `refdistro` | 🟢 done (delta: T9) |
+| S23.3-T2 | `playos-update-fetch`: check/download, resume, progress over the control socket, limits | `refdistro` | 🟢 done |
+| S23.3-T3 | Expose the S47 route check; semver compare with empty/`dev` = 0.0.0 | `init` | 🟢 done |
+| S23.3-T4 | Init preconditions: route + clock, distinct reasons | `init` | 🟢 done |
+| S23.3-T5 | `CheckForUpdate` + helper lifecycle, socket messages drive the state | `init` | 🟢 done |
+| S23.3-T6 | `StartDownload` + staging (.part, space, one bundle, stale cleanup) | `init` | 🟢 done |
+| S23.3-T7 | Runtime client helpers + the `stage`→`step` fix at `ipc_handler.c:1108` | `runtime`, `init` | 🟢 done |
 | S23.3-T8 | QEMU harness: local HTTP server, happy path, every reason | `refdistro` | not started |
 | S23.3-T9 | Close-out: STATUS, recipe, result, pins | docs | coordinator |
 
@@ -206,3 +206,44 @@ bundles of other versions are removed when a new check or download starts.
 | Resume corrupts a bundle | resume only when the remote size matches; SHA-256 still decides |
 | CA bundle missing in production | S23.3-T1 adds it to both defconfigs and the acceptance test checks TLS on the prod image |
 | Reason sprawl between init and shell | one table in this sprint; 23.4 only renders it |
+
+---
+
+## Result (2026-12-08) — T1–T7
+
+Implementation landed across three repositories; T8 (QEMU harness) and T9 (close-out) remain.
+
+### What shipped
+
+- **Helper (`playos-refdistro`)** — `/usr/bin/playos-update-fetch` (`src/playos-update-fetch/`,
+  package `br2-external/package/playos-update-fetch/`), selecting `BR2_PACKAGE_LIBCURL` and
+  `BR2_PACKAGE_CA_CERTIFICATES`. Modes `check` and `download`; every result is reported over
+  `/run/playos/control.sock` as `UpdateFetch*` with a `request_id`. `download` streams into
+  `.part`, resumes from the existing partial only when the remote length matches `--size`, and
+  never renames. `http://` is refused unless `--allow-http` is passed.
+- **Init (`playos-init`)** — `src/update_client.c`: route and S47-clock preconditions
+  (`no_network` / `clock_invalid`), signed-manifest verification with the embedded update key,
+  channel and version gating, `.part` → `<version>.playosb` staging after SHA-256, one-bundle
+  cleanup, and a helper deadline. Messages are matched by `request_id`; a helper that exits
+  without a terminal message is given a 300 ms grace before becoming `download_failed`.
+  `src/version.c` isolates `MAJOR.MINOR.PATCH` ordering (empty/`dev` = 0.0.0).
+- **IPC (`playos-init/ipc/ipc.h`)** — `CheckForUpdate`, `StartDownload`, `UpdateCheckResult`,
+  `DownloadComplete`; `UpdateProgress` now carries `"step"`, not `"stage"`.
+- **Runtime (`playos-runtime`)** — `playos_trusted_check_update()` and
+  `playos_trusted_start_download()` fire-and-forget helpers; results arrive on the registered
+  shell listener.
+
+### Why `StartDownload` needs no URL or hash
+
+Sprint 23.4's shell only sends `StartDownload`. After a successful check init caches the signed
+`bundle_url`, `bundle_sha256`, `bundle_size` and `version`; `StartDownload` uses that cache when
+the message omits a field. This keeps the shell from handling unverified download details.
+
+### Verification so far
+
+- `playos-init`: 9/9 host tests (`ctest`), including the new `version` test.
+- `playos-runtime`: 1/1 (`trusted-control`).
+- Helper exercised against a local HTTP server with a fake control socket: check, download,
+  resume from a pre-seeded `.part`, `insecure_url`, `http_error`, `size_mismatch`, `tls_failed`.
+- QEMU harness (T8) still to be added; acceptance criteria 1–10 are otherwise implemented but
+  not yet demonstrated end to end in QEMU.
