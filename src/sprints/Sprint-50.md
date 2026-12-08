@@ -153,6 +153,9 @@ PLAYOS_SDK=/home/nikmes/playos/playos-tools/sdk sdk/scripts/build-device.sh, dep
     backend, so visual evidence uses the desktop build under Xvfb.
 13. **Lighting is additive, not bloom.** Laser and explosion light is a low-alpha additive radial
     gradient drawn on the 480x272 canvas before the CRT shader; no blur pass, no soft particles.
+14. **The starfield gets depth, not decoration.** Three layers with distinct counts, sizes, speeds
+    and a white/pale-blue/pale-yellow palette; a sine twinkle replaces the square blink; stars
+    re-randomise their column on wrap.
 
 ---
 
@@ -274,6 +277,7 @@ void main() {
 | S50-T11 | Attract mode after 20 s idle, cancelled by input | local tree | done |
 | S50-T12 | Dev perf overlay behind `options: perf=1` (device capture blocked: backend no-op) | local tree | done |
 | S50-T15 | Additive laser/muzzle/explosion lighting, retro-safe | local tree | done |
+| S50-T16 | Layered starfield: 3 depths, sizes, palette, sine twinkle | local tree | done |
 | S50-T13 | On-device verification matrix and tuning; in-game captures + logs | local tree | not started |
 | S50-T14 | Close-out: result, status, roadmap; confirm nothing was committed | `playos-spec` | not started |
 
@@ -317,10 +321,10 @@ T2 must precede T3/T5/T7/T10 because they add options; T4 should precede T6 and 
   perf overlay, persistence across reboot. Logs live in
   `/data/log/game-local.galaga-stderr.log`; pull them with `playos_dev.py logs init`/SSH.
 - **In-game captures:** `playos_dev.py shot` captures the shell, not a running game. The
-  pause-menu capture and the perf-mode capture write through `TakeScreenshot`, but on the Ally
-  the PlayOS raylib backend's readback is a no-op, so no file appears. Visual evidence therefore
-  uses the desktop build under `xvfb-run` (`XDG_DATA_HOME` + `PLAYOS_GAME_ID`), which does write
-  captures. Device-side verification of scanlines/lighting remains a human check.
+  pause-menu and `capture.request` paths use `LoadImageFromScreen` + `ExportImage`, but on the
+  Ally the backend's readback is a no-op, and the desktop readback only contains screen-space
+  draws (the render-texture canvas comes out black). Visual checks (scanlines, lighting,
+  starfield) are therefore owner-observed on the Ally; code and logs are the automated evidence.
 - **No host unit tests and no QEMU:** the game is untracked and QEMU cannot prove the 120 Hz
   panel, GPU or controller feel. Hardware acceptance is claimed, not implied.
 - **Human checks:** input feel, audio mix and scanline taste remain owner-observed.
@@ -361,7 +365,8 @@ T2 must precede T3/T5/T7/T10 because they add options; T4 should precede T6 and 
 - **Rendering:** destinations snap to physical pixels; 480x272 at integer 4x is unchanged.
 - **Audio:** master volume option, music paused/resumed on lifecycle suspend/background.
 - **Feedback:** additive lights on bullets and explosions, screen shake on explosions, per-scene
-  fade-in.
+  fade-in, and a three-layer starfield (96 far / 44 mid / 20 near, 1–2 px, white/pale-blue/
+  pale-yellow, sine twinkle, random x on wrap).
 - **CRT:** GLSL ES/core scanline shader with a 4-row period and an unshaded fallback, toggled in
   options. Alerted as `CRT shader active` in the log.
 - **Attract and prompts:** 20 s idle starts the tape-driven demo with a DEMO badge; any input
