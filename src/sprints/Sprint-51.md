@@ -78,6 +78,16 @@ Read: Sprint 50 (the loop, pause menu, shader, options), `src/infra/raylib_impl/
 
 ---
 
+## Required Repository Changes
+
+| Repo | Work |
+|---|---|
+| `playos-samples` | **None committed.** The untracked `galaga-psp/` tree is edited locally only. |
+| `playos-spec` | This sprint, `SUMMARY.md`, `roadmap.md`. |
+| everything else | None. No image, pins or shell changes. |
+
+---
+
 ## Agent Task Breakdown
 
 | Task ID | Task | Primary repo | Status |
