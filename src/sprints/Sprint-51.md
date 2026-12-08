@@ -74,7 +74,9 @@ Read: Sprint 50 (the loop, pause menu, shader, options), `src/infra/raylib_impl/
 5. **Attract loop**: 20 s idle → tape demo; when the demo ends (scene returns to TITLE) the demo
    flag clears and the title (with the table) is shown again.
 6. **Power transitions** wrap the canvas draw only; the game state is untouched.
-7. Local-only remains in force.
+7. **Effect brightness is one option.** `FX GLOW` (50–150%, default 115) scales bullet and
+   explosion glows, the shader glow and the starfield; 100 is the Sprint 50 look.
+8. Local-only remains in force.
 
 ---
 
@@ -175,7 +177,12 @@ Read: Sprint 50 (the loop, pause menu, shader, options), `src/infra/raylib_impl/
 - Power-on, hit-stop, roll-up and warp are code-level verified; their timing is a human check.
 - Desktop build compiles clean and captured the same visuals; device is authoritative.
 
-### Notes
+### Brightness tuning (2026-12-08)
+
+- `FX GLOW` scales bullet glows (0.45 base), explosion lights (0.50), the shader glow
+  (ARCADE 0.38, SOFT 0.18) and the starfield (layer brightness 0.68/0.92/1.0). Default 115.
+- Measured on the title capture: dim starfield pixels 10,450 → 14,672 (+40%), average
+  54.6 → 63.5 (+16%), with fps unchanged (59.3 at the 60 cap).
 
 - `capture.request` is the reliable game-capture path; `playos_dev.py shot` remains the shell.
 - The demo's game over clears `continue` and records the score, as intended.
