@@ -76,7 +76,9 @@ Read: Sprint 50 (the loop, pause menu, shader, options), `src/infra/raylib_impl/
 6. **Power transitions** wrap the canvas draw only; the game state is untouched.
 7. **Effect brightness is one option.** `FX GLOW` (50–150%, default 115) scales bullet and
    explosion glows, the shader glow and the starfield; 100 is the Sprint 50 look.
-8. Local-only remains in force.
+8. **Starfield parallax follows the ship.** Layers shift by depth (0.35 / 0.70 / 1.0) up to
+   14 logical px, smoothed at 8% per step, and recentre on the title.
+9. Local-only remains in force.
 
 ---
 
@@ -176,6 +178,12 @@ Read: Sprint 50 (the loop, pause menu, shader, options), `src/infra/raylib_impl/
   `attract demo start` again; `scores` contains `820 1`.
 - Power-on, hit-stop, roll-up and warp are code-level verified; their timing is a human check.
 - Desktop build compiles clean and captured the same visuals; device is authoritative.
+
+### Parallax (2026-12-08)
+
+- `Stage::update` maps the fighter's x to [-1, 1] and calls
+  `StarsBackground::setParallax`; the background smooths at 8% per step and shifts the far/mid/near
+  layers by 0.35/0.70/1.0 × 14 logical px, wrapping at the edges. The title recentres it.
 
 ### Brightness tuning (2026-12-08)
 
