@@ -61,9 +61,10 @@ Read: `src/infra/raylib_impl/Game.cpp` (pollInput, pause, options), `src/infra/S
 
 1. **Separate `Endless` scene**, not a flag inside `GameController`; classic mode is untouched.
 2. **Player envelope:** x in [10, 470], y in [122 (≈45%), 256]; speed 2.4 x / 2.0 y per step.
-3. **Waves, not formations:** up to 7 enemies per wave, spawned across the top, sine drift
-   downward, aimed shots, removed below the screen. A new wave starts when fewer than 3 remain or
-   after 3 s; enemies never return to a slot.
+3. **Waves enter on classic-style curves, then descend.** Up to 7 enemies per wave follow a
+   staggered cubic-bezier entry (V from the top, alternating side arcs, or column dives), then
+   drop with a small 6-14 px drift; divers seek the player. Aimed shots, removed below the screen,
+   never a formation slot.
 4. **One hit per enemy**, 100 points; lives come from the options (3 or 99 practice).
 5. **The shared HUD is used** (`hudInfo`), so hi-score, roll-up and the top-five table work.
 6. **Game over** shows a 2 s banner, records the score with the wave as its stage, then returns to
@@ -163,7 +164,9 @@ change. States: PLAYING → GAME_OVER (2 s) → `recordScore` → TITLE.
 - `UP`/`DOWN` input latch (D-pad, left stick Y, W/S) alongside the existing left/right.
 - New `Endless` scene (`src/scene/Endless.cpp`): free 4-way movement in the lower half
   (y 122–256), analog R2 fire with the same 0.20 s → 0.06 s ramp and hull recoil, waves of 5–7
-  enemies that sine-drift/seek and leave below the screen (no formation slots, no stacking),
+  enemies that enter on staggered cubic-bezier curves (V from the top, alternating side arcs,
+  column dives), then descend with a small drift and seek the player, leaving below the screen
+  (no formation slots, no stacking),
   aimed enemy bullets, 1.5 s invulnerability, one hit per enemy at 100 points.
 - Shared HUD drives score/lives/wave, so roll-up, HI-SCORE and the top-five table include endless
   runs; game over shows a 2 s banner, records the score with the wave as stage, returns to TITLE.
