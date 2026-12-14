@@ -9,7 +9,8 @@ Confirm → Apply Update → Restart to Apply ends with the new version running;
 corrupted bundle is refused with a readable reason; a deliberately broken boot payload rolls back
 through the existing 3-strike mechanism.
 
-**Status:** 🟡 Specified (2026-12-06) — implementation not started.
+**Status:** 🟢 Ready to implement (2026-12-14) — 23.3 preflight and the dev channel are done;
+the interaction decisions below are locked.
 
 **Sequencing:** last of the four. Needs [23.3](Sprint-23.3.md) (check/download/staging) and the
 existing `ApplyUpdate`/`Restart to Apply` rows. Touches `playos-shell` and docs; `playos-init` only
@@ -94,7 +95,55 @@ Rendered as short sentences, not codes: `no_network` → "Not connected to the i
 channel"; `bundle_staged` → "An update is already downloaded"; `insufficient_space` → "Not enough
 storage". Unknown codes fall back to the raw string so nothing is swallowed.
 
----
+### Implementation decisions (2026-12-14)
+
+These close the gaps between the design and the current shell code; they are binding for T1–T3.
+
+1. **Check sends no URL.** The shell sends `CheckForUpdate` with no `url`; init resolves
+   `/data/config/update-url`, else the channel default. The shell never hardcodes GitHub and
+   never performs HTTP itself.
+2. **One modal with explicit phases.** Add one update phase to `struct playos_shell`
+   (`idle, checking, available, downloading, staged, applying, applied, error`) and one
+   `last_action` (`check, download, apply`) for Retry. The three System rows keep their labels;
+   the modal carries the state:
+   - `checking` — "Checking for updates…", A/B do nothing, B hides.
+   - `available` — "Version X — N MB", A: Download, B: Cancel.
+   - `downloading` — step + percent bar, B hides the modal; the download continues (init exposes
+     no cancel).
+   - `staged` — "Update X is ready", A: Apply, B: Close.
+   - `applying` — progress, A/B ignored.
+   - `error` — sentence, A: Retry (repeats `last_action`), B: Close.
+   The restart confirmation stays as it is today.
+3. **Offline bundles remain first-class.** Check first scans `/data/updates` for an offline/USB
+   bundle (existing behaviour), then starts the online check. If the online result is
+   `no_network` and a local bundle exists, the modal offers the local bundle; otherwise it shows
+   the reason. Apply always uses a local path.
+4. **Event mapping.** `UpdateCheckResult`: `update_available` → `available(version,size)`;
+   `up_to_date` → toast and clear the offer; `staged` → rescan and `staged`; `error` → `error`.
+   `DownloadComplete` stores `path/version/size`, sets the bundle path and `staged`; it does not
+   set the apply-complete flag. `UpdateProgress` parses `step` and `percent`; `download`/`verify`
+   belong to a download, apply progress stays `applying`. `UpdateComplete` (apply) sets
+   `applied`/reboot-required and refreshes the boot slot. `UpdateError` maps its reason through
+   the same table.
+5. **A failed check clears the offer.** Entering `checking` clears the previously shown
+   `available` version/size and error but keeps a `staged` bundle. `up_to_date` and every error
+   leave no stale Apply offer.
+6. **Busy and duplicate requests.** Any phase other than `idle` marks the shell busy, so progress
+   renders at full rate instead of the idle ~8 fps. The shell ignores a second Check/Download
+   while `checking`, `downloading` or `applying`: init returns silently for a duplicate request
+   (no `busy` event today), so the UI is the guard. `busy` stays in the reason table for
+   completeness.
+7. **Apply guard.** Apply calls `playos_trusted_apply_update_ex()`; `game_running` renders
+   "Close the running game first" in the error modal. No parallel IPC path.
+8. **One reason mapper.** A single shell function maps every contract reason to a sentence and
+   falls back to the raw code. It covers `no_network`, `manifest_fetch_failed`,
+   `manifest_signature_invalid`, `channel_mismatch`, `same_or_older_version`, `clock_invalid`,
+   `tls_failed`, `download_failed`, `checksum_mismatch`, `insufficient_space`, `bundle_staged`,
+   `busy`, `invalid_bundle`, `game_running` and `internal`.
+9. **Testable reducer.** Put the transitions in a pure-C `src/update_flow.c` (no raylib) and unit
+   test it on the host: available → download → staged, up-to-date clears the offer, an error
+   clears the offer but preserves a staged bundle, `game_running` on apply, unknown reason
+   fallback. `main.c` only marshals events and draws.
 
 ## Required Repository Changes
 
@@ -137,6 +186,9 @@ storage". Unknown codes fall back to the raw string so nothing is swallowed.
 
 ## Test Strategy
 
+- **Host:** `test_update_flow` exercises the pure reducer: event → phase/offer transitions,
+  stale-offer clearing, staged-bundle preservation, `game_running` on apply, and the reason
+  fallback. No raylib or IPC needed.
 - **QEMU:** the 23.3 harness extended to drive the UI through the dev harness (input injection) or,
   where that is impractical, the IPC directly — the acceptance is about the state machine, not the
   pixels.
