@@ -227,6 +227,13 @@ The shell flow is implemented in `playos-shell` at `b8ebc05`:
 - `test_update_flow` covers the transitions, the stale-offer rules, the duplicate-request guard
   and the reason fallback; the shell suite is 6/6 green.
 
+**Device finding (2026-12-14):** the first installed 0.3.2 image offered **0.3.2 itself**.
+A clean install materializes `boot.json` with the manufactured `0.1.0` slot version, and the
+check compared the manifest against that instead of the running rootfs. Fixed in `playos-init`
+`30e5b68`: `active_version()` now reads `/etc/playos/build-info` (`PLAYOS_VERSION`) and falls
+back to boot.json, and boot reconciles the active slot's recorded version. `dev-v0.3.3` carries
+the fix.
+
 **Not yet verified:** T4's shell-driven QEMU run (needs input injection or a debug trigger) and
-T5's Ally run. The Ally needs a `dev-v0.3.1`-or-newer image for the new init URL policy, with
-this shell hot-swapped (the published `dev-v0.3.1` image carries the previous shell).
+T5's apply/rollback on the Ally. The 0.3.2 image is installed; 0.3.3 is the update that will
+exercise the loop, and after its reboot the fixed check should report up to date.
