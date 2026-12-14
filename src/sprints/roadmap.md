@@ -148,7 +148,7 @@ for 13 / 13.6 / 13.7 / 14.5 / 9.5 and the parked checks — see Housekeeping.
 | C2a | [23.1](Sprint-23.1.md) — Bundle v3 and the update key | **done** | C0 (clock not needed yet — no network) |
 | C2b | [23.2](Sprint-23.2.md) — Release artifacts and the signed manifest | **done** (CI dry run green) | C2a |
 | C2c | [23.3](Sprint-23.3.md) — Fetch, preflight and staging | **T1–T9 done** (T8 host harness + rootfs assertion 19/19; T9 close-out) | C2a, C2b, C0 (clock) |
-| C2d | [23.4](Sprint-23.4.md) — Shell flow and end-to-end | **preflight done** (URL policy, dev channel, runtime helpers, QEMU guest E2E 20/20); shell T1–T5 next | C2c |
+| C2d | [23.4](Sprint-23.4.md) — Shell flow and end-to-end | **T1–T4 done** (shell `b8ebc05`, `test_update_flow`; QEMU shell-driven 26/26); T5 Ally apply/rollback and T6 close-out remain | C2c |
 | C2 | [23](Sprint-23.md) — umbrella: decisions, contract, definition of done | **split** (2026-12-06) | C2a–C2d |
 | C3 | [24](Sprint-24.md) — Marketplace v1 (P1 + P2) | ready | C2 + S28 (Store screen); later P2 entitlements consume B1's roles |
 
