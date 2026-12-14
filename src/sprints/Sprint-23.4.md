@@ -240,6 +240,15 @@ check compared the manifest against that instead of the running rootfs. Fixed in
 back to boot.json, and boot reconciles the active slot's recorded version. `dev-v0.3.3` carries
 the fix.
 
-**Not yet verified:** T5's apply/rollback on the Ally. The 0.3.2 image is installed; 0.3.3 is
-the update that will exercise the loop, and after its reboot the fixed check should report up
-to date.
+**Second device finding (2026-12-14):** applying 0.3.3 on a 0.3.2 install failed with
+`internal_error` and damaged the running slot. The CI-built rootfs contained no `/EFI`
+directory, so after the pivot the ESP was never mounted; `update_apply_at_root` then read
+boot.json into uninitialized memory, chose slot B (the running slot), overwrote it with the
+0.3.3 rootfs and failed writing the boot payload. Fixed: `post-build.sh` creates `/EFI` in
+every rootfs; `playos-init 91e9752` mounts the ESP on demand and refuses to apply when
+boot.json is unreadable or the target device is the running root. The Ally was recovered to
+the valid slot A and `dev-v0.3.4` carries both fixes.
+
+**Not yet verified:** T5's apply/rollback on the Ally. The recovered 0.3.2 slot A is running;
+`dev-v0.3.4` is the update that will exercise the loop safely, and after its reboot the fixed
+check should report up to date.
