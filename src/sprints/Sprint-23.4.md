@@ -114,7 +114,7 @@ storage". Unknown codes fall back to the raw string so nothing is swallowed.
 | S23.4-T1 | Shell states for check/download/stage and their transitions | `shell` | not started |
 | S23.4-T2 | Reason text, retry action, clearing stale "available" | `shell` | not started |
 | S23.4-T3 | Busy marking so progress renders at full rate; apply guard while a game runs | `shell` | not started |
-| S23.4-T4 | QEMU end-to-end against the local server, including tamper | `shell`, harness | not started |
+| S23.4-T4 | QEMU end-to-end against the local server, including tamper | `shell`, harness | 🟡 harness passes check/download + channel mismatch (20/20); checksum-tamper case and the shell-driven run remain |
 | S23.4-T5 | Ally end-to-end against a real GitHub release + rollback proof | device | not started |
 | S23.4-T6 | Close-out: umbrella result, STATUS, recipe, pins | docs | coordinator |
 

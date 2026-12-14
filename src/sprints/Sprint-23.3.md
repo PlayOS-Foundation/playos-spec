@@ -164,7 +164,7 @@ bundles of other versions are removed when a new check or download starts.
 | S23.3-T6 | `StartDownload` + staging (.part, space, one bundle, stale cleanup) | `init` | 🟢 done |
 | S23.3-T7 | Runtime client helpers + the `stage`→`step` fix at `ipc_handler.c:1108` | `runtime`, `init` | 🟢 done |
 | S23.3-T8 | QEMU harness: local HTTP server, happy path, every reason | `refdistro` | 🟢 host harness + rootfs assertion; guest E2E deferred to 23.4 |
-| S23.3-T9 | Close-out: STATUS, recipe, result, pins | docs | coordinator |
+| S23.3-T9 | Close-out: STATUS, recipe, result, pins | docs | 🟢 done (init pin `dacb06b`; dev-channel recipe) |
 
 ---
 
@@ -209,9 +209,11 @@ bundles of other versions are removed when a new check or download starts.
 
 ---
 
-## Result (2026-12-08) — T1–T7
+## Result (2026-12-08) — T1–T9
 
-Implementation landed across three repositories; T8 (QEMU harness) and T9 (close-out) remain.
+Implementation landed across three repositories; T9 closed the pins and the release recipe on
+2026-12-13. T8's host harness and rootfs assertion are done; the booted-guest end-to-end moved
+to 23.4 and now has a harness (`scripts/qemu-update-e2e.sh`).
 
 ### What shipped
 

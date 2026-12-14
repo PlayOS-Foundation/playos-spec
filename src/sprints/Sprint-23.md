@@ -71,9 +71,10 @@ touches no C, and 23.4 is the only part that needs a running device with a real 
     Update** writes the inactive slot (existing `ApplyUpdate`); **Restart to Apply** reboots.
 11. **`UpdateProgress` uses `step`** (`manifest`, `verify`, `download`, `apply`); the existing
     `"stage":"verify"` emit site is corrected in 23.3.
-12. **GitHub Releases is the first source.** Default manifest URL
-    `https://github.com/PlayOS-Foundation/playos-refdistro/releases/latest/download/playos-update.json`;
-    `/data/config/update-url` overrides it.
+12. **GitHub Releases is the first source.** An empty `CheckForUpdate` URL resolves in init:
+    the first line of `/data/config/update-url`, else the channel default —
+    prod `https://github.com/PlayOS-Foundation/playos-refdistro/releases/latest/download/playos-update.json`,
+    dev `https://github.com/PlayOS-Foundation/playos-refdistro/releases/download/dev-latest/playos-update.json`.
 
 ---
 
