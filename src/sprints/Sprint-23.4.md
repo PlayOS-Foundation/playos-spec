@@ -9,8 +9,8 @@ Confirm → Apply Update → Restart to Apply ends with the new version running;
 corrupted bundle is refused with a readable reason; a deliberately broken boot payload rolls back
 through the existing 3-strike mechanism.
 
-**Status:** 🟢 Ready to implement (2026-12-14) — 23.3 preflight and the dev channel are done;
-the interaction decisions below are locked.
+**Status:** 🟡 T1–T3 implemented and host-tested (2026-12-14); T4 shell-driven E2E and T5
+Ally E2E remain.
 
 **Sequencing:** last of the four. Needs [23.3](Sprint-23.3.md) (check/download/staging) and the
 existing `ApplyUpdate`/`Restart to Apply` rows. Touches `playos-shell` and docs; `playos-init` only
@@ -160,9 +160,9 @@ These close the gaps between the design and the current shell code; they are bin
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S23.4-T1 | Shell states for check/download/stage and their transitions | `shell` | not started |
-| S23.4-T2 | Reason text, retry action, clearing stale "available" | `shell` | not started |
-| S23.4-T3 | Busy marking so progress renders at full rate; apply guard while a game runs | `shell` | not started |
+| S23.4-T1 | Shell states for check/download/stage and their transitions | `shell` | 🟢 done (reducer + modal; `test_update_flow`) |
+| S23.4-T2 | Reason text, retry action, clearing stale "available" | `shell` | 🟢 done (mapper, retry by last action, stale clearing) |
+| S23.4-T3 | Busy marking so progress renders at full rate; apply guard while a game runs | `shell` | 🟢 done (busy for every phase; `apply_update_ex` surfaces `game_running`) |
 | S23.4-T4 | QEMU end-to-end against the local server, including tamper | `shell`, harness | 🟡 harness passes check/download + channel mismatch (20/20); checksum-tamper case and the shell-driven run remain |
 | S23.4-T5 | Ally end-to-end against a real GitHub release + rollback proof | device | not started |
 | S23.4-T6 | Close-out: umbrella result, STATUS, recipe, pins | docs | coordinator |
@@ -203,3 +203,30 @@ These close the gaps between the design and the current shell code; they are bin
 | A bad release bricks both slots during testing | rollback is verified with the USB image ready and a known-good bundle on `/data` |
 | The download looks stalled because of the idle redraw policy | busy marking in T3, checked with a screenshot |
 | Reason text drifts from the contract | one table in 23.3, rendered here; acceptance 7 enumerates it |
+
+---
+
+## Result (2026-12-14) — T1–T3
+
+The shell flow is implemented in `playos-shell` at `a87d481`:
+
+- `src/update_flow.c` is a pure reducer (no raylib/IPC) for
+  idle → checking → available → downloading → staged → applying → applied, plus error. It
+  clears a failed check's offer while preserving a staged bundle and keeps the version across
+  download/apply failures so Retry works.
+- Check sends `CheckForUpdate` with no URL (init resolves `/data/config/update-url` or the
+  channel default). The scan of `/data/updates` runs first, and `no_network` with a local bundle
+  offers that bundle.
+- The System column gains one update modal: checking, available (version + size), downloading
+  (step + percent bar), staged (A: Apply), applying, and error (A: Retry, B: Close). The three
+  row labels are unchanged; their values now reflect the phase.
+- Apply calls `playos_trusted_apply_update_ex()`; `game_running` renders as "Close the running
+  game first" instead of a generic failure. After an apply, further Check/Apply is refused until
+  the restart.
+- Busy marking covers every non-idle phase, so the progress bar draws at full rate.
+- `test_update_flow` covers the transitions, the stale-offer rules, the duplicate-request guard
+  and the reason fallback; the shell suite is 6/6 green.
+
+**Not yet verified:** T4's shell-driven QEMU run (needs input injection or a debug trigger) and
+T5's Ally run. The Ally needs a `dev-v0.3.1`-or-newer image for the new init URL policy, with
+this shell hot-swapped (the published `dev-v0.3.1` image carries the previous shell).
