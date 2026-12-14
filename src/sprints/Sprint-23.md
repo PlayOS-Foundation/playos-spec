@@ -63,7 +63,8 @@ touches no C, and 23.4 is the only part that needs a running device with a real 
    background checks, no auto-apply. Download during a game is allowed; Apply is refused.
 7. **One staged bundle.** `/data/updates/<version>.playosb` via `.part` + fsync + rename. A
    verified bundle makes Check report `staged`; a second download is `bundle_staged`.
-8. **Newer-only.** Strictly greater than the active slot's version; equal/older is
+8. **Newer-only.** Strictly greater than the running image's version
+   (`/etc/playos/build-info` `PLAYOS_VERSION`; boot.json as fallback); equal/older is
    `up_to_date`; downgrade stays a recovery/USB operation.
 9. **Channel is baked in.** `PLAYOS_CHANNEL=dev|prod` in `/etc/playos/build-info`; a manifest
    whose channel differs is `channel_mismatch`.

@@ -51,9 +51,11 @@ contract), and `playos-refdistro/scripts/qemu-boot-check.sh` (the harness patter
 
 - **PID 1 must not block.** Spawn the helper, return from the handler immediately, and let the
   socket messages drive the state machine. Do not `popen()` and read to EOF in the handler.
-- **No semver helper exists.** `boot.json` carries the active slot's version as a string; compare
-  it numerically as `MAJOR.MINOR.PATCH`, and treat an empty value or `dev` (a fresh USB install)
-  as `0.0.0`, so any signed release is newer.
+- **Compare against the running rootfs, not boot.json.** `/etc/playos/build-info` carries
+  `PLAYOS_VERSION`; compare it numerically as `MAJOR.MINOR.PATCH` (boot.json is the fallback).
+  Treat an empty value or `dev` as `0.0.0`, so any signed release is newer. A clean install
+  materializes boot.json with the manufactured `0.1.0` default; comparing that re-offered the
+  installed version on the first device run (found 2026-12-14).
 - **The route check already exists** as a static in `src/time_sync.c` (S47). Expose it
   (`playos_time_has_default_route()`) instead of copying `/proc/net/route` parsing.
 - **libcurl needs a valid clock**, not just a CA bundle: with a 2025 clock every certificate looks
