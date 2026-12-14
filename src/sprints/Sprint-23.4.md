@@ -9,8 +9,7 @@ Confirm → Apply Update → Restart to Apply ends with the new version running;
 corrupted bundle is refused with a readable reason; a deliberately broken boot payload rolls back
 through the existing 3-strike mechanism.
 
-**Status:** 🟡 T1–T3 implemented and host-tested (2026-12-14); T4 shell-driven E2E and T5
-Ally E2E remain.
+**Status:** 🟡 T1–T4 implemented and tested (2026-12-14); T5 Ally E2E remains.
 
 **Sequencing:** last of the four. Needs [23.3](Sprint-23.3.md) (check/download/staging) and the
 existing `ApplyUpdate`/`Restart to Apply` rows. Touches `playos-shell` and docs; `playos-init` only
@@ -163,7 +162,7 @@ These close the gaps between the design and the current shell code; they are bin
 | S23.4-T1 | Shell states for check/download/stage and their transitions | `shell` | 🟢 done (reducer + modal; `test_update_flow`) |
 | S23.4-T2 | Reason text, retry action, clearing stale "available" | `shell` | 🟢 done (mapper, retry by last action, stale clearing) |
 | S23.4-T3 | Busy marking so progress renders at full rate; apply guard while a game runs | `shell` | 🟢 done (busy for every phase; `apply_update_ex` surfaces `game_running`) |
-| S23.4-T4 | QEMU end-to-end against the local server, including tamper | `shell`, harness | 🟡 harness passes check/download + channel mismatch (20/20); checksum-tamper case and the shell-driven run remain |
+| S23.4-T4 | QEMU end-to-end against the local server, including tamper | `shell`, harness | 🟢 done (`--shell`, 26/26: check/download/staged/screenshot, channel_mismatch, checksum_mismatch) |
 | S23.4-T5 | Ally end-to-end against a real GitHub release + rollback proof | device | not started |
 | S23.4-T6 | Close-out: umbrella result, STATUS, recipe, pins | docs | coordinator |
 
@@ -226,6 +225,13 @@ The shell flow is implemented in `playos-shell` at `b8ebc05`:
 - Busy marking covers every non-idle phase, so the progress bar draws at full rate.
 - `test_update_flow` covers the transitions, the stale-offer rules, the duplicate-request guard
   and the reason fallback; the shell suite is 6/6 green.
+- **T4 shell-driven QEMU (`scripts/qemu-update-e2e.sh --shell`, 26/26):** the QEMU kernel now
+  enables `INPUT_MISC`/`INPUT_UINPUT`; devd's virtual gamepad drives the real shell. The shell
+  starts on the System column via the dev-only debug screen and buttons are held across the
+  ~0.1 fps TCG frames. Asserted: check → `update_available`, download → `DownloadComplete` and
+  the staged file, a screenshot whose OCR reads "UPDATE READY / VERSION 9.9.9 / A: APPLY
+  B: CLOSE", a wrong-channel manifest → `channel_mismatch`, and a tampered bundle →
+  `checksum_mismatch` with no staged file.
 
 **Device finding (2026-12-14):** the first installed 0.3.2 image offered **0.3.2 itself**.
 A clean install materializes `boot.json` with the manufactured `0.1.0` slot version, and the
@@ -234,6 +240,6 @@ check compared the manifest against that instead of the running rootfs. Fixed in
 back to boot.json, and boot reconciles the active slot's recorded version. `dev-v0.3.3` carries
 the fix.
 
-**Not yet verified:** T4's shell-driven QEMU run (needs input injection or a debug trigger) and
-T5's apply/rollback on the Ally. The 0.3.2 image is installed; 0.3.3 is the update that will
-exercise the loop, and after its reboot the fixed check should report up to date.
+**Not yet verified:** T5's apply/rollback on the Ally. The 0.3.2 image is installed; 0.3.3 is
+the update that will exercise the loop, and after its reboot the fixed check should report up
+to date.
