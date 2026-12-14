@@ -164,6 +164,23 @@ unchanged.
 | `playos-refdistro` | Image unchanged (profiles are runtime state) |
 | `playos-spec` | This doc + post-mvp/roadmap/SUMMARY updates |
 
+## Paste-ready agent prompt
+
+```text
+You are implementing Sprint 21 — Multiple Local User Profiles.
+
+START HERE: read /home/nikmes/playos/playos-spec/src/sprints/Sprint-21.md, then
+playos-platform-api/src/playos_storage.c (path construction),
+playos-init/src/supervisor.c (game env + Landlock) and the shell's screen state.
+
+WORK ISOLATED: playos-init, playos-platform-api, playos-shell and playos-refdistro only.
+Do not change the public game ABI; an MVP-built game must run unchanged.
+
+DELIVERABLE: a boot profile picker (or Guest); per-profile saves/cache/settings/screenshots;
+a shared game library; and a one-time migration of the pre-profile /data/saves layout into a
+`default` profile. Follow the Agent Task Breakdown and record evidence in the Result section.
+```
+
 ## Agent Task Breakdown
 
 | Task ID | Task | Primary repo | Status |

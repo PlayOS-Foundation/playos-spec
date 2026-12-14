@@ -314,7 +314,8 @@ its update loop, the CLI polls for up to 12 s).` The display offset is *not* par
 - **System splits into System and Power** (user request during implementation). The rail gains a
   fifth category: *System* keeps maintenance (update, install, screenshot, about, screenshots,
   Date & Time) and *Power* owns the shutdown-ish actions (sleep, restart, power off). The
-  Settings *Power* tab stays read-only — battery, temperatures, performance profile — so the
+  Settings *Power* tab keeps battery and temperatures read-only and exposes the performance
+  profile as an adjustable row (Balanced / Performance / Power Save); the sleep/restart/power-off
   actions belong on the rail, not in the tab. Sleep calls the same
   `playos_trusted_suspend()` as the in-game overlay, so init's post-resume clock verification
   applies. No confirmation: unlike power off, it is recoverable with the power button.

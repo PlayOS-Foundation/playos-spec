@@ -10,6 +10,8 @@ publish it to a self-hostable static store, and a Wi-Fi-connected Ally can
 browse that store, download the `.gpk`, verify it, install it atomically, and
 update/uninstall it — with a tampered package rejected by name.
 
+**Status:** 🟡 Specified (2026-12-06) — implementation not started.
+
 ---
 
 ## Handover for a new agent — start here
@@ -123,6 +125,24 @@ list screen is acceptable and must be re-ported.
 | `playos-platform-api` | `playos_store.h` + weak hooks |
 | `playos-shell` | Store screen (sources, catalog, detail, progress, errors) |
 | `playos-refdistro` | Worker package, default store record in image, GitHub Pages store repo + CI signing job |
+
+## Paste-ready agent prompt
+
+```text
+You are implementing Sprint 24 — Marketplace v1 (P1 + P2).
+
+START HERE: read /home/nikmes/playos/playos-spec/src/sprints/Sprint-24.md and the
+already-written contracts: Parts X–XIII, package-format.md, marketplace.md,
+store-client.md, store-tooling.md, schemas/gpk-header-v1.json and catalog-v1.json.
+
+WORK ISOLATED: playos-tools (packaging/publishing), playos-marketplace (self-hostable
+services), playos-shell (Store screen) and the platform-api/runtime/refdistro seams listed
+in the sprint. Do not re-derive the formats.
+
+DELIVERABLE: `playos pkg package` emits a signed `.gpk`; a self-hostable static store serves
+a catalog; the Ally browses, downloads, verifies, installs atomically, updates and uninstalls;
+a tampered package is rejected by name.
+```
 
 ## Agent Task Breakdown
 
