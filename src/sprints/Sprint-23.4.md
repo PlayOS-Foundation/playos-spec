@@ -208,7 +208,7 @@ These close the gaps between the design and the current shell code; they are bin
 
 ## Result (2026-12-14) — T1–T3
 
-The shell flow is implemented in `playos-shell` at `a87d481`:
+The shell flow is implemented in `playos-shell` at `b8ebc05`:
 
 - `src/update_flow.c` is a pure reducer (no raylib/IPC) for
   idle → checking → available → downloading → staged → applying → applied, plus error. It
