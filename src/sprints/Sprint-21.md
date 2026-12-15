@@ -198,8 +198,10 @@ Then read, in this order: this sprint, [runtime-ipc.md](../runtime-ipc.md)
      v1 keys `v`, `theme`, `accent`, `status_bar`, `screenshot`,
      `reduce_motion`, `ui_sounds`, `favorites` (S36/S37 defaults).
    - **System store:** `/data/config/settings.json`, schema v1 keys `v`,
-     `time_zone`, `hdmi_mode` (unknown keys preserved). Date & Time and
-     Display → HDMI write only the system store.
+     `time_zone`, `hdmi_mode`, `brightness` (0–100, optional), `volume`
+     (0–100, optional; default 70) (unknown keys preserved). Date & Time,
+     Display → HDMI, display brightness and the hardware volume keys write
+     only the system store; brightness/volume are restored at shell startup.
    - Shell owns both stores. `settings_init("/data/config")` selects the system
      store; new `settings_set_profile(const char *profile_id)` points the
      per-user store at `/data/profiles/<pid>/settings`. On sign-in/switch:

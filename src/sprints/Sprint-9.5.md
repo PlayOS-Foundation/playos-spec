@@ -50,7 +50,7 @@ This is a **small, additive sprint**: no new public header, no ABI break, and th
 - **Read cache:** 1-second monotonic cache for the raw `brightness` read, mirroring `playos_power_get_info()`.
 - **Write authority:** preferred path is the trusted shell writing the sysfs node directly through the platform-api helper (the shell already opens `/dev/input/event*` directly and registers as a trusted shell). If the device-side check shows the shell's uid cannot write `brightness`, fall back to a `SetBrightness` IPC message owned by `playos-init` (root), mirroring `SetPerfProfile`.
 - **UI step size:** 5% per d-pad press on the brightness row. No repeat-hold handling this sprint (shell edge detection already gives one press per edge).
-- **Persistence:** out of scope. A brightness change is a sysfs write (survives until reboot but not across reboot). Boot-time restore of a saved level is a follow-up.
+- **Persistence:** originally out of scope (sysfs write only); **implemented** later as the system-wide `brightness` key in `/data/config/settings.json` (Sprint 21 settings split), restored by the shell at startup.
 
 ---
 
