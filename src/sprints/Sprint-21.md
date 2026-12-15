@@ -18,7 +18,7 @@ active user's storage; the pre-profile `/data/saves` + `/data/screenshots`
 layout and the combined shell settings store are migrated into a `default`
 profile (`Player 1`) on first boot.
 
-**Status:** 🟡 Implemented on host (2026-12-15) — QEMU/device validation (S21-T7) and close-out (S21-T8) pending.
+**Status:** ✅ Complete (2026-12-15) — host, QEMU and ROG Ally validated; dev companion updated profile-aware.
 
 **Sequencing:** Lane C1; gates Sprint 25 (`linked_account_id`, `/data/profiles/<id>/auth/`).
 Consumes the completed Media Bar shell (S28–S29), the S37 settings store and
@@ -477,8 +477,8 @@ Follow the Agent Task Breakdown and record evidence in the Result section.
 | S21-T4 | Trusted-client wrapper functions for profile IPC | `playos-runtime` | done — fake-server test |
 | S21-T5 | Profile-aware storage paths + additive helpers (`get_profile_id`, `get_profile_dir`, `get_screenshots_path`) | `playos-platform-api` | done — host tests |
 | S21-T6 | Shell user picker/Add User (OSK + colour)/Manage/Switch User, settings store split + profile switch, screenshots/gallery path | `playos-shell` | done — host tests + build |
-| S21-T7 | Host/QEMU/on-device validation matrix: boot picker, unlimited users, guest wipe, save/settings/screenshot isolation, migration idempotence, game ABI regression, Landlock probe | all | not started |
-| S21-T8 | Docs close-out + result evidence + version pins + STATUS | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S21-T7 | Host/QEMU/on-device validation matrix: boot picker, unlimited users, guest wipe, save/settings/screenshot isolation, migration idempotence, game ABI regression, Landlock probe | all | done — QEMU 38/38; Ally 49/49 |
+| S21-T8 | Docs close-out + result evidence + version pins + STATUS | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -565,7 +565,7 @@ Follow the Agent Task Breakdown and record evidence in the Result section.
   and a reboot proving active/last-used + settings persistence. Record
   evidence in the Result section; do not claim device checks until observed.
 
-## Result (partial — 2026-12-15)
+## Result — 2026-12-15
 
 **Implemented on host; device/QEMU validation (S21-T7) and close-out (S21-T8) remain.**
 
@@ -595,9 +595,56 @@ Follow the Agent Task Breakdown and record evidence in the Result section.
 - Spec/docs: runtime-ipc, shell spec, platform-api, security-model,
   architecture, partition-layout, post-mvp, roadmap updated.
 
-Remaining: QEMU boot/migration/picker checks, Ally acceptance matrix with
-screenshots/logs (save/settings/screenshot isolation, Landlock denial probe,
-unmodified sample game, reboot persistence), versions.lock pins, STATUS close-out.
+### Validation evidence (2026-12-15)
+
+- **Host:** `playos-init` 10/10 (`profiles` + extended `security` Landlock
+  probe), `playos-platform-api` 6/6, `playos-runtime` 2/2, `playos-shell` 6/6,
+  devd `devd-util` 1/1.
+- **QEMU (`output/qemu`, new components):** seeded legacy `/data` (saves, cache,
+  screenshots, combined settings, debug screen `users`) and ran 38/38 checks:
+  migration marker + moves + `/data/games` untouched; combined settings split
+  (system `hdmi_mode`/`time_zone` vs default profile keys); picker log
+  `picker: 1 local user(s), active default`; IPC `ListProfiles`,
+  `CreateProfile` u2/u3 (duplicate name allowed), invalid name/colour errors,
+  `UpdateProfile`, `DeleteProfile` (data erase), `SetActiveProfile`, guest wipe
+  on leave/re-entry; probe game saw `PLAYOS_PROFILE_ID`,
+  `/data/profiles/<pid>/saves|cache/<game>` and wrote disjoint saves under u2
+  and default. QEMU's kernel logs `Landlock unsupported`, so the cross-profile
+  EACCES assertions were skipped there (host Landlock test + Ally cover them).
+- **ROG Ally (`dev-s21-20261215c`, slot B, `/init` + shell hashes matched the
+  build; `PLAYOS_SPEC_COMMIT=b07b990`, `PLAYOS_SHELL_COMMIT=0327753`):**
+  49/49 on-device checks. Pre-update saves (`com.playos.sample-background-scrolling`,
+  `local.galaga`, `com.playos.sample-bunnymark`) and screenshots moved into
+  `/data/profiles/default/`; `/data/saves` and `/data/screenshots` gone; old
+  combined settings split preserving `theme=midnight`, `status_bar=off`,
+  `ui_sounds=false`, `time_zone=Europe/Athens`; picker boot log
+  `picker: 2 local user(s), active u2`; IPC create/update/delete/duplicate/
+  invalid/guest-wipe all passed; probe game under u2 showed
+  `profile=u2`, profile save/cache paths, **Landlock `other_profile_write=DENIED
+  errno=13` and `config_read=DENIED errno=13`**, default save untouched; the
+  unmodified `com.playos.sample-rotating-squares` binary ran under both u2 and
+  default with disjoint save dirs; reboot preserved `active=u2` and the picker
+  selected it. With virtual input, sign-in (`signed in as Alexandra (u2)`),
+  Home with the status-bar user chip, Add User OSK (`User name` + keyboard),
+  Manage modal (`Rename` / `Change colour` / `Delete`), and System →
+  `Switch User` (`Alexandra`) were captured as 1920×1080 PNGs (`ally-01`…
+  `ally-10` in `/tmp/s21`, OCR-verified).
+- **Dev companion (regression fixed):** `playos-devd` screenshots/stream now
+  scan `/data/profiles/*/screenshots` (plus legacy `/data/screenshots`),
+  `download` resolves by filename, `config get/set` targets the active profile
+  store (system `hdmi_mode` stays in `/data/config/settings.json`), `status`
+  reports `profile {id,name,color,guest}`, and `doctor` includes a `profile`
+  check. Verified on the Ally: `status` → `profile: u2/Alexandra/violet`;
+  `doctor` → `profile ok: active Alexandra (u2)`; `config set theme dark`
+  wrote `/data/profiles/u2/settings/settings.json` only; `shot` returned a
+  1920×1080 PNG. `playos-dev` suites (`display` signs in after restart, `smoke`
+  captures the picker) and the `rogallydeveloper` skill document the picker,
+  default `Player 1` user, profile paths and virtual-pad X/Y mapping.
+- **Cleanup:** test probe game/user/settings removed; device restored to
+  `active=default`, profile `Player 1` (blue), picker with 1 user; input
+  destroyed; shell restarted cleanly. The image rebuild for the devd/status
+  follow-up is `dev-s21-20261215c`; the final spec close-out pin is recorded in
+  `versions.lock` for the next build.
 
 ## Risks
 

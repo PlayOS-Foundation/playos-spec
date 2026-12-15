@@ -142,6 +142,7 @@ Result:
   {"name":"logs","ok":true,"detail":"shell-stderr.log readable"},
   {"name":"network","ok":true,"detail":"eth0 192.168.0.115"},
   {"name":"data_space","ok":true,"detail":"812 MiB free"},
+  {"name":"profile","ok":true,"detail":"active Player 1 (default)"},
   {"name":"shell_running","ok":true,"detail":"pid 686"}
 ]}}
 ```
@@ -164,11 +165,14 @@ Result shape:
   "services":[{"name":"shell","pid":686},{"name":"compositor","pid":303}],
   "mounts":[{"path":"/usr/bin/playos-shell","source":"/dev/nvme0n1p5","bind":true}],
   "network":[{"ifname":"eth0","ipv4":"192.168.0.115/24"}],
+  "profile":{"id":"default","name":"Player 1","color":"blue","guest":false},
   "data_free_mb":812
 }}
 ```
 
-`build_info` is `null` when `/etc/playos/build-info` is absent. PIDs are read from `/proc` and
+`build_info` is `null` when `/etc/playos/build-info` is absent. `profile` is the active
+local profile from `/data/config/profiles.json` (`default` = **Player 1** on a fresh install;
+`guest:true` when active is the implicit Guest session). PIDs are read from `/proc` and
 `pidof`; a missing service reports `pid:0`. Network addresses come from `getifaddrs()`; no shell
 commands.
 
@@ -289,7 +293,10 @@ No bind is an error only if `restart` is requested; otherwise it is a no-op succ
 {"v":1,"id":8,"op":"screenshot","args":{"timeout_ms":3000,"burst":1,"interval_ms":0}}
 ```
 
-- Before signalling, the service records the newest `playos-*.png` in `/data/screenshots/`.
+- The shell writes `SIGUSR1` screenshots to the active profile:
+  `/data/profiles/<profile-id>/screenshots/playos-*.png` (Sprint 21; the signed-in user's
+  profile, or `default` before sign-in). Before signalling, devd records the newest
+  `playos-*.png` across `/data/profiles/*/screenshots` and legacy `/data/screenshots`.
 - It sends `SIGUSR1` to the shell (the dev screenshot hook) and waits for a **newer** file; an
   existing file is never returned as the result.
 - `burst` (1–20) repeats the capture after `interval_ms` (0–5000) and returns a `shots`
@@ -419,9 +426,11 @@ applies within one second.
 {"v":1,"id":17,"op":"config","args":{}}
 ```
 
-Returns the validated keys from `/data/config/settings.json` (`theme`, `accent`,
-`hdmi_mode`, `status_bar`, `screenshot`, `reduce_motion`, `ui_sounds`) plus the current
-policy `hdmi_mode`. Favorites are omitted.
+Returns the validated keys for the active profile — per-user keys (`theme`, `accent`,
+`status_bar`, `screenshot`, `reduce_motion`, `ui_sounds`) from
+`/data/profiles/<profile-id>/settings/settings.json` merged over system keys (`hdmi_mode`,
+`time_zone`) from `/data/config/settings.json` — plus the current policy `hdmi_mode` and
+`profile_id`. Favorites are omitted.
 
 ### 5.16 `config_set`
 
@@ -429,11 +438,13 @@ policy `hdmi_mode`. Favorites are omitted.
 {"v":1,"id":18,"op":"config_set","args":{"key":"theme","value":"midnight"}}
 ```
 
-Validates the key/value against the S37 lists, writes the store tmp+rename, and returns
-`{"key","value","restart_required"}`. `restart_required` is true for every key except
-`hdmi_mode`, which is also projected to the policy file and applies live. Unknown keys
-or values return `bad_request` and leave the store untouched. The shell owns the store;
-a subsequent shell flush may overwrite a devd write, hence the restart requirement.
+Validates the key/value against the S37 lists, writes tmp+rename, and returns
+`{"key","value","restart_required"}`. Per-user keys go to the active profile's store
+(`/data/profiles/<profile-id>/settings/settings.json`); `hdmi_mode` goes to the system store
+and is also projected to the policy file and applies live. `restart_required` is true for
+every key except `hdmi_mode`. Unknown keys or values return `bad_request` and leave the
+store untouched. The shell owns the stores; a subsequent shell flush may overwrite a devd
+write, hence the restart requirement.
 
 ### 5.17 `games`
 
@@ -630,7 +641,7 @@ overrides; `--host last` uses the newest entry.
 3. No generic exec, no shell interpolation of request fields, no path concatenation without
    canonicalisation.
 4. Paths are relative to allowlisted roots:
-   - reads: `/data/screenshots/`, `/data/log/`, `/data/devd/staging/`
+   - reads: `/data/profiles/*/screenshots/` (and legacy `/data/screenshots/`), `/data/log/`, `/data/devd/staging/`
    - writes: `/data/devd/staging/`, `/data/shell-hotswap/`, `/data/updates/`
    Reject `..`, absolute paths, and symlinks whose resolved target leaves the root (`denied`).
    `update` accepts only a `/data/updates/<name>.playosb` path and never writes the A/B slots
