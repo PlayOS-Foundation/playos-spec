@@ -116,8 +116,8 @@ A normal game **must not** be able to:
 
 ### Data partition (`/data`)
 - Mounted read-write, owned by `root`
-- Per-game directories: `chown playos-game:playos-game /data/saves/<id>` and `cache/<id>`
-- Other directories (`config/`, `games/`, `logs/`) owned by `playos-system`, not writable by games
+- Per-profile, per-game directories: `chown playos-game:playos-game /data/profiles/<profile-id>/saves/<id>` and `cache/<id>` (profile roots are `0755 root:root`; isolation between profiles comes from Landlock path rules, because all games share uid 1001)
+- Other directories (`config/`, `games/`, `logs/`, other profiles) owned by `playos-system`/root, not in a game's Landlock allowlist
 - Network profiles: `/data/config/network/<slug>.json` plus a `last` pointer,
   `0600 root:root`. **The Wi-Fi passphrase is stored in plaintext** — see §12.
 
@@ -185,8 +185,8 @@ Requires Linux ≥ 5.13 (ROG Ally ships with kernels that support this). Falls b
 | Path | Access |
 |---|---|
 | `/data/games/<game-id>/` | Read + execute (read-only game content, dynamic traversal) |
-| `/data/saves/<game-id>/` | Read + write + create + remove + truncate |
-| `/data/cache/<game-id>/` | Read + write + create + remove + truncate |
+| `/data/profiles/<active-profile-id>/saves/<game-id>/` | Read + write + create + remove + truncate |
+| `/data/profiles/<active-profile-id>/cache/<game-id>/` | Read + write + create + remove + truncate |
 | `/tmp` | Read + write + create + remove (shared scratch) |
 | `/run/playos/` | Read + execute (Wayland socket path) |
 | `/lib`, `/usr/lib` | Read + execute (musl dynamic loader + shared libraries) |
@@ -199,7 +199,9 @@ Requires Linux ≥ 5.13 (ROG Ally ships with kernels that support this). Falls b
 ### Denied (implicitly — not in allowed set)
 
 - `/data/games/<other-game-id>/` — other games
-- `/data/saves/<other-game-id>/` — other games' saves
+- `/data/profiles/<active-profile-id>/saves/<other-game-id>/` — other games' saves
+- `/data/profiles/<other-profile-id>/` — other profiles' saves, cache, screenshots and settings
+- `/data/config/profiles.json` and `/data/config/settings.json` — profile registry and settings
 - `/data/config/` — system configuration
 - `/data/log/` — system logs (games write via `playos_log()`, not direct fs access)
 - `/run/playos/control.sock` — control IPC

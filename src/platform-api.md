@@ -283,8 +283,15 @@ Per-game storage paths and helpers. Paths are set from the environment at launch
 ```c
 /* All returned paths are valid for the process lifetime. Returns NULL if unavailable. */
 const char *playos_storage_get_install_path(void);  /* /data/games/<game-id>  read-only */
-const char *playos_storage_get_saves_path(void);    /* /data/saves/<game-id>  read-write */
-const char *playos_storage_get_cache_path(void);    /* /data/cache/<game-id>  read-write */
+const char *playos_storage_get_saves_path(void);    /* /data/profiles/<profile-id>/saves/<game-id>  read-write */
+const char *playos_storage_get_cache_path(void);    /* /data/profiles/<profile-id>/cache/<game-id>  read-write */
+
+/* Sprint 21 additions (additive; existing symbols unchanged). */
+const char *playos_storage_get_profile_id(void);    /* PLAYOS_PROFILE_ID or NULL */
+/* Validate profile_id and write <storage_root>/profiles/<id> into out (no trailing slash). */
+int playos_storage_get_profile_dir(const char *profile_id, char *out, size_t outsz);
+/* Active profile's screenshots directory (shell/capture; NULL if unavailable). */
+const char *playos_storage_get_screenshots_path(void);
 
 /* Shell-only: returns the games root path. Not available to game processes. */
 const char *playos_storage_get_games_path(void);
@@ -301,7 +308,9 @@ int playos_storage_atomic_replace(const char *src_path, const char *dst_path);
 int playos_storage_atomic_write(const char *path, const void *data, size_t len);
 ```
 
-**Isolation guarantee:** Each game receives paths scoped to its `game_id`. A game process cannot construct or access another game's save path through this API. Landlock enforcement (Sprint 12, not yet started) backs this up at the OS level.
+`playos-init` launches each game with `PLAYOS_PROFILE_ID`, `PLAYOS_SAVE_PATH`, and `PLAYOS_CACHE_PATH`; on device `playos_storage_get_saves_path()` / `_cache_path()` return those env paths. When they are absent (stub/desktop builds), the paths are derived from `PLAYOS_GAME_ID` and `PLAYOS_PROFILE_ID` (default `default`) under the same layout. Games never receive profile management paths; `get_profile_dir()` validates `[a-z0-9][a-z0-9._-]{0,31}` before constructing a path.
+
+**Isolation guarantee:** Each game receives paths scoped to its `game_id` and active profile. A game process cannot construct or access another game's or another profile's save path through this API; Landlock enforcement (Sprint 12, profile-scoped in Sprint 21) backs this up at the OS level.
 
 ---
 

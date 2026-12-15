@@ -176,7 +176,7 @@ shell.
 
 ### Multiple Local User Profiles
 **Motivation:** Family devices; per-user settings, saves, screenshots, and progress — isolated from each other like PlayStation console profiles.  
-**Spec:** [Sprint 21 — Multiple Local User Profiles](sprints/Sprint-21.md) — now a full implementation spec: **path-scoped profiles** (single `playos-game` Linux identity + `PLAYOS_PROFILE_ID` env + profile-scoped Landlock), per-profile `/data/profiles/<profile-id>/{saves,cache,screenshots,settings}/`, shared `/data/games`, one-time migration from `/data/saves`, reserved `linked_account_id`.  
+**Spec:** [Sprint 21 — Multiple Local User Profiles](sprints/Sprint-21.md) — implementation-ready (2026-12-15): PlayStation-style boot user picker ("Who's using this console?") with sign-in to an existing user, unlimited Add User (OSK name + colour, no PIN/age/account restrictions), and ephemeral Guest; **path-scoped profiles** (single `playos-game` Linux identity + `PLAYOS_PROFILE_ID` env + profile-scoped Landlock), per-profile `/data/profiles/<profile-id>/{saves,cache,screenshots,settings}/`, per-user vs system settings split, shared `/data/games`, one-time `.migrated-v1` migration, reserved `linked_account_id`.  
 **Depends on:** Storage layout stable (MVP), Sprint 12 sandbox (data-driven path policy).
 
 ### External Display Profiles

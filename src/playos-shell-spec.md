@@ -67,7 +67,11 @@ no shell to draw progress.
 ## Screen Architecture
 
 ```
-Library Screen (default)
+User Selection Screen (default on normal boot — Sprint 21)
+    │  A on user / Guest / Add User → sign in (SetActiveProfile), or create then sign in
+    │  X on a local user → Manage (rename, colour, delete)
+    ▼
+Media Bar → Games Column (SCREEN_HOME)
     │  A button → select game
     ▼
 Game Detail Screen
@@ -81,12 +85,22 @@ Launching Screen (spinner)
     │
     [PLAYOS_LIFECYCLE_FOREGROUND → shell returns]
     ▼
-Library Screen (restored position)
+Home (restored position)
     │  (optionally shows post-crash notification)
 ```
 
+The **User Selection Screen** (`SCREEN_USERS`) is bypassed only for recovery and
+installer boots and can be forced for capture with `PLAYOS_DEBUG_SCREEN=users`.
+It shows a scrollable tile grid of local users (last-used highlighted), a fixed
+Guest tile, and Add User. Add User asks for a name with the system OSK and a
+colour, then creates an unlimited local profile and signs it in; no password,
+PIN, age, parental, or account restriction applies. Guest is a temporary
+session whose profile storage is wiped by `playos-init` when the session ends.
+System → Switch User reopens the same picker with the current user highlighted.
+See [Sprint 21](sprints/Sprint-21.md) and `runtime-ipc.md` for the IPC contract.
+
 Additional screens:
-- **Settings Screen** — display brightness (live control via platform-api backlight), audio, system info, update check; the Power tab controls the performance profile (Balanced / Performance / Power Save)
+- **Settings Screen** — display brightness (live control via platform-api backlight), audio, system info, update check; the Power tab controls the performance profile (Balanced / Performance / Power Save). Per-user preferences (theme, accent, status bar, screenshot, reduce motion, UI sounds, favourites) live in the signed-in profile's store; system preferences (time zone, HDMI output) stay in `/data/config/settings.json`.
 - **System Update Screen** — current version, download/apply progress
 - **Installer Screen** (S14-T10) — app-style front-end for installing PlayOS to an internal disk. Reached from Settings → System, it lists candidate disks read from `/sys/block` (model + size), skipping virtual devices, removable media and the disk the system booted from, so the running system can never be chosen by accident. A continues to a destructive confirmation that requires **holding A for 3 seconds** (a tap can never erase a disk); B goes back. On confirm the shell sends `StartInstaller` with the chosen `target_disk` and init performs a console-free handoff to the runtime installer (compositor and `/data` are kept, only the target's ESP is released, so the install reads as a screen change rather than a restart), which installs that disk directly instead of asking again. See [`runtime-ipc.md`](runtime-ipc.md).
 - **Recovery Screen** (S14-T6) — reboot/shutdown/factory reset/rollback/logs, shown when the shell is launched with `PLAYOS_RECOVERY=1`
@@ -114,9 +128,10 @@ The shell surface **remains alive** (mapped as a Wayland surface) at all times. 
 | Input | Action |
 |---|---|
 | D-pad Up/Down | Move focus up/down in a list or grid |
-| D-pad Left/Right | Move focus left/right in a grid |
-| A button | Confirm / select focused item |
-| B button | Back / cancel |
+| D-pad Left/Right | Move focus left/right in a grid (also colour palette on the user screen) |
+| A button | Confirm / select focused item (sign in on the user picker) |
+| B button | Back / cancel (on the boot user picker: back out of sub-menus only) |
+| X button | Manage focused user on the user picker (rename, colour, delete) |
 | Start | Open settings screen |
 | Select | Toggle sort/filter (library screen) |
 | L1 / R1 | Page left/right (future) |
@@ -201,7 +216,7 @@ bar reads evenly instead of clustering everything on the left:
 |---|---|---|
 | Left | Battery % + charging state | `playos_power_get_info()` |
 | Centre | CPU/GPU temperatures, centred between the other zones (dropped when the bar is too narrow to hold all three without touching) | `playos_power_get_info()` |
-| Right | Performance profile, then the colour-coded thermal chip | `playos_power_get_info().active_profile` / `.thermal_state` |
+| Right | Active user name + colour chip (Full mode only), performance profile, then the colour-coded thermal chip | active profile state / `playos_power_get_info().active_profile` / `.thermal_state` |
 
 Updated every 30 seconds for battery/thermal; every 1 second for clock.
 
@@ -214,7 +229,7 @@ because Settings → Power and System share the same cached `playos_power_info`.
 
 ## Screenshots
 
-A screenshot is a PNG of the **composited output** (game, pause overlay and shell together), written to `/data/screenshots/playos-<epoch>.<ms>.png` on the persistent data partition.
+A screenshot is a PNG of the **composited output** (game, pause overlay and shell together), written to the active profile's screenshots directory `/data/profiles/<profile-id>/screenshots/playos-<epoch>.<ms>.png` on the persistent data partition (via `playos_storage_get_screenshots_path()`). The gallery scans the active profile's directory and rescans when the user switches.
 
 **Capture path.** The shell cannot see game pixels through its own framebuffer, so it captures the output with the wlroots `zwlr_screencopy_manager_v1` protocol (`src/screencopy.c`): it binds `wl_shm`, `wl_output` and the screencopy manager on raylib's existing Wayland connection (`GetWindowHandle()`), copies the output into a shared-memory buffer, converts it to Raylib's RGBA, and writes the PNG with `ExportImage()`. The manager is bound at **protocol version 1** and every member of the generated frame listener is filled — libwayland **aborts the process** on a NULL listener slot, which once killed the shell (see `08-gotchas.md`). The pixel conversion honours the `wl_shm` format announced in the `buffer` event: the buffer is little-endian, so `XRGB8888`/`ARGB8888` arrive as `B,G,R,X` and `XBGR8888`/`ABGR8888` as `R,G,B,X` (wlroots offers the latter, so assuming `B,G,R,X` unconditionally swapped red and blue). If the manager is unavailable (nested/headless testing, compositor without screencopy) the shell falls back to `LoadImageFromScreen()`, which only covers its own surface and therefore only works while the shell is the foreground client.
 
@@ -227,7 +242,7 @@ A screenshot is a PNG of the **composited output** (game, pause overlay and shel
 
 Two distinct buttons rather than tap-vs-hold on one, because the hardware cannot express a hold: on the ROG Ally (hid-asus) the Command Center button emits `KEY_F16` press+release **within the same poll** and Armoury Crate emits `KEY_PROG1` the same way — a momentary pulse with no sustained down state. (The volume keys on the vendor node *do* report sustained presses — 288–321 ms measured — so the shell can see holds when a device produces them; these two buttons simply don't.) All gestures are therefore **edge triggered** via `shell_input_button_pressed()`, which explicitly catches a press+release that lands inside one poll. A 0.4 s debounce suppresses repeat captures from a bouncing button, and each trigger logs `screenshot requested (COMMAND)` / `ARMOURY CRATE tap - showing overlay` so the path is diagnosable from the log alone.
 
-**Preference.** The System tab's "Screenshot on COMMAND" toggle persists to `/data/config/screenshot` (`1`/`0`) and **defaults to on**; the file is written on every toggle and read at startup. It gates COMMAND only.
+**Preference.** The System tab's "Screenshot on COMMAND" toggle persists in the active profile's settings store (`screenshot`, default `true`; S37) and gates COMMAND only.
 
 **Feedback.** On shell screens a centred "Screenshot saved/failed" toast is shown for 1.5 s and the shell logs `screenshot -> <path> (ok=N)`. While a game or the overlay is on screen the shell surface is not visible, so the capture is silent on screen — check `/data/log/shell-stderr.log` or the file itself.
 

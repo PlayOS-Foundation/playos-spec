@@ -144,7 +144,7 @@ for 13 / 13.6 / 13.7 / 14.5 / 9.5 and the parked checks — see Housekeeping.
 
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
-| C1 | [21](Sprint-21.md) — Local User Profiles | ready | — (foundation for S25's `linked_account_id`) |
+| C1 | [21](Sprint-21.md) — Local User Profiles | ready (reviewed 2026-12-15: PlayStation-style user picker — existing user, unlimited Add User, Guest) | — (foundation for S25's `linked_account_id`) |
 | C2a | [23.1](Sprint-23.1.md) — Bundle v3 and the update key | **done** | C0 (clock not needed yet — no network) |
 | C2b | [23.2](Sprint-23.2.md) — Release artifacts and the signed manifest | **done** (CI dry run green) | C2a |
 | C2c | [23.3](Sprint-23.3.md) — Fetch, preflight and staging | **T1–T9 done** (T8 host harness + rootfs assertion 19/19; T9 close-out) | C2a, C2b, C0 (clock) |

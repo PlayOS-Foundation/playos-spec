@@ -359,16 +359,20 @@ GPT disk
 
 ```
 /data/
-    games/<game-id>/          manifest.json, bin/, assets/, shaders/, licenses/
-    saves/<game-id>/          profiles/, autosaves/, settings/
-    cache/<game-id>/          shaders/, compiled-assets/, temporary/
+    games/<game-id>/          manifest.json, bin/, assets/, shaders/, licenses/   (shared)
+    profiles/<profile-id>/    console user profiles (Sprint 21)
+        saves/<game-id>/      profiles/, autosaves/, settings/
+        cache/<game-id>/      shaders/, compiled-assets/, temporary/
+        screenshots/          captured PNGs
+        settings/settings.json   per-user shell preferences
+        auth/                 reserved (Sprint 25)
     resources/
     downloads/
     log/
     updates/
-    screenshots/
     config/
-    profiles/
+        profiles.json         profile registry (init-owned)
+        settings.json         system settings (time zone, HDMI output)
 ```
 
 **Rules:**
