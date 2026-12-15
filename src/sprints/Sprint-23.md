@@ -9,8 +9,8 @@ published version and its size, the download survives an interruption, Apply Upd
 inactive slot, Restart to Apply reboots into it, and a deliberately broken payload still rolls
 back.
 
-**Status:** 🟡 Specified — **split into four sub-sprints** (2026-12-06). Every decision below is
-locked and shared; the implementation lives in the sub-sprints.
+**Status:** 🟢 Done (2026-12-15) — all four sub-sprints (23.1–23.4) are complete and verified
+on the Ally.
 
 **Sequencing:** S47 (clock) is done and is a hard prerequisite. This umbrella gates
 [Sprint 24](Sprint-24.md) (marketplace, reuses HTTPS + signed-manifest patterns) and feeds
@@ -147,11 +147,11 @@ The umbrella's "tasks" are its sub-sprints; each has its own breakdown and close
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S23-T1 | [23.1](Sprint-23.1.md) — bundle v3 + update key + verifier + host tests | `refdistro`, `init` | not started |
-| S23-T2 | [23.2](Sprint-23.2.md) — release artifacts, manifest, signature, channel | `refdistro` | not started |
-| S23-T3 | [23.3](Sprint-23.3.md) — fetch helper, preconditions, staging, QEMU harness | `refdistro`, `init`, `runtime` | not started |
-| S23-T4 | [23.4](Sprint-23.4.md) — shell flow, QEMU + Ally end-to-end, rollback | `shell`, docs | not started |
-| S23-T5 | Umbrella close-out: result, STATUS, versions.lock, README pointers | docs | coordinator |
+| S23-T1 | [23.1](Sprint-23.1.md) — bundle v3 + update key + verifier + host tests | `refdistro`, `init` | 🟢 done |
+| S23-T2 | [23.2](Sprint-23.2.md) — release artifacts, manifest, signature, channel | `refdistro` | 🟢 done |
+| S23-T3 | [23.3](Sprint-23.3.md) — fetch helper, preconditions, staging, QEMU harness | `refdistro`, `init`, `runtime` | 🟢 done |
+| S23-T4 | [23.4](Sprint-23.4.md) — shell flow, QEMU + Ally end-to-end, rollback | `shell`, docs | 🟢 done |
+| S23-T5 | Umbrella close-out: result, STATUS, versions.lock, README pointers | docs | 🟢 done |
 
 ## Acceptance Criteria (exit)
 
@@ -175,3 +175,21 @@ The umbrella's "tasks" are its sub-sprints; each has its own breakdown and close
 | Clock/TLS failure confusing the user | 23.3 maps S47 states to distinct reasons; 23.4 shows them |
 | Image size from libcurl + CA | 23.3 measures the delta and records it |
 | Testing an updater twice (the updater can brick a slot) | 23.4 does QEMU first, then the Ally, and keeps the USB recovery path in reach |
+
+---
+
+## Result (2026-12-15)
+
+All four sub-sprints shipped: v3 bundles signed over the header with Ed25519, release and
+dev-channel manifests, the `playos-update-fetch` helper with init policy/staging, and the shell
+Check → Download → Apply → Restart flow. `dev-latest` is the fixed dev update channel
+(`releases/download/dev-latest/playos-update.json`); production uses
+`releases/latest/download/playos-update.json`; `/data/config/update-url` overrides both.
+
+Verified on the Ally: 0.3.2 → 0.3.4 apply and reboot; a tampered bundle rejected with
+`checksum_mismatch` and nothing staged; a broken rootfs rolling back through the 3-strike path
+without USB recovery. QEMU shell-driven E2E 26/26. Two device findings from the first installs
+were fixed in 0.3.4: the clean-install `boot.json` version (init `30e5b68`) and the missing
+`/EFI` rootfs mountpoint plus uninitialized apply state (init `91e9752`, post-build `/EFI`).
+
+Acceptance 1–5 are met; the offline `/data/updates` scan/Apply path is unchanged.

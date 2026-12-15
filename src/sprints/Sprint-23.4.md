@@ -9,7 +9,8 @@ Confirm → Apply Update → Restart to Apply ends with the new version running;
 corrupted bundle is refused with a readable reason; a deliberately broken boot payload rolls back
 through the existing 3-strike mechanism.
 
-**Status:** 🟡 T1–T4 implemented and tested (2026-12-14); T5 Ally E2E remains.
+**Status:** 🟢 Done (2026-12-15) — T1–T6 complete; QEMU shell E2E 26/26 and the Ally
+apply, tamper and 3-strike rollback verified on hardware.
 
 **Sequencing:** last of the four. Needs [23.3](Sprint-23.3.md) (check/download/staging) and the
 existing `ApplyUpdate`/`Restart to Apply` rows. Touches `playos-shell` and docs; `playos-init` only
@@ -163,8 +164,8 @@ These close the gaps between the design and the current shell code; they are bin
 | S23.4-T2 | Reason text, retry action, clearing stale "available" | `shell` | 🟢 done (mapper, retry by last action, stale clearing) |
 | S23.4-T3 | Busy marking so progress renders at full rate; apply guard while a game runs | `shell` | 🟢 done (busy for every phase; `apply_update_ex` surfaces `game_running`) |
 | S23.4-T4 | QEMU end-to-end against the local server, including tamper | `shell`, harness | 🟢 done (`--shell`, 26/26: check/download/staged/screenshot, channel_mismatch, checksum_mismatch) |
-| S23.4-T5 | Ally end-to-end against a real GitHub release + rollback proof | device | not started |
-| S23.4-T6 | Close-out: umbrella result, STATUS, recipe, pins | docs | coordinator |
+| S23.4-T5 | Ally end-to-end against a real GitHub release + rollback proof | device | 🟢 done (0.3.4 apply, checksum_mismatch tamper, 3-strike rollback without USB; logs recorded) |
+| S23.4-T6 | Close-out: umbrella result, STATUS, recipe, pins | docs | 🟢 done (result, recipe 16, pins) |
 
 ---
 
@@ -249,6 +250,24 @@ every rootfs; `playos-init 91e9752` mounts the ESP on demand and refuses to appl
 boot.json is unreadable or the target device is the running root. The Ally was recovered to
 the valid slot A and `dev-v0.3.4` carries both fixes.
 
-**Not yet verified:** T5's apply/rollback on the Ally. The recovered 0.3.2 slot A is running;
-`dev-v0.3.4` is the update that will exercise the loop safely, and after its reboot the fixed
-check should report up to date.
+**T5 on the Ally (2026-12-15):** the whole loop ran against `dev-latest` and the local test
+server:
+
+- **Apply (0.3.2 → 0.3.4):** init `ApplyUpdate complete: /data/updates/0.3.4.playosb`, shell
+  `async: update applied`; after reboot `PLAYOS_VERSION=0.3.4`, active slot B (then slot A after
+  the repair below), `/EFI` mounted, `boot.json` slot_b `0.3.4` / `good`. The device helper
+  fetched the `dev-latest` 0.3.4 manifest directly after the test URL was removed.
+- **Tamper:** a dev-signed 9.9.9 manifest with an all-zero `bundle_sha256` produced
+  `update check: update_available` then `async: update error (checksum_mismatch)`; nothing was
+  staged and no Apply was offered.
+- **Rollback:** a dev-signed 9.9.9 bundle with the real 0.3.4 boot payload and a broken
+  squashfs (`/init` exits 1) applied to the inactive slot; after three boot attempts the
+  3-strike path fired. Pre-repair `boot.json` showed `slot_a {version 0.3.4, boot_count 3,
+  health bad}`, `active_slot b`, `slot_b {0.3.4, boot_count 0, health good}`, selector `b`;
+  the device returned to 0.3.4 without USB recovery. Slot A was then repaired with the good
+  0.3.4 bundle: both slots `0.3.4` / `good`, active `a`.
+- The `/data/config/update-url` override was removed and the test bundle deleted; the device is
+  back on the default `dev-latest` channel.
+
+**Verified:** acceptance criteria 1–9 are covered by the host tests, the QEMU shell-driven run
+and the Ally run above; no open verification items remain.
