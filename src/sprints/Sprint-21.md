@@ -18,7 +18,7 @@ active user's storage; the pre-profile `/data/saves` + `/data/screenshots`
 layout and the combined shell settings store are migrated into a `default`
 profile (`Player 1`) on first boot.
 
-**Status:** 🟡 Specified, implementation-ready (reviewed 2026-12-15) — not started.
+**Status:** 🟡 Implemented on host (2026-12-15) — QEMU/device validation (S21-T7) and close-out (S21-T8) pending.
 
 **Sequencing:** Lane C1; gates Sprint 25 (`linked_account_id`, `/data/profiles/<id>/auth/`).
 Consumes the completed Media Bar shell (S28–S29), the S37 settings store and
@@ -471,12 +471,12 @@ Follow the Agent Task Breakdown and record evidence in the Result section.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S21-T1 | Implementation-ready spec (this doc + runtime-ipc/shell/platform-api/security/architecture alignment) | `playos-spec` | not started |
-| S21-T2 | Profile registry, boot migration (`.migrated-v1`), active selection, guest wipe, IPC handlers + `ipc.h` types | `playos-init` | not started |
-| S21-T3 | Profile-scoped launch env + Landlock path builder + host Landlock probe test | `playos-init` | not started |
-| S21-T4 | Trusted-client wrapper functions for profile IPC | `playos-runtime` | not started |
-| S21-T5 | Profile-aware storage paths + additive helpers (`get_profile_id`, `get_profile_dir`, `get_screenshots_path`) | `playos-platform-api` | not started |
-| S21-T6 | Shell user picker/Add User (OSK + colour)/Manage/Switch User, settings store split + profile switch, screenshots/gallery path | `playos-shell` | not started |
+| S21-T1 | Implementation-ready spec (this doc + runtime-ipc/shell/platform-api/security/architecture alignment) | `playos-spec` | done |
+| S21-T2 | Profile registry, boot migration (`.migrated-v1`), active selection, guest wipe, IPC handlers + `ipc.h` types | `playos-init` | done — host tests |
+| S21-T3 | Profile-scoped launch env + Landlock path builder + host Landlock probe test | `playos-init` | done — host Landlock probe |
+| S21-T4 | Trusted-client wrapper functions for profile IPC | `playos-runtime` | done — fake-server test |
+| S21-T5 | Profile-aware storage paths + additive helpers (`get_profile_id`, `get_profile_dir`, `get_screenshots_path`) | `playos-platform-api` | done — host tests |
+| S21-T6 | Shell user picker/Add User (OSK + colour)/Manage/Switch User, settings store split + profile switch, screenshots/gallery path | `playos-shell` | done — host tests + build |
 | S21-T7 | Host/QEMU/on-device validation matrix: boot picker, unlimited users, guest wipe, save/settings/screenshot isolation, migration idempotence, game ABI regression, Landlock probe | all | not started |
 | S21-T8 | Docs close-out + result evidence + version pins + STATUS | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
 
@@ -564,6 +564,40 @@ Follow the Agent Task Breakdown and record evidence in the Result section.
   Landlock denial probe log, unmodified sample game launch under two users,
   and a reboot proving active/last-used + settings persistence. Record
   evidence in the Result section; do not claim device checks until observed.
+
+## Result (partial — 2026-12-15)
+
+**Implemented on host; device/QEMU validation (S21-T7) and close-out (S21-T8) remain.**
+
+- `playos-init`: `profile.c/.h` registry + validation + atomic save/`.bak`/`.bad`,
+  `.migrated-v1` migration (saves/cache/screenshots into `default`, conflict
+  preservation, marker last, retry), guest wipe, profile dirs; profile IPC
+  handlers (`ListProfiles`, `CreateProfile`, `UpdateProfile`, `DeleteProfile`,
+  `SetActiveProfile`) + `ipc.h` type constants; `StatusReport.profile_id`;
+  FactoryReset wipes profiles; `PLAYOS_PROFILE_ID`/profile save+cache env;
+  Landlock path builder `/data/profiles/<pid>/{saves,cache}/<game>`.
+  Host tests: `profiles` suite (validation, roundtrip/backup, JSON,
+  migration/idempotence/conflict/failure-resume, guest wipe) and extended
+  `security` Landlock probe (other-profile path denied) — 10/10 ctest.
+- `playos-platform-api`: env-honoring + profile-derived save/cache paths;
+  additive `get_profile_id`, `get_profile_dir`, `get_screenshots_path`.
+  Host tests: 6/6 (`test_storage`, `test_storage_profile`, `test_storage_env`
+  plus existing shim/power/gamepad).
+- `playos-runtime`: five `playos_trusted_*profile*` wrappers + JSON escaping;
+  fake-server round-trip test (2/2 ctest).
+- `playos-shell`: `SCREEN_USERS` picker with local users/Guest/Add User
+  (OSK + 8-colour palette, unlimited, no restrictions), Manage (rename/recolour/
+  delete with data choice), System → Switch User row, status bar user chip,
+  profile-scoped screenshots/gallery, settings store split
+  (`/data/config/settings.json` system; `/data/profiles/<pid>/settings/settings.json`
+  per-user, with combined-file migration and profile switching); shell builds
+  clean and tests pass 6/6 (expanded `test_settings` split/switch/guest cases).
+- Spec/docs: runtime-ipc, shell spec, platform-api, security-model,
+  architecture, partition-layout, post-mvp, roadmap updated.
+
+Remaining: QEMU boot/migration/picker checks, Ally acceptance matrix with
+screenshots/logs (save/settings/screenshot isolation, Landlock denial probe,
+unmodified sample game, reboot persistence), versions.lock pins, STATUS close-out.
 
 ## Risks
 
