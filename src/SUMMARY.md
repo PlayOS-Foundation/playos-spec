@@ -129,6 +129,7 @@
 - [Sprint 50 — Galaga Arcade Polish (local-only)](sprints/Sprint-50.md)
 - [Sprint 51 — Galaga Cabinet Pass (local-only)](sprints/Sprint-51.md)
 - [Sprint 52 — Endless Assault Mode (local-only)](sprints/Sprint-52.md)
+- [Sprint 53 — METracker PSP Tracker Sample Port (1080p)](sprints/Sprint-53.md)
 - [Post-MVP Features](post-mvp.md)
 - [Networking Options — Wi-Fi & Bluetooth](sprints/network-options.md)
 - [ROG Ally Input Handling](sprints/input-handling.md)

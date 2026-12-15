@@ -184,9 +184,9 @@ Requires Linux ≥ 5.13 (ROG Ally ships with kernels that support this). Falls b
 
 | Path | Access |
 |---|---|
-| `/data/games/<game-id>/` | Read + execute (read-only game content, dynamic traversal) |
-| `/data/profiles/<active-profile-id>/saves/<game-id>/` | Read + write + create + remove + truncate |
-| `/data/profiles/<active-profile-id>/cache/<game-id>/` | Read + write + create + remove + truncate |
+| `/data/games/<game-id>/` | Read + list + execute (read-only game content, directory listing, dynamic traversal) |
+| `/data/profiles/<active-profile-id>/saves/<game-id>/` | Read + list + write + create + remove + truncate |
+| `/data/profiles/<active-profile-id>/cache/<game-id>/` | Read + list + write + create + remove + truncate |
 | `/tmp` | Read + write + create + remove (shared scratch) |
 | `/run/playos/` | Read + execute (Wayland socket path) |
 | `/lib`, `/usr/lib` | Read + execute (musl dynamic loader + shared libraries) |
