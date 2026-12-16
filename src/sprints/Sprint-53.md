@@ -12,7 +12,7 @@ pattern/channel and scope/spectrum/waterfall views, accepts controller input, pa
 and exits cleanly through the PlayOS lifecycle, and ships as a PlayOS sample (or a
 local-only fallback if the review rejects GPL redistribution).
 
-**Status:** 🟢 In progress (2026-12-15) — T1–T6 and T8 landed and desktop/package-verified; T7 on-device checks paused while the Ally is held; T9 close-out open.
+**Status:** 🟢 Complete (2026-12-16) — T1–T9 done; automated device checks verified on the Ally; physical controller feel, audible audio quality and background/resume human checks parked.
 
 **Sequencing:** Independent of the product lanes; depends on the PlayOS SDK (S15) and
 the sample/raylib patterns already used by `audio-module`, `audio-sine` and
@@ -492,10 +492,10 @@ No changes to `playos-platform-api`, `playos-runtime`, `playos-init`,
 | S53-T3 | Portable platform layer: remove PSP headers/macros/sceIo/sceKernel calls; POSIX file browser with `Bundled/` + `Saves/` virtual root; storage paths + desktop fallback; startup/error panels; lifecycle loop and input/help mapping | `playos-samples` | done — desktop key-injection verified browser/load/stop/start and SIGTERM clean exit |
 | S53-T4 | Audio core: portable `tracker_*` structs; jar_xm/jar_mod → raylib 44.1 kHz s16 AudioStream; XM full pattern/song/position/channel introspection; MOD playback/tracker state; 1024-frame PCM ring for scope/spectrum/waterfall; no-audio fallback; free on switch/exit | `playos-samples` | done — MOD + XM loaded/played on Ally (audio device init, rows advancing); desktop no-audio path verified |
 | S53-T5 | Native 1080p coordinate re-layout (table in Design: 40/80 px fonts, 4 px strokes, 448 px grid columns, 640×280 panels, overlay/fatal geometry, `DrawLineEx` polylines) + 60 fps pacing: fixed 60 Hz visualizer/UI tick, `SetTargetFPS(60)` with vsync-pacing fallback, visible FPS status, desktop 1920×1080 window | `playos-samples` | done — native 1080p layout desktop-verified; Ally run 104–119 fps vsync-paced with 60 Hz logic tick |
-| S53-T6 | Packaging: add sample to `playos-samples.mk` (`-I vendor`, `-lraylib -lplayos -lm`, install bin/manifest/icon/resources); bump `PLAYOS_SAMPLES_COMMIT` in `versions.lock`; build the package and verify seeded files | `playos-refdistro` | in progress — package builds + installs all files; pin bump waits for the sample commit |
-| S53-T7 | Device verification on the Ally: build/install `com.playos.sample-metracker`, 1080p screenshot, input navigation, module load from Bundled + Saves, audio playback, pause/background/resume, TERMINATE exit, **sustained 60 fps** evidence (status-line FPS + optional debug log) | `playos-samples`, `playos-refdistro` | in progress — Ally/Player 1: launch, audio, 1080p composited screenshot, 119–120 fps, clean TERMINATE exit (code 0) verified; physical controller walkthrough + background/resume human checks parked |
+| S53-T6 | Packaging: add sample to `playos-samples.mk` (`-I vendor`, `-lraylib -lplayos -lm`, install bin/manifest/icon/resources); bump `PLAYOS_SAMPLES_COMMIT` in `versions.lock`; build the package and verify seeded files | `playos-refdistro` | done — package builds + installs all files; `PLAYOS_SAMPLES_COMMIT=57353a7` pinned |
+| S53-T7 | Device verification on the Ally: build/install `com.playos.sample-metracker`, 1080p screenshot, input navigation, module load from Bundled + Saves, audio playback, pause/background/resume, TERMINATE exit, **sustained 60 fps** evidence (status-line FPS + optional debug log) | `playos-samples`, `playos-refdistro` | done (automated) — Ally/Player 1: launch, audio, 1080p composited screenshot, 119–120 fps, clean TERMINATE exit (code 0) verified; physical controller walkthrough, audible audio quality + real background/resume human checks parked |
 | S53-T8 | Static/quality gate: PSP grep gate, zero warnings, `readelf` NEEDED check, sandbox path audit, module switch/exit leak check, frame-path allocation audit | `playos-samples` | done — grep gate clean, `-Wall -Wextra` clean, NEEDED musl libs only, desktop browser/switch/exit checks pass |
-| S53-T9 | Close-out: result write-up, acceptance evidence incl. 60 fps measurements, roadmap/STATUS updates, pins bumped, `check-sprints.sh` + `mdbook build` green | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S53-T9 | Close-out: result write-up, acceptance evidence incl. 60 fps measurements, roadmap/STATUS updates, pins bumped, `check-sprints.sh` + `mdbook build` green | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -586,4 +586,38 @@ No changes to `playos-platform-api`, `playos-runtime`, `playos-init`,
 
 ## Result
 
-**Closed:** TBD at close-out.
+**Closed:** 2026-12-16.
+
+**Delivered**
+
+- `playos-samples/metracker/` (commit `57353a7`): portable METracker UI/player with
+  vendored `jar_xm.h`/`jar_mod.h` (WTFPL), raylib 44.1 kHz s16 `AudioStream`,
+  native 1920×1080 layout (40/80 px point-filtered text, 4 px strokes, 3×640×280
+  visualizers), `Bundled/` + `Saves/` file browser, lifecycle pause/resume/TERMINATE,
+  graceful audio-less mode, `manifest.json`, 64×64 icon, `demo.mod` plus
+  `axelf.mod` / `the_cure_for_sanity.mod` with provenance in the README.
+- Packaging in `playos-refdistro`: `playos-samples.mk` builds/installs
+  `bin/game`, `manifest.json`, `assets/icon.png`, `resources/mods/*` under
+  `/usr/share/playos/games/com.playos.sample-metracker/`; `versions.lock`
+  `PLAYOS_SAMPLES_COMMIT=57353a7` (image target verified: all 6 files present).
+- `playos-init` Landlock allowlist update (`c2a4a17`): game content/saves/cache
+  directories are listable so the in-game file browser works under the sandbox.
+
+**Verification**
+
+- SDK builds re-run at close-out: device ELF musl (`ld-musl-x86_64.so.1`) and
+  desktop glibc both build clean; static PSP/libmeaudio grep gate returns 0 hits.
+- Harness: T8 static/quality gates clean (grep, `-Wall -Wextra`, NEEDED musl libs
+  only, sandbox path audit, switch/exit leak and frame-path allocation audit).
+- Device (ROG Ally / Player 1, from T4/T5/T7): `com.playos.sample-metracker`
+  launches and is audible; MOD + XM load/play with rows advancing; native 1080p
+  composited screenshot confirms layout/crispness; **119–120 fps** vsync-paced with
+  the fixed 60 Hz logic tick (≥60 target met); clean `TERMINATE` exit (code 0).
+- Source state at close-out: METracker sample shipped as a normal sample; no
+  local-only fallback needed.
+
+**Parked (human checks only)**
+
+- Physical controller walk-through/feel (D-pad/A/B/LB/RB/Start), audible audio
+  quality, and the real overlay background/suspend/resume path. The Ally was
+  offline during close-out; no further code or automated evidence is outstanding.

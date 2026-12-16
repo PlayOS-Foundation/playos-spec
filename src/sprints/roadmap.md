@@ -99,7 +99,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [52](Sprint-52.md) | Endless Assault Mode (local-only) | Free-roaming vertical shooter mode for the local Galaga port; never shipped |
 | [51](Sprint-51.md) | Galaga Cabinet Pass (local-only) | CRT curvature/vignette/glow, score roll-up, warp-in, power transitions, hit-stop, hi-score table and attract loop; never shipped |
 | [50](Sprint-50.md) | Galaga Arcade Polish (local-only) | Launch, pause/options, persistence, interpolation, CRT scanlines, additive lighting and feedback for the local Galaga port; never committed or shipped — **implemented 2026-12-08** |
-| [53](Sprint-53.md) | METracker PSP Tracker Sample Port (1080p) | Portable PlayOS sample: PSP tracker UI at 1080p, raylib AudioStream tracker playback, lifecycle-safe — **in progress 2026-12-15** (T1–T6/T8; Ally checks paused) |
+| [53](Sprint-53.md) | METracker PSP Tracker Sample Port (1080p) | Portable PlayOS sample: PSP tracker UI at 1080p, raylib AudioStream tracker playback, lifecycle-safe — **complete 2026-12-16** (T1–T9; automated Ally checks verified; human feel/audio/background checks parked) |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -196,7 +196,7 @@ Tooling-only; it does not gate the product lanes and must never ship in producti
 | D10 | [50](Sprint-50.md) — Galaga arcade polish (local-only) | **implemented** (2026-12-08; visual/input checks owner-observed) | D3; SDK/raylib; **not a release artifact** |
 | D11 | [51](Sprint-51.md) — Galaga cabinet pass (local-only) | **implemented** (2026-12-08; timing/taste owner-observed) | D10; SDK/raylib; **not a release artifact** |
 | D12 | [52](Sprint-52.md) — Endless Assault mode (local-only) | **implemented** (2026-12-08; feel owner-observed) | D11; SDK/raylib; **not a release artifact** |
-| D13 | [53](Sprint-53.md) — METracker PSP tracker sample port (1080p) | **in progress** (2026-12-15; T1–T6/T8 landed; Ally checks paused) | SDK/raylib; sample packaging; GPL scope gate |
+| D13 | [53](Sprint-53.md) — METracker PSP tracker sample port (1080p) | **complete** (2026-12-16; automated Ally checks verified; human controller/audio/background checks parked) | SDK/raylib; sample packaging; GPL scope gate |
 
 ### Housekeeping / later
 
