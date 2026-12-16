@@ -180,20 +180,27 @@ Then read, in this order: this sprint, [runtime-ipc.md](../runtime-ipc.md)
    (before the picker), when switching away from Guest, and immediately before
    entering Guest (wipe failure → `SetActiveProfile` returns `io`). Guest
    cannot be renamed, recoloured, deleted, or account-linked.
-7. **Switch user while signed in** is a new Media Bar System row
-   **"Switch User"** (row index 8, value = active user name) that opens the
-   same picker with the current user highlighted; selecting another user
-   switches immediately (flush old profile settings → `SetActiveProfile` →
-   load new settings → return to Home/Games). The status bar's right zone
-   shows the active user's name/colour in Full mode.
-8. **Manage/delete.** Rename and recolour on any local user; Delete opens a
+7. **Switch user / Log Out while signed in** are Media Bar System rows
+   (index 8 **"Switch User"** and index 9 **"Log Out"**, value = active user
+   name). Both open the same picker with the current user highlighted;
+   Switch User keeps the session if B cancels, while Log Out flushes settings,
+   clears the signed-in state and forces the picker (B does nothing).
+   Selecting a user signs in immediately (flush old profile settings →
+   `SetActiveProfile` → load new settings → return to Home/Games). The status
+   bar's right zone shows the active user's name/colour in Full mode.
+8. **Picker power menu (PS5-style).** Pressing **START** on the user picker
+   opens a Console power overlay with **Rest Mode**, **Restart** and
+   **Turn Off**. Rest Mode requests `Suspend`; Restart and Turn Off ask for
+   confirmation (A Confirm / B Cancel) and send `Reboot` / `Shutdown` after
+   flushing settings. The picker footer always shows `START: Power`.
+9. **Manage/delete.** Rename and recolour on any local user; Delete opens a
    confirm with two choices: **Delete user and erase data** (`delete_data:true`,
    removes registry entry and `/data/profiles/<id>/`) or **Remove user only**
    (`delete_data:false`, removes registry entry, leaves the directory for
    manual recovery, logged). Deleting the active user is allowed when no game
    is running; init selects the fallback `default` if present, else the first
    remaining local user, else `guest`, and returns the new active id.
-9. **Settings split (S37-compatible).**
+10. **Settings split (S37-compatible).**
    - **Per-user store:** `/data/profiles/<pid>/settings/settings.json`, schema
      v1 keys `v`, `theme`, `accent`, `status_bar`, `screenshot`,
      `reduce_motion`, `ui_sounds`, `favorites` (S36/S37 defaults).
@@ -212,21 +219,21 @@ Then read, in this order: this sprint, [runtime-ipc.md](../runtime-ipc.md)
      keys from the existing combined `/data/config/settings.json` (or legacy
      one-value files via S37 migration) into the default profile store, then
      rewrite the system store with only system keys.
-10. **Screenshots per user.** Capture writes to
+11. **Screenshots per user.** Capture writes to
     `/data/profiles/<active>/screenshots/playos-<epoch>.<ms>.png` (via a new
     `playos_storage_get_screenshots_path()` helper); the S38 gallery scans the
     active profile's directory and rescans when the profile changes. Capture
     uses the profile active at capture time (a snapshot initiated during the
     picker cannot happen because the picker is modal).
-11. **Boot registry resolution.** Init resolves active = `registry.active` if
+12. **Boot registry resolution.** Init resolves active = `registry.active` if
     valid (`guest` or an existing local id), else `default` if present, else
     the first local user, else `guest`; it persists the resolved value on
     first write. Init uses this active profile for game env/Landlock at launch.
     The shell still shows the picker on every normal boot; games cannot launch
     until the user selects a tile.
-12. **Account link reserved** — `linked_account_id` stays null; nothing writes
+13. **Account link reserved** — `linked_account_id` stays null; nothing writes
     it in this sprint.
-13. **Factory reset** clears `/data/profiles` and `/data/config/profiles.json`
+14. **Factory reset** clears `/data/profiles` and `/data/config/profiles.json`
     (and the migration marker) so the next boot re-provisions a clean default
     user.
 

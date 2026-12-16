@@ -96,7 +96,7 @@ Guest tile, and Add User. Add User asks for a name with the system OSK and a
 colour, then creates an unlimited local profile and signs it in; no password,
 PIN, age, parental, or account restriction applies. Guest is a temporary
 session whose profile storage is wiped by `playos-init` when the session ends.
-System → Switch User reopens the same picker with the current user highlighted.
+System → Switch User / Log Out reopens the picker (Switch User keeps the session on B; Log Out forces the picker). On the picker, START opens the console power menu (Rest Mode / Restart / Turn Off with confirmation).
 See [Sprint 21](sprints/Sprint-21.md) and `runtime-ipc.md` for the IPC contract.
 
 Additional screens:
