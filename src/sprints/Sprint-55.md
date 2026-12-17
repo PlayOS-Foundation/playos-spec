@@ -10,7 +10,7 @@ an EGL GLES 3.2 context, an EGL desktop OpenGL 4.6 context, and a Vulkan 1.3 dev
 expected renderer strings, from a single image; QEMU/emulator and existing raylib games are
 unaffected.
 
-**Status:** 🟢 In progress (2026-12-17) — T1–T4 implemented; T5 verification in progress; T6 close-out pending.
+**Status:** ✅ Done (2026-12-17) — implemented and verified in host tests, QEMU production boot and on the ROG Ally (root + sandboxed).
 
 **Sequencing:** Implements decisions 1 and 6 of [ADR-0020](../adr/ADR-0020-renderer-agnostic-sdk.md).
 It gates Sprints 56 (WSI reference clients), 57 (SDK core) and 58 (raylib GL43 variant) and is
@@ -304,8 +304,8 @@ No changes to `playos-shell`, `playos-compositor`, `playos-platform-api`, `playo
 | S55-T2 | Enable `BR2_PACKAGE_VULKAN_LOADER=y` (+ headers) on Ally dev/production; verify `/usr/lib/libvulkan.so.1`, staging vulkan headers, and RADV discovery of the existing `radeon_icd..json` with a real instance/device enum (rename via br2-external hook only if needed); record files/sizes | `playos-refdistro` | done |
 | S55-T3 | Extend `struct playos_landlock_paths` (`vulkan_icd_dir`, `glvnd_dir`) and `landlock.c` with optional `LL_DEV_RO_DIR` rules; update `tests/host/test_security.c` temp fixtures assertions; validate seccomp with real probe | `playos-init` | done |
 | S55-T4 | Add `tests/gfx_probe.c` + `scripts/gfx-capability-check.sh` (cross-build against staging, surfaceless/Wayland EGL platform, explicit ES 3.2/GL 4.6-core contexts, Vulkan 1.3 + Wayland surface extension, machine-readable output, root and sandboxed manifest-launch modes); note test-only C exception in `AGENTS.md` | `playos-refdistro` | done |
-| S55-T5 | Build and verify Ally dev + production images (QEMU boot/shell/sample smoke; Ally probe root + sandboxed manifest launch; existing sandboxed raylib sample still renders; no X server binaries; production debug sweep; shell boot/FPS unaffected); record evidence and rootfs/squashfs delta | `playos-refdistro`, `playos-init` | in progress |
-| S55-T6 | Close-out: update architecture §10/security-model, Result with evidence, pins (`PLAYOS_INIT_COMMIT` if init changed), roadmap/STATUS, memory-map note, `check-sprints.sh` + `mdbook build` | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S55-T5 | Build and verify Ally dev + production images (QEMU boot/shell/sample smoke; Ally probe root + sandboxed manifest launch; existing sandboxed raylib sample still renders; no X server binaries; production debug sweep; shell boot/FPS unaffected); record evidence and rootfs/squashfs delta | `playos-refdistro`, `playos-init` | done |
+| S55-T6 | Close-out: update architecture §10/security-model, Result with evidence, pins (`PLAYOS_INIT_COMMIT` if init changed), roadmap/STATUS, memory-map note, `check-sprints.sh` + `mdbook build` | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -369,4 +369,53 @@ No changes to `playos-shell`, `playos-compositor`, `playos-platform-api`, `playo
 
 ## Result
 
-**Closed:** TBD at close-out.
+**Closed:** 2026-12-17 on `playos-refdistro` (`a3bf395` + pin close-out),
+`playos-init` `f7126c7`, `playos-spec` (`0f314b3` + this close-out).
+
+- **Image configuration shipped:** Ally dev + production defconfigs enable
+  `BR2_PACKAGE_XORG7=y`, `BR2_PACKAGE_LIBGLVND=y`, `BR2_PACKAGE_MESA3D_OPENGL_GLX=y`
+  and `BR2_PACKAGE_VULKAN_LOADER=y`; `XSERVER_XORG_SERVER` and `XWAYLAND` remain unset.
+  Clean rebuilds produced libglvnd 1.7.0 (`libEGL.so.1 -> libEGL.so.1.1.0`,
+  `libGLESv2.so.2 -> libGLESv2.so.2.1.0`, `libGL.so.1`, `libGLX.so.0`, `libOpenGL.so.0`),
+  Mesa 26.1.6 with `glvnd=enabled`/`glx=dri` (`libEGL_mesa.so.0`, `libGLX_mesa.so.0`,
+  `/usr/share/glvnd/egl_vendor.d/50_mesa.json`), and Vulkan loader 1.4.317
+  (`libvulkan.so.1`) + RADV `libvulkan_radeon.so` with the existing
+  `/usr/share/vulkan/icd.d/radeon_icd..json` (discovered as-is, no rename needed).
+  Stale pre-GLVND Mesa libs were removed from target/staging so the GLVND symlinks are
+  authoritative. No `Xorg`/`Xwayland` binary is present; `scripts/scan-artifacts.sh` is clean
+  on the production rootfs.
+- **Sizes:** Ally dev squashfs `61,988,864 -> 65,339,392` bytes (+3,350,528, ~+3.2 MiB,
+  includes GLVND client/X11 libs + Vulkan loader/headers); production squashfs
+  `60,477,440` bytes (prior `55,066,624`, also including Sprint 54 work).
+- **Landlock/seccomp:** added optional RO `LL_DEV_RO_DIR` rules and
+  `struct playos_landlock_paths` fields for `/usr/share/vulkan/icd.d` and `/usr/share/glvnd`;
+  host security test extended with allowed JSON fixtures and passes as part of
+  `playos-init` ctest **10/10**. Seccomp deny-list unchanged; real Vulkan/GL probe passed
+  under seccomp.
+- **Root probe on Ally (`scripts/gfx-capability-check.sh --root`):**
+  `GFX_PROBE: egl=1.5 initialized`,
+  `gles=3.2 renderer="AMD Ryzen Z1 Extreme (radeonsi, phoenix, ACO, DRM 3.61, 6.12.103)"`,
+  `gl=4.6 renderer="AMD Ryzen Z1 Extreme (radeonsi, ...)" version="4.6 (Core Profile) Mesa 26.1.6"`,
+  `vulkan=1.4.354 device="AMD Ryzen Z1 Extreme (RADV PHOENIX)" loader=1.4.317 swapchain=1`,
+  `GFX_PROBE: PASS`.
+- **Sandboxed probe on Ally (same script, `--sandbox`, uid 1001 via manifest launch):**
+  new S55 image applied to slot A as local A/B update `0.3.6-s55`; log shows `egl=1.5
+  initialized`, `gles=3.2`, `gl=4.6`, `vulkan=1.4.354 ... (RADV PHOENIX) ... loader=1.4.317`,
+  `GFX_PROBE: PASS`. Root/probe logs note `amdgpu.ids: Permission denied` in the sandbox
+  (Mesa falls back to generic Radeon renderer string; harmless, optional RO path not
+  needed for acceptance).
+- **Existing raylib regression on Ally (new S55 image):** launched
+  `com.playos.sample-cel-shading` via the shell manifest path; log shows
+  `PLATFORM: PLAYOS: EGL 1.5 initialized`, Radeon GLES 3.2, all shaders compiled and
+  program loaded without `eglInitialize` failures; screenshot captured
+  (`screenshots/playos-1797518467.716.png`); terminated cleanly. Shell after the test:
+  idle `fps_avg 8.2`, p50 8 ms, CPU 0%, services healthy.
+- **QEMU:** `scripts/qemu-boot-check.sh --production --timeout 90` booted the rebuilt
+  production image and reached `playos-init` PID 1 (and launched the shell); dev
+  QEMU/emulator defconfigs were not changed by this sprint (they stay on the existing
+  GLES/softpipe path).
+- **Notes/limits:** Intel defconfig remains on GLES (desktop GL parity/ANV deferred as
+  planned). The local S55 test image uses `PLAYOS_VERSION=dev` on slot A with the old
+  0.3.5 image in slot B for A/B rollback; the next dev release tag is needed for the Ally
+  to receive S55 over the internet. `PLAYOS_INIT_COMMIT` and `PLAYOS_SPEC_COMMIT` bumped
+  in `playos-refdistro/versions.lock`; `playos-memorymap` STATUS updated.
