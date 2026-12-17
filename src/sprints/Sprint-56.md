@@ -2,22 +2,25 @@
 
 **Goal:** Define the normative PlayOS game-window/Wayland contract that every renderer must
 follow and prove it with non-raylib reference clients built only on `libplayos` + system
-graphics libraries: an EGL/GLES 3.x client, an EGL/desktop OpenGL 4.6 client, and a Vulkan 1.3
-Wayland-surface client, all launching, rendering, handling input/lifecycle and exiting cleanly
-on the ROG Ally.
+graphics libraries: an EGL/GLES 3.2 client, an EGL/desktop OpenGL 4.6 client, and a Vulkan
+1.3 Wayland-surface client, all launching, rendering, handling input/lifecycle and exiting
+cleanly on the ROG Ally.
 
-**Primary outcome:** `src/game-window-contract.md` is published and three new reference
-samples (`gl-wsi-demo` in GLES3 and GL46 build modes, `vulkan-wsi-demo`) run fullscreen on the
-Ally through the existing compositor without raylib, with SYSTEM background/resume, controller
-input, 1080p rendering and clean exit verified.
+**Primary outcome:** `src/game-window-contract.md` is published and the two new reference
+sample projects (`gl-wsi-demo`: GLES3 default + GL46 build mode, and `vulkan-wsi-demo`:
+Vulkan 1.3) run fullscreen on the Ally through the existing compositor without raylib, with
+SYSTEM background/resume, controller input via `libplayos`, 1080p rendering and clean exit
+verified under the sandbox; existing raylib samples and QEMU/emulator builds are unaffected.
 
-**Status:** 🟡 Specified (2026-12-16) — implementation not started.
+**Status:** 🟡 Specified (2026-12-16) — reviewed, implementation ready; not started.
 
 **Sequencing:** Implements decision 2 of [ADR-0020](../adr/ADR-0020-renderer-agnostic-sdk.md);
-depends on [Sprint 55](Sprint-55.md) for the image graphics stack and sandbox paths. It is
-consumed by Sprint 57 (SDK core proofs) and Sprint 59 (templates/tooling/documents). Touches
-`playos-spec`, `playos-samples`, `playos-refdistro` (sample packaging) and only touches
-`playos-compositor` if the raw clients uncover a real contract bug.
+depends on [Sprint 55](Sprint-55.md) (**complete 2026-12-17**: GLVND/EGL/GL 4.6, Vulkan loader
+1.4.317 + RADV, headers/pkg-config in staging, Landlock RO paths for `/usr/share/glvnd` and
+`/usr/share/vulkan/icd.d`). Consumed by [Sprint 57](Sprint-57.md) (SDK core proofs) and
+[Sprint 59](Sprint-59.md) (templates/tooling). Touches `playos-spec`, `playos-samples`,
+`playos-refdistro` (sample packaging) and only touches `playos-compositor` if a raw client
+exposes a real contract bug.
 
 ---
 
@@ -32,71 +35,146 @@ cd /home/nikmes/playos && for d in playos-spec playos-samples playos-refdistro p
 
 Then read, in this order: [ADR-0020](../adr/ADR-0020-renderer-agnostic-sdk.md),
 [architecture.md](../architecture.md) §10, [wayland-protocol.md](../wayland-protocol.md),
-[security-model.md](../security-model.md),
-`playos-shell/external/raylib/src/platforms/rcore_playos.c` (the existing worked client),
-`playos-samples/cel-shading/src/main.c` + `playos-samples/cel-shading/CMakeLists.txt`,
+[playos-compositor-spec.md](../playos-compositor-spec.md) §Surface Policy/Lifecycle,
+[runtime-ipc.md](../runtime-ipc.md) §6–7, `playos-shell/external/raylib/src/platforms/rcore_playos.c`,
+`playos-compositor/src/{compositor.c,state_machine.c,compositor_ipc.c}`,
+`playos-platform-api/include/playos/playos_{lifecycle,input,storage,logging}.h`,
+`playos-samples/cel-shading/{CMakeLists.txt,manifest.json}`,
 `playos-refdistro/br2-external/package/playos-samples/playos-samples.mk`, and
-`playos-init/src/supervisor.c` game launch environment (`XDG_RUNTIME_DIR`, `WAYLAND_DISPLAY`,
-`PLAYOS_LIFECYCLE_FD`).
+`playos-init/src/supervisor.c` game launch environment/background/terminate paths.
 
 ### State of the world (condensed — still authoritative)
 
-- `rcore_playos.c` is the only worked PlayOS window client: it connects to
-  `WAYLAND_DISPLAY=playos-0` (`wl_display_connect`), binds `wl_compositor`/`xdg_wm_base`/
-  `playos_*` as appropriate, creates a fullscreen `xdg_toplevel` (`xdg_toplevel_set_fullscreen`),
-  `wl_egl_window`, an EGL ES3 context, `eglSwapInterval(0)`, and a frame loop. It also owns
-  raylib's gamepad bridge from `playos_input_get_controller_state()`. It is the behavioural
-  reference, not a public contract.
-- init exports `XDG_RUNTIME_DIR=/run/playos` and `WAYLAND_DISPLAY=playos-0` to games
-  (`supervisor.c:1896-1901`), passes `PLAYOS_LIFECYCLE_FD` for single-byte lifecycle events
-  (`FOREGROUND`, `BACKGROUND`, `SUSPEND`, `RESUME`, `TERMINATE`), and launches games as
-  uid/gid 1001 under Landlock + seccomp. Landlock allows `/run/playos`, `/usr/lib`,
-  `/dev/dri`, `/dev/input`, `/dev/snd`, `/dev/shm`, `/etc`, `/usr/share/alsa` and per-game
-  `/data` dirs (Sprint 55 adds Vulkan ICD/GLVND RO dirs).
-- The compositor enforces the first-frame rule (a game is not switched to foreground until it
-  commits a valid buffer), tracks foreground/background state, owns display mode/refresh policy
-  and direct scanout, and expects clients to use generic Wayland `xdg_toplevel` (gaming/toplevel
-  window) surfaces; trusted protocols (`playos_manager_v1`, etc.) are for trusted clients only.
-- `playos-samples` currently has 15+ raylib/libplayos samples. `playos-samples.mk` builds each
-  sample directly with `$(TARGET_CC)` and links `-lraylib -lplayos -lm`; manifests live in
-  `<sample>/manifest.json` and are seeded from `/usr/share/playos/games/<app-id>/` to
-  `/data/games/<app-id>/` by init. There is no non-raylib sample yet.
-- `libplayos` provides input (evdev, stripping reserved buttons), lifecycle, storage, logging,
-  audio mixer, power, and read-only display info (`playos_display_get_info` is a stub today;
-  games may hardcode/query compositor size from the Wayland configure). Audio playback is
-  ALSA-only; there is no PulseAudio/PipeWire.
-- The shell and existing samples are GLES3/raylib and must keep working; the compositor is
-  GLES2/EGL wlroots and does not need a Vulkan renderer to display Vulkan client buffers.
+- **Sprint 55 is shipped.** Ally dev/production now provide EGL 1.5 + GLVND
+  (`libEGL.so.1`/`libGLESv2.so.2`/`libGL.so.1`, Mesa `libEGL_mesa.so.0`/`libGLX_mesa.so.0`,
+  `/usr/share/glvnd/egl_vendor.d/50_mesa.json`), desktop GL 4.6 through EGL, and Vulkan
+  1.4.317 loader + RADV (`/usr/share/vulkan/icd.d/radeon_icd..json`). Staging has headers and
+  pkg-config files: `egl`, `glesv2`, `gl`, `vulkan`, `wayland-client`, `wayland-egl`
+  (`output/ally/host/x86_64-buildroot-linux-musl/sysroot/usr/lib/pkgconfig`). Game Landlock
+  allows `/usr/share/vulkan/icd.d` and `/usr/share/glvnd` read-only.
+- **Wayland/xdg-shell tooling exists.** `output/ally/host/bin/wayland-scanner` and
+  `staging/usr/share/wayland-protocols/stable/xdg-shell/xdg-shell.xml` are present; the
+  raylib wrapper generates xdg-shell client bindings with `client-header` + `private-code`.
+- **Compositor facts (current code):** exposes `wl_compositor` v6 and `wl_xdg_shell` v3;
+  `handle_new_xdg_toplevel()` adds every xdg toplevel to the scene and sets its role from
+  `compositor_role_for_client()`: shell/overlay clients by trusted registration, otherwise
+  the surface is classified as **game** whenever the foreground state is `GAME_STARTING`,
+  `GAME_FOREGROUND`, `PLAYOS_UI_FOREGROUND_WITH_GAME_BACKGROUND` or `TERMINATING_GAME`.
+  Role classification does **not** inspect `app_id`, `title`, or `PLAYOS_LAUNCH_TOKEN` today.
+  `playos-compositor-spec.md` and `runtime-ipc.md` claim launch-token matching; that claim is
+  currently stale and S56-T1 must reconcile the docs with the actual behaviour rather than
+  claim enforcement the code does not do.
+- On the initial commit the compositor calls `wlr_xdg_toplevel_set_size(output_width,
+  output_height)` (or `0x0` when no output is configured yet). After a client acknowledges
+  configure and commits a non-null buffer, `handle_toplevel_commit()` calls
+  `playos_state_game_surface_ready()` → compositor transitions to `GAME_FOREGROUND` and sends
+  `GameSurfaceReady` to init. Frame counters exclude the initial commit.
+- The compositor's seat sets pointer/touch capabilities only; keyboard forwarding is off and
+  reserved SYSTEM/QUICK_MENU are consumed at the seat. Game input is therefore exclusively
+  through `libplayos` evdev (`playos_input_get_controller_state()`,
+  `playos_input_controller_connected()`); raw evdev is forbidden in samples. `playos_text_v1`
+  is a non-trusted global for OSK requests (the raylib backend binds it for the shell/games;
+  raw samples do not need it).
+- **Lifecycle facts (init + libplayos):** init sets `PLAYOS_GAME_ID`, `PLAYOS_PROFILE_ID`,
+  `PLAYOS_INSTALL_PATH`, `PLAYOS_SAVE_PATH`, `PLAYOS_CACHE_PATH`, `PLAYOS_LAUNCH_TOKEN`, and
+  `PLAYOS_LIFECYCLE_FD`; `XDG_RUNTIME_DIR=/run/playos`, `WAYLAND_DISPLAY=playos-0`; cwd is
+  `/data/games/<id>`. init writes an initial `FOREGROUND` byte at spawn (before the first
+  frame) and another `FOREGROUND` when the compositor enters `GAME_FOREGROUND`. In
+  `PLAYOS_UI_FOREGROUND_WITH_GAME_BACKGROUND` init writes `BACKGROUND` and unconditionally
+  sends `SIGSTOP` after ~500 ms (`PLAYOS_GAME_PAUSE_TIMEOUT_MS`); on foreground it sends
+  `SIGCONT` then `FOREGROUND`. `terminate_game()` writes `TERMINATE` and sends `SIGTERM`.
+  `playos_lifecycle_poll()` returns 1/0/-1, sets the fd non-blocking, and returns 0 on pipe
+  EOF (it does not synthesize a `TERMINATE` on EOF); it returns -1 when the env var is absent.
+  `playos_display_get_info()` is still a stub returning -1; use the Wayland configure size.
+- **Manifest/shell rules:** the shell library requires `id`, `name`, `version`, `executable`,
+  `architecture`, `api_version`; `id` must equal the directory name, `architecture` is
+  `x86_64`, and the executable must exist relative to the game dir. The shell loads icons from
+  the hardcoded path `<game>/assets/icon.png` (the `icon` manifest field is metadata only).
+  `playos-init` validates `api_version`/`executable` and warns on missing/invalid signatures.
+  Shipped samples live under `/usr/share/playos/games/<id>/` and are seeded recursively to
+  `/data/games/<id>/` on first boot.
+- `playos-samples` contains 16 shipped raylib samples + `galaga-psp` (local-only); every
+  shipped sample has `src/main.c`, `CMakeLists.txt`, `manifest.json`, `assets/icon.png`, and
+  optional `resources/`. `playos-samples.mk` compiles each sample directly with `$(TARGET_CC)`
+  (no CMake) and links `-lraylib -lplayos -lm`; it is enabled in the Ally dev/prod, QEMU and
+  emulator defconfigs, but **only Ally dev/prod enable `LIBGLVND`/`VULKAN_LOADER`**.
+- `rcore_playos.c` is the existing reference for a fullscreen xdg_toplevel + wl_egl_window +
+  EGL ES3 client (`wl_compositor` v4, `xdg_wm_base` v1, `xdg_toplevel_set_fullscreen(NULL)`,
+  `eglSwapInterval(0)`, non-blocking `wl_display_dispatch_pending`/`wl_display_flush` each
+  frame, configure-driven resize). It binds PlayOS trusted/overlay globals for the
+  shell/overlay use case; raw game samples must bind only standard globals.
 
 ### Gotchas that will cost hours
 
-- **Do not bind trusted PlayOS protocols from a game sample.** Games are untrusted; use plain
-  Wayland (`wl_compositor`, `xdg_wm_base`, `wl_seat` if needed) and `libplayos` for input,
-  lifecycle, storage and logging. `playos_manager_v1` binding is restricted by the compositor.
-- **Reserved buttons are not game input.** SYSTEM/QUICK_MENU are intercepted at the compositor
-  seat layer and stripped by `libplayos` input. Do not open raw evdev in the samples.
-- **First frame matters.** Show the window only after a buffer is committed; a client that
-  never commits can hang the foreground transition. Handle `xdg_surface_handle_configure`
-  before drawing and treat output size as fractional/fullscreen, not hardcoded pixels.
-- **Frame pacing.** Existing raylib uses `eglSwapInterval(0)` and lets the compositor present;
-  follow the same contract and measure actual frame rate. Do not busy-spin without sleeping
-  or blocking on Wayland events between frames.
-- **Wayland listener structs.** Fill every listener slot in generated Wayland structs; a NULL
-  slot aborts the client (libwayland calls it).
-- **SPIR-V needs a compiler at build time, not runtime.** Commit the GLSL source and generated
-  `.spv` (or use Sprint 59's shader helper). Do not add `glslang` to the target rootfs.
-- **Desktop GL context is EGL, not GLX.** Use `eglBindAPI(EGL_OPENGL_API)`, an
-  `EGL_OPENGL_BIT` config and a 4.6 core context; there is no X server or GLX in the image.
-  GLSL `#version 460`/`#version 330` works natively here (Sprint 54 translation is for the
-  ES3 raylib variant only).
-- **Lifecycle events are blocking reads on a pipe.** Poll the lifecycle fd in the frame loop
-  without stalling rendering; handle `BACKGROUND` (pause/quiet audio), `RESUME`, `TERMINATE`
-  (clean exit), and do not assume `PLAYOS_LIFECYCLE_FD` exists when run manually.
-- **Sandbox test path.** Launch samples through the shell/init (manifest in
-  `/data/games/<id>/`, valid `manifest.json` with `graphics`/`controllers` fields) so uid 1001,
-  Landlock and seccomp are exercised; root SSH runs do not prove this.
-- **Logging.** Use `libplayos` logging/stderr, not `/run/playos` control sockets; capture the
-  child log via the existing dev tooling for evidence.
+- **Do not bind trusted PlayOS protocols from a game sample.** A raw sample binds only
+  `wl_compositor` (≤ v4) and `xdg_wm_base` (≤ v1); never `playos_manager_v1`,
+  `playos_shell_v1`, or `playos_overlay_v1`. Do not rely on `app_id`/title/launch token for
+  compositor role: role is assigned by launch state, so launch only through the manifest
+  path; a manually created surface outside `GAME_STARTING` stays unclassified.
+- **Fill every Wayland listener slot.** Implement `xdg_wm_base` `ping` → `xdg_wm_base_pong`
+  (raylib historically omitted this because the compositor does not ping in normal runs, but
+  raw clients must be protocol-complete), `xdg_surface.configure` (ack after receiving the
+  configure), `xdg_toplevel.configure` (record width/height, resize native window/swapchain),
+  and `xdg_toplevel.close` (clean exit). Missing slots abort libwayland clients.
+- **Two-step map is required.** Commit the `wl_surface` with no buffer to request configure,
+  wait for `xdg_surface.configure` while you already ack the serial, then create/commit the
+  first real frame. The compositor sends the fullscreen output size in the initial
+  `xdg_toplevel.configure`; `0x0` is possible before output creation (fall back to a sensible
+  default, never hardcode 1920×1080). The first committed non-null buffer triggers
+  `GameSurfaceReady`; commit a frame promptly so the compositor is not stuck in
+  `GAME_STARTING`.
+- **Lifecycle has duplicate FOREGROUND and unconditional SIGSTOP.** Expect `FOREGROUND` at
+  spawn and again at `GAME_FOREGROUND`; treat duplicates idempotently. After `BACKGROUND`,
+  init will `SIGSTOP` the game ~500 ms later regardless of whether it paused, and later
+  `SIGCONT` + `FOREGROUND`. Do not allocate/account on wall-clock across background/suspend;
+  save on `SUSPEND`/`TERMINATE`; `TERMINATE` must exit 0 within ~2 s (`SIGTERM` follows).
+  Handle missing `PLAYOS_LIFECYCLE_FD` (manual runs) without blocking or crashing.
+- **Input comes only from `libplayos`.** The compositor seat does not forward a keyboard or
+  gamepad snapshot; `playos_input_get_controller_state()` is the sole game input source and
+  masks reserved buttons. Do not open `/dev/input/*` in the samples.
+- **Use the Wayland configure size.** `playos_display_get_info()` is a stub (`-1`); render at
+  the configure-provided output size, update on subsequent configure, and keep all layout
+  derived from it. On the Ally the output is 1920×1080; QEMU/headless may be different.
+- **EGL desktop GL is not GLX.** For GLES3 bind `EGL_OPENGL_ES_API`, choose a config with
+  `EGL_OPENGL_ES3_BIT`, create a context with client version 3; for GL46 bind
+  `EGL_OPENGL_API`, choose `EGL_OPENGL_BIT`, and create a 4.6 core context with
+  `EGL_CONTEXT_MAJOR_VERSION=4`, `EGL_CONTEXT_MINOR_VERSION=6`,
+  `EGL_CONTEXT_OPENGL_PROFILE_MASK=EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT`. Use
+  `eglGetDisplay((EGLNativeDisplayType)wl_display)` + `wl_egl_window_create`, then
+  `eglSwapInterval(0)` like raylib. Link the GL46 build against GLVND `-lGL` (headers
+  `/usr/include/GL`); do not link `-lGLX` or require X11.
+- **Vulkan swapchain on the compositor.** Create the `wl_surface`/xdg_toplevel first, then
+  `vkCreateWaylandSurfaceKHR` with instance extensions `VK_KHR_surface` +
+  `VK_KHR_wayland_surface`; require a device with API ≥ 1.3, a graphics+present queue, and
+  `VK_KHR_swapchain`. Negotiate format from `vkGetPhysicalDeviceSurfaceFormatsKHR` (prefer
+  `VK_FORMAT_B8G8R8A8_UNORM`/`_SRGB`, fall back to listed format), pick present mode from
+  `vkGetPhysicalDeviceSurfacePresentModesKHR` (FIFO or MAILBOX), and handle
+  `VK_ERROR_OUT_OF_DATE_KHR`/`VK_SUBOPTIMAL_KHR` on acquire/present by recreating the
+  swapchain after configure. Do not present before the Wayland configure/first-frame setup.
+- **SPIR-V is built on the host, not on the target.** Commit `shaders/*.vert` / `*.frag` and
+  their generated `.spv`; load the `.spv` from `resources/` (cwd is the game dir). Document
+  the generator command (glslangValidator/glslc) in the sample README; never add a shader
+  compiler to the target rootfs.
+- **QEMU/emulator do not have GLVND/Vulkan.** `playos-samples` is enabled in QEMU and
+  emulator defconfigs without `LIBGLVND`/`VULKAN_LOADER`; guard the two new sample build and
+  install rules on `ifeq ($(BR2_PACKAGE_LIBGLVND),y)` / `ifeq
+  ($(BR2_PACKAGE_VULKAN_LOADER),y)` (and declare conditional dependencies) so those targets
+  keep building their existing samples unchanged.
+- **`playos-samples.mk` builds directly, not via CMake.** Generate xdg-shell client bindings
+  with `$(HOST_DIR)/bin/wayland-scanner client-header|private-code
+  $(STAGING_DIR)/usr/share/wayland-protocols/stable/xdg-shell/xdg-shell.xml` into the
+  package build dir, compile the generated `.c` with the sample, and keep `CMakeLists.txt`
+  working for SDK/dev builds using the same generated protocol approach. Add the sample's
+  `assets/icon.png` and `resources/` to install rules; the shell ignores the manifest `icon`
+  field and looks for `assets/icon.png`.
+- **Sandbox launch path.** Launch samples by installing `manifest.json` + binary under
+  `/data/games/<id>/` and launching through shell/init (or `playos-dev games launch`); files
+  must be world-readable/executable (`chmod 755` binary, `chmod a+rX` tree). Root SSH runs do
+  not exercise uid 1001/Landlock/seccomp.
+- **Logging/cleanup.** Use `PLAYOS_LOG_*` or stderr; init redirects to
+  `/data/log/game-<id>-stderr.log`. Destroy swapchain/EGL context/surface/listeners in order
+  on both normal exit and `TERMINATE`; a crashed client closes its connection and the
+  compositor must return to shell state.
 
 ---
 
@@ -107,60 +185,103 @@ You are implementing Sprint 56 — PlayOS Game Window Contract and Reference GL/
 
 START HERE: read /home/nikmes/playos/playos-spec/src/sprints/Sprint-56.md — the complete,
 agent-ready spec. Also read ADR-0020, architecture.md §10, wayland-protocol.md,
-security-model.md, playos-shell/external/raylib/src/platforms/rcore_playos.c,
-playos-refdistro/br2-external/package/playos-samples/playos-samples.mk and
-playos-init/src/supervisor.c game-launch env.
+playos-compositor-spec.md and runtime-ipc.md §6–7, rcore_playos.c, playos-compositor/src/
+{compositor.c,state_machine.c}, libplayos headers, an existing sample + manifest, and
+playos-refdistro/br2-external/package/playos-samples/playos-samples.mk.
 
-WORK ISOLATED: write the contract in playos-spec, add two reference sample projects in
-playos-samples, package/build them in playos-refdistro. Touch playos-compositor only if a raw
-client exposes a real contract bug. Do not add rendering APIs to playos-platform-api or change
-playos-shell. Close-out task S56-T6 is coordinator-owned — do NOT do it.
+WORK ISOLATED: write the contract in playos-spec, add two sample projects in playos-samples,
+add conditional build/install rules in playos-refdistro. Touch playos-compositor only if a
+raw client exposes a real contract bug. Do not add rendering APIs to playos-platform-api or
+change playos-shell. Close-out task S56-T6 is coordinator-owned — do NOT do it.
 
-DELIVERABLE: src/game-window-contract.md published and linked; playos-samples/gl-wsi-demo
-(GLES3 default + GL46 build option) and playos-samples/vulkan-wsi-demo (Vulkan 1.3 Wayland
-surface, committed SPIR-V) build and launch fullscreen on the Ally without raylib, render
-1080p, accept controller input via libplayos, honor SYSTEM background/resume and clean exit;
-sandboxed manifest launch verified; existing raylib samples unchanged.
+DELIVERABLE: src/game-window-contract.md published and linked (including reconciliation of the
+launch-token claims in compositor-spec/runtime-ipc); playos-samples/gl-wsi-demo (GLES3 default
++ PLAYOS_GL_API=gl46 desktop GL 4.6 core mode) and playos-samples/vulkan-wsi-demo (Vulkan 1.3
+Wayland surface, committed SPIR-V) build for device musl without raylib, package into Ally
+images only when their graphics libraries are enabled, launch fullscreen under the sandbox on
+the Ally, render 1080p, print WINDOW API/version lines, accept libplayos controller input,
+honor SYSTEM background/resume and clean exit, with screenshots/logs captured; existing
+raylib samples and QEMU/emulator builds unchanged.
 
 FIRST ACTIONS: cd /home/nikmes/playos && git -C playos-samples status -sb && git -C
-playos-samples log --oneline -3; read rcore_playos.c window/EGL/lifecycle code and an existing
-sample + manifest before writing samples. Commit per repo/task. Run device verification on the
-Ally via manifest launch and capture screenshots/logs before finishing.
+playos-samples log --oneline -3; read rcore_playos.c window/EGL code and an existing sample +
+manifest before writing samples. Commit per repo/task. Verify with Buildroot cross builds,
+readelf no-libraylib checks, and device manifest launch (sandbox) before finishing.
 ```
 
 ---
 
 ## Decisions locked
 
-1. **One normative contract document.** Add `playos-spec/src/game-window-contract.md` (linked
-   from `architecture.md` §10 and `wayland-protocol.md`) covering startup environment, fullscreen
-   xdg_toplevel rules, configure/first-frame, frame pacing/vsync, lifecycle fd semantics,
-   input via `libplayos` (reserved buttons excluded), ALSA audio discipline, storage/logging,
-   clean exit and crash expectations. Existing `rcore_playos.c` is documented as a conforming
-   reference implementation.
+1. **One normative contract document.** Add `playos-spec/src/game-window-contract.md` linked
+   from `SUMMARY.md`, `architecture.md` §10 and `wayland-protocol.md`. Cover: launch
+   environment (all `PLAYOS_*` vars, cwd, sandbox, uid 1001), allowed Wayland globals and
+   versions, surface/configure/first-frame sequence, role classification (launch-state based;
+   no app_id/token reliance), lifecycle sequence including duplicate `FOREGROUND` and the
+   ~500 ms `SIGSTOP` after `BACKGROUND`, input via `libplayos`, ALSA audio discipline,
+   storage/logging rules, frame pacing, clean exit and crash expectations. Reconcile
+   `playos-compositor-spec.md` and `runtime-ipc.md` so they no longer claim
+   `PLAYOS_LAUNCH_TOKEN` matching that the compositor does not enforce (note it as a
+   known gap/follow-up; do not add enforcement in this sprint). `rcore_playos.c` is the
+   conforming EGL reference (noting it binds shell-only PlayOS globals that games must skip).
 2. **Games use generic Wayland, not a new game protocol.** No new trusted protocol or
-   compositor API for games in this sprint. Games bind `wl_compositor` + `xdg_wm_base` (and
-   optional `wl_seat` only if needed; input stays on `libplayos`). Trusted PlayOS interfaces
-   remain restricted.
+   compositor API for games. Raw samples bind `wl_compositor` (version ≤ 4) + `xdg_wm_base`
+   (version 1) only, plus Wayland's `wl_surface`/xdg objects; no `wl_seat` required, no
+   `playos_manager_v1`/`playos_shell_v1`/`playos_overlay_v1`. `playos_text_v1` is optional
+   and unused by these visual samples. Trusted PlayOS interfaces remain restricted.
 3. **Reference clients use only `libplayos` + system graphics libraries.** No raylib linkage
-   in `gl-wsi-demo` or `vulkan-wsi-demo`. Both use `libplayos` for input, lifecycle, storage,
-   logging and platform info; shaders are original/minimal and license-clean.
-4. **`gl-wsi-demo` covers two API modes from one source tree.** Default build produces a
-   GLES 3.x client (`bin/game`); a CMake option (`PLAYOS_GL_API=gl46`, documented) builds a
-   desktop GL 4.6 core client (separate build dir/binary) that prints `GL_VERSION` and
-   `GL_RENDERER` at startup and renders an animated shader/textured quad.
-5. **`vulkan-wsi-demo` targets Vulkan 1.3 + `VK_KHR_wayland_surface`.** It creates an instance,
-   selects a device with API ≥ 1.3, uses a Wayland swapchain, renders a rotating triangle/quad
-   with loaded SPIR-V shaders (GLSL source committed alongside the generated `.spv`), and
-   prints instance/device version strings at startup.
-6. **Samples are packaged like existing samples.** Add build rules to `playos-samples.mk`
-   (linking `-lplayos -lEGL -lGLESv2/-lGL -lwayland-client -lwayland-egl -lm` as appropriate,
-   and `-lvulkan` for the Vulkan sample), manifests with valid ids/graphics, install under
-   `/usr/share/playos/games/<id>/`, seed via init's existing mechanism. No new image package
-   is required beyond S55's libraries.
-7. **No platform ABI or shell change.** `playos-platform-api` public headers/symbols stay
-   untouched (`playos_display_get_info` stub remains; samples use Wayland configure size and
-   documented defaults). `playos-shell` and raylib samples are regression-only.
+   in `gl-wsi-demo` or `vulkan-wsi-demo`. Both use `libplayos` for input, lifecycle, storage
+   and logging; no raw evdev, no direct IPC/DRM, no `/run/playos` socket access. Shaders and
+   icons are original/minimal and license-clean.
+4. **`gl-wsi-demo` covers two API modes from one source tree.** CMake option
+   `PLAYOS_GL_API` accepts `gles3` (default) and `gl46`. Default `gles3` builds a GLES 3.x
+   client (EGL_OPENGL_ES_API + ES3 context) installed/shipped as
+   `com.playos.sample-gl-wsi` (`bin/game`). `gl46` builds a desktop GL 4.6 core client
+   (EGL_OPENGL_API, 4.6 core context, `-lGL` via GLVND) for device verification as a
+   temporary manifest (not installed in the shipped library seed). Both render an animated
+   shader/textured quad, log `WINDOW: API=<GLES3|GL46> VERSION=<GL_VERSION> RENDERER=<GL_RENDERER>`,
+   and use configure-driven fullscreen dimensions.
+5. **`vulkan-wsi-demo` targets Vulkan 1.3 + `VK_KHR_wayland_surface`.** Instance requires
+   `VK_KHR_surface` + `VK_KHR_wayland_surface`; device requires API ≥ 1.3, graphics+present
+   queue and `VK_KHR_swapchain`; negotiate format/present mode from the Wayland surface and
+   handle swapchain recreation/out-of-date. Render a rotating triangle/quad from committed
+   SPIR-V (`shaders/*.vert|frag` source + generated `.spv` in `resources/`), print
+   `WINDOW: API=VULKAN VERSION=<device apiVersion> RENDERER=<deviceName>`, installed as
+   `com.playos.sample-vulkan-wsi` (`bin/game`).
+6. **Sample manifests and icons follow existing rules.** IDs:
+   `com.playos.sample-gl-wsi` and `com.playos.sample-vulkan-wsi`. Manifests include
+   `id`, `name`, `version`, `executable: "bin/game"`, `api_version: 1`,
+   `graphics: "gles3"` (GL sample) / `"vulkan"` (Vulkan sample), `architecture: "x86_64"`,
+   `controllers: true`, `network: false`, `description`, `icon: "assets/icon.png"`; ship an
+   original `assets/icon.png` (the shell loads this exact path). Sample ids equal the
+   installed directory names; the temporary GL46 verification game uses a separate id (e.g.
+   `com.playos.test.glwsi-gl46`).
+7. **Build/package rules are conditional and generated.** Add conditional build/install
+   rules in `playos-samples.mk`:
+   - `gl-wsi-demo` only when `BR2_PACKAGE_LIBGLVND=y`; link `-lplayos -lEGL -lGLESv2
+     -lwayland-client -lwayland-egl -lm` (GLES3) and build the GL46 variant for testing with
+     `-lGL` instead of `-lGLESv2`;
+   - `vulkan-wsi-demo` only when `BR2_PACKAGE_VULKAN_LOADER=y`; link `-lplayos -lvulkan
+     -lwayland-client -lm`;
+   - declare matching conditional dependencies (`libglvnd`, `vulkan-loader`, plus
+     `wayland-protocols`/`wayland` as needed) so QEMU/emulator targets without those symbols
+     keep building the existing samples unchanged;
+   - generate `xdg-shell-client-protocol.h` + `xdg-shell-protocol.c` with
+     `$(HOST_DIR)/bin/wayland-scanner` from the staging xdg-shell XML into `$(@D)` for each
+     sample, compile it alongside `src/main.c`, and install binary/manifest/icon/resources
+     under `/usr/share/playos/games/<id>/`.
+   `CMakeLists.txt` for both samples must build the same sources for device/SDK use
+   (find libplayos/system libs and generate xdg-shell bindings the same way); raw WSI
+   samples target the device/emulator profile (no desktop window backend).
+8. **No platform ABI, shell, or workflow changes.** `playos-platform-api` headers/symbols stay
+   untouched (`playos_display_get_info` remains a stub; use configure size). `playos-shell`
+   and existing raylib samples are regression-only. `playos-samples/AGENTS.md` is updated with
+   the two new samples and their device/emulator-only profile note.
+9. **Verification is sandboxed and visual.** Acceptance requires manifest launch as uid 1001
+   (Landlock + seccomp), logs with `WINDOW:` API/version/renderer lines and `eglInitialize`/
+   `Vulkan` success, screenshots, SYSTEM background + resume (and `TERMINATE` clean exit),
+   controller input observed, existing raylib sample regression, and unchanged QEMU/emulator
+   build/logic. Root SSH runs are diagnostic only.
 
 ---
 
@@ -168,38 +289,78 @@ Ally via manifest launch and capture screenshots/logs before finishing.
 
 ### Window contract outline (`game-window-contract.md`)
 
-- **Environment:** `XDG_RUNTIME_DIR=/run/playos`, `WAYLAND_DISPLAY=playos-0`; optional
-  `PLAYOS_LIFECYCLE_FD`; `PLAYOS_GAME_ID`; per-game saves/cache paths via `libplayos`.
-- **Surface:** bind `wl_compositor`/`xdg_wm_base`; create an `xdg_toplevel`, set fullscreen,
-  no client-side decorations, app_id/title = game id/name; respond to configure with the
-  compositor-provided size; scale/letterbox using fractions of the configured size.
-- **Presentation:** commit an initial frame before waiting for foreground; treat
-  `eglSwapInterval(0)`/FIFO choice according to compositor policy; no per-frame blocking IPC;
-  first frame rule.
-- **Lifecycle:** read lifecycle events from `PLAYOS_LIFECYCLE_FD` without blocking render;
-  `BACKGROUND` pauses gameplay/audio where appropriate, `RESUME` continues, `SUSPEND` flushes
-  state and stops drawing, `TERMINATE` exits cleanly (destroy swapchain/EGL/context/surface,
-  close display).
-- **Input:** `playos_input_*` APIs only; reserved SYSTEM/QUICK_MENU never delivered to games;
-  controller disconnect/reconnect handled without crashing.
-- **Audio:** ALSA-only, single foreground owner; silence when backgrounded; no PulseAudio/
-  PipeWire dependencies.
-- **Storage/logging:** `libplayos` per-game paths and logging; no writes outside allowed paths;
-  no direct IPC socket access.
-- **Exit/crash:** clean exit returns to shell; crash/terminate must not wedge the compositor
-  or leave the foreground state stuck.
+- **Environment:** `XDG_RUNTIME_DIR=/run/playos`, `WAYLAND_DISPLAY=playos-0`,
+  `PLAYOS_GAME_ID`, `PLAYOS_PROFILE_ID`, `PLAYOS_INSTALL_PATH`, `PLAYOS_SAVE_PATH`,
+  `PLAYOS_CACHE_PATH`, `PLAYOS_LAUNCH_TOKEN`, and `PLAYOS_LIFECYCLE_FD` (optional when run
+  outside init); cwd = `/data/games/<id>`; uid/gid 1001 with Landlock+seccomp.
+- **Wayland connection:** connect `WAYLAND_DISPLAY`; bind `wl_compositor` ≤ v4 and
+  `xdg_wm_base` v1; handle `xdg_wm_base.ping` with `pong`; do not bind trusted PlayOS globals
+  or require `wl_seat`. Wayland errors are fatal for the client.
+- **Surface:** create `wl_surface` → `xdg_surface` → `xdg_toplevel`; set title (and app_id to
+  game id as a hint; compositor does not use it for role), request fullscreen; commit with no
+  buffer to receive configure; wait for `xdg_surface.configure` + `xdg_toplevel.configure`;
+  ack the serial; use configure width/height (>0; otherwise fallback default) and update on
+  later configure; `xdg_toplevel.close` means clean exit. No decorations or user resize. Role
+  is derived by the compositor from `GAME_STARTING`+ launch state; surfaces created before a
+  launch are unclassified and do not trigger first-frame/foreground.
+- **Presentation:** commit the first valid frame promptly after configure (compositor
+  `GameSurfaceReady` + `GAME_FOREGROUND` happen on first non-null buffer). EGL clients use
+  `eglSwapInterval(0)` and non-blocking Wayland pumping (no `wl_display_roundtrip` in the
+  render loop); Vulkan clients present with swapchain and handle configure/resize. Target
+  60 fps at the configure size; no busy-spin without sleeping/polling.
+- **Lifecycle:** use `playos_lifecycle_poll()` each frame (non-blocking) and treat events
+  idempotently: initial `FOREGROUND` at spawn + another at `GAME_FOREGROUND`; `BACKGROUND`
+  (pause rendering/audio; expect `SIGSTOP` after ~500 ms and later `SIGCONT` + `FOREGROUND`);
+  `SUSPEND` save/stop within 500 ms; `RESUME` restore; `TERMINATE` (also `SIGTERM`) release
+  GL/Vulkan and Wayland resources and exit 0 within 2 s. Missing lifecycle fd (`poll` returns
+  -1) is treated as foreground-only fail-safe, not an error.
+- **Input:** `playos_input_controller_connected()` / `playos_input_get_controller_state()`
+  only; reserved SYSTEM/QUICK_MENU/POWER never delivered; no raw evdev; handle disconnect.
+- **Audio:** ALSA-only (single foreground PCM owner), silence/stop on background/suspend; no
+  PulseAudio/PipeWire. Visual samples do not require audio output.
+- **Storage/logging:** use `libplayos` storage paths/atomic writes and logging (`PLAYOS_LOG_*`);
+  no writes outside allowed paths; no `/run/playos/control.sock` or `compositor.sock`; no raw
+  DRM/KMS.
+- **Exit/crash:** destroy Vulkan/EGL/context/surface/listeners/registry in reverse order and
+  close Wayland; clean exit code 0 returns shell; abnormal exit/signal is a crash and closes
+  the Wayland connection (compositor cleans the game surface and resets foreground state).
 
 ### Samples
 
-- `playos-samples/gl-wsi-demo/`: `src/main.c` (Wayland + EGL + GLES/GL context setup, shader
-  compile with error logging, animated quad, `libplayos` lifecycle/input/logging), `CMakeLists.txt`
-  (option `PLAYOS_GL_API`), `manifest.json`, original GLSL shaders in `resources/`.
-- `playos-samples/vulkan-wsi-demo/`: `src/main.c` (Wayland surface/registry, Vulkan instance/
-  device/queue/swapchain, render pass, pipeline, frames-in-flight, resize/close handling,
-  lifecycle/input), `shaders/*.vert/*.frag` + committed `.spv` (generated with documented host
-  tool, not target), `CMakeLists.txt`, `manifest.json`.
-- Both samples print a stable startup line (`WINDOW: API=<...> VERSION=<...> RENDERER=<...>`)
-  for device evidence and exit non-zero on setup/compile failure.
+- `playos-samples/gl-wsi-demo/` — `src/main.c` (C99, one global state struct, Wayland +
+  xdg-shell + EGL setup, GLES3/GL46 compile switch, shader compile/error logging, animated
+  quad, configure resize, lifecycle/input/storage/logging), `CMakeLists.txt` option
+  `PLAYOS_GL_API` (`gles3` default, `gl46`), `manifest.json`, `assets/icon.png`,
+  `resources/*.vs/*.fs` original GLSL, `README.md` (API surface + build commands).
+- `playos-samples/vulkan-wsi-demo/` — `src/main.c` (C99, Wayland/xdg-shell surface,
+  instance/device/queue/swapchain, render pass/pipeline/frames-in-flight, SPIR-V load,
+  format/present negotiation, configure resize/out-of-date recreation, lifecycle/input/
+  storage/logging), `shaders/*.vert/*.frag` + committed `.spv` (documented host generator),
+  `CMakeLists.txt`, `manifest.json`, `assets/icon.png`, `README.md`.
+- Both print a stable startup line
+  `WINDOW: API=<GLES3|GL46|VULKAN> VERSION=<version> RENDERER=<renderer>` to stderr/stdout,
+  visually react to controller input (e.g. A toggles color, B exits cleanly), pause on
+  `BACKGROUND`, and exit 0 on `TERMINATE`/B.
+- Runtime resources resolve relative to cwd (`resources/...`), matching seeded game dirs.
+
+### Build integration (repository-specific)
+
+- `playos-samples.mk`:
+  - add `wayland-protocols` (and conditionally `libglvnd`, `vulkan-loader`) to
+    `PLAYOS_SAMPLES_DEPENDENCIES`; keep `playos-platform-api`/`playos-raylib`;
+  - generate xdg-shell bindings once into `$(@D)/gen/` (or per sample):
+    `$(HOST_DIR)/bin/wayland-scanner client-header $(STAGING_DIR)/usr/share/wayland-protocols/stable/xdg-shell/xdg-shell.xml ...`
+    and `private-code ...`; compile generated `.c` with `-I$(@D)/gen`;
+  - build `gl-wsi-demo/bin/game` with `$(TARGET_CC) $(TARGET_CFLAGS) -std=c99 ... -lplayos
+    -lEGL -lGLESv2 -lwayland-client -lwayland-egl -lm` under `ifeq
+    ($(BR2_PACKAGE_LIBGLVND),y)`;
+  - build `vulkan-wsi-demo/bin/game` with `-lplayos -lvulkan -lwayland-client -lm` under
+    `ifeq ($(BR2_PACKAGE_VULKAN_LOADER),y)`;
+  - install each built sample's `bin/game`, `manifest.json`, `assets/icon.png`, and
+    `resources/` (SPIR-V/GLSL) into `/usr/share/playos/games/com.playos.sample-gl-wsi` and
+    `/usr/share/playos/games/com.playos.sample-vulkan-wsi`; QEMU/emulator configs skip both.
+- CMakeLists mirror the same compile/link inputs for device/SDK builds; desktop profile is
+  not claimed for raw WSI samples (documented in their READMEs).
 
 ---
 
@@ -207,11 +368,11 @@ Ally via manifest launch and capture screenshots/logs before finishing.
 
 | Repo | Work |
 |---|---|
-| `playos-spec` | New `src/game-window-contract.md`; update `SUMMARY.md`, `architecture.md` §10, `wayland-protocol.md` link; this sprint; Result at close-out |
-| `playos-samples` | Add `gl-wsi-demo` (GLES3 + GL46 option) and `vulkan-wsi-demo` (Vulkan 1.3, SPIR-V) with manifests/shaders; no raylib linkage; keep existing samples untouched |
-| `playos-refdistro` | Add build/install rules for the two samples in `playos-samples.mk` (and manifest/seed compatibility); verify device/sandbox launch via existing tooling |
-| `playos-compositor` | Only if a raw client reveals a contract bug (configure/first-frame/foreground/resize); otherwise unchanged |
-| `playos-memorymap` | Close-out gotchas/recipe note for raw WSI clients |
+| `playos-spec` | New `src/game-window-contract.md`; update `SUMMARY.md`, `architecture.md` §10, `wayland-protocol.md`; reconcile launch-token wording in `playos-compositor-spec.md`/`runtime-ipc.md`; this sprint; Result at close-out |
+| `playos-samples` | Add `gl-wsi-demo` (GLES3 + GL46 option) and `vulkan-wsi-demo` (Vulkan 1.3, shaders + committed SPIR-V) with manifests, `assets/icon.png`, READMEs, CMakeLists; no raylib linkage; existing samples untouched; update `AGENTS.md` |
+| `playos-refdistro` | Add conditional build/install rules and dependencies for both samples in `playos-samples.mk`; generate xdg-shell bindings with host `wayland-scanner`; verify Ally dev/prod images include both samples and QEMU/emulator builds still build existing samples; update package comments/Config.in if needed |
+| `playos-compositor` | Only if a raw client exposes a real contract bug (configure/first-frame/ping/foreground/resize); otherwise unchanged. Launch-token enforcement gap is documented, not implemented here |
+| `playos-memorymap` | Close-out note/gotcha for raw WSI clients, sample packaging and lifecycle behavior |
 
 No changes to `playos-platform-api`, `playos-shell`, `playos-init`, `playos-runtime` or
 `playos-tools` (unless a contract bug forces a documented fix).
@@ -222,51 +383,67 @@ No changes to `playos-platform-api`, `playos-shell`, `playos-init`, `playos-runt
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S56-T1 | Write `game-window-contract.md` (normative rules from Decisions/Design) and link from architecture §10, wayland-protocol.md, SUMMARY; review against `rcore_playos.c` | `playos-spec` | not started |
-| S56-T2 | Implement `gl-wsi-demo`: Wayland+EGL GLES3 client and `PLAYOS_GL_API=gl46` desktop GL 4.6 mode, lifecycle/input/storage/logging via libplayos, shaders/resources, CMake + manifest | `playos-samples` | not started |
-| S56-T3 | Implement `vulkan-wsi-demo`: Wayland surface + Vulkan 1.3 instance/device/swapchain/pipeline, committed SPIR-V + shader sources, lifecycle/input via libplayos, CMake + manifest | `playos-samples` | not started |
-| S56-T4 | Add sample build/install rules in `playos-samples.mk` and verify manifests/seeding; build all samples for the device image | `playos-refdistro` | not started |
-| S56-T5 | Device verification on Ally: all three clients render 1080p fullscreen, print API/version, handle input, SYSTEM background/resume, clean exit; sandboxed manifest launch; existing raylib sample regression; fix compositor only if a contract bug is found | `playos-samples`, `playos-refdistro` | not started |
-| S56-T6 | Close-out: Result with logs/screenshots/version strings, docs/SUMMARY/roadmap status, memory-map gotchas, pins if samples/refdistro changed, `check-sprints.sh` + `mdbook build` | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S56-T1 | Write `game-window-contract.md` (normative rules from Decisions/Design, including actual launch-state role classification, configure/first-frame, lifecycle/SIGSTOP, input, audio, storage/logging, exit/crash) and link from `SUMMARY.md`/architecture §10/wayland-protocol; reconcile launch-token claims in `playos-compositor-spec.md`/`runtime-ipc.md`; review against `rcore_playos.c` and compositor code | `playos-spec` | not started |
+| S56-T2 | Implement `gl-wsi-demo`: Wayland + xdg-shell + EGL GLES3 client and `PLAYOS_GL_API=gl46` desktop GL 4.6 core mode, configure resize/first frame, shaders/resources, lifecycle/input/storage/logging via libplayos, CMake, manifest, icon, README | `playos-samples` | not started |
+| S56-T3 | Implement `vulkan-wsi-demo`: Wayland + xdg-shell surface, Vulkan 1.3 instance/device/queue/swapchain/pipeline, format/present negotiation and resize handling, committed SPIR-V + shader sources, lifecycle/input via libplayos, CMake, manifest, icon, README; update `playos-samples/AGENTS.md` | `playos-samples` | not started |
+| S56-T4 | Add conditional build/install rules/dependencies + xdg-shell generation for both samples in `playos-samples.mk`; verify Ally dev/prod (and QEMU/emulator unchanged existing sample builds), manifests/seeding, and `readelf -d` no-libraylib checks | `playos-refdistro` | not started |
+| S56-T5 | Device verification on Ally: deploy GLES3/Vulkan samples and temporary GL46 manifest build via shell/init (uid 1001 + Landlock/seccomp); verify 1080p fullscreen rendering, `WINDOW:` API/version/renderer lines, controller input, SYSTEM background/resume (including ~500 ms SIGSTOP/SIGCONT), clean exit/TERMINATE, screenshots/logs; existing raylib sample regression; fix compositor only if a contract bug is found | `playos-samples`, `playos-refdistro` | not started |
+| S56-T6 | Close-out: Result with logs/screenshots/version strings, docs/SUMMARY/roadmap status, memory-map gotchas, bump `PLAYOS_SAMPLES_COMMIT`/`PLAYOS_SPEC_COMMIT` pins, `check-sprints.sh` + `mdbook build` + `check-map.sh` | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
 
 ---
 
 ## Acceptance Criteria (exit)
 
-1. `playos-spec/src/game-window-contract.md` exists, is linked in `SUMMARY.md` and
-   `architecture.md` §10, and normatively covers environment, surface/configure/first-frame,
-   lifecycle events, input/reserved buttons, ALSA audio, storage/logging, exit/crash.
+1. `playos-spec/src/game-window-contract.md` exists, is linked in `SUMMARY.md`,
+   `architecture.md` §10 and `wayland-protocol.md`, and normatively covers environment vars,
+   globals/versions, configure/first-frame, launch-state role classification, lifecycle
+   (duplicate FOREGROUND, SIGSTOP after BACKGROUND, TERMINATE), input/reserved buttons, ALSA
+   audio, storage/logging, exit/crash; `playos-compositor-spec.md`/`runtime-ipc.md` no longer
+   claim unenforced launch-token matching.
 2. `gl-wsi-demo` builds for device (musl) in both default GLES3 mode and
-   `PLAYOS_GL_API=gl46` desktop-GL mode with no raylib linkage; `vulkan-wsi-demo` builds for
-   device (musl) with no raylib linkage and committed SPIR-V shaders; both have valid
-   manifests.
-3. On the ROG Ally, each built client launches via the manifest/game-launch path as uid 1001
-   under Landlock + seccomp, renders fullscreen 1080p content with the expected API version
-   printed (GLES ≥ 3.x, desktop GL ≥ 4.6, Vulkan ≥ 1.3), accepts controller input via
-   `libplayos`, backgrounds on SYSTEM, resumes on return (or restarts per lifecycle contract),
-   and exits cleanly back to the shell — with screenshots/logs captured in Result.
-4. Existing shipped raylib samples (cel-shading/fog or equivalent) still launch, render and
-   exit without regression; the shell is unaffected; QEMU boot/smoke remains green.
-5. No trusted PlayOS protocol or raw evdev is used by the samples; no new Landlock allowlist
-   entries beyond Sprint 55; no new platform-API symbol/header.
-6. Docs, SUMMARY, roadmap status updated; `tools/check-sprints.sh` clean; `mdbook build`
-   succeeds; Result includes device evidence and any parked manual checks.
+   `PLAYOS_GL_API=gl46` desktop GL 4.6 core mode with no raylib linkage; `vulkan-wsi-demo`
+   builds for device (musl) with no raylib linkage and committed SPIR-V shaders; both have
+   valid manifests (ids match directory names) and `assets/icon.png`.
+3. Ally dev/prod images include both shipped samples under `/usr/share/playos/games/...` and
+   seed them; QEMU/emulator builds still build/install the existing samples without
+   `LIBGLVND`/`VULKAN_LOADER`.
+4. On the ROG Ally, the GLES3, GL46 (temporary manifest) and Vulkan clients launch via the
+   manifest/game-launch path as uid 1001 under Landlock + seccomp, render fullscreen 1080p
+   content, print expected `WINDOW: API=... VERSION=... RENDERER=...` lines (GLES ≥ 3.x,
+   desktop GL ≥ 4.6, Vulkan ≥ 1.3), accept controller input via `libplayos`, honor SYSTEM
+   background/resume (observing lifecycle events/SIGSTOP/SIGCONT), exit cleanly on B and on
+   `TERMINATE` (code 0), with screenshots/logs in Result.
+5. Existing shipped raylib samples (cel-shading/fog) still launch, render and exit without
+   regression; shell is unaffected; QEMU/emulator boot/smoke remains green.
+6. No trusted PlayOS protocol or raw evdev is used by the samples; no new Landlock allowlist
+   entries beyond Sprint 55; no new platform-API symbol/header; no shell/compositor change
+   beyond a documented contract bug fix (if any).
+7. Docs, SUMMARY, roadmap status and memory map updated; `tools/check-sprints.sh` clean;
+   `mdbook build` and `check-map.sh` succeed; Result includes evidence and any parked manual
+   checks; sample/spec pins bumped.
 
 ---
 
 ## Test Strategy
 
-- **Host build checks:** musl cross build of both samples (two GL modes) via existing
-  Buildroot staging; verify dynamic dependencies (`readelf -d`) contain no `libraylib`; verify
-  SPIR-V validity with host validation if available.
-- **Device (ROG Ally):** install/seed samples; launch through manifest path; verify API/version
-  lines, screenshots, timed run (frame rate/no hangs), SYSTEM background/resume, controller
-  input, clean exit; re-run an existing raylib sample as regression.
-- **Sandbox/security:** confirm uid 1001, Landlock + seccomp success from game logs; confirm
-  no access beyond allowed paths; no reserved button leakage.
-- **QEMU/emulator:** image build + boot smoke and a raylib sample (raw GL/Vulkan version
-  floors not claimed in QEMU).
-- **Documentation:** `check-sprints.sh` and `mdbook build`.
+- **Host build checks:** Buildroot `playos-samples-rebuild` for `output/ally` (and
+  `output/ally-production`), plus a QEMU/emulator config build verifying the conditional
+  guards leave their existing sample builds intact; `readelf -d` on new sample binaries
+  must contain no `libraylib` and no unexpected dependencies (GLES: `libEGL`/`libGLESv2`/
+  `libwayland-client`/`libplayos`; GL46: `libGL`; Vulkan: `libvulkan`/`libplayos`).
+- **Static:** generate/compile xdg-shell bindings; validate committed `.spv` with host
+  glslang/validator if available; grep samples for forbidden `playos_manager_v1`,
+  raw evdev, `/run/playos` IPC and raylib includes.
+- **Device (ROG Ally):** deploy/seed samples through `/data/games/<id>/`; launch via shell or
+  `playos-dev games launch` as uid 1001; verify `WINDOW:` lines, screenshots, 1080p
+  fullscreen, controller input, SYSTEM background/resume, B/TERMINATE clean exit (code 0);
+  temporary GL46 variant deployed under a test manifest; re-run an existing raylib sample as
+  regression; capture `/data/log/game-<id>-stderr.log` evidence.
+- **Sandbox/security:** confirm uid 1001, Landlock+seccomp success in logs, no access errors
+  beyond allowed paths, reserved buttons not seen; shell service healthy after exit.
+- **QEMU/emulator:** build/boot smoke and existing raylib sample (raw GL/Vulkan floors not
+  claimed in QEMU).
+- **Documentation:** `check-sprints.sh`, `mdbook build`, `check-map.sh`.
 
 ---
 
@@ -274,13 +451,15 @@ No changes to `playos-platform-api`, `playos-shell`, `playos-init`, `playos-runt
 
 | Risk | Mitigation |
 |---|---|
-| Raw clients expose compositor configure/first-frame/resize bugs | Spec first, then fix only the compositor issue found with a regression test; keep changes documented in this sprint |
-| Wayland/Vulkan swapchain format or modifier assumptions fail on the Ally | Use compositor-recommended formats/modifiers; log chosen config; fall back to widely supported `VK_FORMAT_B8G8R8A8_UNORM`/`SRGB` after format negotiation |
-| First-frame or lifecycle edge cases hang the session | Treat startup/lifecycle failures explicitly; test SYSTEM background/resume and kill paths; keep compositor fallback behavior |
-| Samples accidentally link raylib or use trusted protocols | CI/host `readelf` check and grep guards; use only `libplayos` + generic Wayland |
-| SPIR-V build drift | Commit GLSL + generated `.spv`, document generator/version, verify shader compilation in build/test |
-| Sandbox differences masked by root runs | Acceptance requires manifest launch as uid 1001; retain logs as evidence |
-| Sample packaging breaks existing samples | Add rules alongside existing samples, build all, verify seeding unaffected |
+| Raw clients expose compositor configure/first-frame/resize/ping bugs | Contract first; implement listener-complete clients; fix only the compositor bug with regression evidence and keep the change scoped |
+| Launch-token spec/code mismatch confuses implementation or security claims | T1 documents actual launch-state classification in the contract and reconciles `playos-compositor-spec.md`/`runtime-ipc.md`; no false enforcement claim; record enforcement gap as follow-up |
+| Wayland/Vulkan swapchain format/present/recreation issues on the Ally | Negotiate formats/present modes from surface capabilities; support `OUT_OF_DATE`/`SUBOPTIMAL`; log chosen config; fallback `VK_FORMAT_B8G8R8A8_UNORM`/SRGB |
+| EGL desktop GL context/GLVND loading failure in GL46 mode | Use EGL platform Wayland + `EGL_OPENGL_API` + 4.6 core attrs; link GLVND `libGL`; verify with S55 probe/device logs |
+| Lifecycle SIGSTOP/duplicate events hang or lose state | Poll `playos_lifecycle_poll` every frame; handle duplicate FOREGROUND idempotently; save/release on SUSPEND/TERMINATE; test SYSTEM overlay background/resume on device |
+| SPIR-V build drift | Commit GLSL + `.spv`, document generator/tool version, validate in host build/test; no compiler on target |
+| Samples accidentally link raylib/use trusted protocols/raw evdev | `readelf`/grep guards; build rules only link libplayos + system libs; code review |
+| QEMU/emulator build breaks from new sample dependencies | Conditional build/install/dependencies on `BR2_PACKAGE_LIBGLVND`/`BR2_PACKAGE_VULKAN_LOADER`; test QEMU/emulator package build |
+| Sample packaging/seeding breaks existing samples | Add rules alongside existing ones, preserve install layout/manifests/icons/resources, rebuild and inspect all samples/rootfs |
 
 ---
 
