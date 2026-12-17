@@ -103,7 +103,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [54](Sprint-54.md) | Raylib GLSL 330 Shader Compatibility on GLES 3.0 | Translate desktop GLSL 330 vertex/fragment shaders to ES 3.00 in PlayOS raylib; one EGL/GLES3 backend — **complete 2026-12-17** (T1–T8; Ally + emulator verified) |
 | [55](Sprint-55.md) | Graphics Stack Enablement (OpenGL 4.6, GLES 3.2, Vulkan 1.3) | Image ships/exposes desktop GL via EGL/GLVND, Vulkan loader + RADV, GLES 3.2; sandbox allowlist updated — **complete 2026-12-17** (T1–T6; host, QEMU and Ally root+sandboxed verified) |
 | [56](Sprint-56.md) | PlayOS Game Window Contract and Reference GL/Vulkan Clients | Normative WSI contract plus raw GLES/GL46/Vulkan reference samples on the existing compositor — **complete 2026-12-17** (T1–T6; sandboxed Ally verification) |
-| [57](Sprint-57.md) | Renderer-Agnostic SDK Core (Platform + Graphics Stacks, Raylib Optional) | Layered SDK: libplayos + graphics stack in core, raylib under optional frameworks — **specified 2026-12-16** |
+| [57](Sprint-57.md) | Renderer-Agnostic SDK Core (Platform + Graphics Stacks, Raylib Optional) | Layered SDK: libplayos + graphics stack in core, raylib under optional frameworks — **reviewed implementation-ready 2026-12-17** |
 | [58](Sprint-58.md) | Raylib Framework Variants: GLES 3.0 (default) and Desktop OpenGL 4.3 | Optional raylib framework targets ES3 (unchanged) or desktop GL 4.3 core via distinct lib/pkg-config — **specified 2026-12-16** |
 | [59](Sprint-59.md) | Graphics SDK Tooling, Starter Templates and End-to-End Consolidation | Host SPIR-V helper, starter templates, capability/migration docs, full lane regression and close-out — **specified 2026-12-16** |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
@@ -217,7 +217,7 @@ Tooling-only; it does not gate the product lanes and must never ship in producti
 | E1 | [54](Sprint-54.md) — Raylib GLSL 330 shader compatibility on GLES 3.0 | **done** (2026-12-17; T1–T8; Ally + emulator verified) | S5.5 raylib backend; S15 SDK; ADR-0006 |
 | E2 | [55](Sprint-55.md) — Graphics stack enablement (OpenGL 4.6, GLES 3.2, Vulkan 1.3) | **done** (2026-12-17; T1–T6; Ally root+sandboxed verified) | — (ADR-0020; independent of E1) |
 | E3 | [56](Sprint-56.md) — Game window/WSI contract + raw GL/Vulkan clients | **done** (2026-12-17; contract + samples + Ally sandbox verification) | **E2** (complete) |
-| E4 | [57](Sprint-57.md) — Renderer-agnostic SDK core (raylib optional) | **specified** (2026-12-16) | **E2**; consumes E3 samples as proof |
+| E4 | [57](Sprint-57.md) — Renderer-agnostic SDK core (raylib optional) | **reviewed, implementation ready** (2026-12-17) | **E2**; consumes E3 samples as proof |
 | E5 | [58](Sprint-58.md) — Raylib variants: GLES 3.0 + desktop GL 4.3 | **specified** (2026-12-16) | **E1** (ES3 translation), **E2** (desktop GL), **E4** (framework layout) |
 | E6 | [59](Sprint-59.md) — Graphics SDK tooling, templates and consolidation | **specified** (2026-12-16) | **E3 + E4 + E5** |
 

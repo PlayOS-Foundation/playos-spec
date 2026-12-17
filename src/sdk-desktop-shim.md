@@ -106,6 +106,35 @@ A headless CI host can therefore prove the first three; the window check is the 
 that needs a machine with a display — and it is the check a developer performs on
 their own laptop anyway.
 
+## Layered SDK layout (Sprint 57)
+
+The SDK is split into a Platform Core and optional frameworks. The desktop profile only
+provides the host-native pieces behind that boundary:
+
+- `sdk/desktop/install/{include,lib}/` — the host `libplayos` stub shim built with
+  `PLAYOS_BACKEND=stub` (the only thing a desktop non-raylib project needs from the
+  desktop directory).
+- `sdk/include/`, `sdk/lib/`, `sdk/pkgconfig/` — Platform Core: musl toolchain,
+  `libplayos`, and system graphics/audio headers, link inputs and pkg-config (Wayland,
+  EGL, GLES, desktop GL/GLVND, Vulkan, ALSA). These are musl artifacts and are never
+  exposed to desktop link commands.
+- `sdk/frameworks/raylib/` — device raylib ES3 framework (`include/`, `lib/`,
+  `pkgconfig/raylib-playos.pc`).
+- `sdk/frameworks/raylib/desktop/{include,lib}/` — host-built raylib used by desktop
+  builds that opt into the framework.
+
+Desktop builds of raw graphics projects (e.g. the Sprint 56 `gl-wsi-demo`) link the host
+system's EGL/GLES/GL/Vulkan/Wayland development libraries and the host shim, with no SDK
+raylib and no musl SDK libs. `build-desktop.sh` therefore requires only the desktop shim,
+passes `RAYLIB_DIR` pointing at the desktop raylib framework when that framework exists
+(non-raylib projects ignore the cache variable), and passes `WAYLAND_PROTOCOLS_DIR`
+pointing at the SDK XML so protocol generation stays
+self-contained. Host `wayland-scanner` (`libwayland-bin`) remains a documented
+prerequisite, along with the host graphics development packages installed by
+`playos-refdistro/scripts/setup-ubuntu.sh`.
+
+Migration table and profile details: `playos-tools/docs/sdk.md`.
+
 ## Decisions
 
 - **raylib for the desktop profile: the SDK builds it from the vendored source.**

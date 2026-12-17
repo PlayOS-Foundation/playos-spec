@@ -324,8 +324,10 @@ default raylib build remain on GLES; the game Landlock allowlist includes read-o
 `/usr/share/vulkan/icd.d` and `/usr/share/glvnd` so sandboxed games can discover the ICD and
 EGL vendor JSON. `libplayos` stays the only mandatory platform ABI (renderer-agnostic); the
 SDK splits into a Platform Core (toolchain + `libplayos` + system graphics headers/libs/
-pkg-config) and optional frameworks in Sprints 57–59, with raylib available as ES3
-(`libraylib.so.600`) and desktop GL 4.3 (`libraylib-gl43.so.600`) variants. Games present
+pkg-config under `sdk/`) and optional frameworks (raylib under `sdk/frameworks/raylib/`
+with a host desktop build under `sdk/frameworks/raylib/desktop/`) in Sprints 57–59, with
+raylib available as ES3 (`libraylib.so.600`) and desktop GL 4.3 (`libraylib-gl43.so.600`)
+variants. Games present
 fullscreen Wayland `xdg_toplevel` surfaces per the normative
 [game-window-contract.md](game-window-contract.md); see [ADR-0020](adr/ADR-0020-renderer-agnostic-sdk.md).
 
