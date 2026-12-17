@@ -11,7 +11,7 @@ no raylib dependency, the Sprint 56 GL/Vulkan clients build for device (musl) us
 SDK without linking raylib, and all 15+ existing raylib samples + `sdk-reference` still build
 via the same SDK scripts.
 
-**Status:** 🟡 Specified (2026-12-16) — reviewed implementation-ready 2026-12-17; implementation not started.
+**Status:** ✅ Done (2026-12-17) — layered SDK core implemented, exported and verified on host, QEMU emulator and the ROG Ally.
 
 **Sequencing:** Implements decision 3 of [ADR-0020](../adr/ADR-0020-renderer-agnostic-sdk.md);
 depends on [Sprint 55](Sprint-55.md) (system graphics stack in staging) and consumes the
@@ -354,12 +354,12 @@ No changes to `playos-platform-api`, `playos-shell`, `playos-compositor`, `playo
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S57-T1 | Implement layered export in `export-sdk.sh`: wipe only generated dirs/known generated pcs; export core graphics headers/link closure; copy wayland-protocols XML; generate and isolate-validate core pcs (prefix `${pcfiledir}/..`, no `Requires.private`, no `${pc_sysrootdir}`, no `wayland-scanner.pc`); move raylib device framework to `frameworks/raylib/{include,lib,pkgconfig}` and host raylib to `frameworks/raylib/desktop`, keep desktop shim only under `desktop/install`; hard-fail on missing required core; idempotent rerun; update `export-sdk-headers.sh`; update `setup-ubuntu.sh` host packages | `playos-refdistro`, `playos-tools` | not started |
-| S57-T2 | Core pkg-config + scaffolding: fix `playos.pc` prefix to `${pcfiledir}/..`, remove `Requires.private: raylib-playos`; remove committed `sdk/pkgconfig/raylib-playos.pc`; update `playos-tools/.gitignore` (`sdk/frameworks/`, `sdk/share/`, generated core pcs); verify `PKG_CONFIG_LIBDIR=$SDK/pkgconfig pkg-config --cflags --libs` and `--variable=prefix`/`pkgdatadir` for every core pc; adjust `playos-toolchain.cmake` only if SDK discovery fails | `playos-tools` | not started |
-| S57-T3 | Update `build-device.sh`, `build-emulator.sh`, `build-desktop.sh` per Decision 9 (isolated device pkg-config env, `WAYLAND_PROTOCOLS_DIR`, conditional `RAYLIB_DIR`, desktop shim-only requirement + host graphics libs + framework desktop RPATH); extend `smoke.sh` with isolated pkg-config assertions, raw `gl-wsi-demo` (gles3) + `vulkan-wsi-demo` device builds asserting musl and no `libraylib` NEEDED, and raw desktop build without SDK raylib | `playos-tools` | not started |
-| S57-T4 | Update docs: `playos-tools/docs/sdk.md` (layout, framework selection, pkg-config recipes, profiles, host prerequisites, migration, rules) and `playos-spec/src/sdk-desktop-shim.md`/architecture SDK notes | `playos-tools`, `playos-spec` | not started |
-| S57-T5 | End-to-end verification: run `export-sdk.sh output/ally` twice (assert idempotence + no scaffolding loss); run smoke and all 15+ raylib samples device+desktop; build `gl-wsi-demo` gles3 + gl46 and `vulkan-wsi-demo` device via SDK, record `file`/`readelf -d` (musl, no `libraylib`, NEEDED matches image SONAMEs); run `build-emulator.sh` on a raw sample; deploy one SDK-built raw sample to Ally and verify launch/render/logs | `playos-tools`, `playos-refdistro` | not started |
-| S57-T6 | Close-out: Result with export/build/readelf/pkg-config/device evidence, roadmap/STATUS status, pins if sample/refdistro repos changed, memory-map note, `check-sprints.sh` + `mdbook build` | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S57-T1 | Implement layered export in `export-sdk.sh`: wipe only generated dirs/known generated pcs; export core graphics headers/link closure; copy wayland-protocols XML; generate and isolate-validate core pcs (prefix `${pcfiledir}/..`, no `Requires.private`, no `${pc_sysrootdir}`, no `wayland-scanner.pc`); move raylib device framework to `frameworks/raylib/{include,lib,pkgconfig}` and host raylib to `frameworks/raylib/desktop`, keep desktop shim only under `desktop/install`; hard-fail on missing required core; idempotent rerun; update `export-sdk-headers.sh`; update `setup-ubuntu.sh` host packages | `playos-refdistro`, `playos-tools` | done |
+| S57-T2 | Core pkg-config + scaffolding: fix `playos.pc` prefix to `${pcfiledir}/..`, remove `Requires.private: raylib-playos`; remove committed `sdk/pkgconfig/raylib-playos.pc`; update `playos-tools/.gitignore` (`sdk/frameworks/`, `sdk/share/`, generated core pcs); verify `PKG_CONFIG_LIBDIR=$SDK/pkgconfig pkg-config --cflags --libs` and `--variable=prefix`/`pkgdatadir` for every core pc; adjust `playos-toolchain.cmake` only if SDK discovery fails | `playos-tools` | done |
+| S57-T3 | Update `build-device.sh`, `build-emulator.sh`, `build-desktop.sh` per Decision 9 (isolated device pkg-config env, `WAYLAND_PROTOCOLS_DIR`, conditional `RAYLIB_DIR`, desktop shim-only requirement + host graphics libs + framework desktop RPATH); extend `smoke.sh` with isolated pkg-config assertions, raw `gl-wsi-demo` (gles3) + `vulkan-wsi-demo` device builds asserting musl and no `libraylib` NEEDED, and raw desktop build without SDK raylib | `playos-tools` | done |
+| S57-T4 | Update docs: `playos-tools/docs/sdk.md` (layout, framework selection, pkg-config recipes, profiles, host prerequisites, migration, rules) and `playos-spec/src/sdk-desktop-shim.md`/architecture SDK notes | `playos-tools`, `playos-spec` | done |
+| S57-T5 | End-to-end verification: run `export-sdk.sh output/ally` twice (assert idempotence + no scaffolding loss); run smoke and all 15+ raylib samples device+desktop; build `gl-wsi-demo` gles3 + gl46 and `vulkan-wsi-demo` device via SDK, record `file`/`readelf -d` (musl, no `libraylib`, NEEDED matches image SONAMEs); run `build-emulator.sh` on a raw sample; deploy one SDK-built raw sample to Ally and verify launch/render/logs | `playos-tools`, `playos-refdistro` | done |
+| S57-T6 | Close-out: Result with export/build/readelf/pkg-config/device evidence, roadmap/STATUS status, pins if sample/refdistro repos changed, memory-map note, `check-sprints.sh` + `mdbook build` | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -433,4 +433,55 @@ No changes to `playos-platform-api`, `playos-shell`, `playos-compositor`, `playo
 
 ## Result
 
-**Closed:** TBD at close-out.
+**Closed:** 2026-12-17 on `playos-refdistro` (`5f95d2d`), `playos-tools` (`c30d757`) and
+`playos-spec` (this close-out); T1–T6 complete.
+
+- **Layered export (`export-sdk.sh`):** fresh plus repeated export from `output/ally`
+  produces the Decision 1 layout and is idempotent (same inventory; committed
+  `cmake/`, `scripts/`, `docs/`, `pkgconfig/playos.pc` untouched). Core `include/` holds
+  `playos/*.h`, `EGL/ GLES2/ GLES3/ KHR/ GL/ alsa/ vulkan/`, Wayland client/EGL headers;
+  core `lib/` holds `libplayos` plus the graphics/audio link closure (`libEGL`,
+  `libGLESv2`, `libGL`, `libGLX`, `libGLdispatch`, `libOpenGL`, `libvulkan`,
+  `libwayland-client`, `libwayland-egl`, `libasound`, `libffi`, `libdrm`); no raylib
+  header/lib/`.pc` remains in core paths. Raylib lives under
+  `sdk/frameworks/raylib/{include,lib,pkgconfig/raylib-playos.pc}` and its host build under
+  `sdk/frameworks/raylib/desktop/{include,lib}`; `sdk/desktop/install/` holds only the host
+  `libplayos` shim. `sdk/share/wayland-protocols/` carries the XML (xdg-shell present);
+  `wayland-scanner.pc` is deliberately not exported (absolute Buildroot host path).
+- **pkg-config:** fixed committed `playos.pc` prefix (`${pcfiledir}/..`, previously resolved
+  to `playos-tools/`) and removed `Requires.private: raylib-playos`; deleted committed
+  `sdk/pkgconfig/raylib-playos.pc`. Generated core pcs (`egl`, `glesv2`, `gl`, `vulkan`,
+  `wayland-client`, `wayland-egl`, `alsa`, `wayland-protocols`) resolve with isolated
+  `PKG_CONFIG_LIBDIR=$SDK/pkgconfig PKG_CONFIG_PATH=`, have SDK-relative prefixes, no
+  `/usr`/`output/` paths, no `${pc_sysrootdir}`, and stripped `Requires.private`; the
+  framework `raylib-playos.pc` reports the framework include/lib paths.
+- **Scripts/smoke:** `build-device.sh`/`build-emulator.sh` isolate SDK pkg-config, pass
+  `WAYLAND_PROTOCOLS_DIR` and conditional `RAYLIB_DIR`, and accept extra CMake args (used
+  for `-DPLAYOS_GL_API=gl46`). `build-desktop.sh` requires only the desktop shim, uses host
+  graphics libs, and adds the desktop raylib framework/RPATH when present.
+  `smoke.sh` passes all checks: pkg-config isolation, `sdk-reference` device+desktop,
+  `gl-wsi-demo` (gles3) and `vulkan-wsi-demo` device, `gl-wsi-demo` desktop.
+- **Builds:** all 17 raylib samples build device + desktop with the SDK scripts (0
+  failures). Raw device builds (`file`: musl interpreter; `readelf -d`, no `libraylib`):
+  - `gl-wsi-demo` GLES3: NEEDED `libGLESv2.so.2`, `libEGL.so.1`, `libwayland-client.so.0`,
+    `libwayland-egl.so.1`, `libplayos.so.0`, `libc.so`;
+  - `gl-wsi-demo` GL46: NEEDED `libGL.so.1`, `libEGL.so.1`, Wayland libs, `libplayos.so.0`;
+  - `vulkan-wsi-demo`: NEEDED `libvulkan.so.1`, `libwayland-client.so.0`, `libplayos.so.0`.
+- **Emulator:** `build-emulator.sh playos-samples/gl-wsi-demo --timeout 200` **PASSED**
+  (host has no KVM, ran under TCG): init honoured `playos.autostart=com.playos.sample-gl-wsi`,
+  device artifact passed manifest/exec/sandbox checks, compositor added the game surface;
+  serial log shows spawn + `GameSurfaceReady` + `GAME_FOREGROUND`.
+- **Ally device:** SDK-built `gl-wsi-demo` (GLES3) staged at
+  `/data/games/com.playos.sample-gl-wsi/` and launched through the dev companion; init log
+  `spawning game` + `FOREGROUND`, game stderr shows `initialized EGL 1.5`,
+  `WINDOW: API=GLES3 VERSION=OpenGL ES 3.2 Mesa 26.1.6 RENDERER=AMD Radeon Graphics
+  (radeonsi, phoenix, ACO, DRM 3.61, 6.12.103)`, `API=GLES3 size=1920x1080`, clean exit
+  (`exiting frames=83`, code 0). Existing raylib sample builds unchanged.
+- **Docs/host prereqs:** `playos-tools/docs/sdk.md` rewritten for the layered layout,
+  profiles, pkg-config recipes, raw graphics usage, migration table and rules;
+  `sdk-desktop-shim.md` and `architecture.md` updated; `setup-ubuntu.sh` adds
+  `libgl-dev`, `libwayland-dev`, `libwayland-bin`, `wayland-protocols`,
+  `libdecor-0-dev`, `libxkbcommon-dev`. Memory map records the SDK export/build recipe
+  (`RECIPES/17-sdk-build.md`) and STATUS pinned to this close-out; `PLAYOS_SPEC_COMMIT`
+  bumped in `versions.lock`. `tools/check-sprints.sh` (0 failures/0 warnings),
+  `mdbook build`, and `playos-memorymap/tools/check-map.sh` pass.
