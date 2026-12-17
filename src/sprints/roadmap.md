@@ -100,6 +100,12 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [51](Sprint-51.md) | Galaga Cabinet Pass (local-only) | CRT curvature/vignette/glow, score roll-up, warp-in, power transitions, hit-stop, hi-score table and attract loop; never shipped |
 | [50](Sprint-50.md) | Galaga Arcade Polish (local-only) | Launch, pause/options, persistence, interpolation, CRT scanlines, additive lighting and feedback for the local Galaga port; never committed or shipped — **implemented 2026-12-08** |
 | [53](Sprint-53.md) | METracker PSP Tracker Sample Port (1080p) | Portable PlayOS sample: PSP tracker UI at 1080p, raylib AudioStream tracker playback, lifecycle-safe — **complete 2026-12-16** (T1–T9; automated Ally checks verified; human feel/audio/background checks parked) |
+| [54](Sprint-54.md) | Raylib GLSL 330 Shader Compatibility on GLES 3.0 | Translate desktop GLSL 330 vertex/fragment shaders to ES 3.00 in PlayOS raylib; one EGL/GLES3 backend — **complete 2026-12-17** (T1–T8; Ally + emulator verified) |
+| [55](Sprint-55.md) | Graphics Stack Enablement (OpenGL 4.6, GLES 3.2, Vulkan 1.3) | Image ships/exposes desktop GL via EGL/GLVND, Vulkan loader + RADV, GLES 3.2; sandbox allowlist updated — **specified 2026-12-16** |
+| [56](Sprint-56.md) | PlayOS Game Window Contract and Reference GL/Vulkan Clients | Normative WSI contract plus raw GLES/GL46/Vulkan reference samples on the existing compositor — **specified 2026-12-16** |
+| [57](Sprint-57.md) | Renderer-Agnostic SDK Core (Platform + Graphics Stacks, Raylib Optional) | Layered SDK: libplayos + graphics stack in core, raylib under optional frameworks — **specified 2026-12-16** |
+| [58](Sprint-58.md) | Raylib Framework Variants: GLES 3.0 (default) and Desktop OpenGL 4.3 | Optional raylib framework targets ES3 (unchanged) or desktop GL 4.3 core via distinct lib/pkg-config — **specified 2026-12-16** |
+| [59](Sprint-59.md) | Graphics SDK Tooling, Starter Templates and End-to-End Consolidation | Host SPIR-V helper, starter templates, capability/migration docs, full lane regression and close-out — **specified 2026-12-16** |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -176,7 +182,13 @@ Lane B   S27 identity backbone ──────┤          ▲
              │                        └──────────┘
              └──▶ S26 website backend (social login via playos-web)
          S24 marketplace v1 ──▶ entitlements P2 later (consumes S27 roles)
+Lane E   S55 graphics stack (GL4.6/ES3.2/VK1.3) ──┬──▶ S56 WSI contract + raw clients
+                                                  ├──▶ S57 renderer-agnostic SDK core
+                                                  └──▶ S58 raylib ES3/GL43 variants (with S54)
+                                                           │
+         S56 + S57 + S58 ──────────────────────────────────┴──▶ S59 tooling/docs/consolidation
 ```
+[ADR-0020](adr/ADR-0020-renderer-agnostic-sdk.md) governs Lane E.
 
 ### Lane D — Developer velocity (parallel)
 
@@ -197,6 +209,17 @@ Tooling-only; it does not gate the product lanes and must never ship in producti
 | D11 | [51](Sprint-51.md) — Galaga cabinet pass (local-only) | **implemented** (2026-12-08; timing/taste owner-observed) | D10; SDK/raylib; **not a release artifact** |
 | D12 | [52](Sprint-52.md) — Endless Assault mode (local-only) | **implemented** (2026-12-08; feel owner-observed) | D11; SDK/raylib; **not a release artifact** |
 | D13 | [53](Sprint-53.md) — METracker PSP tracker sample port (1080p) | **complete** (2026-12-16; automated Ally checks verified; human controller/audio/background checks parked) | SDK/raylib; sample packaging; GPL scope gate |
+
+### Lane E — Graphics & SDK compatibility (parallel)
+
+| Order | Sprint | Status | Depends on |
+|---|---|---|---|
+| E1 | [54](Sprint-54.md) — Raylib GLSL 330 shader compatibility on GLES 3.0 | **done** (2026-12-17; T1–T8; Ally + emulator verified) | S5.5 raylib backend; S15 SDK; ADR-0006 |
+| E2 | [55](Sprint-55.md) — Graphics stack enablement (OpenGL 4.6, GLES 3.2, Vulkan 1.3) | **specified** (2026-12-16) | — (ADR-0020; independent of E1) |
+| E3 | [56](Sprint-56.md) — Game window/WSI contract + raw GL/Vulkan clients | **specified** (2026-12-16) | **E2** (image graphics stack + sandbox paths) |
+| E4 | [57](Sprint-57.md) — Renderer-agnostic SDK core (raylib optional) | **specified** (2026-12-16) | **E2**; consumes E3 samples as proof |
+| E5 | [58](Sprint-58.md) — Raylib variants: GLES 3.0 + desktop GL 4.3 | **specified** (2026-12-16) | **E1** (ES3 translation), **E2** (desktop GL), **E4** (framework layout) |
+| E6 | [59](Sprint-59.md) — Graphics SDK tooling, templates and consolidation | **specified** (2026-12-16) | **E3 + E4 + E5** |
 
 ### Housekeeping / later
 
@@ -233,7 +256,7 @@ Add only after the core console lifecycle is stable:
 - Fast, fully qualified suspend/resume
 - Rear-button and special-button support
 - Screenshots and screen recording
-- Vulkan (RADV)
+- Vulkan (RADV) — scheduled by [Sprint 55](Sprint-55.md) (image stack) and Sprints 56–59 (SDK/WSI/tooling)
 - VRR and HDR
 - External-display profiles
 - Download manager and store integration — specified in [Part XI](../marketplace.md) + [Part XII](../store-client.md)

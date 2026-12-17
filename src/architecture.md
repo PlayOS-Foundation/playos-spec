@@ -314,6 +314,27 @@ Display
 **Intel (later):** `i915` / `xe` → Mesa Iris → libdrm / GBM / EGL  
 **Vulkan:** Deferred (RADV / ANV added after AMD baseline is stable)
 
+**Multi-API target ([ADR-0020](adr/ADR-0020-renderer-agnostic-sdk.md), Sprints 55–59):** the
+image graphics stack exposes desktop OpenGL 4.6 (EGL/GLVND), OpenGL ES 3.2 and Vulkan 1.3
+(loader + RADV) concurrently while keeping GLES as the shell/compositor default. `libplayos`
+stays the only mandatory platform ABI (renderer-agnostic); the SDK splits into a Platform
+Core (toolchain + `libplayos` + system graphics headers/libs/pkg-config) and optional
+frameworks, with raylib available as ES3 (`libraylib.so.600`) and desktop GL 4.3
+(`libraylib-gl43.so.600`) variants. Games present fullscreen Wayland `xdg_toplevel` surfaces
+per `game-window-contract.md` (created by Sprint 56).
+
+**Shader compatibility (Sprint 54):** the PlayOS raylib backend (`PLATFORM_PLAYOS` + OpenGL
+ES 3.0) accepts native `#version 300 es` vertex/fragment shaders unchanged (preferred), and
+translates `#version 330` / `#version 330 core` source at load time to GLSL ES 3.00 by
+rewriting the version header, injecting default `highp float`/`highp int` precision, and
+preserving original diagnostic line numbers with `#line`. All other versions (`100`, `300 es`,
+`330 compatibility`, `400`, malformed/missing) are left untouched. Unsupported desktop-only
+features (compatibility profile, geometry/tessellation/compute, desktop-only extensions,
+fp64, anything ES 3.00 lacks) are not emulated and fail at normal ES compiler diagnostics.
+The translation is internal to the single `libraylib.so.600` ES3 build; desktop SDK builds
+still compile native desktop GLSL directly and no public API/SDK surface changes. Contract
+details: `playos-tools/docs/sdk.md` § Shader compatibility.
+
 **Direct scanout:** When a game's fullscreen buffer is compatible with the DRM output plane, the compositor attempts to assign it directly, skipping composition. Falls back automatically when an overlay is visible or format/scaling prevents it.
 
 **Recovery graphics:** SimpleDRM or firmware framebuffer fallback for recovery mode without accelerated graphics.

@@ -130,6 +130,12 @@
 - [Sprint 51 — Galaga Cabinet Pass (local-only)](sprints/Sprint-51.md)
 - [Sprint 52 — Endless Assault Mode (local-only)](sprints/Sprint-52.md)
 - [Sprint 53 — METracker PSP Tracker Sample Port (1080p)](sprints/Sprint-53.md)
+- [Sprint 54 — Raylib GLSL 330 Shader Compatibility on GLES 3.0](sprints/Sprint-54.md)
+- [Sprint 55 — Graphics Stack Enablement (OpenGL 4.6, GLES 3.2, Vulkan 1.3)](sprints/Sprint-55.md)
+- [Sprint 56 — PlayOS Game Window Contract and Reference GL/Vulkan Clients](sprints/Sprint-56.md)
+- [Sprint 57 — Renderer-Agnostic SDK Core (Platform + Graphics Stacks, Raylib Optional)](sprints/Sprint-57.md)
+- [Sprint 58 — Raylib Framework Variants: GLES 3.0 (default) and Desktop OpenGL 4.3](sprints/Sprint-58.md)
+- [Sprint 59 — Graphics SDK Tooling, Starter Templates and End-to-End Consolidation](sprints/Sprint-59.md)
 - [Post-MVP Features](post-mvp.md)
 - [Networking Options — Wi-Fi & Bluetooth](sprints/network-options.md)
 - [ROG Ally Input Handling](sprints/input-handling.md)
@@ -157,6 +163,7 @@
 - [ADR-0017 — System Time: Kernel RTC, Unauthenticated SNTP, One Status Contract](adr/ADR-0017-system-time.md)
 - [ADR-0018 — LVGL Stays for the Overlay On-Screen Keyboard](adr/ADR-0018-lvgl-overlay-osk.md)
 - [ADR-0019 — Time Zones by IANA Name, Backed by tzdata](adr/ADR-0019-time-zone-tzdata.md)
+- [ADR-0020 — Renderer-Agnostic SDK and Multi-API Graphics Stacks](adr/ADR-0020-renderer-agnostic-sdk.md)
 
 ---
 
