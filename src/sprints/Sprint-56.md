@@ -12,7 +12,7 @@ Vulkan 1.3) run fullscreen on the Ally through the existing compositor without r
 SYSTEM background/resume, controller input via `libplayos`, 1080p rendering and clean exit
 verified under the sandbox; existing raylib samples and QEMU/emulator builds are unaffected.
 
-**Status:** 🟡 Specified (2026-12-16) — reviewed, implementation ready; not started.
+**Status:** ✅ Done (2026-12-17) — contract published, samples built/packaged and verified on the Ally under the sandbox.
 
 **Sequencing:** Implements decision 2 of [ADR-0020](../adr/ADR-0020-renderer-agnostic-sdk.md);
 depends on [Sprint 55](Sprint-55.md) (**complete 2026-12-17**: GLVND/EGL/GL 4.6, Vulkan loader
@@ -387,8 +387,8 @@ No changes to `playos-platform-api`, `playos-shell`, `playos-init`, `playos-runt
 | S56-T2 | Implement `gl-wsi-demo`: Wayland + xdg-shell + EGL GLES3 client and `PLAYOS_GL_API=gl46` desktop GL 4.6 core mode, configure resize/first frame, shaders/resources, lifecycle/input/storage/logging via libplayos, CMake, manifest, icon, README | `playos-samples` | not started |
 | S56-T3 | Implement `vulkan-wsi-demo`: Wayland + xdg-shell surface, Vulkan 1.3 instance/device/queue/swapchain/pipeline, format/present negotiation and resize handling, committed SPIR-V + shader sources, lifecycle/input via libplayos, CMake, manifest, icon, README; update `playos-samples/AGENTS.md` | `playos-samples` | not started |
 | S56-T4 | Add conditional build/install rules/dependencies + xdg-shell generation for both samples in `playos-samples.mk`; verify Ally dev/prod (and QEMU/emulator unchanged existing sample builds), manifests/seeding, and `readelf -d` no-libraylib checks | `playos-refdistro` | not started |
-| S56-T5 | Device verification on Ally: deploy GLES3/Vulkan samples and temporary GL46 manifest build via shell/init (uid 1001 + Landlock/seccomp); verify 1080p fullscreen rendering, `WINDOW:` API/version/renderer lines, controller input, SYSTEM background/resume (including ~500 ms SIGSTOP/SIGCONT), clean exit/TERMINATE, screenshots/logs; existing raylib sample regression; fix compositor only if a contract bug is found | `playos-samples`, `playos-refdistro` | not started |
-| S56-T6 | Close-out: Result with logs/screenshots/version strings, docs/SUMMARY/roadmap status, memory-map gotchas, bump `PLAYOS_SAMPLES_COMMIT`/`PLAYOS_SPEC_COMMIT` pins, `check-sprints.sh` + `mdbook build` + `check-map.sh` | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S56-T5 | Device verification on Ally: deploy GLES3/Vulkan samples and temporary GL46 manifest build via shell/init (uid 1001 + Landlock/seccomp); verify 1080p fullscreen rendering, `WINDOW:` API/version/renderer lines, controller input, SYSTEM background/resume (including ~500 ms SIGSTOP/SIGCONT), clean exit/TERMINATE, screenshots/logs; existing raylib sample regression; fix compositor only if a contract bug is found | `playos-samples`, `playos-refdistro` | done |
+| S56-T6 | Close-out: Result with logs/screenshots/version strings, docs/SUMMARY/roadmap status, memory-map gotchas, bump `PLAYOS_SAMPLES_COMMIT`/`PLAYOS_SPEC_COMMIT` pins, `check-sprints.sh` + `mdbook build` + `check-map.sh` | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -465,4 +465,57 @@ No changes to `playos-platform-api`, `playos-shell`, `playos-init`, `playos-runt
 
 ## Result
 
-**Closed:** TBD at close-out.
+**Closed:** 2026-12-17 on `playos-samples` (new samples), `playos-refdistro` (conditional
+packaging + pin close-out), `playos-spec` (contract, docs reconciliation and close-out).
+
+- **Contract/docs:** `src/game-window-contract.md` published and linked from `SUMMARY.md`,
+  `architecture.md` §10 and `wayland-protocol.md`; it documents exact launch env vars,
+  allowed globals/versions, launch-state role classification, configure/first-frame,
+  duplicate FOREGROUND + `BACKGROUND`/SIGSTOP lifecycle, `TERMINATE`+`SIGTERM` exit
+  semantics, libplayos-only input, ALSA/storage/logging, and exit/crash rules.
+  `playos-compositor-spec.md`/`runtime-ipc.md` reconciled (launch-token check documented as
+  not yet enforced; EOF/poll semantics corrected).
+- **Samples:** `playos-samples/gl-wsi-demo` (GLES3 default + `PLAYOS_GL_API=gl46` desktop GL
+  4.6 core mode, original shaders, icon, manifest `com.playos.sample-gl-wsi`) and
+  `playos-samples/vulkan-wsi-demo` (Vulkan 1.3 + `VK_KHR_wayland_surface`, original
+  `shaders/tri.*` + committed `resources/tri.{vert,frag}.spv` generated with
+  glslangValidator 15.1.0 `--target-env vulkan1.3`, manifest `com.playos.sample-vulkan-wsi`);
+  both use only `libplayos` + system graphics libs (no raylib; no trusted PlayOS globals,
+  no raw evdev), install `assets/icon.png` and runtime resources, and handle
+  `SIGTERM`/`SIGINT` so `TERMINATE` exits 0.
+- **Packaging:** `playos-samples.mk` conditionally builds/installs `gl-wsi-demo` on
+  `BR2_PACKAGE_LIBGLVND=y` and `vulkan-wsi-demo` on `BR2_PACKAGE_VULKAN_LOADER=y`, generating
+  xdg-shell client bindings with host `wayland-scanner` from staging xdg-shell XML.
+  `output/ally` and `output/ally-production` rootfs squashfs contain both samples under
+  `/usr/share/playos/games/<id>/` (verified via `unsquashfs -ll`); QEMU `playos-samples-rebuild`
+  succeeded and did not install the new samples (no GLVND/Vulkan loader there), keeping the
+  existing sample set intact. `readelf -d` confirms new binaries have no `libraylib` NEEDED:
+  GLES3 links `libplayos/libEGL/libGLESv2/libwayland-client/libwayland-egl`; GL46 adds
+  `libGL.so.1`; Vulkan links `libplayos/libvulkan/libwayland-client`.
+- **Ally device verification (image `0.3.6-s55`, S55 stack; samples staged in
+  `/data/games/` for testing):**
+  - GLES3: `WINDOW: API=GLES3 VERSION=OpenGL ES 3.2 Mesa 26.1.6 RENDERER=AMD Radeon
+    Graphics (radeonsi, phoenix, ACO, DRM 3.61, 6.12.103)`, size 1920x1080, screenshot
+    `screenshots/playos-1797527275.485.png`; SYSTEM overlay injection produced lifecycle
+    `BACKGROUND`/`FOREGROUND` and init SIGSTOP/SIGCONT; A input logged `tint 1.0`, B exited
+    with init `code=0 signal=0`; TERMINATE logged `exiting frames=1043` and `code=0`.
+  - Vulkan: `WINDOW: API=VULKAN VERSION=1.4.354 RENDERER=AMD Radeon Graphics (RADV
+    PHOENIX)`, swapchain 1920x1080 format 50 present mode 2 (FIFO) 5 images; screenshot
+    `screenshots/playos-1797527375.920.png`; background/resume lifecycle + SIGSTOP/SIGCONT
+    verified; TERMINATE exited `code=0` (`frames=676`).
+  - GL46 (temporary manifest `com.playos.test.glwsi-gl46`): `WINDOW: API=GL46
+    VERSION=4.6 (Core Profile) Mesa 26.1.6 RENDERER=AMD Radeon Graphics (radeonsi, ...)`,
+    size 1920x1080, screenshot `screenshots/playos-1797527387.271.png`; TERMINATE exited
+    `code=0` (`frames=383`).
+  - Input proof: with the dev companion virtual gamepad attaching as the game's controller
+    (physical pad node temporarily masked, then restored), A/B were delivered through
+    `playos_input_get_controller_state()` (`A pressed -> tint 1.0`, `B pressed -> exiting`,
+    init exited code 0). Existing sandboxed uid-1001 behavior and Landlock paths unchanged.
+  - Existing raylib regression: `com.playos.sample-cel-shading` logged EGL 1.5 initialized,
+    Radeon GLES 3.2 and all shaders loaded cleanly on the same image.
+- **Notes:** No compositor changes were required. The Ally still runs the local S55 test
+  image (`0.3.6-s55`); the two shipped sample dirs were staged in `/data/games/` for
+  verification, while the rebuilt Ally dev/prod rootfs images contain them in the seed path
+  for the next dev release. QEMU/emulator full boot was not re-run in this sprint; only the
+  unchanged sample-package build was verified. `PLAYOS_SAMPLES_COMMIT` and
+  `PLAYOS_SPEC_COMMIT` bumped in `playos-refdistro/versions.lock`; memory-map STATUS updated.

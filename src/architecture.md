@@ -326,8 +326,8 @@ EGL vendor JSON. `libplayos` stays the only mandatory platform ABI (renderer-agn
 SDK splits into a Platform Core (toolchain + `libplayos` + system graphics headers/libs/
 pkg-config) and optional frameworks in Sprints 57–59, with raylib available as ES3
 (`libraylib.so.600`) and desktop GL 4.3 (`libraylib-gl43.so.600`) variants. Games present
-fullscreen Wayland `xdg_toplevel` surfaces per `game-window-contract.md` (created by
-Sprint 56); see [ADR-0020](adr/ADR-0020-renderer-agnostic-sdk.md).
+fullscreen Wayland `xdg_toplevel` surfaces per the normative
+[game-window-contract.md](game-window-contract.md); see [ADR-0020](adr/ADR-0020-renderer-agnostic-sdk.md).
 
 **Shader compatibility (Sprint 54):** the PlayOS raylib backend (`PLATFORM_PLAYOS` + OpenGL
 ES 3.0) accepts native `#version 300 es` vertex/fragment shaders unchanged (preferred), and

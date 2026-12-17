@@ -127,10 +127,13 @@ State is stored as a single enum in the compositor. All state transitions are lo
 - Background-hidden (not unmapped) in `GAME_FOREGROUND` — the surface remains alive
 
 ### Game surface
-- Created when a game Wayland client maps a surface
-- Only accepted if the client's `PLAYOS_LAUNCH_TOKEN` matches `expected_launch_token`
+- Created when a game Wayland client maps an `xdg_toplevel` surface
+- Classified as the game while the foreground state is `GAME_STARTING` or later (the current
+  compositor derives the role from launch state, not `app_id`/title/`PLAYOS_LAUNCH_TOKEN`;
+  enforcing `expected_launch_token` at the Wayland connection is a known follow-up gap)
 - Becomes foreground only after the first committed, non-null `wl_buffer` (first-frame rule)
 - On game exit/crash: surface is destroyed or ignored; compositor transitions to `SHELL_FOREGROUND`
+- Window/surface rules for game clients: [game-window-contract.md](game-window-contract.md)
 
 ### Overlay surface
 - Pre-spawned at startup, hidden

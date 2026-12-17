@@ -258,6 +258,10 @@ The compositor enforces trust per request, not through Wayland protocol negotiat
 
 - `register_shell` / `register_overlay` accept only the first client to claim each role; a
   second claim is rejected with `role_already_taken`.
+
+Game windows use standard Wayland (`wl_compositor` + `xdg_wm_base`), not this private
+protocol; see the normative [game-window-contract.md](game-window-contract.md) for the
+surface, first-frame, lifecycle and input rules a game must follow.
 - Every `playos_overlay_v1` request checks the calling client against the registered overlay.
 - `playos_text_v1` is deliberately bindable by any client (a game needs it), but
   `request_text` is accepted only when the connection's pid matches the **foreground game**

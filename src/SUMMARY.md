@@ -10,6 +10,7 @@
 - [Platform API — libplayos](platform-api.md)
 - [Runtime IPC Protocol](runtime-ipc.md)
 - [Wayland Protocol](wayland-protocol.md)
+- [Game Window Contract](game-window-contract.md)
 - [Security Model](security-model.md)
 - [Supported Hardware Matrix](hardware-matrix.md)
 - [Backend Portability](backend-portability.md)

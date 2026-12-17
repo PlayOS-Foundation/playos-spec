@@ -361,9 +361,9 @@ Each event is a **single byte**:
 | `0x03` | `PLAYOS_LIFECYCLE_RESUME` |
 | `0x04` | `PLAYOS_LIFECYCLE_TERMINATE` |
 
-On `EOF` (pipe write end closed): treated as `TERMINATE`.
+On `EOF` (pipe write end closed): the lifecycle stream ends; `playos_lifecycle_poll()` returns `0` (it does not synthesize a `TERMINATE` event), so clients should treat a dead pipe as shutdown.
 
-`playos_lifecycle_poll()` in `libplayos` reads from this fd.
+`playos_lifecycle_poll()` in `libplayos` reads from this fd (non-blocking: 1 event, 0 none, -1 absent/error).
 
 ---
 
@@ -377,7 +377,7 @@ This channel uses the same framing as control IPC.
 ```json
 { "v": 1, "type": "SetExpectedGame", "launch_token": "<uuid>", "game_id": "com.example.game" }
 ```
-Tells the compositor which Wayland client to expect. The compositor matches by checking the `PLAYOS_LAUNCH_TOKEN` environment variable of connecting clients.
+Tells the compositor that a game launch is expected (`GAME_STARTING`). The current compositor uses this foreground state to classify an unclaimed `xdg_toplevel` as the game; it stores the launch token but does not yet compare it with the client's `PLAYOS_LAUNCH_TOKEN` (known gap, see `playos-compositor-spec.md` and `game-window-contract.md`).
 
 ### `ClearExpectedGame`
 ```json
