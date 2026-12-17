@@ -513,9 +513,16 @@ packaging + pin close-out), `playos-spec` (contract, docs reconciliation and clo
     init exited code 0). Existing sandboxed uid-1001 behavior and Landlock paths unchanged.
   - Existing raylib regression: `com.playos.sample-cel-shading` logged EGL 1.5 initialized,
     Radeon GLES 3.2 and all shaders loaded cleanly on the same image.
+- **QEMU boot + first-boot seeding (2026-12-17):** rebuilt `output/qemu` rootfs with the
+  S56 packaging; booted QEMU/OVMF (`qemu-boot-check` dev path) with a combined initramfs
+  overlay containing the two new sample dirs and a fresh empty ext4 `playos-data` disk.
+  Serial log reached `playos-init starting as PID 1`, `System ready.`, spawned
+  `playos-shell`, and logged `playos-init: seeded game com.playos.sample-gl-wsi` /
+  `...com.playos.sample-vulkan-wsi` (19 seeded games total); `debugfs` on the fresh data
+  disk confirmed both sample directories under `/games`. QEMU sample package build also
+  stayed clean without GLVND/Vulkan (new samples guarded out).
 - **Notes:** No compositor changes were required. The Ally still runs the local S55 test
   image (`0.3.6-s55`); the two shipped sample dirs were staged in `/data/games/` for
   verification, while the rebuilt Ally dev/prod rootfs images contain them in the seed path
-  for the next dev release. QEMU/emulator full boot was not re-run in this sprint; only the
-  unchanged sample-package build was verified. `PLAYOS_SAMPLES_COMMIT` and
-  `PLAYOS_SPEC_COMMIT` bumped in `playos-refdistro/versions.lock`; memory-map STATUS updated.
+  for the next dev release. `PLAYOS_SAMPLES_COMMIT` and `PLAYOS_SPEC_COMMIT` bumped in
+  `playos-refdistro/versions.lock`; memory-map STATUS updated.
