@@ -195,6 +195,10 @@ Requires Linux ≥ 5.13 (ROG Ally ships with kernels that support this). Falls b
 | `/dev/dri` | Read + write (DRM render node for client-side rendering) |
 | `/dev/shm` | Read + write + create + remove (wl_shm fallback) |
 | `/etc/asound.conf` | Read (single-file rule, optional) |
+| `/usr/share/alsa/` | Read + list + traverse (ALSA config tree) |
+| `/etc/` | Read + list + traverse (NSS `/etc/group` for ALSA dmix) |
+| `/usr/share/vulkan/icd.d/` | Read + list + traverse (Vulkan ICD JSON, Sprint 55, optional) |
+| `/usr/share/glvnd/` | Read + list + traverse (EGL/GL vendor JSON for libglvnd, Sprint 55, optional) |
 
 ### Denied (implicitly — not in allowed set)
 

@@ -312,16 +312,22 @@ Display
 
 **AMD (primary):** `amdgpu` kernel driver → Mesa RadeonSI → libdrm / GBM / EGL  
 **Intel (later):** `i915` / `xe` → Mesa Iris → libdrm / GBM / EGL  
-**Vulkan:** Deferred (RADV / ANV added after AMD baseline is stable)
+**Vulkan:** RADV via the Khronos Vulkan loader (Vulkan 1.3+; Sprint 55); Intel ANV deferred
 
-**Multi-API target ([ADR-0020](adr/ADR-0020-renderer-agnostic-sdk.md), Sprints 55–59):** the
-image graphics stack exposes desktop OpenGL 4.6 (EGL/GLVND), OpenGL ES 3.2 and Vulkan 1.3
-(loader + RADV) concurrently while keeping GLES as the shell/compositor default. `libplayos`
-stays the only mandatory platform ABI (renderer-agnostic); the SDK splits into a Platform
-Core (toolchain + `libplayos` + system graphics headers/libs/pkg-config) and optional
-frameworks, with raylib available as ES3 (`libraylib.so.600`) and desktop GL 4.3
-(`libraylib-gl43.so.600`) variants. Games present fullscreen Wayland `xdg_toplevel` surfaces
-per `game-window-contract.md` (created by Sprint 56).
+**Graphics APIs (Sprint 55):** the image ships Mesa desktop OpenGL 4.6 and OpenGL ES 3.2
+(both through EGL + GLVND dispatch, with Mesa vendor `libEGL_mesa`/`libGLX_mesa` and
+`/usr/share/glvnd/egl_vendor.d/50_mesa.json`), plus the Khronos Vulkan loader and RADV
+(`libvulkan.so.1`, `/usr/share/vulkan/icd.d/radeon_icd..json`, Vulkan 1.3+; the Ally reports
+1.4.354). Stock Buildroot enables desktop GL through `XORG7` + `OPENGL_GLX`, so X11 client
+libraries are present, but no Xorg server or Xwayland is shipped. The shell, compositor and
+default raylib build remain on GLES; the game Landlock allowlist includes read-only rules for
+`/usr/share/vulkan/icd.d` and `/usr/share/glvnd` so sandboxed games can discover the ICD and
+EGL vendor JSON. `libplayos` stays the only mandatory platform ABI (renderer-agnostic); the
+SDK splits into a Platform Core (toolchain + `libplayos` + system graphics headers/libs/
+pkg-config) and optional frameworks in Sprints 57–59, with raylib available as ES3
+(`libraylib.so.600`) and desktop GL 4.3 (`libraylib-gl43.so.600`) variants. Games present
+fullscreen Wayland `xdg_toplevel` surfaces per `game-window-contract.md` (created by
+Sprint 56); see [ADR-0020](adr/ADR-0020-renderer-agnostic-sdk.md).
 
 **Shader compatibility (Sprint 54):** the PlayOS raylib backend (`PLATFORM_PLAYOS` + OpenGL
 ES 3.0) accepts native `#version 300 es` vertex/fragment shaders unchanged (preferred), and

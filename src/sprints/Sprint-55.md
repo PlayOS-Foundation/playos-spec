@@ -10,7 +10,7 @@ an EGL GLES 3.2 context, an EGL desktop OpenGL 4.6 context, and a Vulkan 1.3 dev
 expected renderer strings, from a single image; QEMU/emulator and existing raylib games are
 unaffected.
 
-**Status:** 🟡 Specified (2026-12-16) — implementation not started.
+**Status:** 🟢 In progress (2026-12-17) — T1–T4 implemented; T5 verification in progress; T6 close-out pending.
 
 **Sequencing:** Implements decisions 1 and 6 of [ADR-0020](../adr/ADR-0020-renderer-agnostic-sdk.md).
 It gates Sprints 56 (WSI reference clients), 57 (SDK core) and 58 (raylib GL43 variant) and is
@@ -300,11 +300,11 @@ No changes to `playos-shell`, `playos-compositor`, `playos-platform-api`, `playo
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S55-T1 | Enable `BR2_PACKAGE_XORG7=y` + `BR2_PACKAGE_LIBGLVND=y` + `BR2_PACKAGE_MESA3D_OPENGL_GLX=y` on Ally dev/production (best-effort Intel desktop GL only); keep Xorg/Xwayland unset; rebuild libglvnd/Mesa/dependent packages/rootfs; verify new libs, `/usr/share/glvnd/egl_vendor.d/*.json`, no X server binaries, and sandboxed raylib sample still gets EGL | `playos-refdistro`, `playos-init` | not started |
-| S55-T2 | Enable `BR2_PACKAGE_VULKAN_LOADER=y` (+ headers) on Ally dev/production; verify `/usr/lib/libvulkan.so.1`, staging vulkan headers, and RADV discovery of the existing `radeon_icd..json` with a real instance/device enum (rename via br2-external hook only if needed); record files/sizes | `playos-refdistro` | not started |
-| S55-T3 | Extend `struct playos_landlock_paths` (`vulkan_icd_dir`, `glvnd_dir`) and `landlock.c` with optional `LL_DEV_RO_DIR` rules; update `tests/host/test_security.c` temp fixtures assertions; validate seccomp with real probe | `playos-init` | not started |
-| S55-T4 | Add `tests/gfx_probe.c` + `scripts/gfx-capability-check.sh` (cross-build against staging, surfaceless/Wayland EGL platform, explicit ES 3.2/GL 4.6-core contexts, Vulkan 1.3 + Wayland surface extension, machine-readable output, root and sandboxed manifest-launch modes); note test-only C exception in `AGENTS.md` | `playos-refdistro` | not started |
-| S55-T5 | Build and verify Ally dev + production images (QEMU boot/shell/sample smoke; Ally probe root + sandboxed manifest launch; existing sandboxed raylib sample still renders; no X server binaries; production debug sweep; shell boot/FPS unaffected); record evidence and rootfs/squashfs delta | `playos-refdistro`, `playos-init` | not started |
+| S55-T1 | Enable `BR2_PACKAGE_XORG7=y` + `BR2_PACKAGE_LIBGLVND=y` + `BR2_PACKAGE_MESA3D_OPENGL_GLX=y` on Ally dev/production (best-effort Intel desktop GL only); keep Xorg/Xwayland unset; rebuild libglvnd/Mesa/dependent packages/rootfs; verify new libs, `/usr/share/glvnd/egl_vendor.d/*.json`, no X server binaries, and sandboxed raylib sample still gets EGL | `playos-refdistro`, `playos-init` | done |
+| S55-T2 | Enable `BR2_PACKAGE_VULKAN_LOADER=y` (+ headers) on Ally dev/production; verify `/usr/lib/libvulkan.so.1`, staging vulkan headers, and RADV discovery of the existing `radeon_icd..json` with a real instance/device enum (rename via br2-external hook only if needed); record files/sizes | `playos-refdistro` | done |
+| S55-T3 | Extend `struct playos_landlock_paths` (`vulkan_icd_dir`, `glvnd_dir`) and `landlock.c` with optional `LL_DEV_RO_DIR` rules; update `tests/host/test_security.c` temp fixtures assertions; validate seccomp with real probe | `playos-init` | done |
+| S55-T4 | Add `tests/gfx_probe.c` + `scripts/gfx-capability-check.sh` (cross-build against staging, surfaceless/Wayland EGL platform, explicit ES 3.2/GL 4.6-core contexts, Vulkan 1.3 + Wayland surface extension, machine-readable output, root and sandboxed manifest-launch modes); note test-only C exception in `AGENTS.md` | `playos-refdistro` | done |
+| S55-T5 | Build and verify Ally dev + production images (QEMU boot/shell/sample smoke; Ally probe root + sandboxed manifest launch; existing sandboxed raylib sample still renders; no X server binaries; production debug sweep; shell boot/FPS unaffected); record evidence and rootfs/squashfs delta | `playos-refdistro`, `playos-init` | in progress |
 | S55-T6 | Close-out: update architecture §10/security-model, Result with evidence, pins (`PLAYOS_INIT_COMMIT` if init changed), roadmap/STATUS, memory-map note, `check-sprints.sh` + `mdbook build` | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
 
 ---
