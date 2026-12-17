@@ -14,6 +14,11 @@ backend, no new SDK profile, no Mesa/rootfs graphics change.
 
 **Status:** ✅ Done (2026-12-17) — implemented, verified on the Ally and in the emulator; T1–T8 complete.
 
+**Scope note (Sprint 58):** this compatibility layer remains specific to the ES3 raylib
+variant (`libraylib.so.600`, `PLATFORM_PLAYOS && GRAPHICS_API_OPENGL_ES3`). The desktop
+GL 4.3 variant (`libraylib-gl43.so.600`, `raylib-playos-gl43.pc`) compiles native desktop
+GLSL 330 on a desktop GL context without translation.
+
 **Sequencing:** builds on [Sprint 5.5](Sprint-5.5.md) (custom Wayland/EGL raylib
 backend), [Sprint 15](Sprint-15.md) (SDK) and
 [ADR-0006](../adr/ADR-0006-ui-framework.md). Touches `playos-shell` (vendored

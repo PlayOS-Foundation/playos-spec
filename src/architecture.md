@@ -327,7 +327,8 @@ SDK splits into a Platform Core (toolchain + `libplayos` + system graphics heade
 pkg-config under `sdk/`) and optional frameworks (raylib under `sdk/frameworks/raylib/`
 with a host desktop build under `sdk/frameworks/raylib/desktop/`) in Sprints 57–59, with
 raylib available as ES3 (`libraylib.so.600`) and desktop GL 4.3 (`libraylib-gl43.so.600`)
-variants. Games present
+variants built from the same vendored source and shipped in the image `/usr/lib` and the SDK
+framework (GL 4.3 core is raylib's ceiling; GL 4.6 and Vulkan remain raw graphics APIs). Games present
 fullscreen Wayland `xdg_toplevel` surfaces per the normative
 [game-window-contract.md](game-window-contract.md); see [ADR-0020](adr/ADR-0020-renderer-agnostic-sdk.md).
 
