@@ -106,6 +106,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [57](Sprint-57.md) | Renderer-Agnostic SDK Core (Platform + Graphics Stacks, Raylib Optional) | Layered SDK: libplayos + graphics stack in core, raylib under optional frameworks — **done 2026-12-17** |
 | [58](Sprint-58.md) | Raylib Framework Variants: GLES 3.0 (default) and Desktop OpenGL 4.3 | Optional raylib framework targets ES3 (unchanged) or desktop GL 4.3 core via distinct lib/pkg-config — **done 2026-12-18** |
 | [59](Sprint-59.md) | Graphics SDK Tooling, Starter Templates and End-to-End Consolidation | Host SPIR-V helper, starter templates, capability/migration docs, full lane regression and close-out — **done 2026-12-18** |
+| [60](Sprint-60.md) | PlayOS Shell and Login Visual/Interaction Polish (XMB-inspired) | XMB-inspired visual system, vertical rail, profile-card login, hero detail, top HUD/hints, final icons + procedural fallback — **specified 2026-12-18** |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -187,6 +188,7 @@ Lane E   S55 graphics stack (GL4.6/ES3.2/VK1.3) ──┬──▶ S56 WSI contr
                                                   └──▶ S58 raylib ES3/GL43 variants (with S54)
                                                            │
          S56 + S57 + S58 ──────────────────────────────────┴──▶ S59 tooling/docs/consolidation
+Lane F   S60 shell/login visual polish (uses S28–S29, S21, S32–S38, S33, S35, S47/S49)
 ```
 [ADR-0020](adr/ADR-0020-renderer-agnostic-sdk.md) governs Lane E.
 
@@ -220,6 +222,12 @@ Tooling-only; it does not gate the product lanes and must never ship in producti
 | E4 | [57](Sprint-57.md) — Renderer-agnostic SDK core (raylib optional) | **done** (2026-12-17) | **E2**; consumes E3 samples as proof |
 | E5 | [58](Sprint-58.md) — Raylib variants: GLES 3.0 + desktop GL 4.3 | **done** (2026-12-18) | **E1** (ES3 translation), **E2** (desktop GL), **E4** (framework layout) |
 | E6 | [59](Sprint-59.md) — Graphics SDK tooling, templates and consolidation | **done** (2026-12-18) | **E3 + E4 + E5** |
+
+### Lane F — Shell & login visual polish (post-E)
+
+| Order | Sprint | Status | Depends on |
+|---|---|---|---|
+| F1 | [60](Sprint-60.md) — PlayOS Shell and Login Visual/Interaction Polish (XMB-inspired) | **specified** (2026-12-18) | S28–S29 Media Bar, S21 profiles, S32–S38 shell polish, S33 detail, S35 library, S47/S49 clock/time; S59 complete |
 
 ### Housekeeping / later
 
