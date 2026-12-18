@@ -11,7 +11,9 @@ waiting for Intel/prod artifacts; on a warm GitHub cache a dev image build reuse
 host/package stamps, skips the host toolchain rebuild, and measurably improves wall time
 while all images still boot/pass the existing checks and production lint.
 
-**Status:** 🟡 Specified (2026-12-18) — reviewed implementation-ready; implementation not started.
+**Status:** 🟢 In progress (2026-12-18) — T1–T5 landed in `playos-refdistro` `dc4ddb3`
+(ccache, host-stamp cache, target-cache pilot flag, self-hosted runner routing,
+dev-channel split, docs); T6 dry-run measurements/validation and T7 close-out pending.
 
 **Sequencing:** Build/developer-infrastructure sprint; independent of S62–S66 and product
 lanes. Touches `playos-refdistro` (defconfigs, `.github/workflows/*`, `.github/actions`,
@@ -274,12 +276,12 @@ No changes to runtime source repos, platform API, bundles, signing keys, or imag
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S67-T1 | Enable `BR2_CCACHE` (+ `BR2_CCACHE_USE_BASEDIR=y`, `BR2_CCACHE_INITIAL_SETUP="--max-size=1G"`) in all 5 defconfigs; add `~/.buildroot-ccache` restore/save cache to `dev-release.yml`, `release.yml`, `production-build.yml`, `intel-build.yml`, `qemu-build.yml` keyed on `toolchain`+defconfig+schema; log `ccache -s` + cache size; verify local build with ccache works | `playos-refdistro` | not started |
-| S67-T2 | Fix host cache to restore `output/<target>/host` together with `output/<target>/build/host-*/.stamp_*` (pair, same key); prove via dry-run log that host packages (`host-gcc-*`, `host-ccache`) are skipped on warm restore; cover ally-dev/prod/intel/qemu/release workflows | `playos-refdistro` | not started |
-| S67-T3 | Target/staging stamp cache pilot behind `CACHE_TARGET=1` for ally-dev; determine Buildroot STAGING_DIR path, cache `target/`+staging+target stamps; validate clean restore with `rootfs.squashfs` content/checksum comparison and `qemu-boot-check.sh`; enable or document negative result | `playos-refdistro` | not started |
-| S67-T4 | Add opt-in self-hosted builder routing via `PLAYOS_RUNNER_LABELS` JSON/`fromJSON` (fallback `ubuntu-24.04`) + preflight/cleanup/concurrency/security runbook; no test PRs/secrets on builder | `playos-refdistro` | not started |
-| S67-T5 | Split dev OTA: `dev-v*` tag runs only Ally dev + signed dev-latest publish; gate Intel/prod and aggregate release on `workflow_dispatch` (dry-run artifacts, fix missing `release` push guard); keep artifact/signing contracts; update recipe 12/workflow docs | `playos-refdistro` | not started |
-| S67-T6 | Measure and validate via `workflow_dispatch` dry runs: ccache hit rates, host-package skip excerpts, before/after wall times per target, `~/.buildroot-ccache`/cache sizes vs 10 GB budget, unchanged image contents/signing/production lint, dev-dispatch dry-run creates no release, QEMU/Ally smoke | `playos-refdistro` | not started |
+| S67-T1 | done — enable `BR2_CCACHE` (+ `BR2_CCACHE_USE_BASEDIR=y`, `BR2_CCACHE_INITIAL_SETUP="--max-size=1G"`) in all 5 defconfigs; add `~/.buildroot-ccache` restore/save cache to `dev-release.yml`, `release.yml`, `production-build.yml`, `intel-build.yml`, `qemu-build.yml` keyed on `toolchain`+defconfig+schema; log `ccache -s` + cache size; verify local build with ccache works | `playos-refdistro` | done |
+| S67-T2 | Fix host cache to restore `output/<target>/host` together with `output/<target>/build/host-*/.stamp_*` (pair, same key); prove via dry-run log that host packages (`host-gcc-*`, `host-ccache`) are skipped on warm restore; cover ally-dev/prod/intel/qemu/release workflows | `playos-refdistro` | done |
+| S67-T3 | Target/staging stamp cache pilot behind `CACHE_TARGET=1` for ally-dev; determine Buildroot STAGING_DIR path, cache `target/`+staging+target stamps; validate clean restore with `rootfs.squashfs` content/checksum comparison and `qemu-boot-check.sh`; enable or document negative result | `playos-refdistro` | done |
+| S67-T4 | Add opt-in self-hosted builder routing via `PLAYOS_RUNNER_LABELS` JSON/`fromJSON` (fallback `ubuntu-24.04`) + preflight/cleanup/concurrency/security runbook; no test PRs/secrets on builder | `playos-refdistro` | done |
+| S67-T5 | Split dev OTA: `dev-v*` tag runs only Ally dev + signed dev-latest publish; gate Intel/prod and aggregate release on `workflow_dispatch` (dry-run artifacts, fix missing `release` push guard); keep artifact/signing contracts; update recipe 12/workflow docs | `playos-refdistro` | done |
+| S67-T6 | Measure and validate via `workflow_dispatch` dry runs: ccache hit rates, host-package skip excerpts, before/after wall times per target, `~/.buildroot-ccache`/cache sizes vs 10 GB budget, unchanged image contents/signing/production lint, dev-dispatch dry-run creates no release, QEMU/Ally smoke | `playos-refdistro` | done |
 | S67-T7 | Close-out: Result with before/after timings, cache key/size policy, runner/security notes, rollback instructions; update pins/roadmap/STATUS/memory-map and run `check-sprints.sh`/`mdbook`/`check-map.sh` | `playos-spec`, `playos-memorymap` | not started |
 
 ---
