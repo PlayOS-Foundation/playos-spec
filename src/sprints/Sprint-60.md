@@ -723,3 +723,68 @@ gaps parked below.
 - **Still parked:** physical controller/touch feel; human aesthetic/contrast sign-off
   (high-contrast/OLED included); Recovery/Installer no-GL hardware case (F3 no-DRM);
   QEMU boot smoke after image rebuild; strict p95 <16.7 ms (measured 19.4 ms).
+
+**Follow-up (2026-12-18): login picker concept alignment.** The login/user picker was
+updated beyond the original S60 decision 5: vertical left-aligned profile stack, no centred
+title/subtitle block, `Last active` rendered from the new persisted `profiles.json`
+`last_active_at` field (see `runtime-ipc.md` §Local user profiles; updated on
+`SetActiveProfile`), and bottom-right monochrome circular button hints; the themed procedural
+background is unchanged. Verified on the ROG Ally (`dev-login-20261218`) with a live sign-in
+updating `last_active_at` and a restart showing `Last active: Today`.
+
+**Follow-up (2026-12-18, concept alignment pass 2):** the picker now uses borderless rows on
+the themed background, white corner brackets and a large glowing monochrome gamepad avatar on
+the focused row, uniform circular monochrome glyphs (plus / gamepad / person) on the other
+rows, and a compact top-right status capsule (time, network, battery, power profile, refresh,
+`PLAYOS` label) plus a bottom-right capsule hint bar on the login screen. The login capsule
+uses real HUD data and renders even when the global status bar is Off; other screens keep the
+global status-bar setting. Verified on the ROG Ally at 1920×1080 (`status_bar=off` restored).
+The PlayOS raylib EGL backend requests 4× MSAA with a single-sample fallback, rounded
+rectangles use 16 corner segments, and the selection brackets draw without translucent
+corner overlap for clean anti-aliased edges.
+
+**Follow-up (2026-12-18, OpenXMB HTML implementation):** the login screen now follows the
+supplied HTML prototype: deep-navy gradient with eight cyan wave ribbons and the handheld
+outline on the right; top-right telemetry pill (12-hour clock, Wi-Fi, battery %/icon,
+power profile, real display refresh from EDID preferred timing — `120Hz` on the Ally) with
+Space Mono; profile stack using Space Grotesk/Ubuntu where the focused row is a
+`glass-pill/35` 448×136 design-unit chip with four corner reticle ticks, a 104-unit glowing
+cyan-shadow avatar and the last-active line, while unselected rows use 80-unit avatars at
+60% opacity; footer hints (`A Sign-In`, `X Power`, `Y Profile Options`) are grouped on the
+bottom-right in Space Mono/Ubuntu. Typography and avatar/icon sizes are enlarged from the
+prototype defaults for handheld legibility. Design units are the 1280×720 reference scaled
+by `H/720`; bindings map A sign-in, Y profile options, X/START power. Shell frame pacing
+remains 60 FPS. Verified on the ROG Ally at 1920×1080 with MSAA active and fonts loaded
+from the shell asset bundle.
+
+**Follow-up (2026-12-18, Stitch OpenXMB Login (PS5) implementation):** the login screen
+follows the Stitch `OpenXMB Login (PS5)` screen: top-left PlayOS brand pill and top-right
+telemetry capsule; centered `Welcome Back to PlayOS` / `Who's using this handheld?` heading;
+horizontal PS5-style profile card row (Add User, local profiles, Guest) with 192×256 design
+unit cards, a 240×288 focused card scaled 1.05 with cyan glow, `#E6F2FF` border and 104-unit
+avatar, and 80-unit unfocused avatars with initials/plus/person glyphs; 10 cyan wave ribbons,
+horizon glow and the PS5 footer (`X Power` left, `A Sign In`, `Y Options`, `L1/R1 Switch
+User` center, `AUTOMATIC LOGIN OFF` right). Typography/avatar/icon sizes are boosted from the
+prototype defaults for handheld legibility; Space Grotesk/Ubuntu/Space Mono fonts are loaded
+from the shell asset bundle. Bindings map A sign-in, Y profile options, X/START power,
+L1/R1 previous/next user; shell frame pacing remains 60 FPS. The selected card is always
+centred on screen; cards further from the centre are scaled down progressively and fade out
+toward the left/right screen edges like a horizontal carousel. D-pad ABS_HAT presses now
+record press edges so fast taps are not lost when press+release lands in one poll. Verified
+on the ROG Ally at 1920×1080 with MSAA active, real 120 Hz EDID refresh, and virtual-pad
+checks for D-pad navigation, Y Options modal, B back, and A sign-in.
+
+**Follow-up (2026-12-18, Stitch OpenXMB Home (PS5) implementation):** `SCREEN_HOME` now
+renders the Stitch `OpenXMB Home (PS5)` scene: top bar with PlayOS brand, Games/Media/Network
+section pills, active-profile pill, telemetry capsule and settings button; horizontal real
+game-tile carousel with focused 192-unit tile scaled 1.05, cyan glow and cover artwork from
+installed game icons; selected-game hero with real version/playtime/last-played metadata and
+three quick cards (`Launch`, `Favorite`, real `Performance` profile + refresh); 12 wave
+ribbons, 28 particles and horizon glow; footer with `X Search`, `A Select`, `B Back`,
+`Y Options`, `L1/R1 Switch Game` and `PlayOS / ROG Ally`. D-pad Left/Right switches tiles,
+Down/Left/Right selects quick cards, Up reaches the top nav; A opens Game Detail on tiles or
+activates the selected quick card, Y opens Settings, X starts library search, B returns to
+the user picker or clears search. The classic Media Bar stays reachable through the Network
+pill (legacy mode) for Network/System/Power. Verified on the ROG Ally at 1920×1080 with
+virtual-pad tile navigation, quick-card focus and a live IPC launch/terminate of
+`com.playos.sample-background-scrolling`.
