@@ -31,6 +31,7 @@ a Landlock default-deny allowlist and a seccomp deny-list. `playos-init` sets:
 | `PLAYOS_CACHE_PATH` | `/data/profiles/<profile-id>/cache/<game-id>` |
 | `PLAYOS_LAUNCH_TOKEN` | One-time launch identity token |
 | `PLAYOS_LIFECYCLE_FD` | Read end of the lifecycle pipe (optional outside init) |
+| `PLAYOS_METRICS` | `1` on dev images only; enables the optional SDK `playos_perf.h` frame telemetry (no-op otherwise) |
 
 The game MUST use `libplayos` for lifecycle, controller input, storage, logging and audio
 mixer operations; it MUST NOT open `/dev/input/*`, `/dev/dri/card*`, `/run/playos/control.sock`
@@ -130,7 +131,10 @@ Use only `libplayos`:
 - **Storage:** use `playos_storage_*` helpers (paths come from `PLAYOS_SAVE_PATH` /
   `PLAYOS_CACHE_PATH` or their profile-aware defaults); never write outside allowed paths.
 - **Logging:** use `playos_log`/`PLAYOS_LOG_*` or stderr; init captures stdout/stderr to
-  `/data/log/game-<id>-stderr.log`. Do not talk to control/compositor sockets.
+  `/data/log/game-<id>-stderr.log`. Do not talk to control/compositor sockets. On dev images a
+  game may also emit `PERF {json}` frame records (via the optional SDK `playos_perf.h` helper)
+  as specified in [performance-metrics.md](performance-metrics.md); production images neither
+  set `PLAYOS_METRICS` nor expect these lines.
 
 ## 8. Exit and Crash
 
