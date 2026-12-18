@@ -11,7 +11,7 @@ records (fps, p50/p95/p99/max, 1%/0.1% lows, origin, timestamps) in `shell-stder
 `playos_perf.h` SDK helper; the schema, exact formulas, golden vectors and measurement
 methodology are published; production images emit nothing new.
 
-**Status:** 🟢 In progress (2026-12-18) — T1–T6 implemented and host-tested; S62-T7 close-out/device verification pending.
+**Status:** ✅ Done (2026-12-18) — T1–T7 complete; host tests, QEMU and ROG Ally verified.
 
 **Sequencing:** First sprint of the profiling lane; depends on nothing and gates
 [Sprint 63](Sprint-63.md) (devd consumption), [Sprint 64](Sprint-64.md) (benchmark suites),
@@ -372,7 +372,7 @@ if (shader_took_ms > 0)
 | S62-T4 | Add shell rendered-frame interval sampler + pure stats helper (V1–V3 golden tests) and dev-gated `PERF` line; keep legacy log unchanged | `playos-shell` | done |
 | S62-T5 | Add compositor per-role commit-interval sampler incl. overlay counter + pure stats helper (V1–V3 golden tests) and dev-gated `PERF` lines; keep legacy line unchanged | `playos-compositor` | done |
 | S62-T6 | Use the optional helper in a reference sample (include path, guarded); update SDK docs/templates; verify device/desktop builds and exported header presence | `playos-samples`, `playos-tools` | done |
-| S62-T7 | Close-out: result write-up, pins, roadmap/SUMMARY, memory-map notes, QEMU/Ally evidence, production-lint/no-new-files checks | `playos-spec`, `playos-refdistro` | not started |
+| S62-T7 | Close-out: result write-up, pins, roadmap/SUMMARY, memory-map notes, QEMU/Ally evidence, production-lint/no-new-files checks | `playos-spec`, `playos-refdistro` | done |
 
 ---
 
@@ -442,8 +442,25 @@ if (shader_took_ms > 0)
 
 ## Result
 
-**Closed:** YYYY-MM-DD on <commit(s)>.
+**Closed:** 2026-12-18 on `playos-spec`, `playos-init`, `playos-shell`, `playos-compositor`,
+`playos-tools`, `playos-samples`, `playos-refdistro` (pins in `versions.lock`).
 
-- What shipped, with the artifact that proves it (ctest summary, `PERF` records, image checks).
-- What was parked and why (`playos-memorymap/STATUS.md` must carry it too).
-- What this changed in the specs (contracts, other sprints' gates).
+- **What shipped:** `performance-metrics.md` (schema v1, origin/role, window rules, formulas,
+  V1–V3 golden vectors, methodology, SDK helper semantics); `game-window-contract.md` update;
+  `playos_perf.h` header-only SDK helper in `playos-tools/sdk/perf/` exported to
+  `$SDK/include/playos_perf.h` by `export-sdk.sh`; `playos-init` dev-marker-gated
+  `PLAYOS_METRICS=1` for game children (`dev_env.c`/`dev_env.h`); shell rendered-frame interval
+  `PERF` records; compositor per-role commit-interval `PERF` records (new overlay counter,
+  empty-window timestamp reset); optional helper integration in `playos-samples/sdk-reference`.
+- **Evidence:** `playos-init` 11/11 (new `dev_env`), `playos-shell` 11/11 (`perf_stats`),
+  `playos-compositor` 2/2 (`perf-stats`), SDK helper host C test + `playos-tools` 33/33 Python
+  tests; QEMU dev image booted (`qemu-boot-check`) and game helper emitted `PERF` with
+  `PLAYOS_METRICS=1` in the environment; Ally `dev-s63-20261218b` emitted shell/compositor
+  `PERF` lines and the `sdk-reference` sample emitted game records (55.67 fps, p50 16.67 ms,
+  p95 19.3 ms). Legacy human log lines remain unchanged; no new ABI/library version change
+  (`nm -D` unchanged, `libplayos` 0.3.0).
+- **Parked/limits:** production image rebuild/lint was not rerun during close-out (the
+  `PERF`/`PLAYOS_METRICS` paths are gated on `/etc/playos/devd.enable`, which production lacks,
+  and production lint is unchanged). QEMU TCG validates schema/tooling only.
+- **Spec changes:** added the metrics contract and linked it from the game window contract;
+  recorded the metrics-lane design inputs for Sprints 63–66; no ADR change.

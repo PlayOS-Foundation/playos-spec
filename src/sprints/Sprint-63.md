@@ -10,7 +10,7 @@ report; `playos-dev test --suite bench-smoke --baseline baselines/ally-1080p.jso
 fails on measured regressions; `playos-dev monitor` shows live FPS/lows/CPU/GPU/temperature;
 and `perf`/`logs` cover the game process and its logs with no fabricated fields.
 
-**Status:** 🟡 Specified (2026-12-18) — implementation not started.
+**Status:** ✅ Done (2026-12-18) — T1–T6 complete; host tests, QEMU schema and ROG Ally verified.
 
 **Sequencing:** Depends on [Sprint 62](Sprint-62.md) (`PERF` JSONL records and methodology);
 builds on [Sprint 44](Sprint-44.md) (perf/bench) and [Sprint 45](Sprint-45.md)
@@ -151,22 +151,32 @@ helpers; implement devd ops; then CLI/MCP/suite/baseline; verify with fixtures a
    results report `source`. No new files/FDs/snapshot are added to shell/compositor/games in
    this sprint.
 2. **`bench` is per-target:** args `{duration_ms, target?: "shell"|"compositor"|"overlay"|
-   "game"|"game:<id>"}`, default `shell`; `game` uses the running game and returns `not_found`
-   when none; duration 100..300000 ms. Result keeps existing top-level keys (`duration_ms`,
-   `fps_avg`, `fps_min`, `frame_ms_avg`, `frame_ms_p95`, `cpu_percent`) and adds
-   `fps_1pct_low`, `fps_0_1pct_low`, `frame_ms_p50`, `frame_ms_p99`, `frame_ms_max`,
-   `frames`, `window_ms`, `target`, `source`; unavailable values are `null`.
+   "game"|"game:<id>"}`, default `shell`; `compositor` means the compositor's `PERF` record for
+   role `shell`, `overlay` its record for role `overlay`, `game` the running game (app `PERF`
+   log preferred, compositor role `game` fallback) and returns `not_found` when no game is
+   running; `game:<id>` validates the id and reads that game's log/fallback; duration
+   100..300000 ms. Result keeps existing top-level keys (`duration_ms`, `fps_avg`, `fps_min`,
+   `frame_ms_avg`, `frame_ms_p95`, `cpu_percent`) and adds `fps_1pct_low`, `fps_0_1pct_low`,
+   `frame_ms_p50`, `frame_ms_p99`, `frame_ms_max`, `frames`, `window_ms`, `target`, `source`;
+   unavailable values are `null`. `fps_min` is derived as `1000/frame_ms_max` when the max is
+   known (else `null`); CPU percent is measured from the target process over the requested
+   window (null when no pid/ticks).
 3. **`profile` captures a cross-role report synchronously:** args `{duration_ms
-   (1000..300000), label?, targets?}` → writes `/data/devd/reports/<id>.json` (schema v1:
-   metadata/context, per-second series, per-role summary, sensors before/after, methodology
-   fields) and `<id>.csv` (one row per sample); result `{report_id, path, duration_ms,
-   summary}`. Bounded retention (~20 newest). No separate `reports` list op; `download`
-   accepts `reports/<name>`. CLI/suite steps download the report; `tune` prints the summary.
-4. **`perf` is read-only and best-effort:** adds `games[]` (id, pid, cpu_percent, rss_kb,
-   latest metrics summary), GPU `mclk_mhz`, `vram_used_kb`, `vram_total_kb`, `gpu_metrics`
-   (parsed subset or null), `thermal_zones[]`, `power` (battery/status/capacity/power_now when
-   present, plus active performance profile if readable), `audio` (ALSA card/pcm state,
-   xruns/overruns, rate/period where readable); missing files → `null`, never error.
+   (1000..300000), label?, targets?: ["shell","game","overlay"]}`; samples once per ~1 s
+   (first sample at `t_ms=0`), writes `/data/devd/reports/<id>.json` (schema v1:
+   metadata/context, series, summary per role + `max_gpu_temp_c` + peak `cpu_percent`, sensors
+   before/after, methodology fields) and `<id>.csv` (`t_ms,role,fps_avg,fps_1pct_low,
+   frame_ms_p95,cpu_percent,gpu_busy,gpu_temp_c`); result `{report_id, path, csv_path,
+   duration_ms, summary}` where `path`/`csv_path` are relative `reports/<id>.json|csv`.
+   Game role is captured only while a game is running. Bounded retention (20 newest pairs).
+   No separate `reports` list op; `download` accepts `reports/<name>`. CLI/suite steps
+   download the report; `tune` prints the summary.
+4. **`perf` is read-only and best-effort:** adds `games[]` (id, name, version, running, pid,
+   cpu_percent, rss_kb, latest metrics summary), GPU `mclk_mhz`, `vram_used_kb`,
+   `vram_total_kb`, `gpu_metrics` (parsed header subset or null), `thermal_zones[]`, `power`
+   (`performance_profile` plus battery status/capacity/power_now/current_now/voltage_now when
+   present), `audio` (`xruns` count + `pcms[]` state/rate/period/buffer where readable; null
+   when `/proc/asound` is absent); missing files → `null`, never error.
 5. **`logs` gains game sources:** `source:"game"` with `game_id` → `/data/log/game-<id>-stderr.log`
    (which also carries S62 `PERF` lines); existing tail/follow/filters/`logs_stop` apply;
    invalid id → `bad_request`.
@@ -179,7 +189,8 @@ helpers; implement devd ops; then CLI/MCP/suite/baseline; verify with fixtures a
    `min_fps_1pct_low`, `max_cpu_percent` (in addition to `min_fps`); add `profile` step
    (`seconds`, `label`, `target`, optional thresholds) saving report artifacts. Add
    `suites/bench-smoke.json` (fast: shell idle + `bunnymark`) and
-   `baselines/ally-1080p.json`. Test runner gains `--baseline FILE` (compare after run, fail
+   `baselines/ally-1080p.json` (bootstrap file with empty `workloads` until populated on a
+   device via `--update-baseline`). Test runner gains `--baseline FILE` (compare after run, fail
    exit on regression), `--update-baseline FILE` (explicit), `--tolerance-pct` and
    `--tolerance-temp`; compare rules: fps/lows regression and p95/p99 increase beyond pct
    tolerance fail; GPU temp increase beyond temp tolerance fails; missing keys →
@@ -245,12 +256,12 @@ terminal line (no new daemon op).
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S63-T1 | Add host-testable metrics parsing/aggregation helpers (PERF lines, legacy fallback, stats, threshold evaluation) with fixture tests | `playos-refdistro` | not started |
-| S63-T2 | Implement truthful `bench`, richer `perf` (games/GPU/thermal/power/audio/fdinfo), game log source, `profile` + report/CSV + retention + download root | `playos-refdistro` | not started |
-| S63-T3 | Add CLI `tune`/`profile`/`monitor`/`bench --target`/`logs game:<id>` and MCP updates/schemas; timeout handling | `playos-tools` | not started |
-| S63-T4 | Extend suite `bench` thresholds + `profile` step, baseline compare/update logic + `compare` command; add `bench-smoke` suite and first Ally baseline; host tests | `playos-tools` | not started |
-| S63-T5 | Update protocol doc + recipes; verify on QEMU (schema) and Ally if reachable; add fixture-based tests; docs | `playos-spec`, `playos-memorymap` | not started |
-| S63-T6 | Close-out: Result, pins, roadmap/SUMMARY, memory-map updates, parked checks | `playos-spec`, `playos-refdistro` | not started |
+| S63-T1 | Add host-testable metrics parsing/aggregation helpers (PERF lines, legacy fallback, stats, threshold evaluation) with fixture tests | `playos-refdistro` | done |
+| S63-T2 | Implement truthful `bench`, richer `perf` (games/GPU/thermal/power/audio/fdinfo), game log source, `profile` + report/CSV + retention + download root | `playos-refdistro` | done |
+| S63-T3 | Add CLI `tune`/`profile`/`monitor`/`bench --target`/`logs game:<id>` and MCP updates/schemas; timeout handling | `playos-tools` | done |
+| S63-T4 | Extend suite `bench` thresholds + `profile` step, baseline compare/update logic + `compare` command; add `bench-smoke` suite and first Ally baseline; host tests | `playos-tools` | done |
+| S63-T5 | Update protocol doc + recipes; verify on QEMU (schema) and Ally if reachable; add fixture-based tests; docs | `playos-spec`, `playos-memorymap` | done |
+| S63-T6 | Close-out: Result, pins, roadmap/SUMMARY, memory-map updates, parked checks | `playos-spec`, `playos-refdistro` | done |
 
 ---
 
@@ -307,9 +318,35 @@ terminal line (no new daemon op).
 
 ## Result
 
-**Closed:** YYYY-MM-DD on <commit(s)>.
+**Closed:** 2026-12-18 on `playos-refdistro`, `playos-tools`, `playos-spec`,
+`playos-memorymap` (pins in `versions.lock`).
 
-- What shipped, with the artifact that proves it (report JSON/CSV, baseline compare output,
-  ctest summary, Ally/QEMU logs).
-- What was parked and why (`playos-memorymap/STATUS.md` must carry it too).
-- What this changed in the specs.
+- **What shipped:** devd `metrics.c` host-testable `PERF`/legacy parser + latest-record lookup;
+  truthful per-target `bench` (shell/compositor/overlay/game[:id], real stats, null when
+  unavailable, measured CPU, `fps_min` from max); richer `perf` (games, GPU mclk/VRAM/
+  `gpu_metrics`, thermal zones, power/profile, ALSA xruns/pcms); `logs` game source;
+  synchronous `profile` JSON+CSV reports under `/data/devd/reports/` (20 retained, reported
+  via `reports/…` download); `profile` capability; CLI `bench --target`, `logs game:<id>`,
+  `profile`, `tune`, `monitor`, host-only `compare`; MCP `dev_profile`/`dev_monitor`/
+  `dev_compare` + updated schemas; suite `bench` thresholds and `profile` step + downloaded
+  artifacts; `--baseline`/`--update-baseline`/tolerance flags with `benchmarks[]` reports;
+  `suites/bench-smoke.json`; `baselines/ally-1080p.json` populated from the Ally; protocol doc
+  + recipes 13/14 updated. Fixed during verification: devd log-tail returned oldest lines in
+  the tail buffer (ring-buffer fix) and stale frame timestamps across empty windows polluted
+  stats (reset fix).
+- **Evidence:** `devd-util` 1/1 (new parser/latest tests), `playos-tools` Python 33/33
+  (thresholds, profile artifacts, baseline matrix, compare CLI, update-baseline, MCP schemas);
+  `check-sprints.sh` 0/0, `mdbook build` OK, `check-map.sh` 0/0. QEMU dev image (rebuilt, boot
+  check OK): `perf` schema, `profile`/`tune` JSON+CSV downloads, `logs game:<id>` + invalid-id
+  rejection, `sdk-reference` game `PERF` + `PLAYOS_METRICS=1`, `bench-smoke` report schema.
+  ROG Ally (`dev-s63-20261218b`, slot A good): shell/compositor `PERF` lines, `bench 6
+  --target shell` source metrics 8.09 fps / p95 128 ms / CPU 2.8%, `perf` full sensor/game
+  data, `profile`/`tune` reports, game helper 55.67 fps, `tune --target game` 119.78 fps,
+  `monitor`, `bench-smoke --update-baseline` then two `--baseline` passes; baseline recorded
+  (`shell-idle` 8.11 fps, `bunnymark` 119.78 fps) with image + performance/power context.
+- **Parked/limits:** QEMU TCG/softpipe is too slow to satisfy FPS thresholds (schema/tooling
+  only); production image rebuild/lint not rerun; no separate `reports` list op (download only,
+  intentional).
+- **Spec changes:** protocol doc §5.7/5.8/5.10/5.27, capabilities, §5.31 `profile`, limits and
+  allowlisted roots; performance-metrics doc clarifies empty-window reset; recipes 13/14
+  updated; STATUS/roadmap/pins closed out.

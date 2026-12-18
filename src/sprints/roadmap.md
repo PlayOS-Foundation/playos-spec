@@ -221,8 +221,8 @@ Tooling-only; it does not gate the product lanes and must never ship in producti
 | D11 | [51](Sprint-51.md) — Galaga cabinet pass (local-only) | **implemented** (2026-12-08; timing/taste owner-observed) | D10; SDK/raylib; **not a release artifact** |
 | D12 | [52](Sprint-52.md) — Endless Assault mode (local-only) | **implemented** (2026-12-08; feel owner-observed) | D11; SDK/raylib; **not a release artifact** |
 | D13 | [53](Sprint-53.md) — METracker PSP tracker sample port (1080p) | **complete** (2026-12-16; automated Ally checks verified; human controller/audio/background checks parked) | SDK/raylib; sample packaging; GPL scope gate |
-| D14 | [62](Sprint-62.md) — Performance metrics contract and frame telemetry | **specified** (2026-12-18) | —; dev-gated by `/etc/playos/devd.enable`; gates D15–D18 |
-| D15 | [63](Sprint-63.md) — Dev companion profiling, tune/monitor and baseline compare | **specified** (2026-12-18) | D14; builds on D7 (S44) + D8 (S45) |
+| D14 | [62](Sprint-62.md) — Performance metrics contract and frame telemetry | **done** (2026-12-18; host + QEMU + Ally) | —; dev-gated by `/etc/playos/devd.enable`; gates D15–D18 |
+| D15 | [63](Sprint-63.md) — Dev companion profiling, tune/monitor and baseline compare | **done** (2026-12-18; host + QEMU schema + Ally, baseline recorded) | D14; builds on D7 (S44) + D8 (S45) |
 | D16 | [64](Sprint-64.md) — Benchmark workloads and regression CI | **specified** (2026-12-18) | D15; builds on D8 device farm; no new packages |
 | D17 | [65](Sprint-65.md) — Opt-in profiling image and deep diagnostics | **specified** (2026-12-18) | D15 (patterns/helpers); optional, separate image only; prod lint |
 | D18 | [66](Sprint-66.md) — Optional on-device performance HUD | **specified** (2026-12-18, optional) | D14 + D15; schedule after S62–S64 soak; independent of D16/D17 |

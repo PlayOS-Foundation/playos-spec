@@ -78,7 +78,8 @@ Rules:
   previous window start. `window_ms` is the actual elapsed value at the flush, not a constant.
 - At a flush the implementation computes statistics over the intervals accumulated since the
   previous flush, emits one record per role with data, clears the interval ring, and restarts
-  the window at the flush time.
+  the window at the flush time. When a window closes with no intervals, the previous frame
+  timestamp is discarded so a later pause/launch gap cannot be counted as one huge frame.
 - Interval rings hold at most **2048 intervals** per window (sufficient for 400 fps over 5 s);
   if exceeded, the oldest interval is dropped and `frames` is the retained count.
 - Invalid intervals (`NaN`, infinite, `<= 0` or `> 60000` ms) are ignored and do not enter the

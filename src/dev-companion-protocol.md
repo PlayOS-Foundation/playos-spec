@@ -317,8 +317,8 @@ Reads an allowlisted file in chunks.
 ```
 
 Result: `{"data":"<base64>","eof":false}`. `path` is relative to the allowlisted roots
-(`screenshots/…`, `log/…`, `devd/staging/…`); leading `/` and `..` are rejected. `length` ≤ 65536;
-a read past the end returns `bad_request`.
+(`screenshots/…`, `log/…`, `devd/staging/…`, `reports/…`); leading `/` and `..` are rejected.
+`length` ≤ 65536; a read past the end returns `bad_request`.
 
 ### 5.8 `logs`
 
@@ -328,7 +328,9 @@ a read past the end returns `bad_request`.
 ```
 
 - `source` maps to `/data/log/shell-stderr.log`, `compositor-stderr.log`, `init.log`,
-  `devd.log`, `boot-marks.log`.
+  `devd.log`, `boot-marks.log`. `source:"game"` requires `game_id` (validated with the game-id
+  rules) and maps to `/data/log/game-<id>-stderr.log` (including its `PERF` lines); an invalid
+  id returns `bad_request`.
 - `mode: tail`: result `{"stream_id":null,"lines":["…"]}` and the operation ends.
 - `mode: follow`: result `{"stream_id":"l-3"}` followed by
   `{"v":1,"event":"log","data":{"stream_id":"l-3","source":"shell","line":"…"}}` events.
@@ -356,13 +358,28 @@ returns `unsupported`.
 ### 5.10 `bench`
 
 ```json
-{"v":1,"id":12,"op":"bench","args":{"duration_ms":10000}}
+{"v":1,"id":12,"op":"bench","args":{"duration_ms":10000,"target":"shell"}}
 ```
 
-Samples the shell's `fps (N frames, Xms/frame)` log lines and `/proc/stat` during the window.
-Result: `{"duration_ms":10000,"fps_avg":7.4,"fps_min":6.9,"frame_ms_avg":6.8,
-"frame_ms_p95":9.1,"cpu_percent":2.1,"boot_id":"…"}`. If the shell logs no FPS lines in the
-window, return `internal` rather than zeros.
+`target` is `shell` (default), `compositor` (the compositor's record for role `shell`),
+`overlay` (compositor record for role `overlay`), `game` (the running game) or `game:<id>`.
+`duration_ms` is clamped to 100..300000. The service reads the latest S62 `PERF` record for the
+target from the existing stderr logs, falling back to legacy shell/compositor lines when
+structured records are absent (`source:"metrics"|"legacy"`), and measures target-process CPU
+over the window. Result keeps the historical top-level keys and adds `target`, `source`,
+`fps_1pct_low`, `fps_0_1pct_low`, `frame_ms_p50`, `frame_ms_p99`, `frame_ms_max`, `frames`,
+`window_ms`:
+
+```json
+{"duration_ms":10000,"target":"shell","source":"metrics","fps_avg":7.4,"fps_min":6.9,
+ "fps_1pct_low":5.1,"fps_0_1pct_low":4.2,"frame_ms_avg":135.1,"frame_ms_p50":132.0,
+ "frame_ms_p95":190.0,"frame_ms_p99":220.0,"frame_ms_max":240.0,"frames":74,
+ "window_ms":5002,"cpu_percent":2.1}
+```
+
+Unavailable fields are `null` (never copied from another field). `fps_min` is derived as
+`1000 / frame_ms_max` when that maximum is known, otherwise `null`. No record in the window
+returns `internal`; `target:"game"` with no running game returns `not_found`.
 
 ### 5.11 `update`
 
@@ -555,10 +572,19 @@ returns per-service log context around the newest `Assertion`/`segfault`/`signal
 {"v":1,"id":29,"op":"perf","args":{}}
 ```
 
-Parses the shell's newest `fps (… p50=… p95=… max=…)` line (the shell logs a 5 s window,
-≤600 samples), samples shell/compositor/overlay CPU and RSS over 250 ms, and reads
-`gpu_busy_percent`, `pp_dpm_sclk` and `hwmon*/temp1_input`. Missing values are `null`;
-old log lines without percentiles still parse.
+Read-only best-effort snapshot. Top-level frame fields come from the latest shell `PERF`
+record (legacy shell line fallback) and include `source`, `fps_avg`, `fps_min`,
+`fps_1pct_low`, `fps_0_1pct_low`, `frame_ms_avg`, `frame_ms_p50`, `frame_ms_p95`,
+`frame_ms_p99`, `frame_ms_max`. `services[]` samples shell/compositor/overlay CPU and RSS
+over 250 ms. `games[]` lists installed games (`id`, `name`, `version`, `running`, `pid`,
+`cpu_percent`, `rss_kb`, `metrics` summary or `null`); running games are sampled over the
+same 250 ms window. `gpu` carries `busy_percent`, `clock_mhz`, `mclk_mhz`, `vram_used_kb`,
+`vram_total_kb`, `temp_c` and `gpu_metrics` (a small parsed header subset or `null`).
+`thermal_zones[]` lists `{type,temp_c}`; `power` carries `performance_profile`, battery
+`status`, `capacity_percent`, `power_now_uw`, `current_now_ua`, `voltage_now_uv` (also
+exposed as top-level `performance_profile`); `audio` carries `xruns` and `pcms[]`
+(`card`, `pcm`, `sub`, `state`, `rate`, `period_size`, `buffer_size`) or `null` when
+`/proc/asound` is absent. Missing sysfs/proc files produce `null`; reads never fail the op.
 
 ### 5.28 `screen_stream`
 
@@ -619,6 +645,30 @@ Result (all three):
 - Any other action, or a missing `ssid` for `forget`, returns `bad_request`; a control-socket
   failure returns `internal`.
 
+### 5.31 `profile` (Sprint 63)
+
+```json
+{"v":1,"id":31,"op":"profile","args":{
+  "duration_ms":10000,"label":"bunnymark","targets":["shell","game","overlay"]}}
+```
+
+Synchronous cross-role capture; this **blocks the single-threaded service event loop** for the
+duration (like `update`), so clients must not issue concurrent requests. `duration_ms` is
+clamped to 1000..300000; `targets` is optional (default all three of `shell`, `game`,
+`overlay`). It samples once per ~1 s: latest `PERF` metrics per role, service/game CPU, GPU
+snapshot and temperature, writing two files under `/data/devd/reports/` (newest 20 retained):
+
+- `<id>.json` (schema v1): `report_id`, `created_utc`, `context` (device id/model, image
+  build-info, active profile, `performance_profile`, power), `label`, `duration_ms`,
+  `summary` (per-role latest metrics plus `max_gpu_temp_c` and peak `cpu_percent`), `series[]`
+  (`t_ms`, `roles`, `cpu`, `gpu`, `temp_c`), `sensors_before`/`sensors_after` and
+  `methodology` (`window_ms`, `samples`, `warmup_ms`, `repeats`).
+- `<id>.csv`: rows `t_ms,role,fps_avg,fps_1pct_low,frame_ms_p95,cpu_percent,gpu_busy,gpu_temp_c`.
+
+Result: `{"report_id":"p-1710000000-1","path":"reports/p-1710000000-1.json",
+"csv_path":"reports/p-1710000000-1.csv","duration_ms":10000,"summary":{…}}`. Download the
+files with `download` using `reports/<name>`. Report IDs are `p-<epoch>-<seq>`.
+
 ### 5.22 Discovery beacon (UDP, unsolicited)
 
 Every 2 s devd sends one UDP datagram to port **7789** on each non-loopback IPv4 interface's
@@ -675,6 +725,9 @@ overrides; `--host last` uses the newest entry.
 | `hello` timeout | 5 s |
 | Idle timeout | 30 s |
 | Hot-swap restart wait | 5 s |
+| `bench` duration | 100 ms – 300 s |
+| `profile` duration | 1 s – 300 s (blocks event loop) |
+| Retained profile reports | 20 newest pairs |
 
 ---
 
@@ -687,8 +740,8 @@ overrides; `--host last` uses the newest entry.
 3. No generic exec, no shell interpolation of request fields, no path concatenation without
    canonicalisation.
 4. Paths are relative to allowlisted roots:
-   - reads: `/data/profiles/*/screenshots/` (and legacy `/data/screenshots/`), `/data/log/`, `/data/devd/staging/`
-   - writes: `/data/devd/staging/`, `/data/shell-hotswap/`, `/data/updates/`
+   - reads: `/data/profiles/*/screenshots/` (and legacy `/data/screenshots/`), `/data/log/`, `/data/devd/staging/`, `/data/devd/reports/`
+   - writes: `/data/devd/staging/`, `/data/devd/reports/`, `/data/shell-hotswap/`, `/data/updates/`
    Reject `..`, absolute paths, and symlinks whose resolved target leaves the root (`denied`).
    `update` accepts only a `/data/updates/<name>.playosb` path and never writes the A/B slots
    itself; init remains the only writer.
