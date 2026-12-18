@@ -188,15 +188,14 @@ run).
    key to component SHAs — only Buildroot/kernel/toolchain/defconfig changes may invalidate
    it. Keep `host` and stamps in the same cache entry to avoid mismatched state.
 3. **Target cache pilot (safe, measured):** add an opt-in workflow flag/env
-   (`CACHE_TARGET=1`, e.g. repo variable) for the ally-dev job caching
+   (`PLAYOS_CACHE_TARGET=1`, e.g. repo variable) for the ally-dev job caching
    `output/ally/target`, `output/ally/staging` and target-package `.stamp_*`; validate with
    clean-checkout restore + QEMU boot or Ally smoke and compare image hash/contents against an
    uncached build before enabling by default. If restore proves unsafe, document negative
    result and keep host+ccache only.
-4. **Persistent builder route:** use repository variable `PLAYOS_RUNNER_LABELS` (JSON
-   array; default via expression `'["ubuntu-24.04"]'`) with
-   `runs-on: ${{ fromJSON(vars.PLAYOS_RUNNER_LABELS || '["ubuntu-24.04"]') }}` on all build
-   jobs, or equivalent documented single-label `PLAYOS_RUNNER` fallback; add a preflight
+4. **Persistent builder route:** use repository variable `PLAYOS_RUNNER` (single label, default
+   `ubuntu-24.04`) with `runs-on: ${{ vars.PLAYOS_RUNNER || 'ubuntu-24.04' }}` on all build
+   jobs; add a preflight
    step when self-hosted (`df -h`, `nproc`, `ccache --version`, writable `output/` and
    `dl/`, clean stale temp files, never echo tokens), a per-runner concurrency group, and a
    runbook (labels, persistent `output/`/`dl/` retention, trusted tag/branch-only
@@ -278,8 +277,8 @@ No changes to runtime source repos, platform API, bundles, signing keys, or imag
 |---|---|---|---|
 | S67-T1 | done — enable `BR2_CCACHE` (+ `BR2_CCACHE_USE_BASEDIR=y`, `BR2_CCACHE_INITIAL_SETUP="--max-size=1G"`) in all 5 defconfigs; add `~/.buildroot-ccache` restore/save cache to `dev-release.yml`, `release.yml`, `production-build.yml`, `intel-build.yml`, `qemu-build.yml` keyed on `toolchain`+defconfig+schema; log `ccache -s` + cache size; verify local build with ccache works | `playos-refdistro` | done |
 | S67-T2 | Fix host cache to restore `output/<target>/host` together with `output/<target>/build/host-*/.stamp_*` (pair, same key); prove via dry-run log that host packages (`host-gcc-*`, `host-ccache`) are skipped on warm restore; cover ally-dev/prod/intel/qemu/release workflows | `playos-refdistro` | done |
-| S67-T3 | Target/staging stamp cache pilot behind `CACHE_TARGET=1` for ally-dev; determine Buildroot STAGING_DIR path, cache `target/`+staging+target stamps; validate clean restore with `rootfs.squashfs` content/checksum comparison and `qemu-boot-check.sh`; enable or document negative result | `playos-refdistro` | done |
-| S67-T4 | Add opt-in self-hosted builder routing via `PLAYOS_RUNNER_LABELS` JSON/`fromJSON` (fallback `ubuntu-24.04`) + preflight/cleanup/concurrency/security runbook; no test PRs/secrets on builder | `playos-refdistro` | done |
+| S67-T3 | Target/staging stamp cache pilot behind `PLAYOS_CACHE_TARGET=1` for ally-dev; determine Buildroot STAGING_DIR path, cache `target/`+staging+target stamps; validate clean restore with `rootfs.squashfs` content/checksum comparison and `qemu-boot-check.sh`; enable or document negative result | `playos-refdistro` | done |
+| S67-T4 | Add opt-in self-hosted builder routing via `PLAYOS_RUNNER` single-label variable (fallback `ubuntu-24.04`) + preflight/cleanup/concurrency/security runbook; no test PRs/secrets on builder | `playos-refdistro` | done |
 | S67-T5 | Split dev OTA: `dev-v*` tag runs only Ally dev + signed dev-latest publish; gate Intel/prod and aggregate release on `workflow_dispatch` (dry-run artifacts, fix missing `release` push guard); keep artifact/signing contracts; update recipe 12/workflow docs | `playos-refdistro` | done |
 | S67-T6 | Measure and validate via `workflow_dispatch` dry runs: ccache hit rates, host-package skip excerpts, before/after wall times per target, `~/.buildroot-ccache`/cache sizes vs 10 GB budget, unchanged image contents/signing/production lint, dev-dispatch dry-run creates no release, QEMU/Ally smoke | `playos-refdistro` | not started |
 | S67-T7 | Close-out: Result with before/after timings, cache key/size policy, runner/security notes, rollback instructions; update pins/roadmap/STATUS/memory-map and run `check-sprints.sh`/`mdbook`/`check-map.sh` | `playos-spec`, `playos-memorymap` | not started |
