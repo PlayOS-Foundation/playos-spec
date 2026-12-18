@@ -227,7 +227,7 @@ Tooling-only; it does not gate the product lanes and must never ship in producti
 
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
-| F1 | [60](Sprint-60.md) — PlayOS Shell and Login Visual/Interaction Polish (XMB-inspired) | **specified** (2026-12-18) | S28–S29 Media Bar, S21 profiles, S32–S38 shell polish, S33 detail, S35 library, S47/S49 clock/time; S59 complete |
+| F1 | [60](Sprint-60.md) — PlayOS Shell and Login Visual/Interaction Polish (XMB-inspired) | **specified, implementation-ready** (reviewed 2026-12-18; not started) | S28–S29 Media Bar, S21 profiles, S32–S38 shell polish, S33 detail, S35 library, S47/S49 clock/time; S59 complete |
 
 ### Housekeeping / later
 
