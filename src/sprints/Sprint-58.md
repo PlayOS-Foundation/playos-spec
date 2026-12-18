@@ -11,7 +11,7 @@ context, selected through its own pkg-config file and verified on the Ally.
 compiles native GLSL 330 shaders (no ES translation), and renders at 1080p 60 fps, while
 existing ES3 raylib games (including Sprint 54's translated GLSL 330 path) remain unchanged.
 
-**Status:** 🟡 Specified (2026-12-16) — reviewed implementation-ready 2026-12-17; implementation not started.
+**Status:** ✅ Done (2026-12-18) — layered raylib ES3 + desktop GL 4.3 variants implemented, packaged, exported and verified on host, images and the Ally.
 
 **Sequencing:** Implements decision 4 of [ADR-0020](../adr/ADR-0020-renderer-agnostic-sdk.md).
 Depends on [Sprint 55](Sprint-55.md) (desktop GL in image), [Sprint 57](Sprint-57.md) (SDK
@@ -465,12 +465,12 @@ No changes to `playos-compositor`, `playos-init`, `playos-platform-api`, `playos
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S58-T1 | Add PlayOS desktop GL43 compile-time branch to vendored raylib: `rcore_playos.c` GL include branch (no GLES/GL/gl.h under GL43), `#if GRAPHICS_API_OPENGL_43` EGL desktop context (`EGL_OPENGL_API`, `EGL_OPENGL_BIT`, 4.3 core attrs), GLAD/`eglGetProcAddress` loading and `OpenGL` GPU log, conditional `rcore.c` backend log; `LibraryConfigurations.cmake` PlayOS branch honors 4.3 and links EGL/Wayland/atomic/pthread/dl (no GLESv2 in GL43); leave ES3 path/ABI/log strings unchanged | `playos-shell` | not started |
-| S58-T2 | Build/package both variants: wrapper `PLAYOS_RAYLIB_GL` option + `OUTPUT_NAME raylib-gl43`; `playos-raylib/Config.in` select + new `playos-raylib-gl43` Config.in/.mk (custom install only gl43 lib symlinks); add Config.in source; rebuild packages and `output/ally`/`output/ally-production` rootfs; verify both libs in target/staging and both squashfs images; ES3 ABI/SONAME/NEEDED unchanged; GL43 NEEDED no `libGL`/`libGLESv2` and SONAME `libraylib-gl43.so.600` | `playos-refdistro` | not started |
-| S58-T3 | Export GL43 framework in SDK: `export-sdk.sh` copies `libraylib-gl43.so*` into `sdk/frameworks/raylib/lib` and writes `raylib-playos-gl43.pc` (`-lraylib-gl43 -lm`, Cflags `-DGRAPHICS_API_OPENGL_43`), keeps `raylib-playos.pc` ES3; `smoke.sh` verifies both framework pcs and libs; add `playos-refdistro/tests/raylib_gl43_probe.c` | `playos-refdistro`, `playos-tools` | not started |
-| S58-T4 | Device + host verification: host shell build/ctest (7/7); ES3 `nm -D`/`readelf` ABI gate; build probe with SDK pkg-config, deploy/stage `com.playos.test.raylib-gl43` on Ally; confirm backend/OpenGL logs, `RL_OPENGL_43`, valid native `#version 330` shader, no S54 translation log, 1080p screenshot, recorded FPS, clean TERMINATE exit; ES3 translation/`cel-shading` regression + all raylib samples build; both libs in dev/prod rootfs and SDK; sandboxed uid-1001 launch | `playos-refdistro`, `playos-shell`, `playos-tools` | not started |
-| S58-T5 | Update docs/specs: `playos-tools/docs/sdk.md` variant table/recipes/limits (raylib 4.3 cap, GLAD/EGL), `architecture.md` §10 variant note, `Sprint-54.md` ES3-only scope note; docs mention runtime both libs and no sample/shell changes | `playos-tools`, `playos-spec` | not started |
-| S58-T6 | Close-out: Result with ABI/device/probe evidence, `PLAYOS_SHELL_COMMIT` + `PLAYOS_SPEC_COMMIT` pin bumps, roadmap/STATUS, memory-map gotcha/recipe note, `check-sprints.sh` + `check-map.sh` + `mdbook build` | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S58-T1 | Add PlayOS desktop GL43 compile-time branch to vendored raylib: `rcore_playos.c` GL include branch (no GLES/GL/gl.h under GL43), `#if GRAPHICS_API_OPENGL_43` EGL desktop context (`EGL_OPENGL_API`, `EGL_OPENGL_BIT`, 4.3 core attrs), GLAD/`eglGetProcAddress` loading and `OpenGL` GPU log, conditional `rcore.c` backend log; `LibraryConfigurations.cmake` PlayOS branch honors 4.3 and links EGL/Wayland/atomic/pthread/dl (no GLESv2 in GL43); leave ES3 path/ABI/log strings unchanged | `playos-shell` | done |
+| S58-T2 | Build/package both variants: wrapper `PLAYOS_RAYLIB_GL` option + `OUTPUT_NAME raylib-gl43`; `playos-raylib/Config.in` select + new `playos-raylib-gl43` Config.in/.mk (custom install only gl43 lib symlinks); add Config.in source; rebuild packages and `output/ally`/`output/ally-production` rootfs; verify both libs in target/staging and both squashfs images; ES3 ABI/SONAME/NEEDED unchanged; GL43 NEEDED no `libGL`/`libGLESv2` and SONAME `libraylib-gl43.so.600` | `playos-refdistro` | done |
+| S58-T3 | Export GL43 framework in SDK: `export-sdk.sh` copies `libraylib-gl43.so*` into `sdk/frameworks/raylib/lib` and writes `raylib-playos-gl43.pc` (`-lraylib-gl43 -lm`, Cflags `-DGRAPHICS_API_OPENGL_43`), keeps `raylib-playos.pc` ES3; `smoke.sh` verifies both framework pcs and libs; add `playos-refdistro/tests/raylib_gl43_probe.c` | `playos-refdistro`, `playos-tools` | done |
+| S58-T4 | Device + host verification: host shell build/ctest (7/7); ES3 `nm -D`/`readelf` ABI gate; build probe with SDK pkg-config, deploy/stage `com.playos.test.raylib-gl43` on Ally; confirm backend/OpenGL logs, `RL_OPENGL_43`, valid native `#version 330` shader, no S54 translation log, 1080p screenshot, recorded FPS, clean TERMINATE exit; ES3 translation/`cel-shading` regression + all raylib samples build; both libs in dev/prod rootfs and SDK; sandboxed uid-1001 launch | `playos-refdistro`, `playos-shell`, `playos-tools` | done |
+| S58-T5 | Update docs/specs: `playos-tools/docs/sdk.md` variant table/recipes/limits (raylib 4.3 cap, GLAD/EGL), `architecture.md` §10 variant note, `Sprint-54.md` ES3-only scope note; docs mention runtime both libs and no sample/shell changes | `playos-tools`, `playos-spec` | done |
+| S58-T6 | Close-out: Result with ABI/device/probe evidence, `PLAYOS_SHELL_COMMIT` + `PLAYOS_SPEC_COMMIT` pin bumps, roadmap/STATUS, memory-map gotcha/recipe note, `check-sprints.sh` + `check-map.sh` + `mdbook build` | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -551,4 +551,65 @@ No changes to `playos-compositor`, `playos-init`, `playos-platform-api`, `playos
 
 ## Result
 
-**Closed:** TBD at close-out.
+**Closed:** 2026-12-18 on `playos-shell` (`23cbe82`), `playos-refdistro` (`a7b8a7b`),
+`playos-tools` (`fe28089`) and `playos-spec` (this close-out); T1–T6 complete.
+
+- **Raylib backend (`playos-shell`):** `rcore_playos.c` gains a compile-time
+  `GRAPHICS_API_OPENGL_43` branch: no GLES/GL header include under GL43 (GL types and
+  `gl*` macros come from `rlgl.h`/GLAD in the same TU), `KHRONOS_APIENTRY` fallback for
+  GLAD's bundled khrplatform before `<EGL/egl.h>`, `eglBindAPI(EGL_OPENGL_API)` +
+  `EGL_OPENGL_BIT` config + 4.3 core `EGL_CONTEXT_*` attrs, `OpenGL %s` GPU log, and
+  `rlLoadExtensions(eglGetProcAddress)` moved **before** `platform_set_render_size()`
+  (which calls `rlViewport`/`rlOrtho` through GLAD; load-order bug caught on the Ally).
+  `rcore.c` logs `PLAYOS (Wayland + EGL/OpenGL 4.3)` for GL43 while the ES3 strings
+  remain unchanged. `LibraryConfigurations.cmake` PlayOS branch honors `OPENGL_VERSION
+  4.3` and links Wayland client/egl + EGL + atomic/pthread/dl (no `libGLESv2`, no
+  `libGL`; GL loads through GLAD via `eglGetProcAddress`).
+- **Packaging (`playos-refdistro`):** wrapper accepts `PLAYOS_RAYLIB_GL=es3|gl43`
+  (default `es3`) and sets `OUTPUT_NAME raylib-gl43`; `playos-raylib` stays the ES3
+  package and selects `BR2_PACKAGE_PLAYOS_RAYLIB_GL43`; new hidden
+  `playos-raylib-gl43` package builds the same wrapper with `-DPLAYOS_RAYLIB_GL=gl43`
+  and installs only `libraylib-gl43.so.6.0.0` + `.so.600`/`.so` symlinks (nested
+  `raylib/raylib/` build path); Config.in source and `PLAYOS_LOCAL_PACKAGES` updated.
+  `output/ally` and `output/ally-production` rebuilt: target `usr/lib` and both
+  `images/rootfs.squashfs` contain `libraylib.so.600` and `libraylib-gl43.so.600`.
+  - ES3: SONAME `libraylib.so.600`, NEEDED unchanged (Wayland, EGL, `libGLESv2.so.2`,
+    atomic, libplayos, libc), 933 exported symbols identical to the pre-S58 baseline.
+  - GL43: SONAME `libraylib-gl43.so.600`, NEEDED `libwayland-client.so.0`,
+    `libwayland-egl.so.1`, `libEGL.so.1`, `libatomic.so.1`, `libplayos.so.0`, `libc.so`
+    — no `libGLESv2.so.2` / `libGL.so.1`.
+- **SDK (`playos-refdistro`/`playos-tools`):** `export-sdk.sh` copies
+  `libraylib-gl43.so*` into `sdk/frameworks/raylib/lib` and writes
+  `raylib-playos-gl43.pc` (`-lraylib-gl43 -lm`, Cflags `-I... -DGRAPHICS_API_OPENGL_43`);
+  `raylib-playos.pc` stays ES3 (`-lraylib -lm`, Cflags unchanged). `smoke.sh` validates
+  both framework pcs/libs plus the S57 core/raw checks (green); all 17 raylib samples
+  build device+desktop via the SDK (0 failures); host `playos-shell` build + ctest 7/7
+  (including `shader_compat`). Added test-only `playos-refdistro/tests/raylib_gl43_probe.c`
+  (never installed); built through SDK pkg-config
+  (`PKG_CONFIG_LIBDIR=$SDK/pkgconfig PKG_CONFIG_PATH=$SDK/frameworks/raylib/pkgconfig`),
+  NEEDED `libraylib-gl43.so.600`, `libplayos.so.0`, `libc.so`.
+- **Ally verification (probe built via SDK, launched as
+  `com.playos.test.raylib-gl43` under uid 1001/sandbox):**
+  - logs: `Platform backend: PLAYOS (Wayland + EGL/OpenGL 4.3)`,
+    `PLATFORM: PLAYOS: GPU: AMD / AMD Radeon Graphics (radeonsi, phoenix, ACO,
+    DRM 3.61, 6.12.103) / OpenGL 4.6 (Core Profile) Mesa 26.1.6`,
+    `PROBE: raylib=6.0 rlVersion=RL_OPENGL_43`, native `#version 330` shader compiled
+    (`shader=ok id=6`), `PROBE: PASS rlVersion=RL_OPENGL_43 frames=120 fps=55.79`;
+    **no** `translated GLSL 330 -> GLSL ES 3.00` line; screenshot captured
+    (`/tmp/s58-gl43-sdk.png`, 1920x1080 pattern); `games terminate` exited
+    `code=0 signal=0`.
+  - ES3 regression on the final SDK ES3 lib: `RL_OPENGL_ES_30`, both `#version 330`
+    shaders logged `translated GLSL 330 -> GLSL ES 3.00 (PlayOS)`, `ES3PROBE: PASS
+    frames=60`, clean exit 0; `cel-shading` rendered on GLES 3.2.
+  - The probe's `libraylib-gl43.so.600` was staged in the temporary game payload
+    (game-local RPATH) because the Ally still boots the pre-S58 image; both rebuilt
+    dev/production images contain the system library for the next update.
+- **Traps recorded:** GLAD's bundled khrplatform claims `__khrplatform_h_` but omits
+  `KHRONOS_APIENTRY` (define before EGL include); GL entry points must be loaded before
+  `platform_set_render_size()`; GL43 raylib links no `libGL`/`libGLESv2`.
+- **Docs/host notes:** `playos-tools/docs/sdk.md` variant table, pkg-config/CMake
+  recipes and limits; `architecture.md` §10, Sprint 54 scope note, Sprint 58 review
+  updates; memory-map gotcha/recipe and STATUS updated; `PLAYOS_SHELL_COMMIT` and
+  `PLAYOS_SPEC_COMMIT` bumped in `versions.lock`. `tools/check-sprints.sh`,
+  `playos-memorymap/tools/check-map.sh` and `mdbook build` pass. QEMU/softpipe GL43 was
+  optional and is not claimed.
