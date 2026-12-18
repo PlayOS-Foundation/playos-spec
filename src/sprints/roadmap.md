@@ -107,6 +107,11 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [58](Sprint-58.md) | Raylib Framework Variants: GLES 3.0 (default) and Desktop OpenGL 4.3 | Optional raylib framework targets ES3 (unchanged) or desktop GL 4.3 core via distinct lib/pkg-config — **done 2026-12-18** |
 | [59](Sprint-59.md) | Graphics SDK Tooling, Starter Templates and End-to-End Consolidation | Host SPIR-V helper, starter templates, capability/migration docs, full lane regression and close-out — **done 2026-12-18** |
 | [60](Sprint-60.md) | PlayOS Shell and Login Visual/Interaction Polish (XMB-inspired) | XMB-inspired visual system, vertical rail, profile-card login, hero detail, top HUD/hints, final icons + procedural fallback — **specified 2026-12-18** |
+| [62](Sprint-62.md) | Performance Metrics Contract and Frame Telemetry | One versioned schema on existing stderr logs; dev-gated PERF records from shell/compositor, optional header-only SDK helper, golden-vector formulas + methodology |
+| [63](Sprint-63.md) | Dev Companion Profiling, Tune/Monitor and Baseline Compare | Real multi-role bench/perf, game logs, downloadable profile reports, `tune`/`monitor`, suite thresholds, baseline compare |
+| [64](Sprint-64.md) | Benchmark Workloads and Regression CI | `bench-full` over shell/raylib/GL/Vulkan samples, full baseline, periodic device-bench workflow, benchmarking docs + external-tool policy |
+| [65](Sprint-65.md) | Opt-In Profiling Image and Deep Diagnostics | Separate profiling defconfig with kernel perf events + perf/strace/gdbserver/glmark2/fio/iperf3/stress-ng, fixed launch presets, SSH cookbook |
+| [66](Sprint-66.md) | Optional On-Device Performance HUD | Dev-gated overlay HUD (FPS, 1% low, p95, sparkline, GPU/CPU) from a compositor snapshot, sized by screen fractions; after S63 soak |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -189,6 +194,10 @@ Lane E   S55 graphics stack (GL4.6/ES3.2/VK1.3) ──┬──▶ S56 WSI contr
                                                            │
          S56 + S57 + S58 ──────────────────────────────────┴──▶ S59 tooling/docs/consolidation
 Lane F   S60 shell/login visual polish (uses S28–S29, S21, S32–S38, S33, S35, S47/S49)
+Lane D   S62 metrics contract ──▶ S63 devd tune/profile/baseline ──┬──▶ S64 benchmark workloads + CI
+                  │                                               ├──▶ S65 opt-in profiling image (optional)
+                  │                                               └──▶ S66 on-device HUD (optional, after soak)
+                  └──────────────────────────────────────────────────▶ (all depend on S62 records)
 ```
 [ADR-0020](adr/ADR-0020-renderer-agnostic-sdk.md) governs Lane E.
 
@@ -211,6 +220,11 @@ Tooling-only; it does not gate the product lanes and must never ship in producti
 | D11 | [51](Sprint-51.md) — Galaga cabinet pass (local-only) | **implemented** (2026-12-08; timing/taste owner-observed) | D10; SDK/raylib; **not a release artifact** |
 | D12 | [52](Sprint-52.md) — Endless Assault mode (local-only) | **implemented** (2026-12-08; feel owner-observed) | D11; SDK/raylib; **not a release artifact** |
 | D13 | [53](Sprint-53.md) — METracker PSP tracker sample port (1080p) | **complete** (2026-12-16; automated Ally checks verified; human controller/audio/background checks parked) | SDK/raylib; sample packaging; GPL scope gate |
+| D14 | [62](Sprint-62.md) — Performance metrics contract and frame telemetry | **specified** (2026-12-18) | —; dev-gated by `/etc/playos/devd.enable`; gates D15–D18 |
+| D15 | [63](Sprint-63.md) — Dev companion profiling, tune/monitor and baseline compare | **specified** (2026-12-18) | D14; builds on D7 (S44) + D8 (S45) |
+| D16 | [64](Sprint-64.md) — Benchmark workloads and regression CI | **specified** (2026-12-18) | D15; builds on D8 device farm; no new packages |
+| D17 | [65](Sprint-65.md) — Opt-in profiling image and deep diagnostics | **specified** (2026-12-18) | D15 (patterns/helpers); optional, separate image only; prod lint |
+| D18 | [66](Sprint-66.md) — Optional on-device performance HUD | **specified** (2026-12-18, optional) | D14 + D15; schedule after S62–S64 soak; independent of D16/D17 |
 
 ### Lane E — Graphics & SDK compatibility (parallel)
 
