@@ -16,9 +16,10 @@ controller navigation is smooth and responsive, the top HUD shows only real avai
 all existing shell features still work, host tests pass, and the shell still idles at ~8 fps
 with no continuous full-rate rendering.
 
-**Status:** 🟡 Implemented (2026-12-18) — S60-T1..T7 implemented, host tests 10/10, core
-Ally screens verified; full theme/reduce-motion/fallback matrix, interaction p95 and physical
-controller/touch walkthrough parked (see Result).
+**Status:** 🟡 Implemented (2026-12-18) — verification pass complete: host 10/10, Ally
+core + theme/accent/fallback/flows and dev/prod images verified; parked: physical
+controller/touch + human aesthetic sign-off, Recovery/Installer no-GL hardware case, QEMU
+boot smoke, strict interaction p95 <16.7 ms (measured 19.4 ms).
 
 **Sequencing:** Post-Lane-E shell polish; depends on the completed shell work (S28–S29 Media
 Bar, S21 profiles, S32–S38 interaction/info/robustness/theme/settings/gallery, S33 detail
@@ -689,3 +690,36 @@ gaps parked below.
      Network/System/Power action flows; Recovery/Installer no-GL hardware path.
   5. Full image rebuild for persistence (dev/prod squashfs + QEMU boot smoke); only the
      `playos-shell` package was rebuilt/deployed this session.
+
+**Second verification pass (2026-12-18, after image rebuild):**
+- **Themes/accent matrix:** 1920×1080 screenshots captured for `blue`, `dark`,
+  `high-contrast`, `oled`, `midnight` (HUD full + Home) and accent `blue/teal/amber/violet`;
+  all render distinct frames (distinct SHA-256; accent diff bbox covers icons/cards), OCR
+  finds PlayOS HUD + Games/Recently Played. `reduce_motion=true` accepted, persisted and
+  rendered after restart (screenshot captured); device settings restored to
+  `theme=midnight`, `status_bar=off`, `reduce_motion=false`, active `default`.
+- **Procedural icon fallback on device:** hid `assets/xmb/icons` and
+  `assets/media_bar/icons` under the hot-swap asset staging root, restarted shell, captured
+  Home — procedural glyphs rendered (no blank boxes/crash); both directories restored.
+- **720p host pass:** `weston --backend=headless --width=1280 --height=720` + host shell
+  (`PLAYOS_DEBUG_SCREEN=home`): window ready `1280x720`, Inter loaded from repo assets,
+  ran 5 s and exited cleanly via SIGTERM (no gamepad/audio/manager in host env expected).
+- **Flow checks:** Game Detail opened via A, launched `com.playos.sample-cel-shading` via
+  IPC (`running: true`, `async: game started`), terminated via devd (`terminated: true`,
+  `running: false`, shell returned to detail); Settings opened via rail + A and closed with
+  B; Network panel rendered; System rail → About opened/closed; Power rail rendered; Manage
+  modal + Rename OSK verified earlier.
+- **Interaction perf (continuous virtual-pad navigation):** 51.3–55.5 fps,
+  frame p50 16.7 ms, **p95 19.3–19.4 ms** (vsync/period jitter; strict <16.7 ms target not
+  met); idle unchanged at 8.2 fps / p50 8.0 ms.
+- **Fixes from verification:** `4020cb3` — entering/switching to Games now selects the first
+  game row instead of the non-selectable group header; `36201dc` — reduced ribbon segments
+  (24→16) and glow layers (3→2) to trim full-rate overdraw.
+- **Image rebuilds:** `make ally-build` and `make ally-production-build` both succeeded.
+  `output/ally/images/rootfs.squashfs` (64 MB) and
+  `output/ally-production/images/rootfs.squashfs` (59 MB) contain S60 shell + Inter
+  fonts + all 16 `assets/xmb/icons/*.png|svg` + LICENSE/README (stripped target shell
+  498,568 bytes). QEMU boot smoke not run in this pass.
+- **Still parked:** physical controller/touch feel; human aesthetic/contrast sign-off
+  (high-contrast/OLED included); Recovery/Installer no-GL hardware case (F3 no-DRM);
+  QEMU boot smoke after image rebuild; strict p95 <16.7 ms (measured 19.4 ms).
