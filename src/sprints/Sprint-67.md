@@ -97,10 +97,9 @@ Also read `playos-memorymap/RECIPES/12-tag-driven-release.md`.
   share one ccache cache across jobs with the same toolchain pin (restore-key prefix)
   rather than three independent multi-GB caches, and record the eviction policy.
 - **Runner expression constraint:** `runs-on` is evaluated before steps. Use either
-  `runs-on: ${{ vars.PLAYOS_RUNNER || 'ubuntu-24.04' }}` (string) or
-  `runs-on: ${{ fromJSON(vars.PLAYOS_RUNNER_LABELS || '["ubuntu-24.04"]') }}` (array) in
-  every build job; variables must be set at repository level. Do not hardcode a
-  self-hosted label without a fallback.
+  `runs-on: ${{ vars.PLAYOS_RUNNER || 'ubuntu-24.04' }}` in every build job (single
+  label; `PLAYOS_RUNNER` repository variable, unset = GitHub-hosted default). Do not
+  hardcode a self-hosted label without a fallback.
 
 ### Gotchas that will cost hours
 
