@@ -331,6 +331,8 @@ variants built from the same vendored source and shipped in the image `/usr/lib`
 framework (GL 4.3 core is raylib's ceiling; GL 4.6 and Vulkan remain raw graphics APIs). Games present
 fullscreen Wayland `xdg_toplevel` surfaces per the normative
 [game-window-contract.md](game-window-contract.md); see [ADR-0020](adr/ADR-0020-renderer-agnostic-sdk.md).
+Capability matrix, SDK shader helper/starter templates and framework-porting guidance:
+`playos-tools/docs/graphics.md`.
 
 **Shader compatibility (Sprint 54):** the PlayOS raylib backend (`PLATFORM_PLAYOS` + OpenGL
 ES 3.0) accepts native `#version 300 es` vertex/fragment shaders unchanged (preferred), and
