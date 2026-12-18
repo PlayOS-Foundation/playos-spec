@@ -112,7 +112,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [64](Sprint-64.md) | Benchmark Workloads and Regression CI | `bench-full` over shell/raylib/GL/Vulkan samples, full baseline, periodic device-bench workflow, benchmarking docs + external-tool policy |
 | [65](Sprint-65.md) | Opt-In Profiling Image and Deep Diagnostics | Separate profiling defconfig with kernel perf events + perf/strace/gdbserver/glmark2/fio/iperf3/stress-ng, fixed launch presets, SSH cookbook |
 | [66](Sprint-66.md) | Optional On-Device Performance HUD | Dev-gated overlay HUD (FPS, 1% low, p95, sparkline, GPU/CPU) from a compositor snapshot, sized by screen fractions; after S63 soak |
-| [67](Sprint-67.md) | Faster CI Image Builds (Caching, ccache and Dev-Channel Split) | Buildroot ccache + host/target stamp caching, self-hosted builder route, dev-v* channel split — **specified 2026-12-18** |
+| [67](Sprint-67.md) | Faster CI Image Builds (Caching, ccache and Dev-Channel Split) | Buildroot ccache + host/target stamp caching, self-hosted builder route, dev-v* channel split — **implemented 2026-12-18** (warm Ally dev 15m05s/prod 13m36s/Intel 18m27s; target-cache pilot gated off) |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -226,7 +226,7 @@ Tooling-only; it does not gate the product lanes and must never ship in producti
 | D16 | [64](Sprint-64.md) — Benchmark workloads and regression CI | **specified** (2026-12-18) | D15; builds on D8 device farm; no new packages |
 | D17 | [65](Sprint-65.md) — Opt-in profiling image and deep diagnostics | **specified** (2026-12-18) | D15 (patterns/helpers); optional, separate image only; prod lint |
 | D18 | [66](Sprint-66.md) — Optional on-device performance HUD | **specified** (2026-12-18, optional) | D14 + D15; schedule after S62–S64 soak; independent of D16/D17 |
-| D19 | [67](Sprint-67.md) — Faster CI image builds (caching, ccache, dev-channel split) | **specified** (2026-12-18) | — (CI/build infrastructure; independent of product lanes) |
+| D19 | [67](Sprint-67.md) — Faster CI image builds (caching, ccache, dev-channel split) | **implemented** (2026-12-18; warm validation passed; target pilot gated off) | — (CI/build infrastructure; independent of product lanes) |
 
 ### Lane E — Graphics & SDK compatibility (parallel)
 

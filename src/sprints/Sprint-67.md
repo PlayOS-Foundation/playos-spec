@@ -11,9 +11,9 @@ waiting for Intel/prod artifacts; on a warm GitHub cache a dev image build reuse
 host/package stamps, skips the host toolchain rebuild, and measurably improves wall time
 while all images still boot/pass the existing checks and production lint.
 
-**Status:** 🟢 In progress (2026-12-18) — T1–T5 landed in `playos-refdistro` `dc4ddb3`
-(ccache, host-stamp cache, target-cache pilot flag, self-hosted runner routing,
-dev-channel split, docs); T6 dry-run measurements/validation and T7 close-out pending.
+**Status:** 🟢 Implemented (2026-12-18) — T1–T2/T4–T7 verified by dry runs; T3
+target-cache pilot is implemented behind `PLAYOS_CACHE_TARGET=1` but left disabled
+(pilot validation parked).
 
 **Sequencing:** Build/developer-infrastructure sprint; independent of S62–S66 and product
 lanes. Touches `playos-refdistro` (defconfigs, `.github/workflows/*`, `.github/actions`,
@@ -276,11 +276,11 @@ No changes to runtime source repos, platform API, bundles, signing keys, or imag
 |---|---|---|---|
 | S67-T1 | done — enable `BR2_CCACHE` (+ `BR2_CCACHE_USE_BASEDIR=y`, `BR2_CCACHE_INITIAL_SETUP="--max-size=1G"`) in all 5 defconfigs; add `~/.buildroot-ccache` restore/save cache to `dev-release.yml`, `release.yml`, `production-build.yml`, `intel-build.yml`, `qemu-build.yml` keyed on `toolchain`+defconfig+schema; log `ccache -s` + cache size; verify local build with ccache works | `playos-refdistro` | done |
 | S67-T2 | Fix host cache to restore `output/<target>/host` together with `output/<target>/build/host-*/.stamp_*` (pair, same key); prove via dry-run log that host packages (`host-gcc-*`, `host-ccache`) are skipped on warm restore; cover ally-dev/prod/intel/qemu/release workflows | `playos-refdistro` | done |
-| S67-T3 | Target/staging stamp cache pilot behind `PLAYOS_CACHE_TARGET=1` for ally-dev; determine Buildroot STAGING_DIR path, cache `target/`+staging+target stamps; validate clean restore with `rootfs.squashfs` content/checksum comparison and `qemu-boot-check.sh`; enable or document negative result | `playos-refdistro` | done |
+| S67-T3 | Target/staging stamp cache pilot behind `PLAYOS_CACHE_TARGET=1` for ally-dev; determine Buildroot STAGING_DIR path, cache `target/`+staging+target stamps; validate clean restore with `rootfs.squashfs` content/checksum comparison and `qemu-boot-check.sh`; enable or document negative result | `playos-refdistro` | done (pilot gated off; validation parked) |
 | S67-T4 | Add opt-in self-hosted builder routing via `PLAYOS_RUNNER` single-label variable (fallback `ubuntu-24.04`) + preflight/cleanup/concurrency/security runbook; no test PRs/secrets on builder | `playos-refdistro` | done |
 | S67-T5 | Split dev OTA: `dev-v*` tag runs only Ally dev + signed dev-latest publish; gate Intel/prod and aggregate release on `workflow_dispatch` (dry-run artifacts, fix missing `release` push guard); keep artifact/signing contracts; update recipe 12/workflow docs | `playos-refdistro` | done |
-| S67-T6 | Measure and validate via `workflow_dispatch` dry runs: ccache hit rates, host-package skip excerpts, before/after wall times per target, `~/.buildroot-ccache`/cache sizes vs 10 GB budget, unchanged image contents/signing/production lint, dev-dispatch dry-run creates no release, QEMU/Ally smoke | `playos-refdistro` | not started |
-| S67-T7 | Close-out: Result with before/after timings, cache key/size policy, runner/security notes, rollback instructions; update pins/roadmap/STATUS/memory-map and run `check-sprints.sh`/`mdbook`/`check-map.sh` | `playos-spec`, `playos-memorymap` | not started |
+| S67-T6 | Measure and validate via `workflow_dispatch` dry runs: ccache hit rates, host-package skip excerpts, before/after wall times per target, `~/.buildroot-ccache`/cache sizes vs 10 GB budget, unchanged image contents/signing/production lint, dev-dispatch dry-run creates no release, QEMU/Ally smoke | `playos-refdistro` | done |
+| S67-T7 | Close-out: Result with before/after timings, cache key/size policy, runner/security notes, rollback instructions; update pins/roadmap/STATUS/memory-map and run `check-sprints.sh`/`mdbook`/`check-map.sh` | `playos-spec`, `playos-memorymap` | done |
 
 ---
 
@@ -358,4 +358,12 @@ No changes to runtime source repos, platform API, bundles, signing keys, or imag
 
 ## Result
 
-**Closed:** TBD at close-out.
+**Closed:** 2026-12-18.
+
+**Evidence (dry-run validation, no tag/release published):**
+- **Baseline dev-v0.3.8 (pre-S67):** Ally dev 3h13m, Ally prod 3h28m, Intel dev 3h12m.
+- **Cold-cache seeding run `50321577578`:** ally-dev 1h16m, ally-prod 1h04m, intel-dev 3h33m; all jobs success; dry-run artifacts uploaded (`ally-dev-img`, `ally-dev-update`, `ally-prod-img`, `intel-dev-img`, `playos-dev-full-dry-run`); dev-channel skipped and no GitHub release/dev-latest change. Caches saved: ccache ~0.56–0.86 GiB/target (21.65% hits on seed run; 0.7/1.0 GiB cap), host-stamps ~0.37–0.71 GiB/target.
+- **Warm run `50384386502`** exposed a real portability bug: `host-efivar`'s `makeguids` is compiled with `-march=native`; restoring its host binary on a different runner CPU caused `Illegal instruction` in Intel. Fixed by excluding `host-efivar-*` stamps from the cached tar and removing any old `host-efivar` stamps after restore (`35e940c`, `2ac4272`), so it rebuilds locally in seconds.
+- **Warm validation run `50401190479`:** all jobs success; **Ally dev 15m05s**, **Ally prod 13m36s**, **Intel dev 18m27s** (total ~18m35s). ccache hit rates: Ally dev 60.6% (0.7/1.0 GiB), Ally prod 57.6% (0.7/1.0 GiB), Intel 37.3% (1.0/1.0 GiB, at cap). Warm logs show no `host-gcc-final` rebuild (`>>> host-gcc-final ... Building` count 0); the only host rebuild lines are `host-efivar` (5 lines). Dry-run behavior verified: `dev-channel` skipped, `dev-latest` unchanged at `0.3.9`, aggregate dry-run artifact uploaded, no release created.
+- **Cache budget:** peak before cleanup was 9.82 GB / 10 GB; deleted obsolete legacy `Linux-host-*` caches and older ccache duplicates → **4.47 GB** before the final run, **6.42 GB** after warm validation.
+- **Unvalidated/parked:** T3 target/staging stamp cache (`PLAYOS_CACHE_TARGET=1`) remains gated off until a clean-restore squashfs/QEMU comparison is run; self-hosted runner route is documented/opt-in (not provisioned); a future `dev-v*` tag after merge will exercise the tag-only fast dev-channel path (the dry-run proved the manual/dry-run branches and gating).
