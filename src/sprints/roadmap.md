@@ -105,7 +105,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [56](Sprint-56.md) | PlayOS Game Window Contract and Reference GL/Vulkan Clients | Normative WSI contract plus raw GLES/GL46/Vulkan reference samples on the existing compositor — **complete 2026-12-17** (T1–T6; sandboxed Ally verification) |
 | [57](Sprint-57.md) | Renderer-Agnostic SDK Core (Platform + Graphics Stacks, Raylib Optional) | Layered SDK: libplayos + graphics stack in core, raylib under optional frameworks — **done 2026-12-17** |
 | [58](Sprint-58.md) | Raylib Framework Variants: GLES 3.0 (default) and Desktop OpenGL 4.3 | Optional raylib framework targets ES3 (unchanged) or desktop GL 4.3 core via distinct lib/pkg-config — **done 2026-12-18** |
-| [59](Sprint-59.md) | Graphics SDK Tooling, Starter Templates and End-to-End Consolidation | Host SPIR-V helper, starter templates, capability/migration docs, full lane regression and close-out — **reviewed implementation-ready 2026-12-18** |
+| [59](Sprint-59.md) | Graphics SDK Tooling, Starter Templates and End-to-End Consolidation | Host SPIR-V helper, starter templates, capability/migration docs, full lane regression and close-out — **done 2026-12-18** |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -219,7 +219,7 @@ Tooling-only; it does not gate the product lanes and must never ship in producti
 | E3 | [56](Sprint-56.md) — Game window/WSI contract + raw GL/Vulkan clients | **done** (2026-12-17; contract + samples + Ally sandbox verification) | **E2** (complete) |
 | E4 | [57](Sprint-57.md) — Renderer-agnostic SDK core (raylib optional) | **done** (2026-12-17) | **E2**; consumes E3 samples as proof |
 | E5 | [58](Sprint-58.md) — Raylib variants: GLES 3.0 + desktop GL 4.3 | **done** (2026-12-18) | **E1** (ES3 translation), **E2** (desktop GL), **E4** (framework layout) |
-| E6 | [59](Sprint-59.md) — Graphics SDK tooling, templates and consolidation | **reviewed, implementation ready** (2026-12-18) | **E3 + E4 + E5** |
+| E6 | [59](Sprint-59.md) — Graphics SDK tooling, templates and consolidation | **done** (2026-12-18) | **E3 + E4 + E5** |
 
 ### Housekeeping / later
 

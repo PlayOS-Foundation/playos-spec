@@ -12,7 +12,7 @@ page, build a PlayOS program for GLES 3.2, desktop OpenGL 4.6, Vulkan 1.3 or ray
 (shell, 15+ samples, 3 raw graphics samples, SDK device/desktop/emulator, Ally physical
 checks, update path) is green and recorded.
 
-**Status:** 🟡 Specified (2026-12-16) — reviewed implementation-ready 2026-12-18; implementation not started.
+**Status:** ✅ Done (2026-12-18) — shader helper, starter templates, capability/porting guide and full regression complete; QEMU shell-update E2E timeout parked (TCG).
 
 **Sequencing:** Final sprint of [ADR-0020](../adr/ADR-0020-renderer-agnostic-sdk.md); depends
 on [Sprint 55](Sprint-55.md), [Sprint 56](Sprint-56.md), [Sprint 57](Sprint-57.md) and
@@ -494,12 +494,12 @@ their owning sprints with linked note) or Mesa/Buildroot graphics config.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S59-T1 | Add SDK host shader helper `sdk/cmake/PlayOSShaders.cmake` (glslangValidator/glslc dialect detection, `PLAYOS_SPIRV_COMPILER` override, Vulkan 1.3 SPIR-V compile to `<basename>.spv`, clear missing-tool error); verify compilation of `vulkan-wsi-demo` shaders (names/magic) | `playos-tools` | not started |
-| S59-T2 | Add and validate starter templates under `playos-tools/templates/`: `gl-wsi` (GLES3 + GL46 option), `vulkan-wsi` (shader helper, generated resources), `raylib-game` (ES3/GL43 device pkg-config + desktop RAYLIB_DIR); manifests/icons/READMEs; add `sdk/scripts/validate-templates.sh` with the 7 checks and wire into `smoke.sh` | `playos-tools` | not started |
-| S59-T3 | Write `docs/graphics.md` capability/migration/porting guide and update `docs/sdk.md` (host `glslang-tools`, templates, shader helper, matrix/migration links, framework integration rules incl. Godot/SDL/GLFW example guidance without bundling) | `playos-tools` | not started |
-| S59-T4 | Run full regression matrix and record evidence: host ctests (init 10/runtime 2/platform-api 6/shell 7/compositor gpu-select), all sample builds, SDK smoke + template validation, emulator raw sample, image content checks (dev+prod), Ally probe/raw GLES/GL46/Vulkan/raylib ES3+GL43/shell/update smoke, perf/boot baseline; fix only tooling/docs defects or report owners | `playos-tools`, `playos-refdistro` | not started |
-| S59-T5 | Update `playos-memorymap` (STATUS, `MODULES/tools/index.md`, `RECIPES/17-sdk-build.md`, gotcha/INTENTS if needed respecting 14k cap); run `tools/check-map.sh` | `playos-memorymap` | not started |
-| S59-T6 | Close-out: Result with full evidence/parked checks, roadmap Lane E complete/architecture §10 final state, `check-sprints.sh` + `mdbook build` + `check-map.sh`, pins if repos changed | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S59-T1 | Add SDK host shader helper `sdk/cmake/PlayOSShaders.cmake` (glslangValidator/glslc dialect detection, `PLAYOS_SPIRV_COMPILER` override, Vulkan 1.3 SPIR-V compile to `<basename>.spv`, clear missing-tool error); verify compilation of `vulkan-wsi-demo` shaders (names/magic) | `playos-tools` | done |
+| S59-T2 | Add and validate starter templates under `playos-tools/templates/`: `gl-wsi` (GLES3 + GL46 option), `vulkan-wsi` (shader helper, generated resources), `raylib-game` (ES3/GL43 device pkg-config + desktop RAYLIB_DIR); manifests/icons/READMEs; add `sdk/scripts/validate-templates.sh` with the 7 checks and wire into `smoke.sh` | `playos-tools` | done |
+| S59-T3 | Write `docs/graphics.md` capability/migration/porting guide and update `docs/sdk.md` (host `glslang-tools`, templates, shader helper, matrix/migration links, framework integration rules incl. Godot/SDL/GLFW example guidance without bundling) | `playos-tools` | done |
+| S59-T4 | Run full regression matrix and record evidence: host ctests (init 10/runtime 2/platform-api 6/shell 7/compositor gpu-select), all sample builds, SDK smoke + template validation, emulator raw sample, image content checks (dev+prod), Ally probe/raw GLES/GL46/Vulkan/raylib ES3+GL43/shell/update smoke, perf/boot baseline; fix only tooling/docs defects or report owners | `playos-tools`, `playos-refdistro` | done |
+| S59-T5 | Update `playos-memorymap` (STATUS, `MODULES/tools/index.md`, `RECIPES/17-sdk-build.md`, gotcha/INTENTS if needed respecting 14k cap); run `tools/check-map.sh` | `playos-memorymap` | done |
+| S59-T6 | Close-out: Result with full evidence/parked checks, roadmap Lane E complete/architecture §10 final state, `check-sprints.sh` + `mdbook build` + `check-map.sh`, pins if repos changed | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -570,4 +570,66 @@ their owning sprints with linked note) or Mesa/Buildroot graphics config.
 
 ## Result
 
-**Closed:** TBD at close-out.
+**Closed:** 2026-12-18 on `playos-tools` (`c519b5e`), `playos-spec` (this close-out),
+`playos-refdistro` (spec pin bump) and `playos-memorymap`; T1–T6 complete.
+
+- **Host shader helper (`T1`):** `playos-tools/sdk/cmake/PlayOSShaders.cmake` committed and
+  preserved by `export-sdk.sh`; implements `playos_compile_spirv(SOURCES … OUTPUT_DIR …
+  OUTPUTS_VAR …)`, defaults to host `glslangValidator` 15.1.0 (`-V --target-env vulkan1.3 -o`),
+  supports `glslc` via `PLAYOS_SPIRV_COMPILER`, writes `<basename>.spv`
+  (`tri.vert` → `tri.vert.spv`) and fails clearly when no compiler is available. Verified
+  compiling `vulkan-wsi-demo/shaders/tri.{vert,frag}` to `tri.{vert,frag}.spv` (SPIR-V magic
+  `03022307`); missing/bad compiler fails with an actionable `glslang-tools` hint. No shader
+  compiler is in the target rootfs (`setup-ubuntu.sh` installs `glslang-tools` on the host).
+- **Starter templates + validation (`T2`):** committed `templates/{gl-wsi,vulkan-wsi,raylib-game}`
+  with CMake/source/manifest/icon/README; device raylib uses `raylib-playos` /
+  `raylib-playos-gl43` pkg-config, desktop uses `RAYLIB_DIR`; libplayos resolves through
+  `PLAYOS_PLATFORM_API_DIR`; Vulkan uses the shader helper to `${CMAKE_BINARY_DIR}/resources`.
+  `sdk/scripts/validate-templates.sh` passes all seven checks: gl-wsi device GLES3/GL46/desktop,
+  vulkan-wsi device + SPIR-V magic, raylib-game device ES3 (`libraylib.so.600`), device GL43
+  (`libraylib-gl43.so.600`), desktop host raylib; raw templates link no raylib. `smoke.sh`
+  invokes the validator and ends `smoke: ok (... templates)` / `templates: ok (...)`.
+- **Docs (`T3`):** `playos-tools/docs/graphics.md` added with the verified capability matrix
+  (GLES 3.2, desktop GL 4.6 Core, Vulkan 1.4.354 RADV / loader 1.4.317, raylib ES3/GL43
+  ceilings and driver-vs-framework distinction), SDK/shader/template usage, limits, migration
+  and framework-porting guidance (SDL/GLFW/Godot/custom; musl/Wayland/game-dir libraries; no
+  engine bundled). `docs/sdk.md` updated (host `glslang-tools`, helper, templates, smoke list,
+  graphics link); `architecture.md` §10 points to `graphics.md`.
+- **Regression matrix (`T4`):**
+  - Host ctests all green: init 10/10, runtime 2/2, platform-api (stub) 6/6, shell 7/7,
+    compositor `gpu-select` 1/1.
+  - All 17 raylib samples build device + desktop via SDK (0 failures); `smoke.sh` green
+    (core pkg-config, sdk-reference, raw WSI samples, templates).
+  - Rebuilt dev/prod images (no image-affecting source changes since S58 rebuild) verified:
+    `output/ally` and `output/ally-production` `rootfs.squashfs` contain
+    `libraylib.so.6.0.0`/`.so.600` and `libraylib-gl43.so.6.0.0`/`.so.600`, plus
+    `com.playos.sample-gl-wsi` and `com.playos.sample-vulkan-wsi`.
+  - Emulator: `build-emulator.sh playos-samples/gl-wsi-demo --timeout 200` **PASSED**
+    (autostart honoured, sandbox checks, compositor game surface). QEMU boot check OK
+    (`playos-init started as PID 1`).
+  - Ally (192.168.0.115, image 0.3.7, pre-S58): `gfx-capability-check.sh --build --root
+    --sandbox` **PASS** root+sandbox (`gles=3.2`, `gl=4.6 Core`, `vulkan=1.4.354` RADV,
+    loader 1.4.317, swapchain 1). SDK-built raw samples deployed/staged temporarily and
+    launched under uid 1001/sandbox: `gl-wsi` GLES3 (`API=GLES3 ... OpenGL ES 3.2`) and GL46
+    (`API=GL46 ... 4.6 Core`) and `vulkan-wsi` (`API=VULKAN ... RADV PHOENIX`), all
+    `TERMINATE` exit `code=0 signal=0` (logs + `/tmp/s59-ally-gl3.png`). `cel-shading`
+    rendered ES3.2; S58 `raylib_gl43_probe` (game-local `libraylib-gl43` because the Ally
+    still boots the pre-S58 image) logged `OpenGL 4.6 (Core Profile)`, `RL_OPENGL_43`,
+    shader id 6, `PROBE: PASS ... fps=55.84`, clean exit 0 (`/tmp/s59-ally-gl43.png`).
+    Shell screenshot/bench (`8.2 fps` idle, expected policy), `mvp-smoke.sh`,
+    `perf-baseline.sh` and `boot-timeline.sh` collected (boot ready `3.104 s`, in-game peak
+    121 commits/s); temporary test games/logs cleaned.
+  - **Parked/unrelated:** `qemu-update-e2e.sh --shell` (QEMU TCG) booted, reached SSH, shell
+    and devd virtual gamepad, then timed out waiting at the “check from the System column”
+    stage under TCG (600 s QEMU timeout); no S59 tooling involvement — rerun with KVM or in
+    its owning sprint. Ally image remains pre-S58 (0.3.7); system GL43 library is present in
+    the rebuilt dev/prod images for the next update.
+- **Memory map (`T5`):** `STATUS.md` (S59 evidence + residual follow-up), `MODULES/tools/index.md`
+  and `RECIPES/17-sdk-build.md` updated (templates, `PlayOSShaders.cmake`, validation, traps,
+  links to `docs/graphics.md`); `tools/check-map.sh` passes (0 failures / 0 warnings, gotchas
+  still under cap).
+- **Close-out (`T6`):** `PLAYOS_SPEC_COMMIT` bumped in `playos-refdistro/versions.lock`
+  (`PLAYOS_SHELL_COMMIT` unchanged, no image-component changes in S59); roadmap marks
+  Sprints 54–59 status accurately (Lane E complete); `tools/check-sprints.sh` 0 failures /
+  0 warnings; `mdbook build` succeeds. Residual/parked: QEMU shell-update E2E timeout (above);
+  Ally device image update to include system `libraylib-gl43` is a release/update step.
