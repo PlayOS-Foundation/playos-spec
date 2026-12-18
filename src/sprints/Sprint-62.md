@@ -11,7 +11,7 @@ records (fps, p50/p95/p99/max, 1%/0.1% lows, origin, timestamps) in `shell-stder
 `playos_perf.h` SDK helper; the schema, exact formulas, golden vectors and measurement
 methodology are published; production images emit nothing new.
 
-**Status:** 🟡 Specified (2026-12-18) — implementation not started.
+**Status:** 🟢 In progress (2026-12-18) — T1–T6 implemented and host-tested; S62-T7 close-out/device verification pending.
 
 **Sequencing:** First sprint of the profiling lane; depends on nothing and gates
 [Sprint 63](Sprint-63.md) (devd consumption), [Sprint 64](Sprint-64.md) (benchmark suites),
@@ -366,12 +366,12 @@ if (shader_took_ms > 0)
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S62-T1 | Write `performance-metrics.md` (schema, origin/role, formulas, golden vectors, line format, dev gating, methodology, helper semantics); update `game-window-contract.md`; register in `SUMMARY.md` | `playos-spec` | not started |
-| S62-T2 | Add `sdk/perf/playos_perf.h` + host golden-vector/no-op/invalid-input test (host `cc`); extend `export-sdk.sh` to copy to `$SDK/include/playos_perf.h`; verify export idempotence | `playos-tools`, `playos-refdistro` | not started |
-| S62-T3 | Add `dev_env.c/.h` helper `playos_dev_env_apply_metrics(marker_path)`, call it in the game child branch only, register sources/header and add `test_dev_env` | `playos-init` | not started |
-| S62-T4 | Add shell rendered-frame interval sampler + pure stats helper (V1–V3 golden tests) and dev-gated `PERF` line; keep legacy log unchanged | `playos-shell` | not started |
-| S62-T5 | Add compositor per-role commit-interval sampler incl. overlay counter + pure stats helper (V1–V3 golden tests) and dev-gated `PERF` lines; keep legacy line unchanged | `playos-compositor` | not started |
-| S62-T6 | Use the optional helper in a reference sample (include path, guarded); update SDK docs/templates; verify device/desktop builds and exported header presence | `playos-samples`, `playos-tools` | not started |
+| S62-T1 | Write `performance-metrics.md` (schema, origin/role, formulas, golden vectors, line format, dev gating, methodology, helper semantics); update `game-window-contract.md`; register in `SUMMARY.md` | `playos-spec` | done |
+| S62-T2 | Add `sdk/perf/playos_perf.h` + host golden-vector/no-op/invalid-input test (host `cc`); extend `export-sdk.sh` to copy to `$SDK/include/playos_perf.h`; verify export idempotence | `playos-tools`, `playos-refdistro` | done |
+| S62-T3 | Add `dev_env.c/.h` helper `playos_dev_env_apply_metrics(marker_path)`, call it in the game child branch only, register sources/header and add `test_dev_env` | `playos-init` | done |
+| S62-T4 | Add shell rendered-frame interval sampler + pure stats helper (V1–V3 golden tests) and dev-gated `PERF` line; keep legacy log unchanged | `playos-shell` | done |
+| S62-T5 | Add compositor per-role commit-interval sampler incl. overlay counter + pure stats helper (V1–V3 golden tests) and dev-gated `PERF` lines; keep legacy line unchanged | `playos-compositor` | done |
+| S62-T6 | Use the optional helper in a reference sample (include path, guarded); update SDK docs/templates; verify device/desktop builds and exported header presence | `playos-samples`, `playos-tools` | done |
 | S62-T7 | Close-out: result write-up, pins, roadmap/SUMMARY, memory-map notes, QEMU/Ally evidence, production-lint/no-new-files checks | `playos-spec`, `playos-refdistro` | not started |
 
 ---

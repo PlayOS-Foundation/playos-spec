@@ -11,7 +11,7 @@ waiting for Intel/prod artifacts; on a warm GitHub cache a dev image build reuse
 host/package stamps, skips the host toolchain rebuild, and measurably improves wall time
 while all images still boot/pass the existing checks and production lint.
 
-**Status:** 🟡 Specified (2026-12-18) — implementation not started.
+**Status:** 🟡 Specified (2026-12-18) — reviewed implementation-ready; implementation not started.
 
 **Sequencing:** Build/developer-infrastructure sprint; independent of S62–S66 and product
 lanes. Touches `playos-refdistro` (defconfigs, `.github/workflows/*`, `.github/actions`,
@@ -69,6 +69,36 @@ Also read `playos-memorymap/RECIPES/12-tag-driven-release.md`.
   restore/save actions.
 - **No workflow run should change image contents:** cache/ccache changes are build-speed only;
   versions, defconfigs' runtime behavior, release assets and signatures must remain identical.
+- **Workflows in scope (all must get the same cache treatment):** `dev-release.yml`
+  (ally-dev, intel-dev, ally-prod, dev-channel, release), `release.yml` (production release
+  bundle), `production-build.yml`, `intel-build.yml`, `qemu-build.yml`. Each currently
+  caches only `buildroot/dl` and `output/<target>/host` with `actions/cache@v4`; none sets
+  ccache or stamps. `compute-pins/action.yml` outputs `buildroot` and `toolchain`
+  (`BUILDROOT_COMMIT`+`LINUX_VERSION`+`LINUX_SHA256`); workflow keys append
+  `hashFiles(<defconfig>)`.
+- **Dev-release dry-run bug to fix in T5:** `dev-channel` is gated
+  `if: github.event_name == 'push'`, but the `release` job in `dev-release.yml` has no
+  equivalent gate (and no artifact-upload dry-run step). `workflow_dispatch` must never
+  create a GitHub release; `release.yml` already gates `Create GitHub Release` on
+  `github.event_name == 'push'` and uploads dry-run artifacts.
+- **Buildroot ccache path semantics:** `buildroot/Makefile` uses `BR_CACHE_DIR` from
+  `BR2_CCACHE_DIR`; the default is `$(HOME)/.buildroot-ccache`, and the patched ccache uses
+  that same directory for config/cache when relative to `$HOME`. Keep the default path and
+  cache `~/.buildroot-ccache` (do not point it at a workspace path unless the config
+  rewrite is re-verified). `BR2_CCACHE_INITIAL_SETUP` runs as a host-ccache post-install
+  hook; when the host stamp cache skips `host-ccache`, verify the max-size setting with
+  `ccache -p`/`ccache -s` (or set a job-level `CCACHE_MAXSIZE` env if the build cache is
+  restored without the setting).
+- **Existing GitHub cache budget:** three `output/<target>/host` caches (~1.3 GB each) plus
+  `buildroot/dl` already approach the 10 GB repo cache cap. Size ccache conservatively
+  (e.g. `--max-size=1G` initially) and measure `du`/restore time; if the budget is tight,
+  share one ccache cache across jobs with the same toolchain pin (restore-key prefix)
+  rather than three independent multi-GB caches, and record the eviction policy.
+- **Runner expression constraint:** `runs-on` is evaluated before steps. Use either
+  `runs-on: ${{ vars.PLAYOS_RUNNER || 'ubuntu-24.04' }}` (string) or
+  `runs-on: ${{ fromJSON(vars.PLAYOS_RUNNER_LABELS || '["ubuntu-24.04"]') }}` (array) in
+  every build job; variables must be set at repository level. Do not hardcode a
+  self-hosted label without a fallback.
 
 ### Gotchas that will cost hours
 
@@ -134,35 +164,53 @@ run).
 ## Decisions locked
 
 1. **ccache everywhere:** enable `BR2_CCACHE=y`, `BR2_CCACHE_USE_BASEDIR=y` and a bounded
-   `BR2_CCACHE_INITIAL_SETUP` (max-size, e.g. `-M 5G`; pick a value that fits the repo cache
-   budget) in all PlayOS defconfigs (`ally`, `ally_production`, `intel_pc`, `qemu`,
-   `emulator`). Cache `BR2_CCACHE_DIR` (or `$HOME/.buildroot-ccache` if default is retained)
-   in `dev-release.yml`, `release.yml`, `production-build.yml`, `intel-build.yml` (and
-   qemu/emulator workflows if present). Keys include `compute-pins.outputs.toolchain` +
-   `hashFiles(defconfig)` + a cache schema/version prefix; keep ccache stats (`ccache -s`)
-   in the job log/summary for hit-rate evidence.
+   `BR2_CCACHE_INITIAL_SETUP="--max-size=1G"` (tune after measuring cache budget/hit rate;
+   start 1G) in all five PlayOS defconfigs (`playos_ally_defconfig`,
+   `playos_ally_production_defconfig`, `playos_intel_pc_defconfig`,
+   `playos_qemu_x86_64_defconfig`, `playos_emulator_defconfig`). Keep the default cache
+   directory `$HOME/.buildroot-ccache`; cache it in `dev-release.yml`, `release.yml`,
+   `production-build.yml`, `intel-build.yml` and `qemu-build.yml` (emulator has no image
+   workflow today, note it). Use `actions/cache@v4` with a rolling per-run key and
+   `restore-keys` prefix: `ccache-v1-${{ runner.os }}-${{ steps.pins.outputs.toolchain }}-
+   ${{ hashFiles('br2-external/configs/<defconfig>') }}-${{ github.run_id }}` (or a shared
+   toolchain-scoped ccache key if cache budget requires) with matching prefix
+   `ccache-v1-...-`; save only on successful image build; log `ccache -s` and cache size.
+   Include a cache-schema/version prefix so a manual purge is a one-line key bump.
 2. **Host cache correctness:** cache `output/<target>/host` **together with**
-   `output/<target>/build/host-*/.stamp_*` (and any host meta/config files Buildroot needs)
-   under the existing host cache key; verify Buildroot logs show host packages skipped on
-   restore. Do this for ally-dev, ally-production, intel (and release workflow). Do not
-   widen the key to component SHAs — only Buildroot/kernel/toolchain/defconfig changes may
-   invalidate it.
+   `output/<target>/build/host-*/.stamp_*` (glob paths supported by actions/cache; add
+   `output/<target>/build/buildroot-config/auto.conf` only if a dry-run proves Buildroot
+   needs it) under the existing host cache key; the `actions/cache` restore/save config must
+   restore both paths as a pair. Do this for ally-dev, ally-production, intel, qemu and the
+   production release workflow. Verify in the build log that host packages are skipped
+   (`>>> host-gcc-final ... Extracting/Building` absent) on a warm restore; do not widen the
+   key to component SHAs — only Buildroot/kernel/toolchain/defconfig changes may invalidate
+   it. Keep `host` and stamps in the same cache entry to avoid mismatched state.
 3. **Target cache pilot (safe, measured):** add an opt-in workflow flag/env
    (`CACHE_TARGET=1`, e.g. repo variable) for the ally-dev job caching
    `output/ally/target`, `output/ally/staging` and target-package `.stamp_*`; validate with
    clean-checkout restore + QEMU boot or Ally smoke and compare image hash/contents against an
    uncached build before enabling by default. If restore proves unsafe, document negative
    result and keep host+ccache only.
-4. **Persistent builder route:** provide a documented, opt-in `runs-on: [self-hosted, linux,
-   playos-builder]` path (workflow input or repository variable) plus setup/cleanup/security
-   runbook (labels, retention of `output/`/`dl/`, no untrusted PRs, rotation, rollback to
-   GitHub-hosted runner). Do not provision a runner from this repo/CI; add a smoke/health
-   check step when the label is selected.
-5. **Dev-channel split:** on `dev-v*` tags, publish `dev-latest` from the Ally dev job
-   without waiting for Intel/prod builds; move Intel/prod/USB full-artifact builds to a
-   manually dispatched (or separate workflow) full dev release, preserving existing release
-   assets for when it runs. Keep `workflow_dispatch` dry-run semantics. Update recipe 12 and
-   any workflow docs/checks.
+4. **Persistent builder route:** use repository variable `PLAYOS_RUNNER_LABELS` (JSON
+   array; default via expression `'["ubuntu-24.04"]'`) with
+   `runs-on: ${{ fromJSON(vars.PLAYOS_RUNNER_LABELS || '["ubuntu-24.04"]') }}` on all build
+   jobs, or equivalent documented single-label `PLAYOS_RUNNER` fallback; add a preflight
+   step when self-hosted (`df -h`, `nproc`, `ccache --version`, writable `output/` and
+   `dl/`, clean stale temp files, never echo tokens), a per-runner concurrency group, and a
+   runbook (labels, persistent `output/`/`dl/` retention, trusted tag/branch-only
+   execution, no untrusted PRs, secret isolation, cache cleanup, rollback to GitHub-hosted
+   by clearing the variable). Do not provision a runner from this repo/CI.
+5. **Dev-channel split (exact workflow behavior):** on `dev-v*` tags, run **only**
+   `ally-dev` + `dev-channel` and publish `dev-latest`; gate `intel-dev` and `ally-prod`
+   jobs with `if: github.event_name == 'workflow_dispatch'` (or move them to a separate
+   manually dispatched `dev-full` workflow — lock one approach in implementation). Gate the
+   `release` job consistently: on tag it is skipped; on manual dispatch it runs only if all
+   build jobs ran and uploads a dry-run artifact bundle (no GitHub release), with
+   `Create GitHub Release` guarded by `github.event_name == 'push'` (fix the existing
+   missing guard in `dev-release.yml`). Preserve `dev-channel` fixed asset names, bundle
+   format/signing, `PLAYOS_RELEASE_VERSION` and the production `v*` workflow semantics.
+   Update recipe 12, workflow comments and `docs/dev-release-body.md` if artifact scope
+   changes.
 6. **Measurement and rollback:** record cold vs warm timings and ccache hit rates for each
    target; every workflow change must be testable with `workflow_dispatch` dry runs and
    revertible by one commit. No image/runtime behavior change; production lint/signing/
@@ -226,12 +274,12 @@ No changes to runtime source repos, platform API, bundles, signing keys, or imag
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S67-T1 | Enable `BR2_CCACHE` (+ basedir/max-size) in every PlayOS defconfig; add ccache restore/save caching to dev/prod/intel image workflows keyed on toolchain/defconfig/schema; log ccache stats | `playos-refdistro` | not started |
-| S67-T2 | Fix host cache to restore `output/<target>/host` together with `output/<target>/build/host-*/.stamp_*` (and required host config); prove Buildroot skips host packages on a warm restore | `playos-refdistro` | not started |
-| S67-T3 | Target/staging stamp cache pilot behind `CACHE_TARGET=1` for ally-dev; validate clean restore with QEMU/boot smoke and content comparison; enable or document negative result | `playos-refdistro` | not started |
-| S67-T4 | Add opt-in self-hosted builder routing (repository variable/input) + preflight/cleanup/security runbook and fallback; no test PRs/secrets on builder | `playos-refdistro` | not started |
-| S67-T5 | Split dev OTA: `dev-v*` tag runs Ally dev + signed dev-latest publish without Intel/prod; full dev artifacts move to manual/dispatch workflow; keep dry-run and release contracts; update recipe 12 | `playos-refdistro` | not started |
-| S67-T6 | Measure and validate: dry-run workflows, ccache hit rates, host-package skip evidence, before/after wall times per target, image contents/signing/production lint unchanged, cache budget check, QEMU/Ally smoke | `playos-refdistro` | not started |
+| S67-T1 | Enable `BR2_CCACHE` (+ `BR2_CCACHE_USE_BASEDIR=y`, `BR2_CCACHE_INITIAL_SETUP="--max-size=1G"`) in all 5 defconfigs; add `~/.buildroot-ccache` restore/save cache to `dev-release.yml`, `release.yml`, `production-build.yml`, `intel-build.yml`, `qemu-build.yml` keyed on `toolchain`+defconfig+schema; log `ccache -s` + cache size; verify local build with ccache works | `playos-refdistro` | not started |
+| S67-T2 | Fix host cache to restore `output/<target>/host` together with `output/<target>/build/host-*/.stamp_*` (pair, same key); prove via dry-run log that host packages (`host-gcc-*`, `host-ccache`) are skipped on warm restore; cover ally-dev/prod/intel/qemu/release workflows | `playos-refdistro` | not started |
+| S67-T3 | Target/staging stamp cache pilot behind `CACHE_TARGET=1` for ally-dev; determine Buildroot STAGING_DIR path, cache `target/`+staging+target stamps; validate clean restore with `rootfs.squashfs` content/checksum comparison and `qemu-boot-check.sh`; enable or document negative result | `playos-refdistro` | not started |
+| S67-T4 | Add opt-in self-hosted builder routing via `PLAYOS_RUNNER_LABELS` JSON/`fromJSON` (fallback `ubuntu-24.04`) + preflight/cleanup/concurrency/security runbook; no test PRs/secrets on builder | `playos-refdistro` | not started |
+| S67-T5 | Split dev OTA: `dev-v*` tag runs only Ally dev + signed dev-latest publish; gate Intel/prod and aggregate release on `workflow_dispatch` (dry-run artifacts, fix missing `release` push guard); keep artifact/signing contracts; update recipe 12/workflow docs | `playos-refdistro` | not started |
+| S67-T6 | Measure and validate via `workflow_dispatch` dry runs: ccache hit rates, host-package skip excerpts, before/after wall times per target, `~/.buildroot-ccache`/cache sizes vs 10 GB budget, unchanged image contents/signing/production lint, dev-dispatch dry-run creates no release, QEMU/Ally smoke | `playos-refdistro` | not started |
 | S67-T7 | Close-out: Result with before/after timings, cache key/size policy, runner/security notes, rollback instructions; update pins/roadmap/STATUS/memory-map and run `check-sprints.sh`/`mdbook`/`check-map.sh` | `playos-spec`, `playos-memorymap` | not started |
 
 ---
@@ -290,6 +338,21 @@ No changes to runtime source repos, platform API, bundles, signing keys, or imag
 | Self-hosted runner security/availability | Opt-in only, trusted tag/branch builds, no untrusted PRs/secrets on host, cleanup/preflight, fallback to GitHub-hosted |
 | Dev-channel split removes artifacts consumers expect | Preserve full dev workflow on dispatch; document changed tag behavior; keep fixed dev-latest asset names/signatures |
 | Image/release content changes accidentally | No runtime/defconfig behavior changes; diff built file lists and signatures; production lint/dry run |
+
+### Implementation verification commands (review-locked)
+
+- Local ccache smoke: configure a defconfig build with ccache, run twice, assert
+  `$(find output/<target>/host -name ccache) -s` shows hits and `ccache -p` shows max size.
+- Host skip proof: warm run log must not contain
+  `>>> host-gcc-final-* Extracting`/`Building` (or equivalent rebuild lines); record grep
+  excerpt and duration delta.
+- Target pilot proof: extract `rootfs.squashfs` file lists/hashes for cached vs uncached
+  builds and run `scripts/qemu-boot-check.sh` (or Ally deploy smoke) from the cached image.
+- Dev split proof: `workflow_dispatch` run produces dry-run artifacts and no `dev-latest`
+  upload; a `dev-v*` tag run (after merge) proves `dev-channel` publishes without
+  `intel-dev`/`ally-prod`/aggregate `release` jobs running.
+- Workflow syntax/lint: `actionlint` (if installed) or YAML parse; `gh workflow view
+  dev-release.yml --yaml`; ensure every cache path exists or is created before save.
 
 ---
 
