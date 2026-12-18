@@ -16,7 +16,9 @@ controller navigation is smooth and responsive, the top HUD shows only real avai
 all existing shell features still work, host tests pass, and the shell still idles at ~8 fps
 with no continuous full-rate rendering.
 
-**Status:** 🟡 Specified (2026-12-18) — reviewed implementation-ready; implementation not started.
+**Status:** 🟡 Implemented (2026-12-18) — S60-T1..T7 implemented, host tests 10/10, core
+Ally screens verified; full theme/reduce-motion/fallback matrix, interaction p95 and physical
+controller/touch walkthrough parked (see Result).
 
 **Sequencing:** Post-Lane-E shell polish; depends on the completed shell work (S28–S29 Media
 Bar, S21 profiles, S32–S38 interaction/info/robustness/theme/settings/gallery, S33 detail
@@ -529,13 +531,13 @@ No changes to `playos-platform-api`, `playos-compositor`, `playos-init`, `playos
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S60-T1 | Typography + shared visual foundation: add Inter OFL font + load order, revise `ui_metrics.c`/gradient helper + `test_theme`; add `ui_tokens.h`, `render_util` rounded/glow/ellipsis helpers, `ui_chrome` glass/hint/header helpers, shared background waves (`bg_anim_time`, static idle/reduce-motion, theme gating), top `hud_model`+`shell_hud` (full/compact/off, real fields only, cached display refresh, thermal warning, drop order), `layout_math` module, safe-area tokens; preserve idle policy | `playos-shell` | not started |
-| S60-T2 | Restyle Home/Media Bar to left vertical icon rail (5 categories) + right horizontal cards/Games shelves with eased focus; flatten Games rows in existing group order with non-selectable headers; new Up/Down category + Left/Right item nav (stick Y category/X item), L1/R1, touch hit-testing via `layout_math`, Search chip, empty states, hint bar; restyle Game Detail hero with existing metadata/actions | `playos-shell` | not started |
-| S60-T3 | Restyle Login/user picker as horizontal profile-card carousel (Create New User → existing users → Guest), avatar/colour/active marker, real subtitles only, eased pan/focus; restyle Manage/Recolour/Delete/OSK/Add User/Power modals as glass modals; preserve S21 behavior/data/hints; no fictional metadata | `playos-shell` | not started |
-| S60-T4 | Restyle Settings, About, Time, Gallery and Home Network/System/Power panels to shared visual system (HUD/header/glass cards/hint bar/safe areas) without functional regressions; restyle Recovery/Installer with basic-primitive static path (no shaders/ribbons) and verify no-GL safety | `playos-shell` | not started |
-| S60-T5 | Add final original icon set under `assets/xmb/icons/` (16 SVG+256px PNG+LICENSE+README), `icon_registry` pure module + `shell_icons` loader/tint/cache/procedural fallback for every icon; update CMake sources/install patterns; add headless `test_icons`, `test_hud_model`, `test_layout_math`; verify theme/accent derivation | `playos-shell` | not started |
-| S60-T6 | Verification: host build + all ctests, packaged asset/rootfs check, rebuild/deploy shell to Ally, capture 1080p screenshots for all surfaces/themes/reduce-motion/status modes, test user/power/OSK/manage/game launch/update/recovery flows, measure interaction frame time (~60 fps) + idle ~8fps/no busyloop; fix regressions and record evidence | `playos-shell`, `playos-refdistro` | not started |
-| S60-T7 | Close-out: Result with screenshot/perf/flow evidence and parked human checks, pins (`PLAYOS_SHELL_COMMIT`/`PLAYOS_SPEC_COMMIT`), roadmap/STATUS/memory-map notes, `check-sprints.sh` + `mdbook build` + `check-map.sh` | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S60-T1 | Typography + shared visual foundation: add Inter OFL font + load order, revise `ui_metrics.c`/gradient helper + `test_theme`; add `ui_tokens.h`, `render_util` rounded/glow/ellipsis helpers, `ui_chrome` glass/hint/header helpers, shared background waves (`bg_anim_time`, static idle/reduce-motion, theme gating), top `hud_model`+`shell_hud` (full/compact/off, real fields only, cached display refresh, thermal warning, drop order), `layout_math` module, safe-area tokens; preserve idle policy | `playos-shell` | done |
+| S60-T2 | Restyle Home/Media Bar to left vertical icon rail (5 categories) + right horizontal cards/Games shelves with eased focus; flatten Games rows in existing group order with non-selectable headers; new Up/Down category + Left/Right item nav (stick Y category/X item), L1/R1, touch hit-testing via `layout_math`, Search chip, empty states, hint bar; restyle Game Detail hero with existing metadata/actions | `playos-shell` | done |
+| S60-T3 | Restyle Login/user picker as horizontal profile-card carousel (Create New User → existing users → Guest), avatar/colour/active marker, real subtitles only, eased pan/focus; restyle Manage/Recolour/Delete/OSK/Add User/Power modals as glass modals; preserve S21 behavior/data/hints; no fictional metadata | `playos-shell` | done |
+| S60-T4 | Restyle Settings, About, Time, Gallery and Home Network/System/Power panels to shared visual system (HUD/header/glass cards/hint bar/safe areas) without functional regressions; restyle Recovery/Installer with basic-primitive static path (no shaders/ribbons) and verify no-GL safety | `playos-shell` | done |
+| S60-T5 | Add final original icon set under `assets/xmb/icons/` (16 SVG+256px PNG+LICENSE+README), `icon_registry` pure module + `shell_icons` loader/tint/cache/procedural fallback for every icon; update CMake sources/install patterns; add headless `test_icons`, `test_hud_model`, `test_layout_math`; verify theme/accent derivation | `playos-shell` | done |
+| S60-T6 | Verification: host build + all ctests, packaged asset/rootfs check, rebuild/deploy shell to Ally, capture 1080p screenshots for all surfaces/themes/reduce-motion/status modes, test user/power/OSK/manage/game launch/update/recovery flows, measure interaction frame time (~60 fps) + idle ~8fps/no busyloop; fix regressions and record evidence | `playos-shell`, `playos-refdistro` | done (core evidence; parked checks in Result) |
+| S60-T7 | Close-out: Result with screenshot/perf/flow evidence and parked human checks, pins (`PLAYOS_SHELL_COMMIT`/`PLAYOS_SPEC_COMMIT`), roadmap/STATUS/memory-map notes, `check-sprints.sh` + `mdbook build` + `check-map.sh` | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -646,4 +648,44 @@ No changes to `playos-platform-api`, `playos-compositor`, `playos-init`, `playos
 
 ## Result
 
-**Closed:** TBD at close-out.
+**Closed:** 2026-12-18 — implementation complete; core Ally surfaces verified; verification
+gaps parked below.
+
+- **Shell commits:** `0e4834f` (S60 visual system, HUD, login cards, icons) + `06040ff`
+  (shell AGENTS notes + verification cleanup). `playos-spec` reviewed in `4db7b81`.
+- **Host:** clean `cmake -B build -DBUILD_TESTS=ON` build and **10/10 ctests** passed
+  (`library_view theme timezone settings gallery update_flow shader_compat layout_math
+  hud_model icons`); no new warnings in touched files. Inter Regular/SemiBold + OFL license
+  committed; 16 original SVG+256px PNG icons + LICENSE/README committed; `test_icons`
+  verifies registry/64px SVG/256px PNG/fallback/theme derivation headlessly.
+- **Buildroot target:** `playos-shell-dirclean` + `playos-shell` rebuilt →
+  `output/ally/target/usr/bin/playos-shell` sha256 `7d68a5e…` (deployed via `playos-dev
+  deploy` with assets); target contains `assets/fonts/Inter-*` and all 16
+  `assets/xmb/icons/*.png|svg` + LICENSE/README.
+- **Ally (1920×1080, virtual pad via devd, screenshots + OCR):**
+  - Login/user picker: card order Create New User → Player 1 → existing users → Guest;
+    active-profile marker, colour avatars, real subtitles only; coloured hint bar.
+  - Manage modal: opened via X (virtual-pad WEST/NORTH remap verified); crop OCR confirms
+    "USER OPTIONS / nikmes / Change colour / Delete" and hints; Rename OSK opens.
+  - Home/Media Bar: vertical category rail, horizontal game cards, "Recently Played" group
+    header non-selectable, focused card glow/scale, search/empty paths wired, hint bar.
+  - Top HUD (`status_bar=full`): PlayOS wordmark, clock+date, network SSID, signed-in user
+    chip, Balanced profile, battery glyph/%; thermal quiet; no wattage. Refresh hidden
+    because the display API returned no positive refresh on this unit (expected fallback).
+  - Game Detail hero (title/chips/description/stats/hints); Settings Display, Appearance,
+    Audio and Power tabs; About; Gallery grid; Recovery Mode; Installer (no-disk) and
+    installer-confirm; Network and System panels.
+  - Idle policy: shell logs 8.2–8.4 fps, frame p50 8.0 ms / p95 8.1 ms; background
+    `bg_anim_time` frozen at idle. Device original state restored (`theme=midnight`,
+    `status_bar=off`, active `default`).
+- **Parked checks (code done; proof missing — not claimed as verified):**
+  1. Screenshot matrix for all 5 themes/accent modes (blue/midnight/full+off observed),
+     high-contrast/OLED readability, reduce-motion on/off visual pass.
+  2. Procedural icon fallback run with asset files renamed (host unit logic covered; not
+     exercised visually on device) and 1280×720 host-window scaling pass.
+  3. `playos-dev bench` interaction frame p95 <16.7 ms (only idle logs + screenshot-window
+     fps observed; screenshot capture itself causes a capture spike).
+  4. Physical controller/touch walkthrough; Game Detail launch/terminate; Settings/
+     Network/System/Power action flows; Recovery/Installer no-GL hardware path.
+  5. Full image rebuild for persistence (dev/prod squashfs + QEMU boot smoke); only the
+     `playos-shell` package was rebuilt/deployed this session.
