@@ -1,7 +1,7 @@
 # Dev Companion Protocol (v1)
 
 > **scope** wire protocol between `playos-dev` hosts tooling and `playos-devd` in development images ·
-> **status** specified (2026-12-04), implementation not started ·
+> **status** implemented (Sprint 30; extended by Sprints 31, 41–48) ·
 > **source of truth** this page for the wire format; [ADR-0015](adr/ADR-0015-dev-companion.md) for the decision and boundaries; [Sprint 30](sprints/Sprint-30.md) for the implementation plan
 
 This protocol is **dev-image only**. It is not the product control plane and must never be
@@ -44,9 +44,7 @@ Success:
 {"v":1,"id":1,"ok":true,"result":{
   "server":"playos-devd/0.1",
   "protocol":1,
-  "boot_id":"2026-12-04T19:00:00Z-4f2a",
-  "device":{"model":"ROG Ally RC71L","kernel":"6.12.103"},
-  "capabilities":["doctor","status","push","hotswap","rollback","screenshot","download","logs","restart","bench","update","reboot","display","display_set","config","config_set","games","games_launch","games_terminate","slots","slots_rollback","input_attach","input_destroy","input","input_seq","crashes","perf","screen_stream"]
+  "capabilities":["doctor","status","push","hotswap","rollback","screenshot","download","logs","restart","bench","update","reboot","display","display_set","config","config_set","games","games_launch","games_terminate","slots","slots_rollback","input_attach","input_destroy","input","input_seq","crashes","perf","screen_stream","time","time_sync","time_set","wifi"]
 }}
 ```
 
@@ -170,7 +168,9 @@ Result shape:
 }}
 ```
 
-`build_info` is `null` when `/etc/playos/build-info` is absent. `profile` is the active
+`status` and `doctor` also carry the stable device `id` and a `caps` object (`input`, `drm`,
+`audio`, `network`) matching the discovery beacon. `build_info` is `null` when
+`/etc/playos/build-info` is absent. `profile` is the active
 local profile from `/data/config/profiles.json` (`default` = **Player 1** on a fresh install;
 `guest:true` when active is the implicit Guest session). PIDs are read from `/proc` and
 `pidof`; a missing service reports `pid:0`. Network addresses come from `getifaddrs()`; no shell
@@ -572,6 +572,52 @@ Result `{"stream_id":"s-3","fps":2,"seconds":10}` followed by
 `{"event":"screen_end","data":{"frames","dropped"}}`. fps is clamped to 1–2, seconds to
 1–60; captures slower than the interval are dropped (counted), never buffered.
 `logs_stop` with the stream id stops it.
+
+### 5.29 `time`, `time_sync`, `time_set` (Sprint 47, ADR-0017)
+
+Thin relays to init's `TimeStatus`, `SyncClock` and `SetClock` control messages; devd never
+owns the clock.
+
+```json
+{"v":1,"id":31,"op":"time","args":{}}
+{"v":1,"id":32,"op":"time_sync","args":{}}
+{"v":1,"id":33,"op":"time_set","args":{"epoch":1796512345}}
+```
+
+Result (all three):
+
+```json
+{"synced":false,"pending":false,"source":"floor",
+ "at":1796512345,"last_sync":0,"offset_ms":0,"reason":null}
+```
+
+- `source` is `none`, `firmware`, `floor`, `manual` or `ntp`.
+- `reason` is `null` when synced or no failure, else one of `no_network`, `ntp_timeout`,
+  `ntp_bad_reply`, `clock_implausible`.
+- `at` and `last_sync` are epoch seconds; `offset_ms` can exceed 32 bits.
+- `time_sync` arms a round with `force:1` and returns immediately with `pending:true`; init
+  must not block on the network, so clients poll `time` until `pending` clears (the CLI and
+  MCP poll for up to 12 s).
+- `time_set` requires a numeric `epoch` (seconds since 1970) or returns `bad_request`; on
+  success `source` is `manual`.
+- A control-socket failure returns `internal`.
+
+### 5.30 `wifi` (Sprint 48)
+
+```json
+{"v":1,"id":34,"op":"wifi","args":{"action":"status"}}
+{"v":1,"id":35,"op":"wifi","args":{"action":"saved"}}
+{"v":1,"id":36,"op":"wifi","args":{"action":"forget","ssid":"HomeNet"}}
+```
+
+- `status` (default when `action` is absent) relays `NetworkStatus` to `playos-net` and
+  returns `{"state","ssid","ip","signal_dbm"}`; empty strings and `0` when absent.
+- `saved` lists the stored SSIDs from `/data/config/network/*.json` as
+  `{"saved":["HomeNet",…]}`. The PSK is never read out.
+- `forget` requires a non-empty `ssid`, relays `ForgetNetwork`, and returns
+  `{"ssid":"HomeNet","forgot":true}`; a `ForgetNetworkError` reply yields `forgot:false`.
+- Any other action, or a missing `ssid` for `forget`, returns `bad_request`; a control-socket
+  failure returns `internal`.
 
 ### 5.22 Discovery beacon (UDP, unsolicited)
 

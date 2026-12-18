@@ -138,6 +138,7 @@
 - [Sprint 58 — Raylib Framework Variants: GLES 3.0 (default) and Desktop OpenGL 4.3](sprints/Sprint-58.md)
 - [Sprint 59 — Graphics SDK Tooling, Starter Templates and End-to-End Consolidation](sprints/Sprint-59.md)
 - [Sprint 60 — PlayOS Shell and Login Visual/Interaction Polish (XMB-inspired)](sprints/Sprint-60.md)
+- [Sprint 61 — Screenshot Albums](sprints/Sprint-61.md)
 - [Post-MVP Features](post-mvp.md)
 - [Networking Options — Wi-Fi & Bluetooth](sprints/network-options.md)
 - [ROG Ally Input Handling](sprints/input-handling.md)
