@@ -619,17 +619,23 @@ their owning sprints with linked note) or Mesa/Buildroot graphics config.
     Shell screenshot/bench (`8.2 fps` idle, expected policy), `mvp-smoke.sh`,
     `perf-baseline.sh` and `boot-timeline.sh` collected (boot ready `3.104 s`, in-game peak
     121 commits/s); temporary test games/logs cleaned.
-  - **Parked/unrelated:** `qemu-update-e2e.sh --shell` (QEMU TCG) booted, reached SSH, shell
-    and devd virtual gamepad, then timed out waiting at the “check from the System column”
-    stage under TCG (600 s QEMU timeout); no S59 tooling involvement — rerun with KVM or in
-    its owning sprint. Ally image remains pre-S58 (0.3.7); system GL43 library is present in
-    the rebuilt dev/prod images for the next update.
+  - **Follow-up resolved:** the QEMU shell-driven update E2E initially stalled because the
+    `shell-debug-screen=system` override was reset to Games by `media_bar_enter(-1)`; fixed
+    in `playos-shell` (`ad8b3b0`: enter HOME then select the debug category) and the test
+    script's screenshot lookup updated for S21 profile paths
+    (`/data/profiles/*/screenshots`). `qemu-update-e2e.sh --shell --timeout 1200` now passes
+    **26/26** under TCG (check → update_available → download → staged → screenshot OCR →
+    wrong-channel + tampered-bundle rejection). The Ally was updated via devd to the rebuilt
+    dev image (`dev-s59-20261218` bundle, active slot a) carrying both raylib libraries and
+    the raw WSI samples; the S58 GL43 probe then passed with the system library
+    (`OpenGL 4.6 (Core Profile)`, `PROBE: PASS ... fps=55.95`).
 - **Memory map (`T5`):** `STATUS.md` (S59 evidence + residual follow-up), `MODULES/tools/index.md`
   and `RECIPES/17-sdk-build.md` updated (templates, `PlayOSShaders.cmake`, validation, traps,
   links to `docs/graphics.md`); `tools/check-map.sh` passes (0 failures / 0 warnings, gotchas
   still under cap).
-- **Close-out (`T6`):** `PLAYOS_SPEC_COMMIT` bumped in `playos-refdistro/versions.lock`
-  (`PLAYOS_SHELL_COMMIT` unchanged, no image-component changes in S59); roadmap marks
-  Sprints 54–59 status accurately (Lane E complete); `tools/check-sprints.sh` 0 failures /
-  0 warnings; `mdbook build` succeeds. Residual/parked: QEMU shell-update E2E timeout (above);
-  Ally device image update to include system `libraylib-gl43` is a release/update step.
+- **Close-out (`T6`):** `PLAYOS_SPEC_COMMIT` and `PLAYOS_SHELL_COMMIT` (`ad8b3b0`) bumped in
+  `playos-refdistro/versions.lock`; roadmap marks Sprints 54–59 status accurately (Lane E
+  complete); `tools/check-sprints.sh` 0 failures / 0 warnings; `mdbook build` succeeds.
+  Follow-ups resolved in the same close-out cycle: QEMU shell update E2E 26/26 and Ally
+  updated to the rebuilt image with system `libraylib-gl43` (`playos-shell` `ad8b3b0`,
+  `playos-refdistro` script fix + pins).
