@@ -10,7 +10,7 @@ shell's own sources so the next feature starts from a clean tree.
 Settings/Media Bar comments are accurate; the shell host build has zero warnings in its own
 sources; all 16 host suites pass and the modal is visually verified on the Ally.
 
-**Status:** 🟡 Specified (2026-12-19) — implementation not started.
+**Status:** ✅ Done (2026-12-19) — T1–T3 implemented; verified on host and ROG Ally. Readiness-reviewed 2026-12-19 against the post-Sprint-73 tree.
 
 **Sequencing:** Follows [Sprint 72](Sprint-72.md) (tokens/chrome convergence) and
 [Sprint 73](Sprint-73.md) (PERF scene attribution and baseline hygiene). Touches
@@ -148,9 +148,9 @@ warnings; rebuild/tests; deploy/verify modal on Ally if online; update docs/evid
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S74-T1 | Migrate `screen_system_draw_modal()` typography/colours to `shell_tokens.h`/`shell_theme`; verify modal states/flows | `playos-shell` | not started |
-| S74-T2 | Fix stale installer comment and remove remaining shell build warnings without behavior changes | `playos-shell` | not started |
-| S74-T3 | Verify host tests/zero warnings + Ally modal smoke; update docs/evidence and close-out Result | `playos-shell`, `playos-spec`, `playos-memorymap` | not started |
+| S74-T1 | Migrate `screen_system_draw_modal()` typography/colours to `shell_tokens.h`/`shell_theme`; verify modal states/flows | `playos-shell` | done |
+| S74-T2 | Fix stale installer comment and remove remaining shell build warnings without behavior changes | `playos-shell` | done |
+| S74-T3 | Verify host tests/zero warnings + Ally modal smoke; update docs/evidence and close-out Result | `playos-shell`, `playos-spec`, `playos-memorymap` | done |
 
 ---
 
@@ -190,8 +190,24 @@ warnings; rebuild/tests; deploy/verify modal on Ally if online; update docs/evid
 
 ## Result
 
-**Closed:** YYYY-MM-DD on <commit(s)>.
+**Closed:** 2026-12-19 on `playos-shell` `ba2e061`, plus the spec/refdistro-pin/memory-map
+close-out commits.
 
-- What shipped, with evidence (warning-free build, ctest, modal screenshot/OCR).
-- What was parked and why (`playos-memorymap/STATUS.md` carries it too).
-- What this changed in the specs.
+- **Shipped:** `screen_system_draw_modal()` and `draw_progress_bar()` now use
+  `ui_font_scale` roles (title `DISPLAY`, update body `BODY`, confirm/footer `META`),
+  `shell_theme` colours (`t->text_*` track at 0.10 alpha, accent fill) and height-fraction
+  layout spacing; panel geometry, strings, input and update-flow phases are unchanged.
+  `screen_installer.c` header now says System → Install PlayOS. All 23 warnings in shell
+  sources removed (gallery_scan `_DEFAULT_SOURCE` + bounded path join, precision-bounded
+  copies in library/about/settings/recovery/main/input); vendored raylib `jar_mod.h`
+  warning remains out of scope.
+- **Evidence:** clean host build reports zero warnings in `playos-shell` sources; shell
+  host ctest 16/16; spec check-sprints 88 docs 0 failures and mdbook clean; Buildroot
+  `playos-shell-rebuild` succeeded; Ally hot-swap (`ba2e061…`, sha256 `a0d5388b…`) verified
+  power-confirm and update-available modals visually (1920×1080 screenshots: title, body,
+  footer clear, no clipping), virtual pad destroyed and shell restarted to the picker with
+  debug-screen override removed.
+- **Parked:** downloading/applying progress-bar state not driven live (would start a
+  152.4 MB update); covered by unchanged renderer/update_flow host tests. QEMU image was
+  not rebuilt for this shell-only change; full image rebuild remains release work.
+- **Spec impact:** no contract or API change; sprint docs and roadmap G7 updated.

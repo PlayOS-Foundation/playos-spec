@@ -264,7 +264,7 @@ Tooling-only; it does not gate the product lanes and must never ship in producti
 | G4 | [71](Sprint-71.md) — OpenXMB Network, System and Power Panels; Retire Legacy Media Bar | **done** (2026-12-19) | G1–G3; full Network/System/Power parity, delete `g.legacy` path, theme/background helpers |
 | G5 | [72](Sprint-72.md) — Classic Screens Token and Chrome Convergence | **done** (2026-12-19) | G4; unify tokens/chrome/background, Recovery/Installer stay GL-safe |
 | G6 | [73](Sprint-73.md) — Per-Scene Shell Performance Attribution and Baselines | **done** (2026-12-19) | S62/S63 + G5; additive `scene` PERF field, devd/CLI scene reporting, baseline |
-| G7 | [74](Sprint-74.md) — Shell Residual Polish and Warning Cleanup | **specified** (2026-12-19) | G3–G6; modal typography/theme convergence, stale comments, warning-free shell build |
+| G7 | [74](Sprint-74.md) — Shell Residual Polish and Warning Cleanup | **done** (2026-12-19) | G3–G6; System modal token convergence, stale comments, shell warning-free build (23 warnings cleared, ctest 16/16, Ally modal smoke) |
 
 Lane G is the shell restructuring lane derived from
 `playos-memorymap/MODULES/shell/restructure.md`; it should land before new OpenXMB
