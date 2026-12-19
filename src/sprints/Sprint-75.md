@@ -47,8 +47,11 @@ config), and `playos-spec/src/sprints/Sprint-54.md` (shader compatibility contra
 - `render_util.c` wraps every shape/text call. Shaders are loaded with
   `LoadShaderFromMemory()`; the gradient-text shader (`#version 100`, attributes
   `vertexPosition`/`vertexTexCoord`/`vertexColor`, `mvp`, `texture0`) is the existing pattern
-  and works on GLES3. Raylib returns its default shader on compile failure, so shader success
-  must be checked against the default/id, not merely `id != 0`.
+  and works on GLES3. On compile/link failure Raylib's `rlLoadShaderProgram()` returns the
+  **default shader ID**; `LoadShaderFromMemory()` then attaches default locations and
+  `IsShaderValid()` still returns true. Success must therefore be checked explicitly as
+  `shader.id > 0 && shader.id != rlGetShaderIdDefault()` (declare `rlgl.h` for
+  `rlGetShaderIdDefault()`/`rlDrawRenderBatchActive()`), not by `IsShaderValid()` alone.
 - Current primitive implementations (`src/render_util.c`):
   - `render_draw_rect_rounded()` → `DrawRectangleRounded(..., 16, ...)`;
   - `render_draw_rect_rounded_lines()` → `DrawRectangleRoundedLinesEx(..., 16, thick, ...)`;
@@ -57,9 +60,13 @@ config), and `playos-spec/src/sprints/Sprint-54.md` (shader compatibility contra
   - `render_draw_line()` → `DrawLineEx()`; `render_draw_rect()`/`render_draw_triangle()` raw
     Raylib.
 - Raw `DrawCircleSector`/`DrawRing` call sites remain in `xmb_ui.c` (footer badges, avatar),
-  `screen_users.c` (avatar sector/rings/arc) and `screen_home.c` (focus ring). The 16-segment
-  rounded rectangles, thin `RL_LINES` paths and sub-pixel positions are the source of the
-  uneven capsule/sharpness report.
+  `screen_users.c` (`users_fill_circle`, `users_ring`, `users_draw_dashed_ring` arc dashes,
+  avatar sector) and `screen_home.c` (focus ring). `screen_users.c` also builds pills by
+  compositing `render_draw_rect()` plus two `users_fill_circle()` calls (`users_draw_pill`),
+  which can leave alpha seams where the shapes meet. The 16-segment rounded rectangles, thin
+  `RL_LINES` paths and sub-pixel positions are the source of the uneven capsule/sharpness
+  report. All of these should move behind the SDF render wrappers (with `users_draw_pill`
+  becoming one `render_draw_rect_rounded()` capsule).
 - `render_draw_line()` is also used heavily by `shell_background.c` (wave ribbons) and
   `shell_icons.c` (procedural fallback); those are out of scope and stay on the existing path.
 - Shell host suite count is 16; Sprint 74 left a clean shell build (only vendored raylib
@@ -67,14 +74,24 @@ config), and `playos-spec/src/sprints/Sprint-54.md` (shader compatibility contra
 
 ### Gotchas that will cost hours
 
-- **Raylib shader-failure fallback**: `LoadShaderFromMemory()` returns the default shader when
-  compilation fails. Check `IsShaderValid()` / compare against the raylib default shader ID and
-  keep `s_sdf_ready == false` on failure; log once with `PLAYOS_LOG_W`.
+- **Raylib shader-failure fallback**: `rlLoadShaderProgram()` returns the default shader ID
+  when compilation/linking fails; `LoadShaderFromMemory()` then reuses default locs and
+  `IsShaderValid()` is true. Treat the SDF shader as unavailable unless
+  `id > 0 && id != rlGetShaderIdDefault()` (include `rlgl.h`); log once with `PLAYOS_LOG_W`.
 - **`gl_FragCoord` is bottom-left** in GL; shell coordinates are top-left. Pass a screen-height
-  or transform uniform consistently (same convention as `render_draw_text_gradient()`).
-- **Raylib batch boundaries**: `BeginShaderMode()`/`EndShaderMode()` flush/reset the rlgl batch.
-  Do not leave a shader active across `render_begin_scissor`/`render_end_scissor` or into text
-  and icon draws. Keep scissor state correct while the SDF shader is active.
+  or transform uniform consistently (same convention as `render_draw_text_gradient()`); use
+  `GetScreenHeight()`/viewport height, not a hardcoded 1080.
+- **Uniform changes do not flush the batch**: `BeginShaderMode()` only flushes when the shader
+  ID changes (`rlSetShader`), while `SetShaderValue()` writes a uniform immediately without
+  flushing queued rlgl draws. If two SDF quads are queued with the same shader and the second
+  call changes uniforms before flushing, both draw with the last uniform set. Flush with
+  `rlDrawRenderBatchActive()` (or otherwise guarantee one draw per uniform set) before changing
+  uniforms; alternatively encode per-shape data in vertex attributes. Test multiple adjacent
+  shapes with different colours/sizes; do not rely on `BeginShaderMode()` to flush for you.
+- **Batch/scissor boundaries**: `BeginShaderMode()`/`EndShaderMode()` flush/reset the rlgl
+  batch on shader change. Do not leave a shader active across `render_begin_scissor`/
+  `render_end_scissor` or into text and icon draws. Keep scissor state correct while the SDF
+  shader is active.
 - **Outline footprint**: `DrawRectangleRoundedLinesEx()` draws the border outward from the
   nominal rect (inner radius = radius, outer = radius + thick) with Raylib `+0.5f` fudge points.
   The SDF outline must keep the same outer-footprint intent so existing layouts do not shift;
@@ -129,11 +146,15 @@ hot-swap and verify on Ally; restore device; update docs/evidence.
    `render_draw_circle_lines()` signatures/meaning. Add `render_draw_ring()` and
    `render_draw_circle_sector()` (plus arc helper if needed) matching the raw Raylib
    `DrawRing`/`DrawCircleSector` semantics, and migrate the raw call sites in `xmb_ui.c`,
-   `screen_users.c` and `screen_home.c` to them. `render_draw_line()`,
-   `render_draw_rect()`, wave background and procedural icons stay on the existing path.
-3. **Fallback**: if the SDF shader is invalid or initialization fails, every wrapper falls
-   back to the existing Raylib call and logs one warning; the shell must remain functional
-   with the shader unavailable.
+   `screen_users.c` and `screen_home.c` to them. Migrate `screen_users.c`'s
+   `users_draw_pill()` from `rect + two circles` to a single `render_draw_rect_rounded()`
+   capsule to remove alpha seams. `render_draw_line()`, `render_draw_rect()`, wave background
+   and procedural icons stay on the existing path.
+3. **Fallback**: initialize the shader lazily and treat it as unavailable unless
+   `id > 0 && shader.id != rlGetShaderIdDefault()` (Raylib's failure path returns the default
+   shader ID and `IsShaderValid()` is still true). Every wrapper falls back to the existing
+   Raylib call and logs one warning when unavailable; the shell must remain functional with
+   the shader unavailable.
 4. **Geometry/layout scope**: do not change call-site coordinates, sizes, radii, thickness
    values or screen content. Rounded-rect outlines keep the outward footprint of the current
    Raylib implementation as closely as visual comparison allows; circle/ring/arc wrappers
@@ -169,11 +190,13 @@ hot-swap and verify on Ally; restore device; update docs/evidence.
 
 ### Performance
 
-- Per-primitive `BeginShaderMode`/`EndShaderMode` may flush rlgl batches. Measure on the Ally
-  with `shell-scenes` and `playos-dev profile`/`perf`; if a screen regresses the frame budget,
-  reduce shader state changes (e.g. group consecutive shapes or pass parameters via uniforms
-  without extra clears) rather than reverting quality. Idle scene FPS/CPU behavior must stay
-  unchanged.
+- Per-primitive `BeginShaderMode`/`EndShaderMode` plus `rlDrawRenderBatchActive()` flushes
+  rlgl batches, so every SDF primitive becomes a separate draw. Measure on the Ally with
+  `shell-scenes` and `playos-dev profile`/`perf`; pay special attention to `screen_users`
+  (`users_draw_dashed_ring` emits 22 arcs per ring) and Home carousels. If a screen regresses
+  the frame budget, reduce state changes (e.g. batch multiple shapes with vertex-encoded
+  parameters/instanced draws or one draw for the dashed ring) rather than reverting quality or
+  dropping primitives. Idle scene FPS/CPU behavior must stay unchanged.
 
 ---
 
@@ -193,7 +216,7 @@ hot-swap and verify on Ally; restore device; update docs/evidence.
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
 | S75-T1 | Add pure-C SDF math module and host tests; implement GLES3-compatible SDF shader with safe init/fallback in shell render layer | `playos-shell` | not started |
-| S75-T2 | Implement SDF-backed rounded rect/capsule fill+outline, circle/ring/sector/arc wrappers; migrate raw `DrawRing`/`DrawCircleSector` call sites; preserve fallback | `playos-shell` | not started |
+| S75-T2 | Implement SDF-backed rounded rect/capsule fill+outline, circle/ring/sector/arc wrappers; migrate raw `DrawRing`/`DrawCircleSector` call sites and `users_draw_pill`; preserve fallback and correct uniform/batch flushing | `playos-shell` | not started |
 | S75-T3 | Host build (zero shell warnings) + 17/17 ctest; Buildroot shell rebuild and Ally 1920×1080 visual/screenshot + scene/perf verification; restore physical controller | `playos-shell` | not started |
 | S75-T4 | Close-out: Result write-up, roadmap/SUMMARY/memory-map status, spec/refdistro pins | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
 
@@ -203,11 +226,13 @@ hot-swap and verify on Ally; restore device; update docs/evidence.
 
 1. Rounded rectangle/capsule fill + outline, circle fill/line, ring/sector and arc calls used
    by the shell render through the SDF shader; no raw `DrawRing`/`DrawCircleSector` call sites
-   remain in `xmb_ui.c`, `screen_users.c` or `screen_home.c`; `render_draw_circle_lines()` no
-   longer emits 1-px `RL_LINES` when the shader is available.
-2. Shader initialization detects compile/default-shader failure (`IsShaderValid`/default ID
-   check) and falls back to the old Raylib primitives with one logged warning; forced-failure
-   verification leaves the shell rendering correctly.
+   remain in `xmb_ui.c`, `screen_users.c` or `screen_home.c`; `users_draw_pill()` is one
+   rounded-rect draw rather than rect + two circles; `render_draw_circle_lines()` no longer
+   emits 1-px `RL_LINES` when the shader is available.
+2. Shader initialization detects compile/link failure by comparing against
+   `rlGetShaderIdDefault()` (not `IsShaderValid()` alone) and falls back to the old Raylib
+   primitives with one logged warning; forced-failure verification leaves the shell rendering
+   correctly.
 3. Render API signatures used by screens are unchanged; no call-site geometry/strings/fonts
    and no EGL/MSAA/stencil/raylib-backend changes; `render_draw_line()` and background/icons
    remain unchanged.
