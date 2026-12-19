@@ -278,7 +278,7 @@ Media/Store screens are built on the same kit/models.
 
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
-| H1 | [75](Sprint-75.md) — SDF Vector Primitives for Shell UI | **specified** (2026-12-19) | G7/S74; analytic SDF shader for rounded rects/capsules, circles/rings/arcs; host SDF math test + Ally visual/perf evidence |
+| H1 | [75](Sprint-75.md) — SDF Vector Primitives for Shell UI | **done** (2026-12-19) | G7/S74; analytic SDF shader for rounded rects/capsules, circles/rings/arcs; host `sdf_math` test 17/17, Ally shader+forced fallback and all scenes idle baseline verified |
 | H2 | [76](Sprint-76.md) — SVG Asset Rasterization and Texture Cache | **specified** (2026-12-19) | H1 (shared CMake/test registration); vendor PlutoVG/PlutoSVG, SVG-first cached icon textures with PNG/procedural fallback |
 | H3 | [77](Sprint-77.md) — Vector Renderer Evaluation Spike: NanoVG and nanovgXC | **specified** (2026-12-19) | H1–H2; timeboxed GLES3/RLGL prototype + measurements, ADR-0022 GO/NO-GO and trigger; no production dependency by default (strategy: ADR-0021) |
 

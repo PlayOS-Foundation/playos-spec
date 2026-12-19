@@ -12,8 +12,7 @@ sites in `xmb_ui.c`, `screen_users.c` and `screen_home.c` use the wrappers; the 
 primitive path remains as a runtime fallback; host tests are 17/17 with zero shell warnings and
 the 1920×1080 Ally visual/perf checks pass.
 
-**Status:** 🟡 Specified (2026-12-19) — implementation not started. Readiness-reviewed
-2026-12-19 against the post-Sprint-74 `playos-shell` tree (`ba2e061`).
+**Status:** ✅ Done (2026-12-19) — T1–T3 implemented; verified on host, Buildroot shell rebuild and ROG Ally (shader active + forced fallback).
 
 **Sequencing:** Follows [Sprint 74](Sprint-74.md) (shell polish and warning-free build). Must
 land before [Sprint 76](Sprint-76.md) for shared shell CMake/test integration; independent of
@@ -215,10 +214,10 @@ hot-swap and verify on Ally; restore device; update docs/evidence.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S75-T1 | Add pure-C SDF math module and host tests; implement GLES3-compatible SDF shader with safe init/fallback in shell render layer | `playos-shell` | not started |
-| S75-T2 | Implement SDF-backed rounded rect/capsule fill+outline, circle/ring/sector/arc wrappers; migrate raw `DrawRing`/`DrawCircleSector` call sites and `users_draw_pill`; preserve fallback and correct uniform/batch flushing | `playos-shell` | not started |
-| S75-T3 | Host build (zero shell warnings) + 17/17 ctest; Buildroot shell rebuild and Ally 1920×1080 visual/screenshot + scene/perf verification; restore physical controller | `playos-shell` | not started |
-| S75-T4 | Close-out: Result write-up, roadmap/SUMMARY/memory-map status, spec/refdistro pins | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S75-T1 | Add pure-C SDF math module and host tests; implement GLES3-compatible SDF shader with safe init/fallback in shell render layer | `playos-shell` | done |
+| S75-T2 | Implement SDF-backed rounded rect/capsule fill+outline, circle/ring/sector/arc wrappers; migrate raw `DrawRing`/`DrawCircleSector` call sites and `users_draw_pill`; preserve fallback and correct uniform/batch flushing | `playos-shell` | done |
+| S75-T3 | Host build (zero shell warnings) + 17/17 ctest; Buildroot shell rebuild and Ally 1920×1080 visual/screenshot + scene/perf verification; restore physical controller | `playos-shell` | done |
+| S75-T4 | Close-out: Result write-up, roadmap/SUMMARY/memory-map status, spec/refdistro pins | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -279,8 +278,30 @@ hot-swap and verify on Ally; restore device; update docs/evidence.
 
 ## Result
 
-**Closed:** YYYY-MM-DD on <commit(s)>.
+**Closed:** 2026-12-19 on `playos-shell` `b13cf7a`, plus the spec/refdistro-pin/memory-map
+close-out commits.
 
-- What shipped, with evidence (warning-free build, 17/17 ctest, Ally screenshots/perf).
-- What was parked and why (`playos-memorymap/STATUS.md` carries it too).
-- What this changed in the specs and pins.
+- **Shipped:** `src/sdf_math.c/.h` pure SDF formulas (rounded box, outward rounded outline,
+  circle, ring, arc ring, coverage); `tests/test_sdf_math.c` (new `sdf_math` ctest suite);
+  cached GLES3-compatible SDF shader in `render_util.c` with explicit
+  `id != rlGetShaderIdDefault()` failure detection and one-time Raylib fallback;
+  SDF-backed `render_draw_rect_rounded()`, `render_draw_rect_rounded_lines()`,
+  `render_draw_circle()`, `render_draw_circle_lines()`, plus new `render_draw_ring()` and
+  `render_draw_circle_sector()`. Uniform updates flush via `rlDrawRenderBatchActive()` and
+  restore the default shader after each quad. Raw `DrawRing`/`DrawCircleSector` call sites in
+  `xmb_ui.c`, `screen_users.c` and `screen_home.c` migrated; `users_draw_pill()` is now one
+  rounded-rect capsule. `render_draw_line`, background ribbons and procedural icons unchanged.
+- **Evidence:** clean host build reports zero warnings in shell sources (only vendored raylib
+  `jar_mod.h`), ctest 17/17; Buildroot `playos-shell-rebuild` succeeded; Ally hot-swap
+  `b13cf7a…` (sha256 `eaf24d00…`) logs `SHADER: Program shader loaded successfully`, 1920×1080
+  screenshots verified users/login, Home and System power-confirm modal with smooth pills,
+  rings and footer hints and no clipping; forced invalid SDF shader compiled to the Raylib
+  fallback path (`sdf shader unavailable — using raylib shape fallback`) and the System screen
+  still rendered; `shell-scenes` suite passed all four idle scenes at ~1 fps with the normal
+  picker restored and the physical controller active.
+- **Parked:** active-interaction frame-time comparison was not separately measured because
+  devd profile/bench serializes input and the existing S73 baseline is idle-scene only; the
+  render loop/pacing is unchanged and visual checks passed. QEMU image was not rebuilt for
+  this shell-only change; full image rebuild remains release work.
+- **Spec impact:** no API/ABI or contract change; S75 close-out updates roadmap/Lane H status
+  and memory-map notes; Sprint 76 consumes the shared shell CMake/test layout.
