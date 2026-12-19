@@ -123,6 +123,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [75](Sprint-75.md) | SDF Vector Primitives for Shell UI | Analytic SDF shader for rounded rects/capsules, circles/rings/arcs; exact thin strokes and smooth curves |
 | [76](Sprint-76.md) | SVG Asset Rasterization and Texture Cache | Vendored PlutoVG/PlutoSVG CPU rasterizer, cached straight-alpha SVG icon textures with PNG/procedural fallback |
 | [77](Sprint-77.md) | Vector Renderer Evaluation Spike: NanoVG and nanovgXC | Timeboxed GLES3/RLGL evaluation, measurements, ADR-0022 GO/NO-GO and adoption trigger |
+| [78](Sprint-78.md) | Stitch-to-Shell Implementation Pipeline and OpenXMB Consistency | Stitch playbook/screen contract, wiring checker, Settings OpenXMB parity, Store placeholder and verification/gap register |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -207,6 +208,7 @@ Lane E   S55 graphics stack (GL4.6/ES3.2/VK1.3) ──┬──▶ S56 WSI contr
 Lane F   S60 shell/login visual polish (uses S28–S29, S21, S32–S38, S33, S35, S47/S49)
 Lane G   S68 OpenXMB kit ─▶ S69 Home/Library split + models ─▶ S70 nav/state/JSON hygiene ─▶ S71 OpenXMB Network/System/Power + retire Media Bar ─▶ S72 classic token/chrome convergence ─▶ S73 per-scene PERF attribution
 Lane H   S75 SDF vector primitives ─▶ S76 SVG raster/texture cache ─▶ S77 NanoVG/nanovgXC evaluation spike (ADR-0021 strategy; ADR-0022 GO/NO-GO; no production dependency by default)
+Lane I   S78 Stitch-to-shell playbook + screen contract/wiring checker ─▶ Settings OpenXMB + Store placeholder/verification
 Lane D   S62 metrics contract ──▶ S63 devd tune/profile/baseline ──┬──▶ S64 benchmark workloads + CI
                   │                                               ├──▶ S65 opt-in profiling image (optional)
                   │                                               └──▶ S66 on-device HUD (optional, after soak)
@@ -286,6 +288,17 @@ Lane H is the shell vector-quality follow-through from the 2026-12-19 rendering 
 primitives handle capsules/rings/lines now, PlutoSVG/PlutoVG rasterizes shipped SVG assets to
 cached textures, and the NanoVG/nanovgXC spike decides whether arbitrary runtime vector paths
 are justified later.
+
+### Lane I — Stitch design implementation consistency (post-H)
+
+| Order | Sprint | Status | Depends on |
+|---|---|---|---|
+| I1 | [78](Sprint-78.md) — Stitch-to-Shell Implementation Pipeline and OpenXMB Consistency | **specified** (2026-12-19) | H3; playbook/contract + recipe, screen wiring checker/template, Settings OpenXMB migration, Store placeholder from Home, verification/gap register |
+
+Lane I makes new Stitch screens repeatable: one documented Stitch↔shell mapping, an enforced
+screen wiring contract, OpenXMB parity for Settings, a navigable Store placeholder, and
+explicit handling of Stitch-only screens (Cloud & Remote, Downloads, Wi-Fi detail, Media,
+login variants). Stitch labels were aligned to shell names on 2026-12-19.
 
 ### Housekeeping / later
 
