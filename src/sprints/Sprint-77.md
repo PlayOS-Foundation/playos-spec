@@ -7,8 +7,9 @@ product requirement needs arbitrary runtime vector paths.
 
 **Primary outcome:** a timeboxed, isolated prototype compares NanoVG and nanovgXC against the
 Sprint 75/76 baseline on host and ROG Ally (visual quality, GLES3/4× MSAA/stencil behavior,
-frame/CPU/RSS/binary cost); [ADR-0022](../adr/ADR-0022-shell-vector-renderer-evaluation.md) records a
-GO/NO-GO decision and explicit adoption trigger; no new runtime dependency is merged into the
+frame/CPU/RSS/binary cost); `src/adr/ADR-0022-shell-vector-renderer-evaluation.md` records a
+GO/NO-GO decision and explicit adoption trigger (created and registered in `SUMMARY.md` by
+S77-T4); no new runtime dependency is merged into the
 shell main branch unless a follow-up adoption sprint is approved.
 
 **Status:** 🟡 Specified (2026-12-19) — implementation not started. Readiness-reviewed
@@ -17,8 +18,8 @@ shell main branch unless a follow-up adoption sprint is approved.
 
 **Sequencing:** Depends on [Sprint 75](Sprint-75.md) (SDF primitive baseline) and
 [Sprint 76](Sprint-76.md) (SVG asset baseline) for comparisons. It is a spike: production shell
-main stays on S75/S76. Touches `playos-spec` (this sprint, [ADR-0022](../adr/ADR-0022-shell-vector-renderer-evaluation.md))
-and `playos-memorymap`; experimental code lives on a throwaway branch/worktree and is not
+main stays on S75/S76. Touches `playos-spec` (this sprint + ADR-0022 created at T4, registered in
+`SUMMARY.md`) and `playos-memorymap`; experimental code lives on a throwaway branch/worktree and is not
 merged. `playos-refdistro` only if a disposable spike artifact is needed for Ally testing.
 
 ---
@@ -52,12 +53,18 @@ and `playos-memorymap/MODULES/shell/architecture.md`/`devquality.md`.
   `render_util.c`; screens depend on exact font metrics/clipping. Shell hot path avoids dynamic
   allocation; idle scene profiles are ~1 fps, active interaction measured via
   `playos-dev profile`/`bench`/`shell-scenes`.
-- NanoVG (`memononen/nanovg`) is C/zlib, GLES3 backend (`nvgCreateGLES3`), API stable but the
+- NanoVG (`memononen/nanovg`) is C/zlib, GLES3 backend via
+  `#define NANOVG_GLES3_IMPLEMENTATION` + `#include "nanovg_gl.h"` and
+  `nvgCreateGLES3(NVG_ANTIALIAS | NVG_STENCIL_STROKES)`/`nvgDeleteGLES3`; the backend does not
+  bundle a GL loader, so include the GLES3 headers/loader before it. API is stable but the
   upstream README says it is not actively maintained; it requires a stencil buffer and
   `NVG_STENCIL_STROKES` for best overlap quality, has its own shader/GL state and fontstash
   text. nanovgXC (`styluslabs/nanovgXC`) is C/zlib, active, adds exact-coverage AA, non-zero
-  fill, dashed strokes and better thin-path quality; its GLES3 backends use framebuffer fetch /
-  shader-image atomics or a two-FBO fallback (`nanovg_vtex.h` / `nanovg_gl.h`).
+  fill, dashed strokes and better thin-path quality; its backends are `nanovg_vtex.h`
+  (single-pass vector texture) and `nanovg_gl.h` (two-pass; framebuffer fetch / shader-image
+  atomics or a two-FBO fallback), created with `nvglCreate(NVG_SRGB | NVG_AUTOW_DEFAULT)` /
+  `nvglDelete`; GLES3 build uses `NANOVG_GLES3_IMPLEMENTATION` and must be checked against the
+  context/headers actually exposed on Mesa ES 3.x (GLES 3.1/3.2 symbols and extension macros).
 
 ### Gotchas that will cost hours
 
@@ -69,6 +76,13 @@ and `playos-memorymap/MODULES/shell/architecture.md`/`devquality.md`.
   (flush rlgl before `nvgBeginFrame`, restore or render to FBO/composite after `nvgEndFrame`)
   and verify text/icons draw in the correct order and are not corrupted. A hidden state leak
   will only show on some screens.
+- **Raylib never clears stencil**: `ClearBackground()` calls `rlClearScreenBuffers()`, which
+  clears only `GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT` (`rlgl.h:2117`). NanoVG needs a clean
+  stencil buffer per frame; explicitly clear/reset stencil in the spike bridge (and account
+  for raylib/EGL ownership) before `nvgBeginFrame` without breaking existing frames.
+- **Stencil EGL config**: add `EGL_STENCIL_SIZE, 8` to the ES config and its fallback in
+  `rcore_playos.c` only on the spike branch; re-check `EGL config samples=4` and that the
+  compositor/shell still present correctly.
 - **Do not replace shell fonts**: test NanoVG shapes-only first; moving text to fontstash
   changes antialiasing/metrics and is out of scope for the decision. Record whether text can
   remain on raylib cleanly.
@@ -81,7 +95,11 @@ and `playos-memorymap/MODULES/shell/architecture.md`/`devquality.md`.
   the virtual-pad/debug-screen state, remove bind mounts only if rolled back, and leave the
   normal user picker/physical controller working.
 - **Shader/GL version**: verify both `nanovg_vtex`/`nanovg_gl` backends on Mesa GLES 3.x on the
-  Ally, not just host GL; record which extension/fallback actually ran.
+  Ally, not just host GL; record which extension/fallback actually ran. `nanovgXC` headers may
+  assume GLES 3.1+/GLAD extension macros; document the exact headers/loader and any compile
+  definitions needed, and test both the extension path and the two-FBO fallback where
+  practical. Classic NanoVG's `nanovg_gl.h` requires GL declarations included before it and
+  links the existing GLES library.
 
 ---
 
@@ -123,10 +141,12 @@ repeat with nanovgXC; measure/compare; clean up and restore; write ADR-0022 and 
    clipping/masks) that S75 SDF + S76 PlutoSVG cached textures cannot reasonably satisfy,
    **and** the spike meets the visual/perf/integration criteria below. Otherwise record NO-GO
    with the trigger that should reopen the evaluation.
-4. **Evidence required**: ADR-0022 records visual comparison, measured host/Ally metrics,
-   EGL/stencil findings, integration effort/risk, license/maintenance assessment, and scope of
-   any future adoption. Put raw measurements/results in the sprint Result or a small
-   memory-map note; do not commit large generated artifacts into the spec repo.
+4. **Evidence required**: create `playos-spec/src/adr/ADR-0022-shell-vector-renderer-evaluation.md`
+   (registered in `src/SUMMARY.md`) from the upstream ADR format recording visual comparison,
+   measured host/Ally metrics, EGL/stencil findings, integration effort/risk, license/
+   maintenance assessment, the GO/NO-GO decision and adoption trigger, and scope of any future
+   adoption. Put raw measurements/results in the sprint Result or a small memory-map note; do
+   not commit large generated artifacts into the spec repo.
 5. **Ship a baseline, not a half-adoption**: if a spike requires changing `rcore_playos.c`
    (EGL stencil) or render state, keep that change on the spike branch and document exactly
    what an adoption sprint must touch.
@@ -158,11 +178,13 @@ repeat with nanovgXC; measure/compare; clean up and restore; write ADR-0022 and 
 ### Spike execution
 
 1. Capture S75/S76 baseline screenshots/metrics and record build/commit state.
-2. Build a minimal NanoVG GLES3 test renderer on a throwaway branch (EGL stencil only in the
-   spike), draw the matrix over/alongside existing shell frames, and collect measurements on
-   host and Ally if available.
-3. Repeat for nanovgXC, explicitly testing its GLES3 backend/fallback path on Mesa.
-4. Revert prototype changes; restore Ally/debug screens; write ADR-0022 and Result evidence.
+2. Build a minimal NanoVG GLES3 test renderer on a throwaway branch (EGL stencil +
+   `glClear(GL_STENCIL_BUFFER_BIT)` only in the spike), draw the matrix over/alongside existing
+   shell frames, and collect measurements on host and Ally if available.
+3. Repeat for nanovgXC (`nvglCreate`, `nanovg_vtex.h` and `nanovg_gl.h`/fallback), explicitly
+   testing its GLES3 backend/fallback path on Mesa and recording headers/definitions used.
+4. Revert prototype changes; restore Ally/debug screens; write ADR-0022 (register it in
+   `SUMMARY.md`) and Result evidence.
 
 ---
 
@@ -184,7 +206,7 @@ repeat with nanovgXC; measure/compare; clean up and restore; write ADR-0022 and 
 | S77-T1 | Capture S75/S76 baseline metrics/screenshots and build the isolated spike harness; implement NanoVG GLES3 prototype (spike-only EGL stencil) and measure matrix | `playos-shell` (spike branch) | not started |
 | S77-T2 | Implement nanovgXC GLES3 prototype (vtex/GL fallback), compare against NanoVG and the SDF/PlutoSVG baseline | `playos-shell` (spike branch) | not started |
 | S77-T3 | Verify spike visuals/integration on Ally if available (hot-swap only, restore device), or document host-only limits | `playos-shell` (spike branch) | not started |
-| S77-T4 | Write ADR-0022 with GO/NO-GO, thresholds, evidence, adoption trigger and follow-up scope; revert/clean prototype | `playos-spec`, `playos-memorymap` | not started |
+| S77-T4 | Write ADR-0022 (`src/adr/ADR-0022-shell-vector-renderer-evaluation.md`), register it in `SUMMARY.md`, with GO/NO-GO, thresholds, evidence, adoption trigger and follow-up scope; revert/clean prototype | `playos-spec`, `playos-memorymap` | not started |
 | S77-T5 | Close-out: Result write-up with metrics/evidence, roadmap/memory-map status, spec pin | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
 
 ---
@@ -195,9 +217,10 @@ repeat with nanovgXC; measure/compare; clean up and restore; write ADR-0022 and 
    visual quality, stencil/EGL/MSAA behavior, RLGL interop, frame/CPU/RSS/binary costs, and
    host/Ally verification status; raw measurements are recorded in the sprint Result or a
    small memory-map note.
-2. ADR-0022 is committed with an explicit GO or NO-GO decision, the criteria/thresholds used,
-   the concrete adoption trigger (or the requirement that justifies GO), and the exact scope
-   an adoption sprint would need.
+2. ADR-0022 (`src/adr/ADR-0022-shell-vector-renderer-evaluation.md`) is committed and
+   registered in `SUMMARY.md` with an explicit GO or NO-GO decision, the criteria/thresholds
+   used, the concrete adoption trigger (or the requirement that justifies GO), and the exact
+   scope an adoption sprint would need; all links resolve and `mdbook build` passes.
 3. No prototype dependency, EGL stencil change or renderer change is merged into
    `playos-shell` main; shell main remains on S75/S76 with its existing tests/warning-free
    build intact.
@@ -212,6 +235,7 @@ repeat with nanovgXC; measure/compare; clean up and restore; write ADR-0022 and 
 ## Test Strategy
 
 - **Host:** shell baseline build/tests unchanged (17/18 suites); spike build compiles on host
+  with the exact Classic NanoVG/libGLES headers and nanovgXC header/loader choices recorded,
   and records shader/compile logs and metrics; no dependency added to main.
 - **On device (ROG Ally):** if available, hot-swap the spike shell only to capture
   screenshots/perf for the comparison; restore physical controller/debug state. If the device
