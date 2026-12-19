@@ -14,9 +14,7 @@ the tree; Settings renders in the OpenXMB Kit while preserving all five tabs and
 18/18 with zero shell warnings and an Ally verification set exists for the implemented Stitch
 screens.
 
-**Status:** 🟡 Specified (2026-12-19) — implementation not started. Readiness-reviewed
-2026-12-19 against the post-Sprint-77 shell tree (`8cc5559`) and the Stitch project
-`projects/7127596099266794835` (screen labels aligned 2026-12-19).
+**Status:** ✅ Done (2026-12-19) — T1–T5 implemented; verified on host and ROG Ally (`2f4c68b`).
 
 **Sequencing:** Follows [Sprint 75](Sprint-75.md) (SDF primitives), [Sprint 76](Sprint-76.md)
 (SVG asset cache), [Sprint 77](Sprint-77.md) (vector renderer decision) and the boot splash
@@ -284,12 +282,12 @@ device screenshots; update docs/evidence; restore device and commit per task.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S78-T1 | Write the Stitch-to-shell playbook/recipe and screen contract/template docs; update links and naming/token/component mapping | `playos-memorymap`, `playos-shell` | not started |
-| S78-T2 | Add `tools/check-screen-wiring.sh` and enforce/check the screen wiring contract; document exceptions | `playos-shell` | not started |
-| S78-T3 | Migrate Settings to OpenXMB/Stitch visual system preserving all five tabs, actions, L1/R1 and persistence; verify host/device | `playos-shell` | not started |
-| S78-T4 | Add `SCREEN_STORE` placeholder screen, Home Store-tile transition, debug `store`, PERF scene `store`, tests/device check | `playos-shell` | not started |
-| S78-T5 | Visual verification set for implemented Stitch screens + final gap/parity register; document evidence | `playos-shell`, `playos-memorymap` | not started |
-| S78-T6 | Close-out: Result write-up, roadmap/SUMMARY/memory-map status, shell/spec pins | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S78-T1 | Write the Stitch-to-shell playbook/recipe and screen contract/template docs; update links and naming/token/component mapping | `playos-memorymap`, `playos-shell` | done |
+| S78-T2 | Add `tools/check-screen-wiring.sh` and enforce/check the screen wiring contract; document exceptions | `playos-shell` | done |
+| S78-T3 | Migrate Settings to OpenXMB/Stitch visual system preserving all five tabs, actions, L1/R1 and persistence; verify host/device | `playos-shell` | done |
+| S78-T4 | Add `SCREEN_STORE` placeholder screen, Home Store-tile transition, debug `store`, PERF scene `store`, tests/device check | `playos-shell` | done |
+| S78-T5 | Visual verification set for implemented Stitch screens + final gap/parity register; document evidence | `playos-shell`, `playos-memorymap` | done |
+| S78-T6 | Close-out: Result write-up, roadmap/SUMMARY/memory-map status, shell/spec pins | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -357,9 +355,29 @@ device screenshots; update docs/evidence; restore device and commit per task.
 
 ## Result
 
-**Closed:** YYYY-MM-DD on <commit(s)>.
+**Closed:** 2026-12-19 on `playos-shell` `2f4c68b`, plus the spec/refdistro-pin/memory-map
+close-out commits.
 
-- What shipped (playbook/contract, wiring checker, Settings OpenXMB, Store placeholder, gap
-  register), with host/device evidence.
-- What was parked/not implemented and why (Stitch-only screens needing backends/navigation).
-- What this changed in the specs and pins.
+- **Shipped:** `playos-shell/docs/stitch-screen-contract.md` (canonical Stitch ↔ shell
+  screen/debug/PERF/state/assets map, token/component mapping, screen skeleton, gap register)
+  and `playos-memorymap/RECIPES/18-stitch-to-shell.md` (six-field procedure, listed in
+  `RECIPES/README.md`); `tools/check-screen-wiring.sh` registered as ctest `screen_wiring`
+  (13 enum screens; fails on a deliberately missing case, verified); debug routing fixed with
+  explicit `time`, `settings`, `store` and aliases `login`, `game-library`, `media` (unknown
+  names log and leave the initial screen); Settings migrated from classic chrome to the
+  OpenXMB Kit (backdrop/topbar/footer/tokens, SDF cards/rows, all five tabs/behavior kept);
+  `SCREEN_STORE` OpenXMB placeholder added and wired from both Home Store paths, with debug
+  `store`, PERF scene `store`, B → Home and A local coming-soon toast; no backend/IPC calls.
+- **Evidence:** clean host build has zero shell-source warnings (raylib `jar_mod.h` only),
+  ctest **19/19** including `screen_wiring`; wiring check prints `OK: 13 enum screens wired
+  and state resets present`; Buildroot `playos-shell-rebuild` succeeded; Ally hot-swap
+  `dad70f6b…` displayed all five Settings tabs (display/audio/power/input/appearance) with
+  OpenXMB styling and L1/R1 `TR` tab cycling, Store header/cards/hint at 1920×1080, Home
+  Store tile → Store (`A`) and Store → Home (`B`) navigation verified; `shell-scenes` suite
+  passed; device restored to normal picker with no debug file/virtual pad.
+- **Parked/future:** Stitch-only Cloud & Remote, Downloads, standalone Wi-Fi detail, full
+  Media experience and alternate Login variants remain future-only per the gap register
+  (no dead screens added); Store has placeholder content only (no marketplace/download
+  backend); QEMU/full-image rebuild was not run for this shell-only change.
+- **Spec impact:** playos-shell-spec notes Store/contract; Lane I status updated; no platform
+  API/ABI/protocol changes. `versions.lock` pins updated at close-out.

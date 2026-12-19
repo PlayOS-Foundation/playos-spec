@@ -293,7 +293,7 @@ are justified later.
 
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
-| I1 | [78](Sprint-78.md) — Stitch-to-Shell Implementation Pipeline and OpenXMB Consistency | **specified** (2026-12-19) | H3; playbook/contract + recipe, screen wiring checker/template, Settings OpenXMB migration, Store placeholder from Home, verification/gap register |
+| I1 | [78](Sprint-78.md) — Stitch-to-Shell Implementation Pipeline and OpenXMB Consistency | **done** (2026-12-19) | H3; playbook/contract + recipe, 13-screen wiring checker (19 host tests), Settings OpenXMB migration, Store placeholder from Home, Ally verification/gap register |
 
 Lane I makes new Stitch screens repeatable: one documented Stitch↔shell mapping, an enforced
 screen wiring contract, OpenXMB parity for Settings, a navigable Store placeholder, and
