@@ -269,5 +269,14 @@ server:
 - The `/data/config/update-url` override was removed and the test bundle deleted; the device is
   back on the default `dev-latest` channel.
 
+**Third device finding (2026-12-19):** applying 0.3.11 after an earlier 0.3.10 update had been
+applied but not rebooted failed with `internal_error`. The apply writes the *inactive* slot and
+flips `boot.json`/`boot-slot` to it; without a reboot, `/` remains the old slot while
+`active_slot` already names the new one, so the next apply picked the *running* root as its
+target and the running-root guard refused. Fixed: the target slot is now chosen relative to
+the partition actually mounted at `/` (matched by block-device identity, so by-label symlinks
+work), falling back to `boot.json` only when the running slot cannot be identified. Host test
+covers `update_choose_target_slot` for pending-reboot states.
+
 **Verified:** acceptance criteria 1–9 are covered by the host tests, the QEMU shell-driven run
 and the Ally run above; no open verification items remain.
