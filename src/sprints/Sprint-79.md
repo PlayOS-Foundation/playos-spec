@@ -13,7 +13,7 @@ battery glyph, and Settings → Appearance exposes a working persisted Text Size
 default on handhelds is Standard (110%). Host tests, screen wiring check and the Ally
 screenshot set pass.
 
-**Status:** 🟡 Specified (2026-12-19) — implementation not started.
+**Status:** ✅ Done (2026-12-19) — T1–T5 implemented; verified on host and ROG Ally (`830a9f4`).
 
 **Sequencing:** Follows [Sprint 78](Sprint-78.md) and the Settings hub/Login strip/Network
 tab/removed-bottom-hints work on `playos-shell` (`040b0ff`). Touches `playos-shell` for implementation,
@@ -211,11 +211,11 @@ not overlap them. If necessary reduce inter-item gap before shrinking icons.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S79-T1 | Resolver: add text-scale global to `ui_metrics.c/.h`, nearest-even quantizer with 16 px floor, continuous small-role boost in `xmb_font_scale()`, update `test_theme` plus explicit 100/110/120 quantization tests | `playos-shell` | not started |
-| S79-T2 | Setting: persist per-user `text_scale` (100/110/120, default 110 on ROG/Ally else 100, clamp), apply in `settings_apply()`, extend `test_settings`; add `Text size` row to Settings → Appearance with immediate apply + save | `playos-shell` | not started |
-| S79-T3 | Status HUD: enlarge telemetry icon/text/pill/padding/battery body, align top-bar nav/user/settings cluster; verify Login + all XMB top bars at 1080p and 720p | `playos-shell` | not started |
-| S79-T4 | Appearance pass: inspect Stitch-mapped screens at default 110% for clipped/overlapping labels (Login, Home, Library, Media, Store, Network tabs, Settings hub + detail, Splash); fix spacing or clipping, update `AGENTS.md`/`stitch-screen-contract.md` notes; ensure capsule-free style intact | `playos-shell` | not started |
-| S79-T5 | Close-out: Buildroot rebuild + Ally deploy, capture 100/110/120 (default 110) screenshots for the Stitch album, run shell-scenes, record results, update spec Result/roadmap/pins/memory-map, restore normal picker and remove any virtual pad | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S79-T1 | Done — Resolver: add text-scale global to `ui_metrics.c/.h`, nearest-even quantizer with 16 px floor, continuous small-role boost in `xmb_font_scale()`, update `test_theme` plus explicit 100/110/120 quantization tests | `playos-shell` | done |
+| S79-T2 | Done — Setting: persist per-user `text_scale` (100/110/120, default 110 on ROG/Ally else 100, clamp), apply in `settings_apply()`, extend `test_settings`; add `Text size` row to Settings → Appearance with immediate apply + save | `playos-shell` | done |
+| S79-T3 | Done — Status HUD: enlarge telemetry icon/text/pill/padding/battery body, align top-bar nav/user/settings cluster; verify Login + all XMB top bars at 1080p and 720p | `playos-shell` | done |
+| S79-T4 | Done — Appearance pass: inspect Stitch-mapped screens at default 110% for clipped/overlapping labels (Login, Home, Library, Media, Store, Network tabs, Settings hub + detail, Splash); fix spacing or clipping, update `AGENTS.md`/`stitch-screen-contract.md` notes; ensure capsule-free style intact | `playos-shell` | done |
+| S79-T5 | Done — Close-out: Buildroot rebuild + Ally deploy, capture 100/110/120 (default 110) screenshots for the Stitch album, run shell-scenes, record results, update spec Result/roadmap/pins/memory-map, restore normal picker and remove any virtual pad | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -277,4 +277,28 @@ not overlap them. If necessary reduce inter-item gap before shrinking icons.
 
 ## Result
 
-**Closed:** _to be filled at close-out._
+**Closed:** 2026-12-19 on `playos-shell` `830a9f4`, plus the spec/refdistro/memory-map
+close-out commits.
+
+- **Shipped:** `ui_metrics.c/.h` now owns a process-global text scale
+  (`ui_metrics_set_text_scale()`/`ui_metrics_text_scale()`) and nearest-even pixel
+  quantization with a 16 px floor; `xmb_font_scale()` applies the continuous small-role
+  boost `(17-d)*0.42` for design sizes below 17 px. Per-user `text_scale` (100/110/120,
+  default 110 on ROG/Ally and 100 elsewhere, clamped) persists in the profile settings
+  JSON and applies through `settings_apply()`; Settings → Appearance gained a `Text size`
+  row (Compact / Standard / Large). Status telemetry uses 28u Wi-Fi/battery icons, 18u
+  text, 42u pill and a 0.88 × 0.56 battery body; the top-bar nav/user/settings cluster
+  aligns to 42u.
+- **Evidence:** clean host build with zero shell-source warnings; ctest **19/19** including
+  updated `test_theme` quantizer/scale assertions and `test_settings` default/persist/clamp
+  coverage; `tools/check-screen-wiring.sh` OK. Buildroot `playos-shell-rebuild` succeeded;
+  Ally hot-swap `252f77ea…` showed default Standard 110% across Login, Home, Game Library,
+  Media, Store, Network/Wi-Fi, Settings hub and detail; Appearance cycled Compact/Standard/
+  Large, persisted `"text_scale":110` after returning to Standard, and the Appearance
+  screenshots at 100/110/120 were captured. Stitch album refreshed with all 11 default-110%
+  screenshots; `shell-scenes` device suite `ok: true`; device restored to the normal picker
+  with debug file removed and no virtual gamepad attached.
+- **Parked:** QEMU 720p boot smoke was not run for this shell-only change (the 16 px floor
+  and host tests cover the layout math); full image build not run.
+- **Spec impact:** no platform API/ABI/protocol changes; `playos-shell/AGENTS.md` and
+  `docs/stitch-screen-contract.md` updated for the S79 typography rules.

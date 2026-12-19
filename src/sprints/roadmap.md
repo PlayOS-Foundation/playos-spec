@@ -295,7 +295,7 @@ are justified later.
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
 | I1 | [78](Sprint-78.md) — Stitch-to-Shell Implementation Pipeline and OpenXMB Consistency | **done** (2026-12-19) | H3; playbook/contract + recipe, 13-screen wiring checker (19 host tests), Settings OpenXMB migration, Store placeholder from Home, Ally verification/gap register |
-| I2 | [79](Sprint-79.md) — Shell Typography Scale, Readable Small Type and Status HUD Icons | **specified** (2026-12-19) | I1; central text-scale resolver + per-user Text Size, small-role floor, enlarged status telemetry icons/text |
+| I2 | [79](Sprint-79.md) — Shell Typography Scale, Readable Small Type and Status HUD Icons | **done** (2026-12-19; host + Ally; QEMU 720p smoke parked) | I1; central text-scale resolver + per-user Text Size, small-role floor, enlarged status telemetry icons/text |
 
 Lane I makes new Stitch screens repeatable: one documented Stitch↔shell mapping, an enforced
 screen wiring contract, OpenXMB parity for Settings, a navigable Store placeholder, and
