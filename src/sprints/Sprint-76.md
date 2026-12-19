@@ -8,11 +8,12 @@ and procedural icon fallbacks so missing or malformed assets can never blank the
 **Primary outcome:** `shell_icons.c` loads `assets/xmb/icons/<name>.svg` through a host-tested
 `shell_svg` rasterizer before falling back to the existing PNG/procedural paths; all 16 icons
 render with correct white-on-transparent tinting at 256×256 on the Ally; the shell still builds
-warning-free for musl/Buildroot and the 16 existing host suites plus a new SVG rasterizer suite
-pass.
+warning-free for musl/Buildroot and the 17 existing host suites plus the new SVG rasterizer
+suite (18 total) pass.
 
-**Status:** 🟡 Specified (2026-12-19) — implementation not started. Readiness-reviewed
-2026-12-19 against the post-Sprint-74 tree (`ba2e061`).
+**Status:** ✅ Done (2026-12-19) — T1–T3 implemented; verified on host, Buildroot shell rebuild
+and ROG Ally. Readiness-reviewed 2026-12-19 against the post-Sprint-74 tree (`ba2e061`) and
+re-aligned post-Sprint-75 (`b13cf7a`, 17 suites/CMake target layout).
 
 **Sequencing:** Follows [Sprint 74](Sprint-74.md) and is sequenced after
 [Sprint 75](Sprint-75.md) because both add sources/tests to the shell CMake build (can be
@@ -38,7 +39,7 @@ Then read: this sprint, `playos-shell/AGENTS.md`, `src/shell_icons.c`,
 `br2-external/package/playos-shell/playos-shell.mk` (if present in the symlinked refdistro
 tree), and `src/shell_icons.c` draw/tint paths.
 
-### State of the world (verified 2026-12-19, after Sprint 74)
+### State of the world (verified 2026-12-19, post-Sprint-75 tree `b13cf7a`)
 
 - The shell already ships editable SVG sources and 256×256 PNG exports for its 16 original
   white-on-transparent icons under `assets/xmb/icons/` (`games.svg` + `games.png`, etc.).
@@ -52,9 +53,12 @@ tree), and `src/shell_icons.c` draw/tint paths.
 - `CMakeLists.txt` installs `assets/` with `FILES_MATCHING` that already includes `*.svg`,
   and the shell is built as a C99 musl static-ish target in Buildroot (`playos-shell` local
   package). There is no SVG parser/rasterizer linked today; raylib has no SVG loader.
-- Shell host suites are 16 (17 after Sprint 75); warning-free shell build is expected.
-- PlutoVG and PlutoSVG (`sammycage/plutovg`, `sammycage/plutosvg`) are pure-C99
-  MIT-licensed; PlutoSVG (`source/plutosvg.c`, `source/plutosvg.h`) is designed to be built
+- Shell host suites are 17 after Sprint 75 (`sdf_math` added); warning-free shell build is
+  expected (only vendored raylib `jar_mod.h` warns). Sprint 75 added `sdf_math.c/.h` sources
+  and the shared CMake/test registration pattern this sprint follows.
+- PlutoVG and PlutoSVG (`sammycage/plutovg`, `sammycage/plutosvg`) are MIT-licensed;
+  PlutoVG upstream sets `C_STANDARD 11` and uses `<stdatomic.h>` (PlutoSVG is C99). Build
+  PlutoVG as an isolated C11 static target while the shell itself remains C99; PlutoSVG (`source/plutosvg.c`, `source/plutosvg.h`) is designed to be built
   against a `plutovg` CMake target (upstream uses a git submodule) and renders SVG documents
   through PlutoVG. `plutosvg_document_load_from_file(path, width, height)` +
   `plutosvg_document_render_to_surface(doc, NULL, width, height, NULL, NULL, NULL)` return a
@@ -137,9 +141,10 @@ device; update docs/evidence.
 1. **Vendored CPU rasterizer, no runtime dependency**: vendor pinned PlutoVG + PlutoSVG
    sources under `playos-shell/external/plutovg` and `external/plutosvg` (flat sources, no
    submodules; MIT, LICENSE files included and shipped with the shell assets/licenses).
-   Compile them as static C99 libraries/targets in the shell CMake build with the upstream
-   static-build definitions; no new Buildroot package, no host tool requirement, no network
-   downloads.
+   Compile them as static targets in the shell CMake build — PlutoVG as C11 (upstream uses
+   `<stdatomic.h>`), PlutoSVG as C99, with upstream static-build definitions and
+   `PLUTOVG_DISABLE_IMAGE_WRITE`/`PLUTOVG_DISABLE_FONT_FACE_CACHE_LOAD`; shell sources stay
+   C99. No new Buildroot package, no host tool requirement, no network downloads.
 2. **Rasterize to cached textures on first load**: add a pure-C `shell_svg` module that loads
    an SVG file (`plutosvg_document_load_from_file`), renders at the requested size (icons:
    256×256, matching existing assets) via `plutosvg_document_render_to_surface`, converts with
@@ -169,10 +174,10 @@ device; update docs/evidence.
 ### Modules and build
 
 - `external/plutovg/` + `external/plutosvg/`: pinned upstream source snapshots with LICENSE
-  and a short provenance note (upstream URL + commit/version). CMake adds them as static
-  libraries (or compiles the needed source files directly into a small internal target) and
-  links them into `playos-shell` and the SVG host test. Keep their include directories
-  private to the shell layer.
+  and a short provenance note (upstream URL + commit/version). CMake adds `plutovg` (C11) and
+  `plutosvg` (C99) static libraries, links them into `playos-shell` and the SVG host test,
+  and installs the third-party license texts under `assets/licenses/`. Keep their include
+  directories private to the shell layer.
 - `src/shell_svg.c/.h`: pure-C wrapper with no raylib dependency:
   - `shell_svg_rasterize(path, width, height, struct shell_svg_image *out)` returns 0/error,
     enforces non-zero/bounded dimensions (cap 1024), validates SVG loading, renders via
@@ -221,10 +226,10 @@ device; update docs/evidence.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S76-T1 | Vendor pinned PlutoVG/PlutoSVG with licenses; wire CMake static targets and verify host/musl C99 builds | `playos-shell` | not started |
-| S76-T2 | Implement `shell_svg` straight-alpha rasterizer with bounds/error handling and add host `test_svg` suite | `playos-shell` | not started |
-| S76-T3 | Wire SVG-first `shell_icons` loading + fallback/tint preservation; build, tests, Buildroot shell rebuild and Ally icon/theme/fallback verification; restore device | `playos-shell` | not started |
-| S76-T4 | Close-out: Result write-up, roadmap/SUMMARY/memory-map status, spec/refdistro pins | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S76-T1 | Vendor pinned PlutoVG/PlutoSVG with licenses; wire CMake static targets and verify host/musl C99 builds | `playos-shell` | done |
+| S76-T2 | Implement `shell_svg` straight-alpha rasterizer with bounds/error handling and add host `test_svg` suite | `playos-shell` | done |
+| S76-T3 | Wire SVG-first `shell_icons` loading + fallback/tint preservation; build, tests, Buildroot shell rebuild and Ally icon/theme/fallback verification; restore device | `playos-shell` | done |
+| S76-T4 | Close-out: Result write-up, roadmap/SUMMARY/memory-map status, spec/refdistro pins | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -283,8 +288,28 @@ device; update docs/evidence.
 
 ## Result
 
-**Closed:** YYYY-MM-DD on <commit(s)>.
+**Closed:** 2026-12-19 on `playos-shell` `a2cab7c`, plus the spec/refdistro-pin/memory-map
+close-out commits.
 
-- What shipped, with evidence (warning-free build, ctest counts, icon screenshots/fallback).
-- What was parked and why (`playos-memorymap/STATUS.md` carries it too).
-- What this changed in the specs and pins.
+- **Shipped:** vendored PlutoVG `557a818` (v1.3.3) and PlutoSVG `fd8a080` (v0.0.8) flat under
+  `external/` with LICENSE/provenance, built as static `plutovg` (isolated C11) and
+  `plutosvg` (C99) CMake targets; `shell_svg.c/.h` rasterizes SVG via
+  `plutosvg_document_render_to_surface` and `plutovg_convert_argb_to_rgba` into tightly packed
+  straight-alpha RGBA8 with 1024-dimension/error guards; `tests/test_svg.c` covers fixtures,
+  channel order/unpremultiplication, requested 128px size, all 16 shipped SVGs, malformed,
+  missing, null and oversized inputs; `icon_registry_svg_paths()` added while PNG paths stay
+  unchanged; `shell_icons.c` tries installed/repo SVG → cached 256×256 texture, logs only on
+  actual raster failure, then PNG → legacy PNG → procedural fallback; third-party licenses
+  installed under `/usr/share/playos-shell/assets/licenses/`.
+- **Evidence:** host clean build has zero warnings from the shell (raylib `jar_mod.h` only),
+  ctest 18/18; `playos-shell-rebuild` succeeded with musl/Buildroot (shell binary 859 KB,
+  licenses in target); Ally hot-swap `a2cab7c…` (sha256 `fa2b829f…`): texture logs show
+  256×256 icon textures with no PNG `FILEIO` icon loads and no `SVG raster failed` warnings;
+  1920×1080 users/login, Home and Settings screenshots verified icons/tints/footer pills;
+  `shell-scenes` suite passed all four scenes at ~1 fps idle; debug override removed, virtual
+  pad destroyed and shell restored to the normal picker/physical controller.
+- **Parked:** full-device fallback exercise (forcing missing/malformed SVG on the read-only
+  rootfs) was not performed; host tests cover malformed/missing SVG and the PNG/procedural
+  branch remains unchanged. QEMU image was not rebuilt for this shell-only change.
+- **Spec impact:** no API/ABI or contract change; S76 close-out updates roadmap/Lane H status
+  and memory-map notes; shell AGENTS/icon README document the SVG-first path.
