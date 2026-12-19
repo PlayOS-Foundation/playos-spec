@@ -16,7 +16,7 @@ screenshot set pass.
 **Status:** 🟡 Specified (2026-12-19) — implementation not started.
 
 **Sequencing:** Follows [Sprint 78](Sprint-78.md) and the Settings hub/Login strip/Network
-tab work on `playos-shell` (`9642aac`). Touches `playos-shell` for implementation,
+tab/removed-bottom-hints work on `playos-shell` (`040b0ff`). Touches `playos-shell` for implementation,
 `playos-spec`/`playos-memorymap` for status, and `playos-refdistro` only for the shell pin
 and rebuild at close-out. No platform API, IPC, compositor, init, runtime or SDK changes.
 
@@ -61,6 +61,10 @@ Then read, in this order: this sprint, `playos-shell/AGENTS.md`,
   UI sounds. Settings itself is now the Stitch 8-card hub with five detail areas; the
   capsule-free style is intentional (no pill fills/outlines around buttons/info bars; keep
   content cards/panels and primary filled action buttons).
+- Bottom hint bars/footers are retired (`xmb_draw_hint_row`, `xmb_draw_home_footer`,
+  `ui_hint_bar_draw`, `ui_hint_row_draw` are no-ops; `layout_hint_height() == 0`). Screens use
+  the full height between the top chrome and the bottom safe margin; there is no bottom hint
+  reservation to preserve when the typography grows.
 - Host tests are 19 suites; `tests/test_theme.c` asserts the current 9-bucket snap
   (`render_font_size(7.65f) == 48`, etc.) and must be updated with the new quantizer.
   `tests/test_settings.c` covers settings persistence. `tools/check-screen-wiring.sh` is ctest
