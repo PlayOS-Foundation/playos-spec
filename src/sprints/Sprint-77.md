@@ -12,9 +12,9 @@ GO/NO-GO decision and explicit adoption trigger (created and registered in `SUMM
 S77-T4); no new runtime dependency is merged into the
 shell main branch unless a follow-up adoption sprint is approved.
 
-**Status:** 🟡 Specified (2026-12-19) — implementation not started. Readiness-reviewed
-2026-12-19 against the post-Sprint-74 tree and the S75/S76 designs. Strategy baseline is
-[ADR-0021](../adr/ADR-0021-shell-vector-rendering.md).
+**Status:** ✅ Done (2026-12-19) — spike executed on host and ROG Ally; decision recorded in
+[ADR-0022](../adr/ADR-0022-shell-vector-renderer-evaluation.md) (**NO-GO now**, deferred trigger).
+Strategy baseline is [ADR-0021](../adr/ADR-0021-shell-vector-rendering.md).
 
 **Sequencing:** Depends on [Sprint 75](Sprint-75.md) (SDF primitive baseline) and
 [Sprint 76](Sprint-76.md) (SVG asset baseline) for comparisons. It is a spike: production shell
@@ -203,11 +203,11 @@ repeat with nanovgXC; measure/compare; clean up and restore; write ADR-0022 and 
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S77-T1 | Capture S75/S76 baseline metrics/screenshots and build the isolated spike harness; implement NanoVG GLES3 prototype (spike-only EGL stencil) and measure matrix | `playos-shell` (spike branch) | not started |
-| S77-T2 | Implement nanovgXC GLES3 prototype (vtex/GL fallback), compare against NanoVG and the SDF/PlutoSVG baseline | `playos-shell` (spike branch) | not started |
-| S77-T3 | Verify spike visuals/integration on Ally if available (hot-swap only, restore device), or document host-only limits | `playos-shell` (spike branch) | not started |
-| S77-T4 | Write ADR-0022 (`src/adr/ADR-0022-shell-vector-renderer-evaluation.md`), register it in `SUMMARY.md`, with GO/NO-GO, thresholds, evidence, adoption trigger and follow-up scope; revert/clean prototype | `playos-spec`, `playos-memorymap` | not started |
-| S77-T5 | Close-out: Result write-up with metrics/evidence, roadmap/memory-map status, spec pin | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S77-T1 | Capture S75/S76 baseline metrics/screenshots and build the isolated spike harness; implement NanoVG GLES3 prototype (spike-only EGL stencil) and measure matrix | `playos-shell` (spike branch) | done |
+| S77-T2 | Implement nanovgXC GLES3 prototype (vtex/GL fallback), compare against NanoVG and the SDF/PlutoSVG baseline | `playos-shell` (spike branch) | done |
+| S77-T3 | Verify spike visuals/integration on Ally if available (hot-swap only, restore device), or document host-only limits | `playos-shell` (spike branch) | done |
+| S77-T4 | Write ADR-0022 (`src/adr/ADR-0022-shell-vector-renderer-evaluation.md`), register it in `SUMMARY.md`, with GO/NO-GO, thresholds, evidence, adoption trigger and follow-up scope; revert/clean prototype | `playos-spec`, `playos-memorymap` | done |
+| S77-T5 | Close-out: Result write-up with metrics/evidence, roadmap/memory-map status, spec pin | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -261,8 +261,36 @@ repeat with nanovgXC; measure/compare; clean up and restore; write ADR-0022 and 
 
 ## Result
 
-**Closed:** YYYY-MM-DD on <commit(s)>.
+**Closed:** 2026-12-19 on the spec/memory-map close-out and refdistro pin commit.
 
-- Decision (GO/NO-GO) and ADR-0022 link, with the measured evidence table.
-- What was verified on host/Ally and what was parked or provisional.
-- Adoption trigger / follow-up scope if GO; prototype cleanup confirmation; spec pin update.
+- **Decision:** **NO-GO now** — [ADR-0022](../adr/ADR-0022-shell-vector-renderer-evaluation.md)
+  keeps S75 SDF primitives + S76 PlutoVG/PlutoSVG cached SVG textures as the production path.
+  No concrete roadmap requirement for runtime arbitrary vector paths exists today; adoption
+  is deferred with a written trigger (animated/variable-width runtime vector UI requirement).
+
+| Backend | Ally 1080p avg/p50/p95 (ms, 60 frames) | 4K avg/p95 | Visual/quality notes | Stripped probe size |
+|---|---|---|---|---|
+| Classic NanoVG `ANTIALIAS\|STENCIL_STROKES` | 1.035 / 0.985 / 1.086 | 1.99 / 3.77 | Clean reference | 231,680 B |
+| nanovgXC `nanovg_vtex` (`NVG_AUTOW_DEFAULT`) | 2.225 / 2.094 / 2.744 | not measured | Near-identical (mean abs diff ~0.03/255) | 231,680 B |
+| nanovgXC `nanovg_gl` (image load/store) | 2.706 / 2.627 / 2.942 | 8.38 / **17.19** | Visible artifacts on small 32/64 px icon paths | 227,584 B |
+| nanovgXC `nanovg_gl` (`--no-ext`, two-FBO) | 3.607 / 3.449 / 4.381 | not measured | Near-identical to classic; slowest | 227,584 B |
+
+  Host llvmpipe p50 (1080p): classic 18.22 ms, XC vtex 39.46 ms, XC gl 48.81 ms. Standalone
+  RSS 33–35 MB including Mesa. Temporary shell link delta for classic NanoVG:
+  1,000,656 B vs 859,496 B = **+141,160 B** (required `NVG_NO_STB` to avoid duplicate
+  `stb_image` symbols with raylib). EGL config with `EGL_STENCIL_SIZE=8` + 4× MSAA selected
+  successfully on host/Ally (`samples=4 stencil=8`); 4× multisampled FBO worked with classic
+  (avg 1.288 ms). Third-party `-Wall -Wextra` warnings: classic `stb_image` misleading-indentation
+  warnings; XC 26 warnings (fontstash/format-security).
+- **RLGL interop:** a temporary shell build with `EGL_STENCIL_SIZE=8` and classic NanoVG
+  (flush rlgl, clear stencil, `nvgBeginFrame`/`nvgEndFrame`, interleaved raylib text) started
+  and rendered, but the following frame was visually corrupted (white glyph/shape blocks and
+  wrong colours) without a full state save/restore or FBO composite. This is the main
+  integration risk and is recorded in ADR-0022.
+- **Cleanup/device:** all prototype code/branches were removed from `playos-shell` main;
+  host shell is clean (`a2cab7c`) with 18/18 tests and warning-free build; Ally spike shell
+  `fa2b829f…` was restored, temporary `/data/spike` and marker removed, and the normal
+  picker/physical controller verified. QEMU was not used (not representative for renderer
+  performance); QEMU/boot image was not rebuilt.
+- **Parked/provisional:** no adoption prototype was integrated; full FBO/state-restore bridge
+  remains future work only if the adoption trigger is met.

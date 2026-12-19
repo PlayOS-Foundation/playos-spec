@@ -280,7 +280,7 @@ Media/Store screens are built on the same kit/models.
 |---|---|---|---|
 | H1 | [75](Sprint-75.md) — SDF Vector Primitives for Shell UI | **done** (2026-12-19) | G7/S74; analytic SDF shader for rounded rects/capsules, circles/rings/arcs; host `sdf_math` test 17/17, Ally shader+forced fallback and all scenes idle baseline verified |
 | H2 | [76](Sprint-76.md) — SVG Asset Rasterization and Texture Cache | **done** (2026-12-19) | H1; vendored PlutoVG(C11)/PlutoSVG, `shell_svg` straight-alpha rasterizer + 18th suite, SVG-first cached icon textures with PNG/procedural fallback; host/Ally verified |
-| H3 | [77](Sprint-77.md) — Vector Renderer Evaluation Spike: NanoVG and nanovgXC | **specified** (2026-12-19) | H1–H2; timeboxed GLES3/RLGL prototype + measurements, ADR-0022 GO/NO-GO and trigger; no production dependency by default (strategy: ADR-0021) |
+| H3 | [77](Sprint-77.md) — Vector Renderer Evaluation Spike: NanoVG and nanovgXC | **done** (2026-12-19) | H1–H2; host/Ally measurements; ADR-0022 **NO-GO now** (deferred trigger); classic NanoVG fastest/cleanest, XC slower + image-path artifact, naive RLGL bridge corrupts next frame; no production dependency |
 
 Lane H is the shell vector-quality follow-through from the 2026-12-19 rendering review: SDF
 primitives handle capsules/rings/lines now, PlutoSVG/PlutoVG rasterizes shipped SVG assets to
