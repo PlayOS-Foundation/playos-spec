@@ -64,10 +64,23 @@ no shell to draw progress.
 
 ---
 
+## Boot Splash (PS5 OpenXMB)
+
+Normal shell boot (not recovery and not a dev debug-screen override) first shows a
+full-screen splash overlay over the already-prepared User Selection screen: the
+deep→mid→deep OpenXMB gradient, a centered cyan horizon glow, three animated cyan ribbons with
+drifting particles, the centered PlayOS vector logo (`assets/xmb/boot/playos-logo.svg`,
+rasterized once through `shell_svg`/PlutoSVG into a cached texture with a text fallback), and
+a bottom-right `A Continue to Sign In` capsule. It holds for about 1.8 seconds and then
+cross-fades out over 0.55 seconds to the login picker; A starts the fade early. The splash is
+an overlay driven by `shell_splash_state` (not a separate screen); it owns input and marks the
+shell busy/full-rate while active, then releases the picker. `PLAYOS_DEBUG_SCREEN` /
+`/data/config/shell-debug-screen` runs skip it, and recovery mode does not show it.
+
 ## Screen Architecture
 
 ```
-User Selection Screen (default on normal boot — Sprint 21)
+Boot Splash overlay (normal boot) → User Selection Screen (default after splash — Sprint 21)
     │  A on user / Guest / Add User → sign in (SetActiveProfile), or create then sign in
     │  X on a local user → Manage (rename, colour, delete)
     ▼
