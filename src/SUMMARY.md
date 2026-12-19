@@ -152,6 +152,9 @@
 - [Sprint 72 — Classic Screens Token and Chrome Convergence](sprints/Sprint-72.md)
 - [Sprint 73 — Per-Scene Shell Performance Attribution and Baselines](sprints/Sprint-73.md)
 - [Sprint 74 — Shell Residual Polish and Warning Cleanup](sprints/Sprint-74.md)
+- [Sprint 75 — SDF Vector Primitives for Shell UI](sprints/Sprint-75.md)
+- [Sprint 76 — SVG Asset Rasterization and Texture Cache](sprints/Sprint-76.md)
+- [Sprint 77 — Vector Renderer Evaluation Spike: NanoVG and nanovgXC](sprints/Sprint-77.md)
 - [Post-MVP Features](post-mvp.md)
 - [Networking Options — Wi-Fi & Bluetooth](sprints/network-options.md)
 - [ROG Ally Input Handling](sprints/input-handling.md)
@@ -180,6 +183,7 @@
 - [ADR-0018 — LVGL Stays for the Overlay On-Screen Keyboard](adr/ADR-0018-lvgl-overlay-osk.md)
 - [ADR-0019 — Time Zones by IANA Name, Backed by tzdata](adr/ADR-0019-time-zone-tzdata.md)
 - [ADR-0020 — Renderer-Agnostic SDK and Multi-API Graphics Stacks](adr/ADR-0020-renderer-agnostic-sdk.md)
+- [ADR-0021 — Shell Vector Rendering: SDF Primitives, Prerasterized SVG Assets, Deferred GPU Vector Layer](adr/ADR-0021-shell-vector-rendering.md)
 
 ---
 

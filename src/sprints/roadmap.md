@@ -120,6 +120,9 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [72](Sprint-72.md) | Classic Screens Token and Chrome Convergence | One `shell_tokens.h` palette/type/layout source and shared chrome/background across classic/Recovery/Installer screens |
 | [73](Sprint-73.md) | Per-Scene Shell Performance Attribution and Baselines | Optional `scene` on shell `PERF` windows, devd/CLI scene reporting, shell-scenes profiling suite + Ally baseline |
 | [74](Sprint-74.md) | Shell Residual Polish and Warning Cleanup | Modal typography/theme convergence, stale comments and warning-free shell build |
+| [75](Sprint-75.md) | SDF Vector Primitives for Shell UI | Analytic SDF shader for rounded rects/capsules, circles/rings/arcs; exact thin strokes and smooth curves |
+| [76](Sprint-76.md) | SVG Asset Rasterization and Texture Cache | Vendored PlutoVG/PlutoSVG CPU rasterizer, cached straight-alpha SVG icon textures with PNG/procedural fallback |
+| [77](Sprint-77.md) | Vector Renderer Evaluation Spike: NanoVG and nanovgXC | Timeboxed GLES3/RLGL evaluation, measurements, ADR-0022 GO/NO-GO and adoption trigger |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -203,6 +206,7 @@ Lane E   S55 graphics stack (GL4.6/ES3.2/VK1.3) ──┬──▶ S56 WSI contr
          S56 + S57 + S58 ──────────────────────────────────┴──▶ S59 tooling/docs/consolidation
 Lane F   S60 shell/login visual polish (uses S28–S29, S21, S32–S38, S33, S35, S47/S49)
 Lane G   S68 OpenXMB kit ─▶ S69 Home/Library split + models ─▶ S70 nav/state/JSON hygiene ─▶ S71 OpenXMB Network/System/Power + retire Media Bar ─▶ S72 classic token/chrome convergence ─▶ S73 per-scene PERF attribution
+Lane H   S75 SDF vector primitives ─▶ S76 SVG raster/texture cache ─▶ S77 NanoVG/nanovgXC evaluation spike (ADR-0021 strategy; ADR-0022 GO/NO-GO; no production dependency by default)
 Lane D   S62 metrics contract ──▶ S63 devd tune/profile/baseline ──┬──▶ S64 benchmark workloads + CI
                   │                                               ├──▶ S65 opt-in profiling image (optional)
                   │                                               └──▶ S66 on-device HUD (optional, after soak)
@@ -269,6 +273,19 @@ Tooling-only; it does not gate the product lanes and must never ship in producti
 Lane G is the shell restructuring lane derived from
 `playos-memorymap/MODULES/shell/restructure.md`; it should land before new OpenXMB
 Media/Store screens are built on the same kit/models.
+
+### Lane H — Shell vector rendering quality (post-G)
+
+| Order | Sprint | Status | Depends on |
+|---|---|---|---|
+| H1 | [75](Sprint-75.md) — SDF Vector Primitives for Shell UI | **specified** (2026-12-19) | G7/S74; analytic SDF shader for rounded rects/capsules, circles/rings/arcs; host SDF math test + Ally visual/perf evidence |
+| H2 | [76](Sprint-76.md) — SVG Asset Rasterization and Texture Cache | **specified** (2026-12-19) | H1 (shared CMake/test registration); vendor PlutoVG/PlutoSVG, SVG-first cached icon textures with PNG/procedural fallback |
+| H3 | [77](Sprint-77.md) — Vector Renderer Evaluation Spike: NanoVG and nanovgXC | **specified** (2026-12-19) | H1–H2; timeboxed GLES3/RLGL prototype + measurements, ADR-0022 GO/NO-GO and trigger; no production dependency by default (strategy: ADR-0021) |
+
+Lane H is the shell vector-quality follow-through from the 2026-12-19 rendering review: SDF
+primitives handle capsules/rings/lines now, PlutoSVG/PlutoVG rasterizes shipped SVG assets to
+cached textures, and the NanoVG/nanovgXC spike decides whether arbitrary runtime vector paths
+are justified later.
 
 ### Housekeeping / later
 
