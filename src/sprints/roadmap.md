@@ -113,6 +113,13 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [65](Sprint-65.md) | Opt-In Profiling Image and Deep Diagnostics | Separate profiling defconfig with kernel perf events + perf/strace/gdbserver/glmark2/fio/iperf3/stress-ng, fixed launch presets, SSH cookbook |
 | [66](Sprint-66.md) | Optional On-Device Performance HUD | Dev-gated overlay HUD (FPS, 1% low, p95, sparkline, GPU/CPU) from a compositor snapshot, sized by screen fractions; after S63 soak |
 | [67](Sprint-67.md) | Faster CI Image Builds (Caching, ccache and Dev-Channel Split) | Buildroot ccache + host/target stamp caching, self-hosted builder route, dev-v* channel split — **implemented 2026-12-18** (warm Ally dev 15m05s/prod 13m36s/Intel 18m27s; target-cache pilot gated off) |
+| [68](Sprint-68.md) | OpenXMB UI Kit and Design Tokens | Shared `xmb_ui`/`xmb_layout`/`xmb_tokens` replace duplicated Home/Users chrome with visual parity and host tests |
+| [69](Sprint-69.md) | Home, Game Library and Library Model Split | Explicit `SCREEN_LIBRARY` screen, pure `home_model`/`library_model`/`cover_registry`, provider seam for placeholder library data |
+| [70](Sprint-70.md) | Shell Navigation, State and Parsing Hygiene | One `shell_switch_screen` path, owned screen state with resets, single host-tested JSON utility, fix fallback fd leak |
+| [71](Sprint-71.md) | OpenXMB Network, System and Power Panels; Retire Legacy Media Bar | OpenXMB Network/System/Power screens with full parity; delete hidden `g.legacy` Media Bar path; rename theme/background helpers |
+| [72](Sprint-72.md) | Classic Screens Token and Chrome Convergence | One `shell_tokens.h` palette/type/layout source and shared chrome/background across classic/Recovery/Installer screens |
+| [73](Sprint-73.md) | Per-Scene Shell Performance Attribution and Baselines | Optional `scene` on shell `PERF` windows, devd/CLI scene reporting, shell-scenes profiling suite + Ally baseline |
+| [74](Sprint-74.md) | Shell Residual Polish and Warning Cleanup | Modal typography/theme convergence, stale comments and warning-free shell build |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -195,6 +202,7 @@ Lane E   S55 graphics stack (GL4.6/ES3.2/VK1.3) ──┬──▶ S56 WSI contr
                                                            │
          S56 + S57 + S58 ──────────────────────────────────┴──▶ S59 tooling/docs/consolidation
 Lane F   S60 shell/login visual polish (uses S28–S29, S21, S32–S38, S33, S35, S47/S49)
+Lane G   S68 OpenXMB kit ─▶ S69 Home/Library split + models ─▶ S70 nav/state/JSON hygiene ─▶ S71 OpenXMB Network/System/Power + retire Media Bar ─▶ S72 classic token/chrome convergence ─▶ S73 per-scene PERF attribution
 Lane D   S62 metrics contract ──▶ S63 devd tune/profile/baseline ──┬──▶ S64 benchmark workloads + CI
                   │                                               ├──▶ S65 opt-in profiling image (optional)
                   │                                               └──▶ S66 on-device HUD (optional, after soak)
@@ -245,6 +253,22 @@ Tooling-only; it does not gate the product lanes and must never ship in producti
 |---|---|---|---|
 | F1 | [60](Sprint-60.md) — PlayOS Shell and Login Visual/Interaction Polish (XMB-inspired) | **implemented** (2026-12-18; host 10/10, Ally themes/accent/fallback/flows + dev/prod image rebuild verified; human controller/aesthetic, Recovery/Installer no-GL, QEMU smoke, strict p95 parked) | S28–S29 Media Bar, S21 profiles, S32–S38 shell polish, S33 detail, S35 library, S47/S49 clock/time; S59 complete |
 | F2 | [61](Sprint-61.md) — Screenshot Albums | **done** (2026-12-18; host 10/10, Ally album create/move/scope/rename/delete verified) | S38 gallery, S60 visual system |
+
+### Lane G — Shell restructuring (post-F, sequential)
+
+| Order | Sprint | Status | Depends on |
+|---|---|---|---|
+| G1 | [68](Sprint-68.md) — OpenXMB UI Kit and Design Tokens | **done** (2026-12-19) | S60/S61 OpenXMB screens, S62/S63 perf; gates G2–G6 |
+| G2 | [69](Sprint-69.md) — Home, Game Library and Library Model Split | **done** (2026-12-19) | G1; splits `SCREEN_HOME`/placeholder library behind a provider seam |
+| G3 | [70](Sprint-70.md) — Shell Navigation, State and Parsing Hygiene | **done** (2026-12-19) | G1–G2; one switch path, owned screen state, JSON utility, fd fix |
+| G4 | [71](Sprint-71.md) — OpenXMB Network, System and Power Panels; Retire Legacy Media Bar | **done** (2026-12-19) | G1–G3; full Network/System/Power parity, delete `g.legacy` path, theme/background helpers |
+| G5 | [72](Sprint-72.md) — Classic Screens Token and Chrome Convergence | **done** (2026-12-19) | G4; unify tokens/chrome/background, Recovery/Installer stay GL-safe |
+| G6 | [73](Sprint-73.md) — Per-Scene Shell Performance Attribution and Baselines | **done** (2026-12-19) | S62/S63 + G5; additive `scene` PERF field, devd/CLI scene reporting, baseline |
+| G7 | [74](Sprint-74.md) — Shell Residual Polish and Warning Cleanup | **specified** (2026-12-19) | G3–G6; modal typography/theme convergence, stale comments, warning-free shell build |
+
+Lane G is the shell restructuring lane derived from
+`playos-memorymap/MODULES/shell/restructure.md`; it should land before new OpenXMB
+Media/Store screens are built on the same kit/models.
 
 ### Housekeeping / later
 

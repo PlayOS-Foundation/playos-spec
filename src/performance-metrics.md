@@ -38,7 +38,7 @@ shell, the compositor and SDK games agree on "FPS", percentiles and low-FPS valu
 ## 2. Record schema (v1)
 
 ```json
-PERF {"v":1,"kind":"perf","ts_ms":123456,"origin":"shell","role":"shell","window_ms":5002,"frames":300,"fps_avg":60.00,"frame_ms":{"avg":16.67,"p50":16.60,"p95":17.10,"p99":18.90,"max":22.00},"lows":{"fps_1pct":54.20,"fps_0_1pct":41.00}}
+PERF {"v":1,"kind":"perf","ts_ms":123456,"origin":"shell","role":"shell","scene":"home","window_ms":5002,"frames":300,"fps_avg":60.00,"frame_ms":{"avg":16.67,"p50":16.60,"p95":17.10,"p99":18.90,"max":22.00},"lows":{"fps_1pct":54.20,"fps_0_1pct":41.00}}
 ```
 
 | Field | Type | Required | Meaning |
@@ -48,6 +48,7 @@ PERF {"v":1,"kind":"perf","ts_ms":123456,"origin":"shell","role":"shell","window
 | `ts_ms` | int | yes | Integer `CLOCK_MONOTONIC` milliseconds since boot at flush |
 | `origin` | string | yes | Emitter: `"shell"`, `"compositor"` or `"game"` |
 | `role` | string | yes | Measured role: `"shell"`, `"game"` or `"overlay"` |
+| `scene` | string | optional | Shell only: active shell scene identifier (`[A-Za-z0-9._-]{1,32}`, e.g. `home`, `library`, `settings`); omitted when unavailable/invalid; other emitters never emit it |
 | `window_ms` | int | yes | Actual elapsed milliseconds of the measurement window (≥5000) |
 | `frames` | int | yes | Number of frame intervals used in the statistics (`n`) |
 | `fps_avg` | number | yes | `1000 / frame_ms.avg` (0 when avg is 0) |
@@ -64,6 +65,9 @@ Rules:
   `pid` and counters are integers.
 - Omit optional fields when unavailable; never emit `null`.
 - Unknown additive fields are allowed; consumers must ignore them.
+- `scene` is an additive shell-only field (Sprint 73): exactly one scene per emitted window.
+  A scene name outside `[A-Za-z0-9._-]` or longer than 32 bytes is omitted rather than
+  escaped/truncated; compositor and SDK game records never include it.
 - `origin` identifies the emitter, `role` the measured surface. The shell emits
   `origin:"shell"`, `role:"shell"`. The compositor emits up to three records per window:
   `origin:"compositor"` with `role:"shell"`, `"game"` and `"overlay"`. The SDK helper emits
@@ -93,6 +97,17 @@ rendered-frame timestamp; keep the previous timestamp across window boundaries. 
 loop iterations, suspended periods and no-render windows produce no intervals (a window with
 no intervals emits nothing). Do **not** use the legacy `frame_samples` buffer, which records
 every loop iteration including the idle `usleep(4000)` path.
+
+**Per-scene windows (Sprint 73, shell only):** the shell derives a stable `scene` identifier
+from the active screen (`users`, `home`, `library`, `settings`, `gallery`, `game_detail`,
+`network`, `system`, `recovery`, `installer`, `about`, `time`). When the active screen
+changes, the shell discards any unflushed intervals from the old scene, clears the previous
+rendered-frame timestamp, and restarts the measurement window at that moment; the first
+rendered frame after the reset creates no interval. No record is emitted for the old partial
+window and a record is never emitted before 5000 ms in the new scene, so every `PERF` window
+has a single `scene` value. If the screen does not map to a known identifier the `scene`
+field is omitted. Idle and suspended periods still produce no intervals and no forced
+frames.
 
 ### Compositor
 
@@ -197,3 +212,8 @@ Numbers from different runs are only comparable under the same conditions:
 6. **Roles**: prefer `origin:"game"`/`origin:"shell"` app-side records for detailed frame
    stats, and use compositor per-role records for universal coverage (including games that do
    not call the helper). Consumers tolerate legacy images without `PERF` lines.
+7. **Scenes**: shell `PERF` records carry a single `scene` per window; compare numbers only
+   for the same scene under the same conditions. An idle shell scene truthfully records
+   roughly 1 fps (rendered idle ticks); devd is single-threaded, so a blocking profile does
+   not inject concurrent input. Scene attribution is additive and older shell/consumer
+   builds without `scene` remain usable.

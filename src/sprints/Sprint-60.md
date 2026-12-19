@@ -788,3 +788,33 @@ the user picker or clears search. The classic Media Bar stays reachable through 
 pill (legacy mode) for Network/System/Power. Verified on the ROG Ally at 1920×1080 with
 virtual-pad tile navigation, quick-card focus and a live IPC launch/terminate of
 `com.playos.sample-background-scrolling`.
+
+**Follow-up (2026-12-19, PS5 Home recent row + Game Library):** the Home carousel now shows a
+`Recent Games` label and a Store → up-to-five recent games → Game Library tile row. Recent
+games are the five most recently played (falling back to library order when fewer exist);
+the Store tile shows a placeholder toast and the Library tile opens the new Game Library
+view. Game Library (PS5) shows `All Games (12)` / `Installed (7)` / `Demos (10)` filter pills
+(L1/R1 cycles filters), a real `/data` free-space chip, the 4×3 cover-card grid with focus
+glow, installed dots and download placeholders, and `A Play/Install Game`, `B Back`,
+`Y Sort`, `L1/R1 Filter Tab` hints. Game entries/sizes/install flags/demo flags are
+placeholders from the Stitch design; covers live under `assets/xmb/library/` (8 Stitch covers
+plus 4 generated placeholders). Verified on the ROG Ally at 1920×1080 with Home row
+navigation, Library open/filter cycling, and restored physical-controller session.
+
+**Follow-up (2026-12-19, smooth 60 Hz pacing + event-driven idle/background):**
+shell frame pacing is now vsync-aligned and absolute: `rcore_playos.c` requests a
+`wl_surface_frame` callback before each swap, waits for it (bounded by the 16.67 ms
+deadline so a hidden/stalled surface cannot deadlock), then sleeps to the absolute
+deadline (`clock_nanosleep(TIMER_ABSTIME)`), landing on every second vblank of the
+120 Hz Ally panel; `SetTargetFPS(0)` disables raylib's relative WaitTime sleep.
+The pacing path is opt-in (`platform_playos_set_frame_pacing`) so the overlay and
+installer keep the unpaced swap. The main loop is event-driven outside active
+rendering: idle and suspended-behind-a-game states block in `poll()` on gamepad,
+reserved-key, inotify, lifecycle and shell-listener fds instead of polling every
+4 ms (idle redraw tick reduced from ~8 fps to 1 fps; the in-game suspended loop no
+longer spins a full core). Analog-stick deflection past 50% counts as activity for
+smooth stick scrolling while resting-drift events inside the deadzone are ignored.
+Verified on the ROG Ally at 1920×1080: idle 1.0 fps at 0.0% shell CPU; continuous
+virtual-pad carousel navigation 60.0 fps average (16.67 ms avg, p50 16 ms, p95
+20 ms); shell 0.0% CPU while a sample game is foreground; shell resumed and idle
+1.0 fps after game exit.
