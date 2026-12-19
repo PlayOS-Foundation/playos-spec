@@ -53,21 +53,29 @@ tree), and `src/shell_icons.c` draw/tint paths.
   and the shell is built as a C99 musl static-ish target in Buildroot (`playos-shell` local
   package). There is no SVG parser/rasterizer linked today; raylib has no SVG loader.
 - Shell host suites are 16 (17 after Sprint 75); warning-free shell build is expected.
-- PlutoVG and PlutoSVG (`sammycage/plutovg`, `sammycage/plutosvg`) are pure-C MIT-licensed;
-  PlutoSVG renders SVG documents through PlutoVG to a premultiplied ARGB32 surface. Pin a
-  specific upstream commit/version and vendor sources under `playos-shell/external/`
-  with their LICENSE files; no Buildroot/network dependency at build time.
+- PlutoVG and PlutoSVG (`sammycage/plutovg`, `sammycage/plutosvg`) are pure-C99
+  MIT-licensed; PlutoSVG (`source/plutosvg.c`, `source/plutosvg.h`) is designed to be built
+  against a `plutovg` CMake target (upstream uses a git submodule) and renders SVG documents
+  through PlutoVG. `plutosvg_document_load_from_file(path, width, height)` +
+  `plutosvg_document_render_to_surface(doc, NULL, width, height, NULL, NULL, NULL)` return a
+  premultiplied native-endian ARGB32 `plutovg_surface_t`; destroy with
+  `plutosvg_document_destroy()` and `plutovg_surface_destroy()`. PlutoVG provides
+  `plutovg_convert_argb_to_rgba(dst, src, width, height, stride)` which unpremultiplies into
+  straight RGBA; inspect `plutovg_surface_get_stride()` rather than assuming `width*4`.
+  Pin specific upstream versions/commits and vendor both source trees (not submodules) under
+  `playos-shell/external/` with LICENSE files; no Buildroot/network dependency at build time.
 
 ### Gotchas that will cost hours
 
-- **Premultiplied alpha**: PlutoVG surfaces are premultiplied ARGB32. Raylib `Image`/texture
-  blending and the icon tint path expect straight RGBA; unpremultiply RGB by alpha (or
-  normalize white icons to RGB=255 with alpha) before `LoadTextureFromImage`, otherwise
-  antialiased edges darken or the theme tint is wrong. Test a half-alpha/colored SVG fixture.
-- **Pixel order/stride**: inspect PlutoVG's channel order and row stride; copy row-by-row into
-  an `Image` with the exact `width/height/format` and free the original surface after upload.
-  Do not hand raylib a pointer it will free (`LoadTextureFromImage` copies pixels; free your
-  buffer only after upload).
+- **Premultiplied alpha**: PlutoVG surfaces store native-endian 32-bit premultiplied ARGB
+  (0xAARRGGBB). Raylib `Image`/texture blending and the `DrawTexturePro(..., tint)` path expect
+  straight RGBA; use `plutovg_convert_argb_to_rgba()` (or an equivalent unpremultiply) before
+  `LoadTextureFromImage`, otherwise antialiased edges darken or the theme tint is wrong. Test
+  a half-alpha/colored SVG fixture.
+- **Pixel order/stride**: check `plutovg_surface_get_stride()` and convert/copy into a tightly
+  packed `width*4` RGBA buffer for a raylib `Image` (`PIXELFORMAT_UNCOMPRESSED_R8G8B8A8`);
+  never assume stride == width*4. `LoadTextureFromImage()` copies pixels, so free the
+  conversion buffer/surface only after upload.
 - **Raylib failure vs valid texture**: `LoadTexture` returns `id == 0` on failure; a missing
   SVG must fall through to PNG and then procedural, never leave `s_attempted[id] = true` with
   a zero texture unless that is the existing fallback policy (keep existing behavior for PNG
@@ -84,6 +92,15 @@ tree), and `src/shell_icons.c` draw/tint paths.
   suppressing flags.
 - **Do not use `rsvg-convert` at runtime/Buildroot**: it is not a device dependency; PlutoVG/
   PlutoSVG are vendored C sources compiled into the shell.
+- **Upstream layout/build**: PlutoSVG's header is `source/plutosvg.h` (not `include/`), and
+  its CMake expects a `plutovg` submodule/target. Vendor both trees flat, create our own
+  static `plutovg`/`plutosvg` targets, set `PLUTOVG_BUILD` (private) + `PLUTOVG_BUILD_STATIC` (public) and
+  `PLUTOSVG_BUILD` (private) + `PLUTOSVG_BUILD_STATIC` (public), expose include dirs only to
+  the shell, and link `m`. Do not rely on git submodules at build time.
+- **Icon path API**: `test_icons.c` asserts installed/repo `.png` path prefixes and checks
+  both `.png` (256×256) and `.svg` sources exist. Keep `icon_registry_paths()` returning PNG
+  paths for existing callers and add a sibling SVG path API (or equivalent) rather than
+  silently changing the path suffix.
 - Do not change icon artwork, SVG semantics, theme/tint math, or the procedural fallback.
 
 ---
@@ -118,16 +135,22 @@ device; update docs/evidence.
 ## Decisions locked
 
 1. **Vendored CPU rasterizer, no runtime dependency**: vendor pinned PlutoVG + PlutoSVG
-   sources under `playos-shell/external/plutovg` and `external/plutosvg` (MIT, LICENSE files
-   included). Compile them as static C libraries/targets in the shell CMake build; no new
-   Buildroot package, no host tool requirement, no network downloads.
+   sources under `playos-shell/external/plutovg` and `external/plutosvg` (flat sources, no
+   submodules; MIT, LICENSE files included and shipped with the shell assets/licenses).
+   Compile them as static C99 libraries/targets in the shell CMake build with the upstream
+   static-build definitions; no new Buildroot package, no host tool requirement, no network
+   downloads.
 2. **Rasterize to cached textures on first load**: add a pure-C `shell_svg` module that loads
-   an SVG file, renders it at a requested size (icons: 256×256, matching existing assets) into
-   straight-alpha RGBA, and exposes a host-testable API with explicit error results and size
-   limits. `shell_icons.c` caches the resulting `Texture2D` in its existing static arrays.
+   an SVG file (`plutosvg_document_load_from_file`), renders at the requested size (icons:
+   256×256, matching existing assets) via `plutosvg_document_render_to_surface`, converts with
+   `plutovg_convert_argb_to_rgba()` into a tightly packed straight-alpha RGBA buffer, and
+   exposes a host-testable API with explicit error results and size limits. Destroy the
+   document/surface on every path. `shell_icons.c` caches the resulting `Texture2D` in its
+   existing static arrays.
 3. **SVG-first with deterministic fallback**: for each icon try the installed/repo `.svg`
-   path first, then the existing `.png` path, then legacy category PNG, then procedural glyph.
-   A parse/render/upload failure logs once and continues down the fallback chain; no blank icon
+   path first (via a new sibling SVG path helper; keep `icon_registry_paths()` returning PNGs),
+   then the existing `.png` path, then legacy category PNG, then procedural glyph. A
+   parse/render/upload failure logs once and continues down the fallback chain; no blank icon
    is possible. Keep the existing installed/repo path conventions and `/usr/share` install.
 4. **Preserve visual behavior**: all icons remain white-on-transparent and are tinted at draw
    time exactly as today; size, placement, theme/accent colours and screen layout are
@@ -153,9 +176,12 @@ device; update docs/evidence.
 - `src/shell_svg.c/.h`: pure-C wrapper with no raylib dependency:
   - `shell_svg_rasterize(path, width, height, struct shell_svg_image *out)` returns 0/error,
     enforces non-zero/bounded dimensions (cap 1024), validates SVG loading, renders via
-    `plutosvg_document_render_to_surface()`, converts PlutoVG premultiplied ARGB32 to
-    straight-alpha RGBA8 rows, and leaves allocation/free ownership explicit.
-  - `shell_svg_image_free()` for the caller/tests.
+    `plutosvg_document_render_to_surface(document, NULL, width, height, NULL, NULL, NULL)`,
+    converts premultiplied ARGB32 to straight-alpha RGBA8 rows via
+    `plutovg_convert_argb_to_rgba()` (handling surface stride -> packed width*4), and leaves
+    allocation/free ownership explicit.
+  - `shell_svg_image_free()` for the caller/tests. Destroy the `plutosvg_document_t` and
+    `plutovg_surface_t` on success and all error paths.
 - `shell_icons.c`: add an SVG attempt before the existing PNG loads using
   `shell_svg_rasterize()` → `Image` (`PIXELFORMAT_UNCOMPRESSED_R8G8B8A8`) →
   `LoadTextureFromImage()` → unload/free temporary data. Preserve static cache and fallback
@@ -167,11 +193,12 @@ device; update docs/evidence.
 
 ### Tests
 
-- Add `tests/test_svg.c` (pure host test, no raylib): rasterize a small inline/fixture SVG
-  (e.g. white rounded shape on transparent background plus a half-alpha/colored shape), verify
-  dimensions, non-empty alpha, straight-alpha channel values and zero outside edges; verify
-  malformed/missing file returns an error cleanly; verify dimension limit rejection. Register
-  as the new ctest suite (18 total after S75+S76).
+- Add `tests/test_svg.c` (pure host test, no raylib): rasterize a small fixture SVG (e.g.
+  white rounded shape on transparent background plus a half-alpha/colored shape), verify
+  dimensions, non-empty alpha, straight-alpha channel values (white stays 255 at half-alpha,
+  not premultiplied) and zero outside edges; verify malformed/missing file returns an error
+  cleanly; verify dimension limit rejection. Register as the new ctest suite (18 total after
+  S75+S76).
 - Extend/adjust `test_icons` only for any registry path API change; keep existing registry
   invariants.
 - On device, verify all 16 icons render via SVG path (no fallback warning) and that the
@@ -203,16 +230,18 @@ device; update docs/evidence.
 
 ## Acceptance Criteria (exit)
 
-1. `playos-shell` vendors pinned MIT PlutoVG/PlutoSVG with LICENSE/provenance and builds them
-   as part of the normal CMake/Buildroot shell build; no new Buildroot package, host converter
-   or network download is required at runtime/build.
+1. `playos-shell` vendors pinned MIT PlutoVG/PlutoSVG (flat sources, no submodule fetch) with
+   LICENSE/provenance shipped in the image, and builds them as static C99 targets as part of
+   the normal CMake/Buildroot shell build; no new Buildroot package, host converter or network
+   download is required at runtime/build.
 2. `shell_svg` rasterizes a representative SVG fixture to straight-alpha RGBA at requested
    dimensions, rejects missing/malformed/oversized input cleanly, and is covered by a host
    ctest suite (18 suites total with Sprint 75; 17 if Sprint 75 has not landed at that point,
    final target 18).
-3. `shell_icons.c` tries SVG first, logs no error for all 16 shipped SVGs, preserves existing
-   PNG and procedural fallback behavior, and keeps cached textures and draw-time tinting
-   unchanged; `test_icons` and the rest of the host suites pass.
+3. `shell_icons.c` tries SVG first using a sibling SVG path helper (existing
+   `icon_registry_paths()` PNG behavior preserved), logs no error for all 16 shipped SVGs,
+   preserves existing PNG and procedural fallback behavior, and keeps cached textures and
+   draw-time tinting unchanged; `test_icons` and the rest of the host suites pass.
 4. Host build has zero warnings from shell sources; vendored third-party warnings, if any, are
    isolated to their target and documented.
 5. Ally 1920×1080 evidence: all 16 icons appear correctly (no blank/missing icons, correct
