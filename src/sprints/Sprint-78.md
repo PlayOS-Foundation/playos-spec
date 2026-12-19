@@ -67,6 +67,16 @@ Wi-Fi, Downloads, Settings**, plus three alternate Login variants.
   Downloads** (Network currently performs Wi-Fi functionality; Home Store tile shows a toast).
 - `playos-shell/docs/` currently has no Stitch contract; memory-map recipes end at `17`;
   no screen wiring check exists. Host suites are 18; warning-free shell build is expected.
+- Current debug-screen routes (`shell_debug_screen_override()` in `src/main.c`) cover
+  `users`, `home`, `library`, `network`, `system`, `recovery`, `installer`, `about`,
+  `gallery`, `detail`/`game_detail` and Settings tab aliases (`display`/`audio`/`power`/
+  `input`/`appearance`), but **`SCREEN_TIME` has no explicit `time` route** (it currently
+  falls into the Settings default branch), and there are no Stitch-name aliases (`login`,
+  `media`, `game-library`). Fix this alongside the new `store` route.
+- Stitch-only labels to keep in the gap register (not silently invented as dead screens):
+  **Cloud & Remote**, **Downloads**, standalone **Wi-Fi** detail, full **Media** (current
+  `Media` slot opens screenshot Gallery), and the three alternate Login designs. The Store
+  tile is the one navigable placeholder added in this sprint.
 - `shell_capture`/devd `screenshot` and `/data/config/shell-debug-screen` already support
   capturing any debug screen via `PLAYOS_DEBUG_SCREEN=<name>` or the file plus a shell restart.
 
@@ -177,8 +187,10 @@ device screenshots; update docs/evidence; restore device and commit per task.
 
 ### Playbook and contract (T1)
 
-- `playos-memorymap/RECIPES/18-stitch-to-shell.md` with the six-field recipe header
-  (`trigger`, `last-verified`, `danger` — matching `RECIPES/README.md` conventions) covering:
+- `playos-memorymap/RECIPES/18-stitch-to-shell.md` with the required recipe header
+  (`**trigger**`, `**last-verified**`, `**danger**`) and six checked fields
+  (`**trigger**`, `**Preconditions**`, `**Steps**`, `**Success signal**`,
+  `**Known failures**`, `**Evidence**` — see `tools/check-map.sh`) covering:
   1. Find the Stitch screen via MCP (`list_projects`/`list_screens`/`get_screen`/
      `download_file`); note the project id and current canonical label.
   2. Map the design to a shell screen name/debug name/scene/module/state reset; where the
@@ -192,15 +204,26 @@ device screenshots; update docs/evidence; restore device and commit per task.
   5. Verify on Ally via debug screen + `playos_dev.py shot`/OCR; restore device.
 - `playos-shell/docs/stitch-screen-contract.md`: shorter repo-local copy of the screen
   checklist and a copy-paste `screen_<name>.c` skeleton (`enter/update/draw/busy/hud_owns`,
-  state/reset, debug/scene registration, backdrop/topbar/footer usage, `B` back rule).
-  Link both docs from shell `AGENTS.md` and `playos-memorymap/RECIPES/README.md`.
+  state/reset, debug/scene registration, backdrop/topbar/footer usage, `B` back rule). It
+  carries the canonical mapping table: Stitch label → enum/debug name/module/PERF scene/state
+  reset/assets, including existing debug names plus Stitch aliases (`login` → `SCREEN_USERS`,
+  `game-library` → `SCREEN_LIBRARY`, `media` → `SCREEN_GALLERY`, `store` → `SCREEN_STORE`) and
+  the additive `time` route for `SCREEN_TIME`. Link both docs from shell `AGENTS.md` and
+  `playos-memorymap/RECIPES/README.md`.
 
 ### Wiring checker (T2)
 
 - Script reads `include/shell.h`, `src/main.c`, screen sources and debug/perf tables using
-  simple POSIX tooling (no Python dependency in the shell build); checks all enum screens,
-  prints a table of screen → enter/update/draw/scene/debug/state; allowlists documented
-  exceptions (e.g. `SCREEN_USERS` is picker/login; splash is overlay not enum).
+  simple POSIX tooling (no Python dependency in the shell build); checks all enum screens
+  dynamically (so adding `SCREEN_STORE` in T4 is covered), prints a table of screen →
+  enter/update/draw/scene/debug/state; allowlists documented exceptions (splash is an overlay,
+  not an enum; tab aliases are documented under Settings).
+- T2 also fixes the existing debug routing gap: add explicit `time` → `SCREEN_TIME` and
+  `settings` → `SCREEN_SETTINGS` (with existing tab aliases retained), plus Stitch aliases
+  `login`, `game-library`, `media` while preserving all existing debug names. Unknown debug
+  names should be logged and fall back deterministically (keep current Settings fallback only
+  for documented Settings tab values; otherwise log and leave the screen unchanged or use
+  Home — lock one behavior in the contract and test it). `store` is added with T4.
 - Include the check in the shell verification checklist and document it in the contract doc;
   no CMake flag suppression or generated code changes.
 
@@ -221,19 +244,24 @@ device screenshots; update docs/evidence; restore device and commit per task.
   selected as appropriate or back), a featured hero/row of placeholder store cards with
   fictional titles/prices/coming-soon badges, and footer hints (`B Back`). No fake actions
   that call non-existent backends; A on a placeholder can show a local toast/message.
-- Home's Store tile activation (`screen_home.c`) calls `shell_switch_screen(s, SCREEN_STORE)`;
-  `B`/EAST returns Home. Add `SCREEN_STORE` to enum, prototypes, enter/update/draw, main
-  switches, debug `store`, PERF `store`, and update `AGENTS.md` screen map.
-- Ensure Home tile quick-card "Open Store" subcard action (if present) matches the Store
-  transition; keep the existing placeholder-toast path only for store sub-features/items that
-  remain unavailable.
+- Home's Store tile activation (`screen_home.c`: both the tile `kind == 0` A path in
+  `screen_home_update()` and the `kind == 0` subcard path in `home_activate_sub()`) calls
+  `shell_switch_screen(s, SCREEN_STORE)` instead of the current "PlayOS Store coming soon"
+  toast; `B`/EAST returns Home. Add `SCREEN_STORE` to enum, prototypes, enter/update/draw,
+  `shell_switch_screen` enter case, all main switches, debug `store`, PERF `store`, and
+  update `AGENTS.md` screen map and the debug-screen comment.
+- Keep the existing placeholder-toast path only for Store sub-features/items that remain
+  unavailable inside the Store screen; do not change Home tile visuals/selection/focus.
 
 ### Verification / gap register (T5)
 
-- Capture and inspect 1920×1080 debug screenshots for Boot Splash (if enabled via normal boot
-  or skip exception), Login, Home, Game Library, Settings (all tabs), Store, Network;
-  OCR/visual check for truncation/overlap; run `shell-scenes`/perf check to ensure no idle
-  regression.
+- Capture and inspect 1920×1080 screenshots via `PLAYOS_DEBUG_SCREEN`/shell-debug-screen:
+  Login (`login`/`users`), Home, Game Library (`game-library`/`library`), Media
+  (`media`/`gallery`), Settings (all tabs), Store (`store`), Network. Boot Splash is an
+  overlay skipped by debug overrides: verify it separately by removing the debug file,
+  restarting the shell, waiting for "entering main loop" + ~0.25 s, triggering SIGUSR1/
+  `playos_dev.py shot`, and confirming the splash before the picker appears. OCR/visual check
+  for truncation/overlap; run `shell-scenes`/perf check to ensure no idle regression.
 - Update `playos-shell/docs/stitch-screen-contract.md` (or a parity section) with the final
   matrix: implemented Stitch screens, merged/partial mappings (Media→Gallery, Wi-Fi→Network),
   and future-only screens (Store backend, Cloud & Remote, Downloads, Media full, login
@@ -287,7 +315,11 @@ device screenshots; update docs/evidence; restore device and commit per task.
 6. Ally verification set exists for Boot Splash/Login/Home/Game Library/Settings/Store/Network
    with no clipping/regression; `shell-scenes` idle performance check passes; device is
    restored to the normal picker/physical controller with debug files removed.
-7. Final gap register states clearly which Stitch screens are implemented, mapped/merged, or
+7. Debug override explicitly routes `time`, `settings`, `store`, and Stitch aliases
+   `login`/`game-library`/`media`; all pre-existing debug names still work. The wiring checker
+   covers every enum screen, including new `SCREEN_STORE`, and the contract documents the
+   deterministic unknown-name behavior.
+8. Final gap register states clearly which Stitch screens are implemented, mapped/merged, or
    future-only (Cloud & Remote, Downloads, standalone Wi-Fi, full Media, login variants), with
    no dead/non-navigable screens added. Spec Result and pins updated.
 
