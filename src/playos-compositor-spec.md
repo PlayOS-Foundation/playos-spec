@@ -55,6 +55,17 @@ main()
 
 ---
 
+## Boot Presentation
+
+The compositor does not present the background rect before the shell's boot
+splash. Until a shell toplevel commits its first non-null `wl_buffer`, frame
+handlers skip `wlr_scene_output_commit()` so the first scanned-out image is
+the shell's logo frame. If no shell buffer arrives within 2 s, a fallback timer
+releases the frame loop and presents the background (`#06142E`, matching the
+shell deep backdrop) so the panel is never left dark.
+
+---
+
 ## GPU Discovery
 
 ```c
