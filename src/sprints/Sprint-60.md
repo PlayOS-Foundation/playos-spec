@@ -793,7 +793,8 @@ virtual-pad tile navigation, quick-card focus and a live IPC launch/terminate of
 Store → up-to-ten recent games → Game Library tile row (no section label above it, tiles
 anchored near the top nav; the row is sized so six tiles fit horizontally at 1920×1080).
 Nothing is rendered below the tile row yet — the hero meta/title and the three quick-action
-cards are removed; a future pass will define what appears as the user cycles tiles. Row
+cards are removed; a future pass will define what appears as the user cycles tiles. The
+backdrop glow is anchored to the currently selected tile center instead of the screen center. Row
 navigation clamps at Store and Game Library (no wrap), and from the 3rd recent game onward the
 selected tile stays horizontally centered as the row scrolls. Recent
 games are the ten most recently played (falling back to library order when fewer exist);
