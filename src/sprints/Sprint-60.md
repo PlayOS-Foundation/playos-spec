@@ -798,7 +798,8 @@ cards are removed; a future pass will define what appears as the user cycles til
 backdrop glow is anchored to the currently selected tile center instead of the screen center. Row
 navigation clamps at Store and Game Library (no wrap); the selected slot stays at the
 leftmost tile position and from the first recent game onward the row scrolls leftwards
-underneath it. Recent
+underneath it. The focused tile grows 25% anchored at its top-left corner (extending right
+and down) with the existing eased focus animation. Recent
 games are the ten most recently played (falling back to library order when fewer exist);
 the Store tile shows a placeholder toast and the Library tile opens the new Game Library
 view. Game Library (PS5) shows `All Games (12)` / `Installed (7)` / `Demos (10)` filter pills
