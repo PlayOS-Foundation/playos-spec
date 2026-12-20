@@ -791,7 +791,8 @@ virtual-pad tile navigation, quick-card focus and a live IPC launch/terminate of
 
 **Follow-up (2026-12-19, PS5 Home recent row + Game Library):** the Home carousel now shows a
 Store → up-to-ten recent games → Game Library tile row (no section label above it, tiles
-anchored near the top nav; the row is sized so six tiles fit horizontally at 1920×1080).
+anchored near the top nav and left-aligned with Store at the left edge; the row is sized so six
+tiles fit horizontally at 1920×1080).
 Nothing is rendered below the tile row yet — the hero meta/title and the three quick-action
 cards are removed; a future pass will define what appears as the user cycles tiles. The
 backdrop glow is anchored to the currently selected tile center instead of the screen center. Row
