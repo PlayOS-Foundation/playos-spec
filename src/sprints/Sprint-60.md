@@ -796,8 +796,9 @@ tiles fit horizontally at 1920×1080).
 Nothing is rendered below the tile row yet — the hero meta/title and the three quick-action
 cards are removed; a future pass will define what appears as the user cycles tiles. The
 backdrop glow is anchored to the currently selected tile center instead of the screen center. Row
-navigation clamps at Store and Game Library (no wrap), and from the first recent game onward
-the selected tile stays horizontally centered as the row scrolls. Recent
+navigation clamps at Store and Game Library (no wrap); the selected slot stays at the
+leftmost tile position and from the first recent game onward the row scrolls leftwards
+underneath it. Recent
 games are the ten most recently played (falling back to library order when fewer exist);
 the Store tile shows a placeholder toast and the Library tile opens the new Game Library
 view. Game Library (PS5) shows `All Games (12)` / `Installed (7)` / `Demos (10)` filter pills
