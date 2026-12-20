@@ -125,6 +125,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [77](Sprint-77.md) | Vector Renderer Evaluation Spike: NanoVG and nanovgXC | Timeboxed GLES3/RLGL evaluation, measurements, ADR-0022 GO/NO-GO and adoption trigger |
 | [78](Sprint-78.md) | Stitch-to-Shell Implementation Pipeline and OpenXMB Consistency | Stitch playbook/screen contract, wiring checker, Settings OpenXMB parity, Store placeholder and verification/gap register |
 | [79](Sprint-79.md) | Shell Typography Scale, Readable Small Type and Status HUD Icons | Central text scale + user Text Size setting, visible small-type floor, larger status HUD icons/text |
+| [80](Sprint-80.md) | Appearance Font Family Selector | Bundled font-family registry, per-profile Font setting + Appearance dropdown, live face reload |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -296,6 +297,7 @@ are justified later.
 |---|---|---|---|
 | I1 | [78](Sprint-78.md) — Stitch-to-Shell Implementation Pipeline and OpenXMB Consistency | **done** (2026-12-19) | H3; playbook/contract + recipe, 13-screen wiring checker (19 host tests), Settings OpenXMB migration, Store placeholder from Home, Ally verification/gap register |
 | I2 | [79](Sprint-79.md) — Shell Typography Scale, Readable Small Type and Status HUD Icons | **done** (2026-12-19; host + Ally; QEMU 720p smoke parked) | I1; central text-scale resolver + per-user Text Size, small-role floor, enlarged status telemetry icons/text |
+| I3 | [80](Sprint-80.md) — Appearance Font Family Selector | **done** (2026-12-20; host + Ally) | I2; font registry, per-profile Font setting, Appearance dropdown, live font reload |
 
 Lane I makes new Stitch screens repeatable: one documented Stitch↔shell mapping, an enforced
 screen wiring contract, OpenXMB parity for Settings, a navigable Store placeholder, and

@@ -157,6 +157,7 @@
 - [Sprint 77 — Vector Renderer Evaluation Spike: NanoVG and nanovgXC](sprints/Sprint-77.md)
 - [Sprint 78 — Stitch-to-Shell Implementation Pipeline and OpenXMB Consistency](sprints/Sprint-78.md)
 - [Sprint 79 — Shell Typography Scale, Readable Small Type and Status HUD Icons](sprints/Sprint-79.md)
+- [Sprint 80 — Appearance Font Family Selector](sprints/Sprint-80.md)
 - [Post-MVP Features](post-mvp.md)
 - [Networking Options — Wi-Fi & Bluetooth](sprints/network-options.md)
 - [ROG Ally Input Handling](sprints/input-handling.md)
