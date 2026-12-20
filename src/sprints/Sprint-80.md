@@ -53,6 +53,7 @@ pins at close-out; no platform API, compositor, init or SDK changes.
    B cancels.
 2. Choosing `IBM Plex Sans`, `Inter` or `Ubuntu` reloads all text faces immediately and
    persists `"font":"<id>"` in the active profile store.
-3. Invalid/missing font ids fall back to `default`; missing font files fall back to bundled
-   Silkscreen without blank text.
+3. Invalid/missing font ids fall back to `default`; missing font files fall back face-by-face
+   to the PlayOS Default faces, then bundled Silkscreen without blank text. Unavailable
+   families are dimmed in the dropdown and rejected with a toast.
 4. Settings/theme/layout tests remain green; no new compiler warnings.
