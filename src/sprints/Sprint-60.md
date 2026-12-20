@@ -799,8 +799,8 @@ backdrop glow is anchored to the currently selected tile center instead of the s
 navigation clamps at Store and Game Library (no wrap); the selected slot stays at the
 leftmost tile position and from the first recent game onward the row scrolls leftwards
 underneath it. The focused tile grows 25% anchored at its top-left corner (extending right
-and down) with the existing eased focus animation, and its title is drawn right-aligned in
-the gap beneath the unselected tiles. Recent
+and down) with the existing eased focus animation, and its title is drawn left-aligned from the
+tile side (next tile column) in the gap beneath the unselected tiles. Recent
 games are the ten most recently played (falling back to library order when fewer exist);
 the Store tile shows a placeholder toast and the Library tile opens the new Game Library
 view. Game Library (PS5) shows `All Games (12)` / `Installed (7)` / `Demos (10)` filter pills
