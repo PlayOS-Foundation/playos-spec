@@ -404,3 +404,18 @@ only that reply opens the keyboard.
   inherited rather than independently proven.
 2. Device: reboot → rejoin with no prompt; Disconnect → select → no prompt; never-used network →
    prompt once; wrong key → stored profile untouched; Forget → two presses then a prompt.
+
+**Device finding (2026-12-20): stalled association needed a manual reconnect.**
+On several boots the saved network associated but `wpa_supplicant` could sit in
+`SCANNING`/`ASSOCIATING` (e.g. after competing scans) for 30-40 s. Because
+`auto_connect_step()` treats every non-`disconnected` state as "in progress", it
+never re-issued the association; opening Network and selecting the saved SSID
+did, which is why a manual reconnect appeared to fix it. Fix: after
+`AUTO_STALL_MS` (10 s) in `connecting` the daemon re-issues `wpa_connect()` with
+the same profile, and an internal `disconnected` event from that re-issue no
+longer resets the attempt budget/stall timer. Rejected associations
+(`ASSOC-REJECT`, `AUTH-REJECT`, `NETWORK-NOT-FOUND`) now report `disconnected`
+rather than `connecting` so they trigger the normal retry path, and a manual
+`ConnectNetwork` cancels the daemon's in-flight auto attempt so the two cannot
+race. A subsequent device reboot auto-connected without user interaction
+(Wi-Fi IPv4 up ~18 s from boot).
