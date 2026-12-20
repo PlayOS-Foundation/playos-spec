@@ -800,8 +800,8 @@ navigation clamps at Store and Game Library (no wrap); the selected slot stays a
 leftmost tile position and from the first recent game onward the row scrolls leftwards
 underneath it. The focused tile grows 25% anchored at its top-left corner (extending right
 and down) with the existing eased focus animation, and its title is drawn left-aligned from the
-tile side (next tile column) in the gap beneath the unselected tiles at 27u, fading in only
-after the tile settles in its final position. Recent
+tile side (next tile column) in the gap beneath the unselected tiles at 27u, fading in quickly once the tile is nearly settled (0.07 s fade, relaxed
+settle thresholds). Recent
 games are the ten most recently played (falling back to library order when fewer exist);
 the Store tile shows a placeholder toast and the Library tile opens the new Game Library
 view. Game Library (PS5) shows `All Games (12)` / `Installed (7)` / `Demos (10)` filter pills
