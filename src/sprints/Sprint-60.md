@@ -790,8 +790,8 @@ virtual-pad tile navigation, quick-card focus and a live IPC launch/terminate of
 `com.playos.sample-background-scrolling`.
 
 **Follow-up (2026-12-19, PS5 Home recent row + Game Library):** the Home carousel now shows a
-`Recent Games` label and a Store → up-to-five recent games → Game Library tile row. Recent
-games are the five most recently played (falling back to library order when fewer exist);
+`Recent Games` label and a Store → up-to-ten recent games → Game Library tile row. Recent
+games are the ten most recently played (falling back to library order when fewer exist);
 the Store tile shows a placeholder toast and the Library tile opens the new Game Library
 view. Game Library (PS5) shows `All Games (12)` / `Installed (7)` / `Demos (10)` filter pills
 (L1/R1 cycles filters), a real `/data` free-space chip, the 4×3 cover-card grid with focus

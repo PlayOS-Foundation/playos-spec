@@ -81,11 +81,11 @@ kit files (`xmb_tokens.h`, `xmb_layout.*`, `xmb_ui.*`). Memory-map:
 - **Home recent row semantics (must match exactly):** `home_rebuild_list` (`:148`) first
   collects game indices from `s->library.rows` where `group == LIB_GROUP_ALL` (this respects
   an active library search filter), falling back to `0..s->game_count-1` when the rows are
-  empty and no filter. With no active search filter it reorders to **up to 5 games**: pick the
+  empty and no filter. With no active search filter it reorders to **up to 10 games**: pick the
   highest `s->game_last_epochs[game]` values (strictly greater, ties keep input order, never
-  played `0` not selected) for up to 5 slots, then fill remaining slots from the input order
-  until 5. With an active search filter (`s->library.filter[0]`) it preserves the filtered
-  input order without the 5-cap/reorder (up to 64). Tile layout: index 0 Store, `1..count`
+  played `0` not selected) for up to 10 slots, then fill remaining slots from the input order
+  until 10. With an active search filter (`s->library.filter[0]`) it preserves the filtered
+  input order, also capped at 10. Tile layout: index 0 Store, `1..count`
   games, `count+1` Library (`home_item_kind` `:129`, `home_item_game` `:139`,
   `home_selected_game` `:234`). On `screen_home_enter` (`:1326`) the selected tile is restored
   from `s->selected_game_index` if it matches a game, otherwise previous Store/Library/game
@@ -126,12 +126,12 @@ kit files (`xmb_tokens.h`, `xmb_layout.*`, `xmb_ui.*`). Memory-map:
   into the Library view yet.
 - **Covers are PNG.** Keep `assets/xmb/library/*.png` names and both lookup paths; never switch
   to JPG (target raylib failed JPEG upload even though the file loaded).
-- **Recent ordering and search filter semantics are exact.** Keep ≤5 in the no-search case,
+- **Recent ordering and search filter semantics are exact.** Keep ≤10 in the no-search case,
   Store → recent → Library order, selection by `game_last_epochs` descending (strict `>`,
   ties keep input order, `0`/never-played not selected) then fill from input order; when
-  `s->library.filter[0]` is active preserve the filtered order without the 5-cap/reorder.
+  `s->library.filter[0]` is active preserve the filtered order (still capped at 10).
   Preserve existing Game Detail selection when a recent game tile is activated. Put this in
-  pure `home_model` tests (empty, <5, >5, equal epochs, zeros, filter-active).
+  pure `home_model` tests (empty, <10, >10, equal epochs, zeros, filter-active).
 - **`SCREEN_LIBRARY` entry/exit must call `shell_switch_screen`.** Do not copy Home's hidden
   `g.view` pattern; the new screen is explicit and `B` returns to `SCREEN_HOME` preserving the
   Library tile selection. `screen_home_enter` normally overrides the tile from
@@ -322,10 +322,10 @@ int home_model_tile_kind(int game_count, int tile);
 int home_model_tile_game(const int *list, int game_count, int tile);
 ```
 
-`home_model_recent` with `filter_active` copies `min(order_count,max)` order entries; otherwise
-selects up to 5: repeat 5 times scanning order 0..n-1 for the unused index with strictly
-largest `last_epochs[game] > best` (ties keep earlier order; `0` never chosen), then fill
-remaining slots from order until 5. Returns output count (0 on NULL/empty). Home builds
+`home_model_recent` with `filter_active` copies `min(order_count,max,10)` order entries;
+otherwise selects up to 10: repeat 10 times scanning order 0..n-1 for the unused index with
+strictly largest `last_epochs[game] > best` (ties keep earlier order; `0` never chosen), then
+fill remaining slots from order until 10. Returns output count (0 on NULL/empty). Home builds
 `order[]` from `s->library.rows[group==LIB_GROUP_ALL]` (or `0..game_count-1` fallback) exactly
 like today, then calls the model; the existing `keep_id`/`was_store`/`was_lib` selection logic
 stays in `screen_home.c` around the model output.
@@ -424,12 +424,12 @@ switching (preserving `home_activate_sub` behavior).
    missing-cover fallback; `Game Library` title/pills/footer/hints and all four placeholder
    toasts match; `/usr/share/playos-shell/assets/xmb/library/*.png` and repo path lookup
    preserved.
-4. Home recent row matches the old algorithm exactly (Store → ≤5 no-search recent/fill games →
-   Library; filter-active preserves filtered order without cap/reorder; ties/first-order/
+4. Home recent row matches the old algorithm exactly (Store → ≤10 no-search recent/fill games →
+   Library; filter-active preserves filtered order capped at 10; ties/first-order/
    never-played semantics), verified by `home_model` tests and Ally Home screenshots.
 5. `library_model`, `library_placeholder` and `home_model` tests pass (provider filter counts
    12/7/10, visible truncation/max, NULL out, filter wrap, 4-column move/clamp; recent empty/
-   <5/>5/equal/zero epochs/filter-active; tile kind/game); all 12 prior suites pass (14 total);
+   <10/>10/equal/zero epochs/filter-active; tile kind/game); all 12 prior suites pass (14 total);
    clean `-Wall -Wextra` build.
 6. `cover_registry` has fixed-capacity name validation/lazy-once load/reset and safe zero
    texture on missing/invalid names; no per-frame `LoadTexture` after first try; Library visual
