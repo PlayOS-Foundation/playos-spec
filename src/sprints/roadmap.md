@@ -128,6 +128,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [80](Sprint-80.md) | Appearance Font Family Selector | Bundled font-family registry, per-profile Font setting + Appearance dropdown, live face reload |
 | [81](Sprint-81.md) | Shell Screen Transition Framework | Shared transition state machine/compositor; veil fade fallback + snapshot crossfade/slide/push; input lockout and reduce-motion bypass |
 | [82](Sprint-82.md) | Screen Transition Choreography and Motion Polish | Directional top-level slides, Home sub-screen push/reverse, contextual veil fades, device frame-budget verification |
+| [83](Sprint-83.md) | Linux 7.4 Kernel Upgrade | Pin kernel 7.4 with matching headers and enforced hash, migrate the five kernel configs, validate QEMU/emulator/Ally and A/B updates |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -214,6 +215,7 @@ Lane G   S68 OpenXMB kit ─▶ S69 Home/Library split + models ─▶ S70 nav/s
 Lane H   S75 SDF vector primitives ─▶ S76 SVG raster/texture cache ─▶ S77 NanoVG/nanovgXC evaluation spike (ADR-0021 strategy; ADR-0022 GO/NO-GO; no production dependency by default)
 Lane I   S78 Stitch-to-shell playbook + screen contract/wiring checker ─▶ Settings OpenXMB + Store placeholder/verification ─▶ S79 typography scale + readable small type + status HUD icons
 Lane J   S81 shell transition framework (fade/snapshot compositor + input lockout) ─▶ S82 transition choreography (directional slides, push/reverse, contextual fades, device motion polish)
+Lane K   S83 kernel 7.4 migration (independent of product lanes; gates future kernel-dependent work)
 Lane D   S62 metrics contract ──▶ S63 devd tune/profile/baseline ──┬──▶ S64 benchmark workloads + CI
                   │                                               ├──▶ S65 opt-in profiling image (optional)
                   │                                               └──▶ S66 on-device HUD (optional, after soak)
@@ -317,6 +319,16 @@ login variants). Stitch labels were aligned to shell names on 2026-12-19.
 
 Lane J turns the instant `shell_switch_screen()` cut into a coherent console-style motion
 language while keeping critical scenes and reduced-motion users instant.
+
+### Lane K — Platform kernel maintenance (parallel)
+
+| Order | Sprint | Status | Depends on |
+|---|---|---|---|
+| K1 | [83](Sprint-83.md) — Linux 7.4 Kernel Upgrade | **specified** (2026-12-21) | — (independent of shell lanes; touches `playos-refdistro` and close-out docs) |
+
+Lane K keeps the image kernel current: all five targets move from 6.12.103 to 7.4 with
+matching UAPI headers, enforced tarball hash, migrated board configs and
+QEMU/emulator/Ally/A-B validation.
 
 ### Housekeeping / later
 
