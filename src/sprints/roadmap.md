@@ -126,6 +126,8 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [78](Sprint-78.md) | Stitch-to-Shell Implementation Pipeline and OpenXMB Consistency | Stitch playbook/screen contract, wiring checker, Settings OpenXMB parity, Store placeholder and verification/gap register |
 | [79](Sprint-79.md) | Shell Typography Scale, Readable Small Type and Status HUD Icons | Central text scale + user Text Size setting, visible small-type floor, larger status HUD icons/text |
 | [80](Sprint-80.md) | Appearance Font Family Selector | Bundled font-family registry, per-profile Font setting + Appearance dropdown, live face reload |
+| [81](Sprint-81.md) | Shell Screen Transition Framework | Shared transition state machine/compositor; veil fade fallback + snapshot crossfade/slide/push; input lockout and reduce-motion bypass |
+| [82](Sprint-82.md) | Screen Transition Choreography and Motion Polish | Directional top-level slides, Home sub-screen push/reverse, contextual veil fades, device frame-budget verification |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -211,6 +213,7 @@ Lane F   S60 shell/login visual polish (uses S28–S29, S21, S32–S38, S33, S35
 Lane G   S68 OpenXMB kit ─▶ S69 Home/Library split + models ─▶ S70 nav/state/JSON hygiene ─▶ S71 OpenXMB Network/System/Power + retire Media Bar ─▶ S72 classic token/chrome convergence ─▶ S73 per-scene PERF attribution
 Lane H   S75 SDF vector primitives ─▶ S76 SVG raster/texture cache ─▶ S77 NanoVG/nanovgXC evaluation spike (ADR-0021 strategy; ADR-0022 GO/NO-GO; no production dependency by default)
 Lane I   S78 Stitch-to-shell playbook + screen contract/wiring checker ─▶ Settings OpenXMB + Store placeholder/verification ─▶ S79 typography scale + readable small type + status HUD icons
+Lane J   S81 shell transition framework (fade/snapshot compositor + input lockout) ─▶ S82 transition choreography (directional slides, push/reverse, contextual fades, device motion polish)
 Lane D   S62 metrics contract ──▶ S63 devd tune/profile/baseline ──┬──▶ S64 benchmark workloads + CI
                   │                                               ├──▶ S65 opt-in profiling image (optional)
                   │                                               └──▶ S66 on-device HUD (optional, after soak)
@@ -303,6 +306,17 @@ Lane I makes new Stitch screens repeatable: one documented Stitch↔shell mappin
 screen wiring contract, OpenXMB parity for Settings, a navigable Store placeholder, and
 explicit handling of Stitch-only screens (Cloud & Remote, Downloads, Wi-Fi detail, Media,
 login variants). Stitch labels were aligned to shell names on 2026-12-19.
+
+
+### Lane J — Shell motion and screen transitions (after I)
+
+| Order | Sprint | Status | Depends on |
+|---|---|---|---|
+| J1 | [81](Sprint-81.md) — Shell Screen Transition Framework | **specified** (2026-12-21) | I3/S80; shell-only; input lockout + reduce_motion bypass; no critical-screen motion |
+| J2 | [82](Sprint-82.md) — Screen Transition Choreography and Motion Polish | **specified** (2026-12-21) | J1; directional slides/push/fades, touch/back compatibility, Ally frame-budget verification |
+
+Lane J turns the instant `shell_switch_screen()` cut into a coherent console-style motion
+language while keeping critical scenes and reduced-motion users instant.
 
 ### Housekeeping / later
 

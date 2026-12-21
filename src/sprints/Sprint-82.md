@@ -1,0 +1,246 @@
+# Sprint 82 — Screen Transition Choreography and Motion Polish
+
+**Goal:** Use the Sprint 81 transition framework to give PlayOS Shell navigation a consistent,
+understated motion language: horizontal slides between top-level sections, depth push/reverse
+for Home sub-screens, and veil fades for contextual screens, tuned for 60 fps on the ROG Ally
+and safe from hidden touch/top-bar state.
+
+**Primary outcome:** top-bar navigation slides in the correct direction; Home→Library/Store/
+Game Detail/Gallery pushes forward and returns in reverse; System/Network/Profile/Settings use
+the veil fade; all transitions respect `reduce_motion`, critical screens and game foreground;
+device walkthrough with mid-transition stream/screenshots and no frame-time regression.
+
+**Status:** 🟡 Specified (2026-12-21) — implementation not started.
+
+**Sequencing:** Requires [Sprint 81](Sprint-81.md) transition framework complete and pinned.
+Touches `playos-shell` (transition choreography, `main.c` navigation metadata, screen/graph
+helpers, docs) and close-out pins; no platform API/compositor/init changes. No other sprint
+should write `src/shell_transition.c/.h` or the main draw compositor concurrently.
+
+---
+
+## Handover for a new agent — start here
+
+### First action (mandatory)
+
+```sh
+cd ~/playos && for d in playos-shell playos-spec playos-refdistro playos-memorymap; do
+  git -C "$d" status -sb && git -C "$d" log --oneline -3; done
+```
+
+Then read, in this order: [`playos-shell/AGENTS.md`](../../playos-shell/AGENTS.md),
+[Sprint 81](Sprint-81.md), `playos-shell/src/shell_transition.c/.h`,
+`playos-shell/src/main.c` (`shell_switch_screen`, `shell_topbar_update`, touch handling),
+`playos-shell/docs/stitch-screen-contract.md`, and the shell section of
+[`playos-shell-spec.md`](../playos-shell-spec.md).
+
+### State of the world (condensed — still authoritative)
+
+- Sprint 81 provides the transition state machine/compositor, `shell_transition_*` pure
+  helpers, `shell_draw_screen()`, snapshot `RenderTexture2D` handling, FADE fallback and
+  input lockout; `shell_switch_screen()` starts transitions.
+- The top bar is shared across Home, Library, Media, Network, Profile, Settings, Store and
+  System. Its focused state uses `topbar_focus`/`topbar_nav`; Home uses `home.focus == 2` and
+  `home.nav` with its own capsule/tile rules.
+- Screen `enter()` functions reset per-screen state (`net_enter` resets network view/tab
+  cursor and sidebar, library resets sidebar/cursor/filter, settings resets hub/tab, Home
+  rebuilds recent list and focus). Never rely on rendering a previous screen live after
+  `enter()`.
+- Touch handling in `main.c` currently routes the top-bar user pill and the Game Library
+  search control; `shell_switch_screen` is called directly from touch/controller paths.
+- Shell host tests are 19 suites; `screen_wiring` enforces the Stitch contract.
+- `reduce_motion` disables easing/scale animations and must make transitions instant.
+
+### Gotchas that will cost hours
+
+- **Direction depends on the actual navigation graph, not enum order.** Top-level order is
+  Games → Media → Network → User → Settings; use the existing top-bar nav index/relation,
+  not `SCREEN_*` enum numeric differences.
+- **Do not capture a stale/empty snapshot on rapid input.** If a second switch arrives during
+  a transition, either replace the pending target cleanly or finish/restart from a valid live
+  frame; never snapshot a half-composited frame.
+- **Screen state resets are destructive.** Snapshot before `enter()`, switch state
+  immediately, and keep back behavior (`previous_screen`, Home/Library restore, Gallery/Media
+  return, Profile return) unchanged.
+- **Touch taps and controller input share `main.c`.** Verify touch magnifier/user pill taps
+  do not fire behind a transition; clear stale top-bar/library hit rects on screen switch
+  as today.
+- **Renderer state after composite:** restore blend/scissor and leave `render_begin_frame`
+  expectations intact; verify on both `PLAYOS_BACKEND=drm` and headless/nested.
+- **Critical paths:** Recovery, Installer, splash, game foreground/suspend, and unknown
+  debug-screen startup must remain immediate; no transition may delay game launch/return or
+  leave input locked.
+- **Performance:** added slide/scale must stay within the 16 ms frame budget at 1080p on the
+  Ally; no allocations during the transition frames; do not run snapshot capture on idle
+  frames.
+- **Virtual gamepad trap:** `playos-dev input attach` can leave a virtual pad on the Ally;
+  always `input destroy` and restart the shell, then confirm the physical controller path.
+
+---
+
+## Paste-ready agent prompt
+
+```text
+You are implementing Sprint 82 — Screen Transition Choreography and Motion Polish.
+
+START HERE: read /home/nikmes/playos/playos-spec/src/sprints/Sprint-82.md and Sprint-81.md,
+plus playos-shell/AGENTS.md and docs/stitch-screen-contract.md.
+
+WORK ISOLATED: implement only in playos-shell. Every other repository is read-only reference.
+The close-out task S82-T6 is coordinator-owned — do NOT do it.
+
+DELIVERABLE: choreography on top of the Sprint 81 transition engine — directional top-level
+slides, Home sub-screen push/reverse, contextual veil fades, critical-screen/reduce-motion
+bypass, preserved back/touch/top-bar behavior, and Ally verification with mid-transition
+capture and frame-time measurements. Do not rewrite the Sprint 81 state machine unless a
+genuine bug requires it; keep screen modules untouched except necessary fixes.
+
+FIRST ACTIONS: cd /home/nikmes/playos && git -C playos-shell status -sb && git -C playos-shell
+log --oneline -3, then read the transition module, main.c and the screen map. Commit per task.
+Run cmake --build playos-shell/build && ctest --test-dir playos-shell/build --output-on-failure
+before finishing.
+```
+
+---
+
+## Decisions locked
+
+1. **Top-level horizontal motion** — Games, Media, Network, Player and Settings use a
+   horizontal **SLIDE** whose direction follows the top-bar navigation order; the outgoing and
+   incoming frames crossfade over a slight offset (no vertical bounce, no overshoot).
+2. **Home depth motion** — Home → Library, Store, Game Detail and Gallery use **PUSH**
+   forward; returning uses **PUSH** reverse. No transition between Home tiles; the preview
+   grid and tile selection stay per-screen.
+3. **Contextual screens** — System, Network, Profile, Settings and other non-ranked switches
+   use **FADE** (veil through `XMB_BG_DEEP`); Recovery, Installer, splash and game foreground
+   remain immediate.
+4. **Durations/easing** — 180–220 ms, ease-out cubic; global constants in one place, not
+   per-screen magic numbers. `reduce_motion` makes all transitions instant.
+5. **No transition stacking** — rapid switch requests resolve to the newest valid target;
+   transitions time out by wall clock and never leave input locked.
+6. **Compatibility** — `previous_screen`, back paths, top-bar focus, touch targets, screenshot
+   capture and the sprint 81 fallback behavior remain intact.
+7. **Performance** — snapshot only the outgoing frame; no allocation or snapshot capture in
+   steady state; no transition work when idle.
+
+---
+
+## Design
+
+### Choreography table
+
+| Navigation | Kind | Direction | Duration |
+|---|---|---:|---:|
+| Top bar Games ↔ Media ↔ Network ↔ Player ↔ Settings | SLIDE | left when moving to a higher top-bar index, right when moving back | 200 ms |
+| Home → Library / Store / Game Detail / Gallery | PUSH (forward) | depth in | 220 ms |
+| Library / Store / Game Detail / Gallery → Home | PUSH (reverse) | depth out | 180 ms |
+| Home ↔ System, Network ↔ System, Settings → System | FADE | — | 180 ms |
+| Profile ↔ Home / Settings ↔ Home | FADE or PUSH reverse per origin | — | 180–200 ms |
+| Any → Recovery / Installer | NONE | — | 0 ms |
+| Game launch / return from game foreground | NONE | — | 0 ms |
+
+The top-bar direction is derived from the `topbar_nav` transition (new > old = left motion;
+new < old = right motion), including wrap-around; Home continues to use `home.nav` for its
+own top-bar focus and maps to the same rule.
+
+### Visual rules
+
+- **SLIDE:** outgoing snapshot shifts by `±0.16 * screen_width` and fades out; incoming live
+  screen starts at the opposite `∓0.04 * screen_width` and settles to 0, or use the same
+  offset for both with alpha crossfade; keep the shared XMB backdrop continuous so the motion
+  reads as one environment. No hard edge or black flash.
+- **PUSH:** outgoing snapshot dims/fades while incoming live screen fades in with a 0.98→1.0
+  scale; reverse swaps the roles. Keep the background visible under the blend so the XMB
+  waves do not pop.
+- **FADE:** Sprint 81 veil through `XMB_BG_DEEP`; no snapshot needed.
+- **Restore semantics:** all animation progress is wall-clock driven; a frame hitch skips
+  ahead rather than extending the transition; reduced-motion/high-contrast/OLED themes still
+  render the correct background colors.
+
+### Edge cases
+
+- Suspend/resume or game foreground during a transition: cancel the transition immediately and
+  draw the settled target screen; never leave input locked.
+- Screenshot mid-transition: allowed and captures the blended frame; no special path needed.
+- Resize/DPI change during transition: recreate snapshot at new output size or finish
+  immediately; keep the old output dimensions safe.
+- Rapid double-switch: if the incoming screen changes before completion, capture a fresh
+  outgoing snapshot from the settled current screen (or fall back to FADE) and retarget; no
+  stale frame remains.
+
+---
+
+## Required Repository Changes
+
+| Repo | Work |
+|---|---|
+| `playos-shell` | Choreography mapping/direction helpers in `shell_transition.c/.h`; wire `main.c` navigation paths and top-bar/Home direction metadata; visual tuning; touch/back compatibility fixes; docs update; host tests for direction mapping/durations |
+| `playos-spec` | This sprint; close-out result and any shell-spec notes |
+| `playos-refdistro` | Pin shell commit at close-out |
+| `playos-memorymap` | Record result/parked items at close-out |
+
+No platform API, compositor, init, runtime or SDK changes.
+
+---
+
+## Agent Task Breakdown
+
+| Task ID | Task | Primary repo | Status |
+|---|---|---|---|
+| S82-T1 | Navigation graph → transition rule/direction table with pure host tests; expose top-bar nav delta to `shell_switch_screen` callers | `playos-shell` | not started |
+| S82-T2 | Tune and implement SLIDE horizontal top-level choreography with continuous XMB backdrop and proper reverse direction | `playos-shell` | not started |
+| S82-T3 | Implement PUSH forward/reverse for Home→Library/Store/Game Detail/Gallery and wire FADE for contextual screens; verify rapid input and back state | `playos-shell` | not started |
+| S82-T4 | Harden edge cases: reduce_motion, suspend/game foreground cancellation, touch/top-bar lockout, mid-transition resize/screenshot, fresh snapshot after rapid switch | `playos-shell` | not started |
+| S82-T5 | Device verification: controller walkthrough all OpenXMB screens, rapid inputs, touch user pill/library search, mid-transition stream/screenshots, p95 frame timing; update docs/contract | `playos-shell`, `playos-refdistro` | not started |
+| S82-T6 | Close-out: result write-up, pins, roadmap status, memory-map entry | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+
+---
+
+## Acceptance Criteria (exit)
+
+1. Top-level navigation consistently slides in the correct horizontal direction for both
+   forward and backward movement, including wrap-around (Games↔Media↔Network↔Player↔Settings).
+2. Home→Library/Store/Game Detail/Gallery push forward and return reverse; contextual screens
+   fade; Recovery, Installer, splash and game foreground remain immediate.
+3. `reduce_motion` makes every switch instant; transitions cannot outlive a wall-clock timeout
+   or leave input locked; suspend/game foreground cancels cleanly to the settled target.
+4. Rapid D-pad requests never leave a stale snapshot, stacked transition or inconsistent
+   `current_screen`/`previous_screen`; touch taps and top-bar state behave unchanged after a
+   transition.
+5. On the ROG Ally, all screens are exercised with mid-transition screenshots/stream and p95
+   frame time stays within the 60 fps budget (documented in the result).
+6. Host `ctest` passes (including direction/duration tests), `tools/check-screen-wiring.sh`
+   passes, docs/Stitch contract updated, and no shell compile warnings are added.
+
+---
+
+## Test Strategy
+
+- **Host (`ctest`):** pure direction/kind/duration/rapid-switch/bypass tests; existing 19
+  suites; wiring guard.
+- **QEMU:** boot smoke and top-bar/Home navigation with software renderer; verify no crash
+  and all transitions settle under TCG timing.
+- **On device (ROG Ally):** controller walkthrough of every top-level switch, Home sub-screen
+  push/back, System/Network/Profile/Settings fade, rapid presses, touch user pill and Game
+  Library magnifier, mid-transition screenshot/stream, frame timing via existing PERF logs;
+  remove any virtual pad and restore normal picker after testing. Hardware acceptance is
+  required for visual direction and frame budget.
+
+---
+
+## Risks
+
+| Risk | Mitigation |
+|---|---|
+| Slide direction feels wrong at wrap-around or from Home vs sub-screens | Derive direction from top-bar nav index delta; test both directions from Home, Media, Settings and wrap to Games |
+| Snapshot captures a partially composed frame on rapid switches | Retarget with fresh capture or fall back to FADE; wall-clock timeout and host tests for repeated switches |
+| Push/reverse breaks back-stack or Home tile restore | Keep `previous_screen` and screen `enter()` behavior untouched; verify Home→Library→Home, Home→System→Home, Profile/Gallery returns |
+| Touch/topbar events fire behind transition | One input lockout covering `main.c` touch routing and `shell_topbar_update`; clear/restore hit rects after settle |
+| Motion causes frame drops or GPU flashes on Ally | Measure snapshot/composite cost at 1080p, reuse texture, keep durations short, restore GL state; fallback to FADE if budget exceeded |
+| Reduce-motion or critical screen regressions | Explicit bypass table + tests for reduce_motion, Recovery, Installer, game foreground/suspend |
+
+---
+
+## Result
+
+Pending — filled at close-out.

@@ -158,6 +158,8 @@
 - [Sprint 78 — Stitch-to-Shell Implementation Pipeline and OpenXMB Consistency](sprints/Sprint-78.md)
 - [Sprint 79 — Shell Typography Scale, Readable Small Type and Status HUD Icons](sprints/Sprint-79.md)
 - [Sprint 80 — Appearance Font Family Selector](sprints/Sprint-80.md)
+- [Sprint 81 — Shell Screen Transition Framework](sprints/Sprint-81.md)
+- [Sprint 82 — Screen Transition Choreography and Motion Polish](sprints/Sprint-82.md)
 - [Post-MVP Features](post-mvp.md)
 - [Networking Options — Wi-Fi & Bluetooth](sprints/network-options.md)
 - [ROG Ally Input Handling](sprints/input-handling.md)
