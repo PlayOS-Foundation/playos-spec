@@ -247,7 +247,8 @@ the validation commands in the sprint before finishing.
   `SND_HDA_SCODEC_CS35L41_I2C`, `EFI_STUB`, `SECURITY_LANDLOCK`, `SECCOMP`, `SYSVIPC`,
   `SQUASHFS`, `OVERLAY_FS`, `CMDLINE_BOOL`, `CMDLINE`.
 - QEMU: `DRM_SIMPLEDRM`, `SYSFB_SIMPLEFB`, `DRM_VIRTIO_GPU`,
-  `VIRTIO_PCI`/`VIRTIO_BLK`/`VIRTIO_NET`, `VT_CONSOLE`, `CMDLINE_BOOL`.
+  `VIRTIO_PCI`/`VIRTIO_BLK`/`VIRTIO_NET`, `VT_CONSOLE` (the kernel command line is supplied
+  by QEMU, not `CONFIG_CMDLINE`).
 - Intel: `DRM_I915`, `X86_INTEL_PSTATE`, `USB_USBNET`, `CMDLINE_BOOL`, `CMDLINE`.
 
 ### Validation workflow
