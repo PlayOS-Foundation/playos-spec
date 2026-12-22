@@ -129,6 +129,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [81](Sprint-81.md) | Shell Screen Transition Framework | Shared transition state machine/compositor; veil fade fallback + snapshot crossfade/slide/push; input lockout and reduce-motion bypass |
 | [82](Sprint-82.md) | Screen Transition Choreography and Motion Polish | Directional top-level slides, Home sub-screen push/reverse, contextual veil fades, device frame-budget verification |
 | [83](Sprint-83.md) | Linux 7.4 Kernel Upgrade | Pin kernel 7.4 with matching headers and enforced hash, migrate the five kernel configs, validate QEMU/emulator/Ally and A/B updates |
+| [84](Sprint-84.md) | Buildroot and Graphics Stack Refresh | Bump the Buildroot pin to the 2026-12 master snapshot (Mesa 26.3.2, linux-firmware 20261124, wlroots 0.20.2, wayland-protocols 1.50, wpa 2.12.2, curl 8.24.0) on kernel 7.4 and validate all targets |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -215,7 +216,7 @@ Lane G   S68 OpenXMB kit ─▶ S69 Home/Library split + models ─▶ S70 nav/s
 Lane H   S75 SDF vector primitives ─▶ S76 SVG raster/texture cache ─▶ S77 NanoVG/nanovgXC evaluation spike (ADR-0021 strategy; ADR-0022 GO/NO-GO; no production dependency by default)
 Lane I   S78 Stitch-to-shell playbook + screen contract/wiring checker ─▶ Settings OpenXMB + Store placeholder/verification ─▶ S79 typography scale + readable small type + status HUD icons
 Lane J   S81 shell transition framework (fade/snapshot compositor + input lockout) ─▶ S82 transition choreography (directional slides, push/reverse, contextual fades, device motion polish)
-Lane K   S83 kernel 7.4 migration (independent of product lanes; gates future kernel-dependent work)
+Lane K   S83 kernel 7.4 migration ─▶ S84 Buildroot/graphics stack refresh (independent of product lanes; gates future kernel/graphics work)
 Lane D   S62 metrics contract ──▶ S63 devd tune/profile/baseline ──┬──▶ S64 benchmark workloads + CI
                   │                                               ├──▶ S65 opt-in profiling image (optional)
                   │                                               └──▶ S66 on-device HUD (optional, after soak)
@@ -325,10 +326,13 @@ language while keeping critical scenes and reduced-motion users instant.
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
 | K1 | [83](Sprint-83.md) — Linux 7.4 Kernel Upgrade | **done** (2026-12-22; QEMU/emulator/Intel/Ally installed-path verified; Ally live-USB boots parked) | — (independent of shell lanes; touches `playos-refdistro` and close-out docs) |
+| K2 | [84](Sprint-84.md) — Buildroot and Graphics Stack Refresh | **specified** (2026-12-22) | **K1/S83**; `playos-refdistro` only (Buildroot pin + defconfigs); gates future graphics work |
 
-Lane K keeps the image kernel current: all five targets move from 6.12.103 to 7.4 with
-matching UAPI headers, enforced tarball hash, migrated board configs and
-QEMU/emulator/Ally/A-B validation.
+Lane K keeps the image kernel and third-party stack current: S83 moved all five targets from
+6.12.103 to 7.4 with matching UAPI headers, enforced tarball hash, migrated board configs and
+QEMU/emulator/Ally/A-B validation; S84 bumps the pinned Buildroot to the 2026-12 master
+snapshot for Mesa 26.3.2, linux-firmware 20261124 and refreshed platform packages, validated
+on the same 7.4 kernel.
 
 ### Housekeeping / later
 
