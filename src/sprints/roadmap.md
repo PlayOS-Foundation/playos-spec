@@ -324,7 +324,7 @@ language while keeping critical scenes and reduced-motion users instant.
 
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
-| K1 | [83](Sprint-83.md) — Linux 7.4 Kernel Upgrade | **specified** (2026-12-21) | — (independent of shell lanes; touches `playos-refdistro` and close-out docs) |
+| K1 | [83](Sprint-83.md) — Linux 7.4 Kernel Upgrade | **done** (2026-12-22; QEMU/emulator/Intel/Ally installed-path verified; Ally live-USB boots parked) | — (independent of shell lanes; touches `playos-refdistro` and close-out docs) |
 
 Lane K keeps the image kernel current: all five targets move from 6.12.103 to 7.4 with
 matching UAPI headers, enforced tarball hash, migrated board configs and

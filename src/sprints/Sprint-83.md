@@ -12,7 +12,7 @@ images build on 7.4 (QEMU, emulator and Ally booted) with AMDGPU/display, audio,
 input and Landlock/seccomp intact; A/B update and rollback still work; evidence is recorded
 in the Result.
 
-**Status:** 🟡 Specified (2026-12-21) — implementation not started.
+**Status:** ✅ Done (2026-12-22) — QEMU, emulator, Intel build and Ally installed-path verified; Ally live-USB boots parked pending flash authorization (see Result).
 
 **Sequencing:** Independent of the shell lanes; S81/S82 may proceed in parallel. Touches
 `playos-refdistro` (pin, defconfigs, board kernel configs, board patch/hash, validation),
@@ -300,12 +300,12 @@ No `playos-init`, `playos-compositor`, `playos-shell`, `playos-platform-api`,
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S83-T1 | Atomic pin: `versions.lock` (`7.4`, v7.x source, SHA-256 `59e4…`), add `board/patches/linux/linux.hash`, switch all five defconfigs to `7.4` + `BR2_KERNEL_HEADERS_AS_KERNEL` + custom 7_1 series, extend `verify-versions.sh` to all five; `verify-versions.sh` passes | `playos-refdistro` | not started |
-| S83-T2 | Migrate Ally/QEMU/Intel board kernel configs per the Design table (drop folded/stale symbols, keep `HID_PLAYSTATION` with the `NEW_LEDS`→`LEDS_CLASS`→`LEDS_CLASS_MULTICOLOR` chain, resolve `VIRTIO_NET`, `FB_SIMPLE`, `EFI_VARS`, `X86_AMD_PSTATE`, duplicate `CONFIG_FB`, update comments); prove with a scratch `olddefconfig` diff that no unintended drops remain and every required symbol is present | `playos-refdistro` | not started |
-| S83-T3 | Build and validate QEMU, emulator and Intel PC on 7.4: `make qemu-build` + boot check, `make qemu-pivot-check`, `make qemu-update-e2e`/`qemu-shell-update-e2e`, game launch + sandbox; `make emulator-build` + `emulator-run` sample; `make intel-build`; record kernel 7.4 banner evidence | `playos-refdistro` | not started |
-| S83-T4 | Build and validate ROG Ally dev and production images on 7.4: live boot, installed-path kernel boot, amdgpu/DCN display, CS35L41 audio, MT7921E Wi-Fi, HID controls, Landlock/seccomp, microcode/IOMMU logs and boot timeline; record evidence | `playos-refdistro`, `playos-reference-devices` | not started |
-| S83-T5 | A/B regression on 7.4: dev-signed update bundle creation/apply, tamper rejection, 3-strike rollback and boot-chain update path; verify the bundle boot payload is the 7.4 installed-path kernel | `playos-refdistro` | not started |
-| S83-T6 | Close-out: result write-up, pins, roadmap status, memory-map entry, gotcha/recipe updates | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S83-T1 | Atomic pin: `versions.lock` (`7.4`, v7.x source, SHA-256 `59e4…`), add `board/patches/linux/linux.hash`, switch all five defconfigs to `7.4` + `BR2_KERNEL_HEADERS_AS_KERNEL` + custom 7_1 series, extend `verify-versions.sh` to all five; `verify-versions.sh` passes | `playos-refdistro` | done |
+| S83-T2 | Migrate Ally/QEMU/Intel board kernel configs per the Design table (drop folded/stale symbols, keep `HID_PLAYSTATION` with the `NEW_LEDS`→`LEDS_CLASS`→`LEDS_CLASS_MULTICOLOR` chain, resolve `VIRTIO_NET`, `FB_SIMPLE`, `EFI_VARS`, `X86_AMD_PSTATE`, duplicate `CONFIG_FB`, update comments); prove with a scratch `olddefconfig` diff that no unintended drops remain and every required symbol is present | `playos-refdistro` | done |
+| S83-T3 | Build and validate QEMU, emulator and Intel PC on 7.4: `make qemu-build` + boot check, `make qemu-pivot-check`, `make qemu-update-e2e`/`qemu-shell-update-e2e`, game launch + sandbox; `make emulator-build` + `emulator-run` sample; `make intel-build`; record kernel 7.4 banner evidence | `playos-refdistro` | done |
+| S83-T4 | Build and validate ROG Ally dev and production images on 7.4: live boot, installed-path kernel boot, amdgpu/DCN display, CS35L41 audio, MT7921E Wi-Fi, HID controls, Landlock/seccomp, microcode/IOMMU logs and boot timeline; record evidence | `playos-refdistro`, `playos-reference-devices` | done (Ally installed path + QEMU production; live-USB parked) |
+| S83-T5 | A/B regression on 7.4: dev-signed update bundle creation/apply, tamper rejection, 3-strike rollback and boot-chain update path; verify the bundle boot payload is the 7.4 installed-path kernel | `playos-refdistro` | done |
+| S83-T6 | Close-out: result write-up, pins, roadmap status, memory-map entry, gotcha/recipe updates | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -378,4 +378,55 @@ No `playos-init`, `playos-compositor`, `playos-shell`, `playos-platform-api`,
 
 ## Result
 
-Pending — filled at close-out.
+**Closed:** 2026-12-22 on the `linux74` branch (`playos-refdistro` commits `3d3f5d2`, `9ae6a5b`, `36f0b58` plus
+the close-out pin commit).
+
+- Pinned Linux 7.4 in `versions.lock` (v7.x source, SHA-256
+  `59e4a4492710120c2bbbb4308a230137d40e5c3addfda656ef443153f02c5db6`) and all five
+  defconfigs (`BR2_KERNEL_HEADERS_AS_KERNEL=y` +
+  `BR2_PACKAGE_HOST_LINUX_HEADERS_CUSTOM_7_1=y`); tarball hash enforced for both `linux`
+  and `linux-headers` (`linux-7.4.tar.xz: OK`, `sha256: 59e4…`) via
+  `board/patches/linux/linux.hash` and `board/patches/linux-headers/linux-headers.hash`.
+  `0001-c23-bool-fix.patch` still applies and is applied in every build.
+- Board configs migrated (Ally, QEMU, Intel): scratch `olddefconfig` on 7.4 showed
+  **0 dropped / 0 changed** symbols and every required symbol present
+  (`DRM_AMD_DC_FP=y`, `IOMMU_PT_AMDV1=y`, `HID_PLAYSTATION=y` with the
+  `NEW_LEDS`/`LEDS_CLASS`/`LEDS_CLASS_MULTICOLOR` chain, `SECCOMP=y`, etc.).
+- Builds on kernel release `7.4.0`: QEMU, emulator, Intel PC, Ally dev, Ally production.
+  Installed-path kernels regenerated for Ally dev (`bzImage.install` 92,792,320 bytes,
+  sha256 `2dd8c127d6710744578539d72978113067f7afe93b508ccf1578cf11a2ca21ab`) and production
+  (`1faa5144075114312b0e2cda013c9385b17d6907fa73f3601b9dbcdf08499a98`) with
+  `playos.installed=1`.
+- **QEMU:** boot check (`Linux version 7.4.0`, `playos-init` PID 1); `qemu-pivot-check`
+  passed (slot-a pivot + forced rollback); `qemu-update-e2e` 21/21; `qemu-shell-update-e2e`
+  26/26 (KVM; screenshot OCR "Update downloaded - ready to apply"); boot-manager check passed
+  (immediate + panic fallback to slot A).
+- **Emulator:** `emulator-run` `com.playos.sample-bunnymark` PASSED (autostart honoured,
+  manifest/exec/sandbox checks ok, compositor added the game surface; TCG).
+- **Intel PC:** image built on 7.4.0 (hashes OK, patch applied); hardware boot not claimed.
+- **Ally dev (installed path):** v3 bundle `playos-0.3.22.playosb` (rootfs sha
+  `be3bcb62…`, boot payload 92,792,320 bytes sha `2dd8c127…` matching
+  `output/ally/images/bzImage.install`) applied to inactive slot b and rebooted. `uname -r`
+  = `7.4.0`; `/proc/cmdline` = `console=tty1 quiet loglevel=3 playos.installed=1`;
+  `boot.json` active slot b, health good; `/EFI` mounted; boot timeline system ready at
+  **2.953 s** (baseline 3.118 s). amdgpu `Display Core v3.2.401 initialized on DCN 3.1.4`;
+  MT7921E Wi-Fi `wlp6s0` 192.168.0.115; CS35L41 both amps firmware loaded + ALC294 codec;
+  xpad + ASUS HID devices; AMD-Vi IOMMU groups; microcode revision `0x0a704107`; no
+  Landlock/seccomp warnings; `/data` profiles and games preserved; `com.playos.sample-bunnymark`
+  launched as `playos-g`, reached `GAME_FOREGROUND`, controller matched, screenshot sha
+  `72d49189…`. Both `playos.installed=1` and `playos.live=1` kernels are 7.4.0.
+- **Tamper:** byte-flipped bundle rejected with `apply_failed: invalid_bundle`;
+  active slot stayed b, device remained on 7.4.0; staged test bundles removed.
+- **Production Ally:** `qemu-boot-check --production` passed (playos-init PID 1 on 7.4).
+
+**Parked:**
+
+- Ally live-USB boot for dev and production images on 7.4 — requires explicit USB flash
+  authorization; verified instead: dev installed-path boot on the Ally and dev/production
+  boots in QEMU.
+- On-device 3-strike rollback on the Ally was not repeated; 3-strike/pivot and boot-manager
+  fallback were verified in QEMU (`qemu-pivot-check`, `qemu-boot-manager-check`).
+- Emulator TCG run reported no commit-rate sample (script passed); hardware FPS not measured.
+
+**Spec changes:** Sprint 83 registered in `SUMMARY.md` and `roadmap.md` (Lane K); no ADRs or
+platform contracts changed.
