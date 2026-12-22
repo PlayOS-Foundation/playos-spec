@@ -130,6 +130,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [82](Sprint-82.md) | Screen Transition Choreography and Motion Polish | Directional top-level slides, Home sub-screen push/reverse, contextual veil fades, device frame-budget verification |
 | [83](Sprint-83.md) | Linux 7.4 Kernel Upgrade | Pin kernel 7.4 with matching headers and enforced hash, migrate the five kernel configs, validate QEMU/emulator/Ally and A/B updates |
 | [84](Sprint-84.md) | Buildroot and Graphics Stack Refresh | Bump the Buildroot pin to the 2026-12 master snapshot (Mesa 26.3.2, linux-firmware 20261124, wlroots 0.20.2, wayland-protocols 1.50, wpa 2.12.2, curl 8.24.0) on kernel 7.4 and validate all targets |
+| [85](Sprint-85.md) | Agent Build, Validation and Release Skill | Author and dry-run verify a maintained `playos-build-release` skill for the distribution build/test/pin/tag-release loop |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -221,6 +222,7 @@ Lane D   S62 metrics contract ──▶ S63 devd tune/profile/baseline ──┬
                   │                                               ├──▶ S65 opt-in profiling image (optional)
                   │                                               └──▶ S66 on-device HUD (optional, after soak)
                   └──────────────────────────────────────────────────▶ (all depend on S62 records)
+         S85 agent build/validation/release skill (operational playbook; no product dependency)
 ```
 [ADR-0020](adr/ADR-0020-renderer-agnostic-sdk.md) governs Lane E.
 
@@ -249,6 +251,7 @@ Tooling-only; it does not gate the product lanes and must never ship in producti
 | D17 | [65](Sprint-65.md) — Opt-in profiling image and deep diagnostics | **specified** (2026-12-18) | D15 (patterns/helpers); optional, separate image only; prod lint |
 | D18 | [66](Sprint-66.md) — Optional on-device performance HUD | **specified** (2026-12-18, optional) | D14 + D15; schedule after S62–S64 soak; independent of D16/D17 |
 | D19 | [67](Sprint-67.md) — Faster CI image builds (caching, ccache, dev-channel split) | **implemented** (2026-12-18; warm validation passed; target pilot gated off) | — (CI/build infrastructure; independent of product lanes) |
+| D20 | [85](Sprint-85.md) — Agent Build, Validation and Release Skill | **specified** (2026-12-22) | S84 close-out; documentation/skill only; independent of product lanes |
 
 ### Lane E — Graphics & SDK compatibility (parallel)
 

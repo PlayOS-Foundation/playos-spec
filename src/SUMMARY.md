@@ -162,6 +162,7 @@
 - [Sprint 82 — Screen Transition Choreography and Motion Polish](sprints/Sprint-82.md)
 - [Sprint 83 — Linux 7.4 Kernel Upgrade](sprints/Sprint-83.md)
 - [Sprint 84 — Buildroot and Graphics Stack Refresh](sprints/Sprint-84.md)
+- [Sprint 85 — Agent Build, Validation and Release Skill](sprints/Sprint-85.md)
 - [Post-MVP Features](post-mvp.md)
 - [Networking Options — Wi-Fi & Bluetooth](sprints/network-options.md)
 - [ROG Ally Input Handling](sprints/input-handling.md)
