@@ -96,13 +96,32 @@ this sprint, `playos-refdistro/versions.lock`, the `setup:` target in
   Buildroot the headers are 7.1.x and mis-gates packages.
 - **Buildroot checkout vs pin.** `buildroot/` is ignored by git; update it with `make setup`
   (it fetches/checks out `BUILDROOT_COMMIT`). Never hand-edit `buildroot/` files in a change
-  set; the pin in `versions.lock` is the contract.
+  set; the pin in `versions.lock` is the contract. Old checkouts may still have the retired
+  `https://git.buildroot.net/buildroot` remote and fail the fetch; point `origin` at
+  `https://github.com/buildroot/buildroot.git` (`BUILDROOT_SOURCE`) or remove `buildroot/`
+  and let `make setup` clone it.
+- **Stale host-python stamps across the Python 3.14 → 3.15 bump.** Existing
+  `output/<target>/build/host-python-*` dirs from the old Buildroot carry `.stamp_*` files,
+  so packages like `host-python-flit-core` are not reinstalled into the new
+  `host/lib/python3.15/site-packages`. The build then fails with
+  `ModuleNotFoundError: No module named 'flit_core'` in `host-python-installer`. Remove the
+  old `output/<target>/build/host-python-*` dirs (keep the new `host-python3-3.15.3`), and
+  delete stale console scripts under `output/<target>/host/bin` whose shebang references
+  Python (including `#!/usr/bin/env python3`, e.g. `meson`, as well as `pyproject-build`,
+  `wheel`, `cython`), or the installer fails with `FileExistsError: File already exists:
+  …/host/bin/pyproject-build` or `…/host/bin/meson`. The same applies to stale docs under
+  `output/<target>/host/share/man` (e.g. `man1/meson.1`). Cleaning the target output avoids
+  all of these.
 - **OpenSSL shifts 3.6.3 → 3.5.10 (LTS).** This is Buildroot's selection, not a typo. Re-run
   the update/TLS E2E paths (`qemu-update-e2e`, `qemu-shell-update-e2e`) and the HTTPS
   fetch/verify checks; record the version change rather than silently overriding it.
 - **Binutils 2.45.1 → 2.46.1 and a full toolchain rebuild.** Expect a long build; caches
   keyed on the toolchain will miss. Verify versions inside the rootfs/image, not just the
-  build log (`G-006`, `RECIPES/07-rebuild-stale-package.md`).
+  build log (`G-006`, `RECIPES/07-rebuild-stale-package.md`). Binutils 2.46 also made
+  `objcopy --target=TARGET` strict: cross-format EFI conversion now needs
+  `--output-target=efi-app-x86_64` (the failure is `playos-boot.so: file format not
+  recognized`). `playos-boot.mk` and `scripts/qemu-boot-manager-check.sh` were updated for
+  this; check any new objcopy invocation.
 - **Mesa 26.3 RADV/radeonsi changes are not proven by a boot.** Run the actual graphics
   evidence: `gfx_probe` as root and in the game sandbox, raw `gl-wsi`/`vulkan-wsi` samples,
   `cel-shading`, Raylib ES3 + GL43 probes, and shell rendering/PERF.
@@ -119,6 +138,12 @@ this sprint, `playos-refdistro/versions.lock`, the `setup:` target in
 - **Local PlayOS packages may hit Buildroot API changes.** `br2-external/package/playos-*`
   and board post-build scripts are the only code expected to need compatibility edits; keep
   fixes in `playos-refdistro`.
+- **Do not pass `-initrd` to QEMU for PlayOS dev kernels.** All defconfigs set
+  `BR2_TARGET_ROOTFS_INITRAMFS=y`, so Buildroot embeds the real `rootfs.cpio` in the kernel
+  (`CONFIG_INITRAMFS_SOURCE`). Passing the same cpio again via `-initrd` unpacks the rootfs
+  twice; with the larger S84 image this fails in `do_populate_rootfs` with a kernel panic
+  `write error` (observed in QEMU boot-check). The QEMU/emulator scripts were updated to
+  drop the redundant `-initrd`.
 - **QEMU shell E2E timing.** Use KVM (see above); under TCG it will hit the 1200 s timeout
   after the download step and look like a shell-restart failure.
 - **Ally update path and authorization.** Applying a dev bundle writes the inactive slot;
