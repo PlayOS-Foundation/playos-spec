@@ -329,13 +329,13 @@ language while keeping critical scenes and reduced-motion users instant.
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
 | K1 | [83](Sprint-83.md) — Linux 7.4 Kernel Upgrade | **done** (2026-12-22; QEMU/emulator/Intel/Ally installed-path verified; Ally live-USB boots parked) | — (independent of shell lanes; touches `playos-refdistro` and close-out docs) |
-| K2 | [84](Sprint-84.md) — Buildroot and Graphics Stack Refresh | **specified** (2026-12-22) | **K1/S83**; `playos-refdistro` only (Buildroot pin + defconfigs); gates future graphics work |
+| K2 | [84](Sprint-84.md) — Buildroot and Graphics Stack Refresh | **done** (2026-12-23; QEMU/emulator/Intel/Ally installed-path verified; Ally live-USB boot parked) | **K1/S83**; `playos-refdistro` only (Buildroot pin + defconfigs); gates future graphics work |
 
 Lane K keeps the image kernel and third-party stack current: S83 moved all five targets from
 6.12.103 to 7.4 with matching UAPI headers, enforced tarball hash, migrated board configs and
-QEMU/emulator/Ally/A-B validation; S84 bumps the pinned Buildroot to the 2026-12 master
-snapshot for Mesa 26.3.2, linux-firmware 20261124 and refreshed platform packages, validated
-on the same 7.4 kernel.
+QEMU/emulator/Ally/A-B validation; S84 bumped the pinned Buildroot to the 2026-12 master
+snapshot (`b13b064`) for Mesa 26.3.2, linux-firmware 20261124 and refreshed platform packages,
+validated on the same 7.4 kernel.
 
 ### Housekeeping / later
 

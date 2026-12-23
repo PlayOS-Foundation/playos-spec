@@ -13,7 +13,8 @@ verified inside the rootfs; QEMU/emulator/update suites pass; the Ally installed
 image boots with the new graphics stack and passes `gfx_probe`/WSI/cel-shading/Raylib and
 hardware checks; A/B update and tamper rejection are revalidated; evidence is recorded.
 
-**Status:** 🟡 Specified (2026-12-22) — implementation not started.
+**Status:** ✅ Complete (2026-12-23) — all five targets built and validated; Ally installed-path
+graphics/hardware/A-B verification passed.
 
 **Sequencing:** Requires [Sprint 83](Sprint-83.md) complete and merged (done: Linux 7.4,
 headers-as-kernel, `BR2_PACKAGE_HOST_LINUX_HEADERS_CUSTOM_7_1=y`). Touches
@@ -302,11 +303,11 @@ No `playos-init`, `playos-compositor`, `playos-shell`, `playos-platform-api`,
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S84-T1 | Bump `BUILDROOT_COMMIT` in `versions.lock` to `b13b064…`; `make setup` the local checkout; switch all five defconfigs to `BR2_PACKAGE_HOST_LINUX_HEADERS_CUSTOM_7_4=y`; resolve every defconfig and remove stale symbols; keep kernel 7.4 and verify C23 patch + tarball hashes; run `verify-versions.sh` | `playos-refdistro` | not started |
-| S84-T2 | Build all targets and validate QEMU/emulator/Intel: qemu boot/pivot/update E2E/shell E2E/boot-manager checks; Ally dev+production builds; emulator bunnymark run (payload from `output/ally/target` after `make ally-build`); Intel build; verify Mesa 26.3.2, firmware 20261124, wlroots 0.20.2, wayland-protocols 1.50, wpa 2.12.2, curl 8.24.0 and kernel `7.4.0` in the build tree/target artifacts | `playos-refdistro` | not started |
-| S84-T3 | Regenerate Ally live/installed 7.4 kernels; apply dev bundle to the Ally slot; verify hardware and graphics (`scripts/gfx-capability-check.sh --build --root --sandbox` and Mesa/Vulkan/GL strings, raw GLES3/GL46/Vulkan WSI, cel-shading, Raylib ES3/GL43, DCN/CS35L41/MT7921E/HID/IOMMU/microcode/sandbox, boot timeline and squashfs sizes) | `playos-refdistro`, `playos-reference-devices` | not started |
-| S84-T4 | A/B regression on the new stack: bundle creation/apply, tamper rejection, installed-kernel payload check, production image QEMU boot; record evidence and any boot-time/size delta | `playos-refdistro` | not started |
-| S84-T5 | Close-out: result write-up, pins, roadmap status, memory-map entry, gotcha/recipe updates | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S84-T1 | Bump `BUILDROOT_COMMIT` in `versions.lock` to `b13b064…`; `make setup` the local checkout; switch all five defconfigs to `BR2_PACKAGE_HOST_LINUX_HEADERS_CUSTOM_7_4=y`; resolve every defconfig and remove stale symbols; keep kernel 7.4 and verify C23 patch + tarball hashes; run `verify-versions.sh` | `playos-refdistro` | done |
+| S84-T2 | Build all targets and validate QEMU/emulator/Intel: qemu boot/pivot/update E2E/shell E2E/boot-manager checks; Ally dev+production builds; emulator bunnymark run (payload from `output/ally/target` after `make ally-build`); Intel build; verify Mesa 26.3.2, firmware 20261124, wlroots 0.20.2, wayland-protocols 1.50, wpa 2.12.2, curl 8.24.0 and kernel `7.4.0` in the build tree/target artifacts | `playos-refdistro` | done |
+| S84-T3 | Regenerate Ally live/installed 7.4 kernels; apply dev bundle to the Ally slot; verify hardware and graphics (`scripts/gfx-capability-check.sh --build --root --sandbox` and Mesa/Vulkan/GL strings, raw GLES3/GL46/Vulkan WSI, cel-shading, Raylib ES3/GL43, DCN/CS35L41/MT7921E/HID/IOMMU/microcode/sandbox, boot timeline and squashfs sizes) | `playos-refdistro`, `playos-reference-devices` | done |
+| S84-T4 | A/B regression on the new stack: bundle creation/apply, tamper rejection, installed-kernel payload check, production image QEMU boot; record evidence and any boot-time/size delta | `playos-refdistro` | done |
+| S84-T5 | Close-out: result write-up, pins, roadmap status, memory-map entry, gotcha/recipe updates | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -378,4 +379,71 @@ No `playos-init`, `playos-compositor`, `playos-shell`, `playos-platform-api`,
 
 ## Result
 
-Pending — filled at close-out.
+Completed 2026-12-23.
+
+- **Pin and defconfigs (S84-T1):** `versions.lock` pins `BUILDROOT_COMMIT=b13b064aaa1de5ef25ac898e83ca7380bb959a0f`
+  (`2027.02-git`, built as Buildroot `2026.11-518-gb13b064aaa`); `make setup` checked out
+  that commit; all five defconfigs resolve with `BR2_KERNEL_HEADERS_AS_KERNEL=y` and
+  `BR2_PACKAGE_HOST_LINUX_HEADERS_CUSTOM_7_4=y`; `scripts/verify-versions.sh` passed. Kernel
+  stays 7.4; the C23 patch applied and both linux / linux-headers tarball hashes printed
+  `OK`. Written as `playos-refdistro` commits `056da20` (pin + defconfigs), `c65fc3e`
+  (binutils 2.46 `--output-target=efi-app-x86_64` in `playos-boot.mk` and
+  `scripts/qemu-boot-manager-check.sh`) and `efc00b3` (drop redundant `-initrd` in six
+  QEMU/emulator scripts — the kernel embeds `rootfs.cpio`). No application-repo changes.
+- **Builds and package evidence (S84-T2):** QEMU, emulator, Intel PC, Ally dev and Ally
+  production all build on kernel `7.4.0`. Build-tree/target confirms Mesa 26.3.2
+  (`mesa3d-26.3.2`, `libgallium-26.3.2.so`), linux-firmware 20261124 (743 AMDGPU files, MT7922
+  and CS35L41 payloads), wlroots 0.20.2, wayland-protocols 1.50, wpa_supplicant 2.12.2, curl
+  8.24.0, dhcpcd 10.5.3, wireless-regdb 2026.09.03, libopenssl 3.5.10, binutils 2.46.1, GCC
+  15.3.0, musl 1.2.6; stale `libgallium-26.1.6.so`/old `libz.so.1.3.2` removed from `output/qemu/target`.
+  QEMU boot (`Linux version 7.4.0`, `playos-init` PID 1), `qemu-pivot-check`,
+  `qemu-update-e2e` 21/21, `qemu-shell-update-e2e` 26/26 (KVM) and `qemu-boot-manager-check.sh`
+  all passed. Emulator `emulator-run` `com.playos.sample-bunnymark` PASSED (autostart, manifest,
+  exec and sandbox checks; compositor added the game surface). Intel PC built (i915,
+  `X86_INTEL_PSTATE=y`, `X86_AMD_PSTATE=y`, `USB_USBNET=y`, cmdline intact, Mesa 26.3.2,
+  libdrm 2.4.134; hardware boot not claimed).
+- **Installed-path kernels and bundle (S84-T3/T4):** Ally dev `bzImage.install`
+  100,251,136 bytes sha256 `2b3ddc2c24afad2915ab71a725904612356523d5e0ad4b2bca3555f26b1af745`;
+  production `bzImage.install` 95,360,512 bytes sha256
+  `460c242ac31a54c4e84ad6c8fda907b1de77d9bc48451adbfc5de41aa1177e3b`. v3 bundle
+  `output/images/playos-0.3.23.playosb` carries rootfs 77,410,304 bytes sha256
+  `7ff880513f60029973754429297c46a10e27cf302d224db7d873b9788ca22517` and boot payload
+  100,251,136 bytes sha256 `2b3ddc2c…` matching the dev `bzImage.install`. The bundle was
+  applied to inactive slot a and booted; `boot.json` active slot a (`dev`, health good),
+  slot b `0.3.22` good. Production image passed `bash scripts/qemu-boot-check.sh --production`.
+- **Ally installed-path validation (S84-T3):** `uname -r` = `7.4.0`; `/proc/cmdline` =
+  `console=tty1 quiet loglevel=3 playos.installed=1`; kernel banner includes
+  Buildroot `2026.11-518-gb13b064aaa`, GCC 15.3.0, GNU ld 2.46.1.
+  `gfx_probe` PASS as root and in the sandbox: GLES 3.2 / GL 4.6 Core `Mesa 26.3.2`
+  (radeonsi phoenix, ACO, DRM 3.65, 7.4.0), Vulkan 1.4.363 `RADV PHOENIX`, loader 1.4.317.
+  Raw `gl-wsi-demo` GLES3 WINDOW line (`OpenGL ES 3.2 Mesa 26.3.2`), SDK GL46 build
+  (`OpenGL 4.6 (Core Profile) Mesa 26.3.2`), `vulkan-wsi-demo` (Vulkan 1.4.363, swapchain
+  1920x1080); `cel-shading` loaded both shader programs and ran; `raylib_gl43_probe` PASS
+  (`RL_OPENGL_43`, native `#version 330` shader id 6, 120 frames, **55.86 fps**).
+  Hardware: AMDGPU `Display Core v3.2.401 initialized on DCN 3.1.4`; CS35L41 both amps
+  firmware loaded (`hda.0`/`hda.1`) + ALC294 fixup; MT7921E ASIC 79220010, firmware build
+  `20261027`, Wi-Fi `wlp6s0` 192.168.0.115; `xpad` Microsoft X-Box 360 pad + ASUS N-KEY
+  HID; AMD-Vi IOMMU groups; microcode revision `0x0a704107`; sandboxed game `uid/gid 1001`,
+  supplementary groups `29 102 108`, `NoNewPrivs=1`, `Seccomp=2` (1 filter), no Landlock/seccomp
+  warnings. Shell screenshot captured (Network scene, sha256 `abec989e…`) and `bench` read
+  58.46 fps average over a 5 s window. Boot timeline `system ready` **3.139 s** (S83 2.953 s,
+  +0.186 s); dev `rootfs.squashfs` 77,410,304 bytes (+6,352,896 B / +8.9% vs S83 bundle rootfs
+  71,057,408), production `rootfs.squashfs` 72,441,856 bytes (S83 production byte size not
+  recorded), boot payload +7,458,816 B / +8.0%.
+- **A/B tamper (S84-T4):** a byte-flipped `playos-0.3.23.playosb` was rejected with
+  `apply_failed: ApplyUpdate failed: /data/updates/playos-tampered.playosb (invalid_bundle)`;
+  active slot stayed a and slot b remained good; the staged tampered bundle was removed.
+- **Observations:** after the slot-a boot the Ally's Wi-Fi association had to be re-established
+  from the Network screen (ARP/beacons were visible but unicast TCP timed out) before SSH was
+  reachable; all validation then ran normally. Watch this on future wpa_supplicant 2.12.2 /
+  firmware 20261124 updates.
+
+**Parked:**
+
+- Ally live-USB boot/flash for dev and production images on the S84 stack requires explicit
+  USB flash authorization; QEMU production boot and installed-path Ally validation cover the
+  image instead.
+- On-device 3-strike rollback was not repeated; pivot/rollback and boot-manager fallback are
+  QEMU-covered.
+- S64 benchmark baseline refresh: `baselines/ally-1080p.json` was recorded on the S83 image
+  (Mesa 26.1.6), not the S84 stack; the S84 spot checks above are not a full baseline run.
