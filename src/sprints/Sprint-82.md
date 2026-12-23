@@ -11,8 +11,8 @@ screens use the veil fade; all transitions respect `reduce_motion`, critical scr
 foreground; device walkthrough with mid-transition stream/screenshots and no frame-time
 regression.
 
-**Status:** 🟡 Specified (2026-12-21) — reviewed implementation-ready 2026-12-23; Sprint 81
-engine is complete and pinned (`playos-shell` `3e21ed4`).
+**Status:** ✅ Complete (2026-12-23) — choreography implemented on `playos-shell` `d36365a`
+and validated on host + ROG Ally; touch-pill injection and QEMU smoke parked.
 
 **Sequencing:** Requires [Sprint 81](Sprint-81.md) transition framework complete and pinned
 (done 2026-12-23). Touches `playos-shell` (transition choreography, `main.c` navigation
@@ -230,12 +230,12 @@ No platform API, compositor, init, runtime or SDK changes.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S82-T1 | Navigation graph → transition rule/direction table with pure host tests; replace S81's conservative top-level CROSSFADE mapping, pass a top-bar/Home nav-step hint into `shell_switch_screen` callers | `playos-shell` | not started |
-| S82-T2 | Tune and implement SLIDE horizontal top-level choreography with continuous XMB backdrop and proper reverse direction | `playos-shell` | not started |
-| S82-T3 | Implement PUSH forward/reverse for Home→Library/Store/Game Detail and Media/System→Gallery, wire FADE for contextual screens; verify rapid input and back state | `playos-shell` | not started |
-| S82-T4 | Harden edge cases: reduce_motion, suspend/game foreground cancellation, touch/top-bar lockout (S81), mid-transition resize/screenshot, fresh snapshot after a programmatic settle/switch | `playos-shell` | not started |
-| S82-T5 | Device verification: controller walkthrough all OpenXMB screens, rapid inputs, touch user pill/library search, mid-transition stream/screenshots, p95 frame timing; update docs/contract | `playos-shell`, `playos-refdistro` | not started |
-| S82-T6 | Close-out: result write-up, pins, roadmap status, memory-map entry | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S82-T1 | Navigation graph → transition rule/direction table with pure host tests; replace S81's conservative top-level CROSSFADE mapping, pass a top-bar/Home nav-step hint into `shell_switch_screen` callers | `playos-shell` | done |
+| S82-T2 | Tune and implement SLIDE horizontal top-level choreography with continuous XMB backdrop and proper reverse direction | `playos-shell` | done |
+| S82-T3 | Implement PUSH forward/reverse for Home→Library/Store/Game Detail and Media/System→Gallery, wire FADE for contextual screens; verify rapid input and back state | `playos-shell` | done |
+| S82-T4 | Harden edge cases: reduce_motion, suspend/game foreground cancellation, touch/top-bar lockout (S81), mid-transition resize/screenshot, fresh snapshot after a programmatic settle/switch | `playos-shell` | done |
+| S82-T5 | Device verification: controller walkthrough all OpenXMB screens, rapid inputs, touch user pill/library search, mid-transition stream/screenshots, p95 frame timing; update docs/contract | `playos-shell`, `playos-refdistro` | done |
+| S82-T6 | Close-out: result write-up, pins, roadmap status, memory-map entry | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -288,4 +288,32 @@ No platform API, compositor, init, runtime or SDK changes.
 
 ## Result
 
-Pending — filled at close-out.
+Completed 2026-12-23 (`playos-shell` `d36365a`).
+
+- **T1/T2 — mapping + directional SLIDE:** added `shell_transition_slide_direction_for_step()`
+  (right/higher nav step → outgoing shifts left `-1`; left/lower → right `+1`; wrap uses the
+  actual ±1 step) with host tests; `shell_switch_screen_dir()` carries a top-bar/Home nav-step
+  hint; `topbar_nav_step` and `home.nav_step` record the last D-pad move in
+  `shell_topbar_update` / `screen_home_update` (including wrap), and touch user-pill taps
+  pass a section-delta hint. Top-level pairs with a hint map to SLIDE; top-level contextual
+  entries without a hint (e.g. Settings→Network, Media→Home via back) stay FADE. S81's
+  conservative top-level CROSSFADE mapping is replaced.
+- **T3/T4 — PUSH/FADE + edge cases:** Home→Library/Store/Game Detail and Media/System→Gallery
+  remain PUSH forward with reverse on return; PUSH compositor now uses direction-aware scale
+  (forward outgoing 1.0→1.04, reverse 1.04→1.0) while fading over the live incoming screen.
+  Contextual switches stay FADE. `shell_transition_advance()` now also settles immediately on
+  `reduce_motion` or an output resize while a snapshot is active; S81 input/touch/tone lockout
+  and `shell_transition_settle()` remain in force. Host `test_transition` covers the new
+  direction helper; `ctest --test-dir build` passes **20/20**; host build zero warnings.
+- **T5 — device verification:** shell deployed to the Ally (sha256
+  `7ff7c0b736ad3ca09d6d44e01f8452f1eb265e079256916981e85ea0e91a8a9c`). Slow-duration
+  captures confirmed forward SLIDE (outgoing Home shifts left under incoming Media, `kind=3
+  dir=-1 0->14 snapshot=1`), backward SLIDE (`kind=3 dir=1 14->0`) and wrap (`0->2` Settings
+  via left, `kind=3 dir=1 snapshot=1`); logs also confirm PUSH `0->12 dir=1` / `12->0 dir=-1`,
+  contextual FADE `0->11` / `11->0` / `14->0`, and login FADE `8->0`. Final fast build logs show
+  16 ms p50 / 20 ms p95 with max 20.4–21.1 ms during transitions; no snapshot-unavailable,
+  ERROR, segfault or assertion lines. Virtual pad was destroyed and the shell restarted after
+  testing.
+- **Parked:** direct touch user-pill/library-search injection was not available through
+  `playos-dev input` (touch path preserves S81 lockout and passes the slide hint); QEMU
+  software smoke not run; `reduce_motion` was verified in S81 and the same bypass is retained.
