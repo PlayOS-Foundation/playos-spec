@@ -67,9 +67,14 @@ and the shell section in [`playos-shell-spec.md`](../playos-shell-spec.md).
 - **Screen draws are not pure state-wise:** some update cached geometry on draw (top-bar user
   hit rect, library search hit rect). Drawing the outgoing screen into a snapshot is safe, but
   never skip the normal draw path or leave stale touch targets.
-- **`render_begin_frame()` clears the target.** When rendering into a texture, begin texture
-  mode *before* calling the screen draw; when compositing, do not let a screen draw clear the
-  frame after the snapshot has been queued unless that is the intended layer.
+- **`render_begin_frame()` clears the target and calls `BeginDrawing()`.** Every screen draw
+  enters through it. In T1 verify whether calling `screen_*_draw` (and therefore nested
+  `BeginDrawing`) inside `BeginTextureMode` is safe on the PlayOS GLES backend and headless;
+  if not, add a target-aware render-begin helper in `render_util` (or suppress
+  `BeginDrawing` while capturing) rather than changing every screen. Keep
+  `BeginDrawing`/`EndDrawing` pairing balanced after snapshot capture and compositing. When
+  rendering into a texture, begin texture mode before the screen draw; when compositing, do
+  not let a screen draw clear the frame after the snapshot has been queued unless intended.
 - **GLES backend state:** verify `RenderTexture2D` colour output, orientation, alpha and
   resize on the real PlayOS backend (`PLAYOS_BACKEND=drm` on the Ally and headless mode) in
   T1 before building the compositor on top of it. If the backend cannot safely use an FBO,
@@ -250,7 +255,7 @@ No platform API, compositor, init, runtime or SDK changes.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S81-T1 | Verify `RenderTexture2D`/`BeginTextureMode` and screen draw-to-texture on the PlayOS GLES backend and headless; measure 1080p snapshot cost; record fallback decision | `playos-shell` | not started |
+| S81-T1 | Verify `RenderTexture2D`/`BeginTextureMode` and screen draw-to-texture (including `screen_*_draw` → `render_begin_frame`/`BeginDrawing` inside texture mode, orientation/alpha) on the PlayOS GLES backend and headless; measure 1080p snapshot cost; record fallback decision | `playos-shell` | not started |
 | S81-T2 | Add pure `shell_transition.c/.h` state machine/easing/duration/kind/direction helpers with host tests (`test_transition`) | `playos-shell` | done (`eb53728`; timing/easing/state helpers + `transition` ctest; extend for renderer-adjacent state) |
 | S81-T3 | Add transition fields/API to `struct playos_shell`; refactor draw dispatch into `shell_draw_screen`; hook `shell_switch_screen` with immediate bypass rules | `playos-shell` | not started |
 | S81-T4 | Implement FADE veil path (midpoint swap, scrim overlay, timeout, input lockout, full-rate redraw) | `playos-shell` | not started |

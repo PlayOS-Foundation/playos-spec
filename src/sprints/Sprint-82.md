@@ -128,9 +128,10 @@ before finishing.
    returning uses **PUSH** reverse. Gallery reached from Media/System uses **PUSH** forward
    from that origin and returns to Media/Home in reverse. No transition between Home tiles;
    the preview grid and tile selection stay per-screen.
-3. **Contextual screens** — System, Network, Profile, Settings and other non-ranked switches
-   use **FADE** (veil through `XMB_BG_DEEP`); Recovery, Installer, splash and game foreground
-   remain immediate.
+3. **Contextual screens** — System, About, Time, Users and other non-ranked/contextual
+   switches use **FADE** (veil through `XMB_BG_DEEP`); top-level Network/Profile/Settings
+   reached through the top bar use the SLIDE rule in decision 1. Recovery, Installer, splash
+   and game foreground remain immediate.
 4. **Durations/easing** — 180–220 ms, ease-out cubic; global constants in one place, not
    per-screen magic numbers. `reduce_motion` makes all transitions instant.
 5. **No transition stacking** — rapid switch requests resolve to the newest valid target;
@@ -241,7 +242,8 @@ No platform API, compositor, init, runtime or SDK changes.
 - **QEMU:** boot smoke and top-bar/Home navigation with software renderer; verify no crash
   and all transitions settle under TCG timing.
 - **On device (ROG Ally):** controller walkthrough of every top-level switch, Home sub-screen
-  push/back, System/Network/Profile/Settings fade, rapid presses, touch user pill and Game
+  push/back, contextual System/Network/Profile/Settings fades, top-bar slides, rapid presses,
+  touch user pill and Game
   Library magnifier, mid-transition screenshot/stream, frame timing via existing PERF logs;
   remove any virtual pad and restore normal picker after testing. Hardware acceptance is
   required for visual direction and frame budget.
