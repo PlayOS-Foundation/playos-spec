@@ -318,8 +318,8 @@ login variants). Stitch labels were aligned to shell names on 2026-12-19.
 
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
-| J1 | [81](Sprint-81.md) — Shell Screen Transition Framework | **specified** (2026-12-21) | I3/S80; shell-only; input lockout + reduce_motion bypass; no critical-screen motion |
-| J2 | [82](Sprint-82.md) — Screen Transition Choreography and Motion Polish | **specified** (2026-12-21) | J1; directional slides/push/fades, touch/back compatibility, Ally frame-budget verification |
+| J1 | [81](Sprint-81.md) — Shell Screen Transition Framework | **in progress** — S81-T2 helpers landed (`eb53728`), engine T1/T3–T5 pending; reviewed implementation-ready (2026-12-23) | I3/S80; shell-only; input lockout + reduce_motion bypass; no critical-screen motion |
+| J2 | [82](Sprint-82.md) — Screen Transition Choreography and Motion Polish | **ready** (reviewed 2026-12-23; blocked on S81 engine) | J1; directional slides/push/fades, touch/back compatibility, Ally frame-budget verification |
 
 Lane J turns the instant `shell_switch_screen()` cut into a coherent console-style motion
 language while keeping critical scenes and reduced-motion users instant.

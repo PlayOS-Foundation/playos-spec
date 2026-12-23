@@ -6,11 +6,13 @@ for Home sub-screens, and veil fades for contextual screens, tuned for 60 fps on
 and safe from hidden touch/top-bar state.
 
 **Primary outcome:** top-bar navigation slides in the correct direction; Home→Library/Store/
-Game Detail/Gallery pushes forward and returns in reverse; System/Network/Profile/Settings use
-the veil fade; all transitions respect `reduce_motion`, critical screens and game foreground;
-device walkthrough with mid-transition stream/screenshots and no frame-time regression.
+Game Detail pushes forward and returns in reverse, Gallery pushes from Media/System; contextual
+screens use the veil fade; all transitions respect `reduce_motion`, critical screens and game
+foreground; device walkthrough with mid-transition stream/screenshots and no frame-time
+regression.
 
-**Status:** 🟡 Specified (2026-12-21) — implementation not started.
+**Status:** 🟡 Specified (2026-12-21) — reviewed implementation-ready 2026-12-23; blocked on
+the Sprint 81 engine (S81-T2 helpers exist, T1/T3–T5 pending).
 
 **Sequencing:** Requires [Sprint 81](Sprint-81.md) transition framework complete and pinned.
 Touches `playos-shell` (transition choreography, `main.c` navigation metadata, screen/graph
@@ -36,26 +38,40 @@ Then read, in this order: [`playos-shell/AGENTS.md`](../../playos-shell/AGENTS.m
 
 ### State of the world (condensed — still authoritative)
 
-- Sprint 81 provides the transition state machine/compositor, `shell_transition_*` pure
-  helpers, `shell_draw_screen()`, snapshot `RenderTexture2D` handling, FADE fallback and
-  input lockout; `shell_switch_screen()` starts transitions.
+- Today only Sprint 81-T2's pure `shell_transition.c/.h` helpers exist (`playos-shell`
+  `eb53728`); they are not yet wired into `include/shell.h` or `main.c` —
+  `shell_switch_screen()` is still an instant cut. S82 starts only after S81 provides the
+  transition state/compositor, `shell_draw_screen()`, snapshot `RenderTexture2D` handling,
+  FADE fallback and input lockout.
 - The top bar is shared across Home, Library, Media, Network, Profile, Settings, Store and
-  System. Its focused state uses `topbar_focus`/`topbar_nav`; Home uses `home.focus == 2` and
-  `home.nav` with its own capsule/tile rules.
-- Screen `enter()` functions reset per-screen state (`net_enter` resets network view/tab
-  cursor and sidebar, library resets sidebar/cursor/filter, settings resets hub/tab, Home
-  rebuilds recent list and focus). Never rely on rendering a previous screen live after
-  `enter()`.
-- Touch handling in `main.c` currently routes the top-bar user pill and the Game Library
-  search control; `shell_switch_screen` is called directly from touch/controller paths.
-- Shell host tests are 19 suites; `screen_wiring` enforces the Stitch contract.
+  System. Its focused state uses `topbar_focus`/`topbar_nav` (0 Games, 1 Media, 2 Network,
+  3 User, 4 Settings; `topbar_section_for_screen` maps SCREEN_MEDIA/NETWORK/PROFILE/SETTINGS
+  to 1/2/3/4, SCREEN_SYSTEM to -1, Home/other to 0); Home mirrors it with `home.focus == 2`
+  and `home.nav` (same 0–4 order).
+- Screen `enter()` functions reset per-screen state (`screen_network_view_enter` resets
+  network view/tab cursor and sidebar, `screen_library_view_enter` resets
+  sidebar/cursor/filter, `screen_settings_enter` resets hub/tab, `screen_home_enter` rebuilds
+  recent list/focus and restores library/game-detail selection). Never rely on rendering a
+  previous screen live after `enter()`.
+- Touch handling in `main.c` currently routes the top-bar user pill (`topbar_user_*` rect)
+  and the Game Library search control (`library_search_*` rect); `shell_switch_screen` is
+  called directly from touch/controller paths (`main.c`, `screen_*.c`, and the debug-screen
+  route). Gallery is reached from Media tile 6 or System → Screenshots, and its back returns
+  to Media when `previous_screen == SCREEN_MEDIA`, otherwise Home.
+- Shell host tests are 19 suites, including `transition` and `screen_wiring` (Stitch
+  contract).
 - `reduce_motion` disables easing/scale animations and must make transitions instant.
 
 ### Gotchas that will cost hours
 
 - **Direction depends on the actual navigation graph, not enum order.** Top-level order is
-  Games → Media → Network → User → Settings; use the existing top-bar nav index/relation,
-  not `SCREEN_*` enum numeric differences.
+  Games → Media → Network → User → Settings (`topbar_nav` / `home.nav` 0–4; User index 3 maps
+  to `SCREEN_PROFILE`); use the top-bar nav move/delta and `topbar_section_for_screen`, not
+  `SCREEN_*` enum numeric differences or raw wrap-around subtraction.
+- **Home→Gallery has no direct route.** Gallery is entered from Media tile 6 (`Captures`) or
+  `System → Screenshots`; its back returns to Media if `previous_screen == SCREEN_MEDIA`,
+  otherwise Home (`screen_gallery.c`). Profile back returns to `previous_screen` except
+  Profile/Users collapse to Home.
 - **Do not capture a stale/empty snapshot on rapid input.** If a second switch arrives during
   a transition, either replace the pending target cleanly or finish/restart from a valid live
   frame; never snapshot a half-composited frame.
@@ -105,12 +121,13 @@ before finishing.
 
 ## Decisions locked
 
-1. **Top-level horizontal motion** — Games, Media, Network, Player and Settings use a
+1. **Top-level horizontal motion** — Games, Media, Network, User and Settings use a
    horizontal **SLIDE** whose direction follows the top-bar navigation order; the outgoing and
    incoming frames crossfade over a slight offset (no vertical bounce, no overshoot).
-2. **Home depth motion** — Home → Library, Store, Game Detail and Gallery use **PUSH**
-   forward; returning uses **PUSH** reverse. No transition between Home tiles; the preview
-   grid and tile selection stay per-screen.
+2. **Home depth motion** — Home → Library, Store and Game Detail use **PUSH** forward;
+   returning uses **PUSH** reverse. Gallery reached from Media/System uses **PUSH** forward
+   from that origin and returns to Media/Home in reverse. No transition between Home tiles;
+   the preview grid and tile selection stay per-screen.
 3. **Contextual screens** — System, Network, Profile, Settings and other non-ranked switches
    use **FADE** (veil through `XMB_BG_DEEP`); Recovery, Installer, splash and game foreground
    remain immediate.
@@ -131,17 +148,19 @@ before finishing.
 
 | Navigation | Kind | Direction | Duration |
 |---|---|---:|---:|
-| Top bar Games ↔ Media ↔ Network ↔ Player ↔ Settings | SLIDE | left when moving to a higher top-bar index, right when moving back | 200 ms |
-| Home → Library / Store / Game Detail / Gallery | PUSH (forward) | depth in | 220 ms |
-| Library / Store / Game Detail / Gallery → Home | PUSH (reverse) | depth out | 180 ms |
-| Home ↔ System, Network ↔ System, Settings → System | FADE | — | 180 ms |
+| Top bar Games ↔ Media ↔ Network ↔ User ↔ Settings | SLIDE | left when moving to a higher top-bar index, right when moving back | 200 ms |
+| Home → Library / Store / Game Detail | PUSH (forward) | depth in | 220 ms |
+| Library / Store / Game Detail → Home | PUSH (reverse) | depth out | 180 ms |
+| Media/System → Gallery; Gallery → Media (if previous) / Home | PUSH (forward/reverse) | depth | 180–220 ms |
+| Home/Media → System (NORTH), Settings → System/Network, Home → Users, Profile → Users, System → Users/About/Time, contextual back to Home | FADE | — | 180 ms |
 | Profile ↔ Home / Settings ↔ Home | FADE or PUSH reverse per origin | — | 180–200 ms |
 | Any → Recovery / Installer | NONE | — | 0 ms |
 | Game launch / return from game foreground | NONE | — | 0 ms |
 
-The top-bar direction is derived from the `topbar_nav` transition (new > old = left motion;
-new < old = right motion), including wrap-around; Home continues to use `home.nav` for its
-own top-bar focus and maps to the same rule.
+The top-bar direction is derived from the top-bar nav move (higher index = left motion,
+lower = right motion, using the left/right wrap as the actual ±1 step rather than raw
+arithmetic); Home mirrors this with `home.nav` while `home.focus == 2`. All other
+`shell_switch_screen()` call sites map through the same from→to rule table.
 
 ### Visual rules
 
@@ -189,7 +208,7 @@ No platform API, compositor, init, runtime or SDK changes.
 |---|---|---|---|
 | S82-T1 | Navigation graph → transition rule/direction table with pure host tests; expose top-bar nav delta to `shell_switch_screen` callers | `playos-shell` | not started |
 | S82-T2 | Tune and implement SLIDE horizontal top-level choreography with continuous XMB backdrop and proper reverse direction | `playos-shell` | not started |
-| S82-T3 | Implement PUSH forward/reverse for Home→Library/Store/Game Detail/Gallery and wire FADE for contextual screens; verify rapid input and back state | `playos-shell` | not started |
+| S82-T3 | Implement PUSH forward/reverse for Home→Library/Store/Game Detail and Media/System→Gallery, wire FADE for contextual screens; verify rapid input and back state | `playos-shell` | not started |
 | S82-T4 | Harden edge cases: reduce_motion, suspend/game foreground cancellation, touch/top-bar lockout, mid-transition resize/screenshot, fresh snapshot after rapid switch | `playos-shell` | not started |
 | S82-T5 | Device verification: controller walkthrough all OpenXMB screens, rapid inputs, touch user pill/library search, mid-transition stream/screenshots, p95 frame timing; update docs/contract | `playos-shell`, `playos-refdistro` | not started |
 | S82-T6 | Close-out: result write-up, pins, roadmap status, memory-map entry | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
@@ -199,9 +218,10 @@ No platform API, compositor, init, runtime or SDK changes.
 ## Acceptance Criteria (exit)
 
 1. Top-level navigation consistently slides in the correct horizontal direction for both
-   forward and backward movement, including wrap-around (Games↔Media↔Network↔Player↔Settings).
-2. Home→Library/Store/Game Detail/Gallery push forward and return reverse; contextual screens
-   fade; Recovery, Installer, splash and game foreground remain immediate.
+   forward and backward movement, including wrap-around (Games↔Media↔Network↔User↔Settings).
+2. Home→Library/Store/Game Detail push forward and return reverse; Gallery push/reverse from
+   Media/System; contextual screens fade; Recovery, Installer, splash and game foreground
+   remain immediate.
 3. `reduce_motion` makes every switch instant; transitions cannot outlive a wall-clock timeout
    or leave input locked; suspend/game foreground cancels cleanly to the settled target.
 4. Rapid D-pad requests never leave a stale snapshot, stacked transition or inconsistent
@@ -217,7 +237,7 @@ No platform API, compositor, init, runtime or SDK changes.
 ## Test Strategy
 
 - **Host (`ctest`):** pure direction/kind/duration/rapid-switch/bypass tests; existing 19
-  suites; wiring guard.
+  suites (including `transition` and `screen_wiring`) remain green; wiring guard.
 - **QEMU:** boot smoke and top-bar/Home navigation with software renderer; verify no crash
   and all transitions settle under TCG timing.
 - **On device (ROG Ally):** controller walkthrough of every top-level switch, Home sub-screen

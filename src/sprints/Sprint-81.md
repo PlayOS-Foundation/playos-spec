@@ -10,7 +10,8 @@ selected transition type, input is locked out until the transition completes, `r
 makes switching instant, and a render-texture failure falls back to the veil fade without
 breaking navigation.
 
-**Status:** 🟡 Specified (2026-12-21) — implementation not started.
+**Status:** 🟡 Partially implemented (2026-12-23) — S81-T2 pure transition helpers + host
+tests landed (`playos-shell` `eb53728`); T1/T3–T5 engine and close-out remain.
 
 **Sequencing:** Follows [Sprint 80](Sprint-80.md) typography/font work and the recent shell
 navigation consistency changes. Touches `playos-shell` only plus close-out pins in
@@ -29,33 +30,40 @@ cd ~/playos && for d in playos-shell playos-spec playos-refdistro playos-memorym
 ```
 
 Then read, in this order: [`playos-shell/AGENTS.md`](../../playos-shell/AGENTS.md), this
-sprint, `playos-shell/docs/stitch-screen-contract.md`, `playos-shell/src/main.c`
-(`shell_switch_screen`, the update/draw dispatch), `playos-shell/src/render_util.c`,
-`playos-shell/src/screen_splash.c`, and the shell section in
-[`playos-shell-spec.md`](../playos-shell-spec.md).
+sprint, `playos-shell/docs/stitch-screen-contract.md`, `playos-shell/src/shell_transition.c/.h`,
+`playos-shell/tests/test_transition.c`, `playos-shell/src/main.c` (`shell_switch_screen`, the
+update/draw dispatch), `playos-shell/src/render_util.c`, `playos-shell/src/screen_splash.c`,
+and the shell section in [`playos-shell-spec.md`](../playos-shell-spec.md).
 
 ### State of the world (condensed — still authoritative)
 
-- `shell_switch_screen()` in `playos-shell/src/main.c` is an instant hard cut: it sets
-  `previous_screen`/`current_screen`, calls the target's `enter()`, and returns. There is no
-  transition state, snapshot, or compositor.
+- `shell_switch_screen()` in `playos-shell/src/main.c` is still an instant hard cut: it sets
+  `previous_screen`/`current_screen`, `screen_change_until`, clears `topbar_user_valid`, calls
+  the target's `enter()`, and returns. The transition module is not yet included in
+  `include/shell.h` or wired into `main.c`; there is no snapshot/compositor in the main loop.
+- **S81-T2 is already done:** `src/shell_transition.c/.h` (from `playos-shell` `eb53728`)
+  provides the pure state/timing/easing helpers and constants (`SHELL_TRANSITION_*`,
+  `shell_transition_reset/start/duration_for/progress/ease_out/fade_alpha/overlay_alpha/`
+  `slide_offset/needs_fade_switch/done`) with `tests/test_transition.c` registered as the
+  `transition` ctest. Extend this module; do not rename or duplicate it.
 - `screen_change_until` only forces full-rate redraw for a short window; it is not an
   animation.
 - The draw loop dispatches each screen's `screen_*_draw(s)` directly from `main.c`; every
   screen begins its draw with `render_begin_frame(...)` and paints a full opaque scene.
-- `screen_splash.c` already has a boot-only crossfade from the splash overlay to the login
-  picker; use it only as reference, not as the transition engine.
+- `screen_splash.c` already fades a boot-only splash overlay out to reveal the login picker
+  underneath; use it only as reference, not as the transition engine.
 - `reduce_motion` is a per-profile preference in `struct playos_shell` and must make screen
   switches instant.
-- The shell currently has 19 host tests (`ctest --test-dir build`) and no render-texture /
-  transition module. `RenderTexture2D` / `BeginTextureMode` are not used by the shell today.
+- The shell has 19 host tests (`ctest --test-dir build`), including `transition` and
+  `screen_wiring`; `RenderTexture2D` / `BeginTextureMode` are not used anywhere yet.
 
 ### Gotchas that will cost hours
 
 - **Do not re-render `previous_screen` live after switching.** `screen_*_enter()` functions
-  deliberately reset shared/per-screen state (`net_enter`, library sidebar/filter, settings
-  cursors, Home focus/tile list). Capture the outgoing frame before calling the new screen's
-  `enter()`, or render only the new screen live and composite the captured snapshot.
+  deliberately reset shared/per-screen state (`screen_network_view_enter`, library
+  sidebar/filter, settings cursors, Home focus/tile list). Capture the outgoing frame before
+  calling the new screen's `enter()`, or render only the new screen live and composite the
+  captured snapshot.
 - **Screen draws are not pure state-wise:** some update cached geometry on draw (top-bar user
   hit rect, library search hit rect). Drawing the outgoing screen into a snapshot is safe, but
   never skip the normal draw path or leave stale touch targets.
@@ -74,8 +82,10 @@ sprint, `playos-shell/docs/stitch-screen-contract.md`, `playos-shell/src/main.c`
   `current_screen` and transition target inconsistent.
 - **Do not animate critical scenes:** Recovery, Installer, boot splash, unknown debug-screen
   startup, and game-foreground suspension must remain immediate/no-transition.
-- **No allocation in the frame path** beyond lazy snapshot-texture creation/resize; the
-  transition module must be reusable and host-testable without Raylib where practical.
+- **No allocation in the frame path** beyond lazy snapshot-texture creation/resize; keep
+  `shell_transition.h` Raylib-free (it is compiled into the host `test_transition` binary) and
+  put the `RenderTexture2D` snapshot/compositing state in `main.c` (or a caller-owned struct
+  in `shell.h`) rather than in the pure transition struct.
 - **`shell_switch_screen()` is called from the top-bar handler and from screen updates.**
   Preserve `previous_screen` exactly as before so back navigation (`SCREEN_PROFILE`,
   `SCREEN_GALLERY`, Home→Library tile restore) keeps working.
@@ -91,8 +101,9 @@ You are implementing Sprint 81 — Shell Screen Transition Framework.
 
 START HERE: read /home/nikmes/playos/playos-spec/src/sprints/Sprint-81.md — the complete,
 agent-ready spec. Also read playos-shell/AGENTS.md, playos-shell/docs/stitch-screen-contract.md,
-playos-shell/src/main.c (shell_switch_screen + update/draw dispatch), src/render_util.c, and
-src/screen_splash.c.
+playos-shell/src/shell_transition.c/.h and tests/test_transition.c (S81-T2 already landed —
+extend, do not rewrite), playos-shell/src/main.c (shell_switch_screen + update/draw dispatch),
+src/render_util.c, and src/screen_splash.c.
 
 WORK ISOLATED: implement only in playos-shell. Every other repository is read-only reference.
 The close-out task S81-T6 is coordinator-owned — do NOT do it.
@@ -139,47 +150,63 @@ before finishing.
 
 ### Transition state machine
 
-Add a `struct shell_transition` to `struct playos_shell`:
+The pure module already exists in `src/shell_transition.h` (S81-T2):
 
 ```c
 enum shell_transition_kind {
-    SHELL_TRANS_NONE = 0,
-    SHELL_TRANS_FADE,       /* veil through XMB_BG_DEEP, no snapshot */
-    SHELL_TRANS_CROSSFADE,  /* outgoing snapshot fades out over live incoming */
-    SHELL_TRANS_SLIDE,      /* directional horizontal slide + fade */
-    SHELL_TRANS_PUSH        /* depth fade + subtle scale */
+    SHELL_TRANSITION_NONE = 0,
+    SHELL_TRANSITION_FADE,       /* veil through XMB_BG_DEEP, no snapshot */
+    SHELL_TRANSITION_CROSSFADE,  /* outgoing snapshot fades over live incoming */
+    SHELL_TRANSITION_SLIDE,      /* directional horizontal slide + fade */
+    SHELL_TRANSITION_PUSH        /* depth fade + subtle scale */
 };
 
 struct shell_transition {
+    bool   active;
     int    kind;
-    int    direction;           /* -1 left/back, +1 right/forward */
-    double started_at;
+    int    direction;       /* -1 left/back, +1 right/forward */
+    double started_ms;
     double duration_ms;
-    enum playos_screen from;
-    enum playos_screen to;
-    enum playos_screen pending; /* veil midpoint swap target */
-    int    phase;               /* OUT / SWAP / IN */
-    int    have_snapshot;
-    RenderTexture2D snapshot;   /* lazily created, reused, resized on output change */
+    int    from_screen;
+    int    to_screen;
+    bool   switched;        /* enter() for to_screen has run */
+    bool   snapshot_ready;  /* outgoing snapshot captured successfully */
 };
+
+#define SHELL_TRANSITION_FADE_MS       180.0
+#define SHELL_TRANSITION_CROSSFADE_MS  200.0
+#define SHELL_TRANSITION_SLIDE_MS      200.0
+#define SHELL_TRANSITION_PUSH_MS       220.0
+#define SHELL_TRANSITION_FADE_MAX_ALPHA 0.55f
+#define SHELL_TRANSITION_SLIDE_FRAC     0.16f
 ```
 
-The pure math/state API (`shell_transition_begin`, `shell_transition_tick`,
-`shell_transition_alpha`, `shell_transition_offset`, `shell_transition_done`,
-`shell_transition_kind_for`) is compiled in the host test target and covered by `ctest`.
+The existing pure API (`shell_transition_reset`, `_start`, `_duration_for`, `_progress`,
+`_ease_out`, `_fade_alpha`, `_overlay_alpha`, `_slide_offset`, `_needs_fade_switch`, `_done`)
+is compiled into the host `transition` test. Extend it with pure helpers (kind/direction
+choice, pending-target/rapid-replace state, fallback decision) and keep it Raylib-free.
+
+`struct playos_shell` gets a `struct shell_transition transition` field and `main.c` owns the
+renderer-side snapshot state (a lazily created/reused `RenderTexture2D`, its dimensions and
+validity). Any fields needed for the FADE midpoint swap (`switched`) or rapid-input target
+replacement are added to the struct without renaming the existing fields.
 
 ### Main-loop integration
 
 - `shell_switch_screen(s, target)` computes the transition kind/direction and either starts
-  a transition or calls `shell_switch_screen_now(s, target)` immediately for bypass cases.
+  a transition or calls an internal `shell_switch_screen_now(s, target)` immediately for
+  bypass cases. Snapshot capture happens before `now()` calls the target's `enter()`.
 - While `transition.active`:
   - skip screen update handlers and the shared top-bar handler;
-  - keep drawing at full rate (`busy` true) and advance `shell_transition_tick(s)`;
+  - keep drawing at full rate (`busy` true) and drive progress from `s->elapsed_time` with
+    `shell_transition_progress`/`_done`;
   - render the outgoing snapshot/veil and the incoming live screen according to kind;
   - ignore normal input; reserved screenshot/system paths still operate.
-- At completion, clear transition state and resume normal update/draw.
+- At completion, clear transition state, release/retain the snapshot texture for reuse, and
+  resume normal update/draw.
 - Refactor the main draw switch into `shell_draw_screen(s, enum playos_screen)` so the
-  compositor can call the current screen draw without duplicating the switch.
+  compositor and snapshot capture can call the current screen draw without duplicating the
+  switch.
 
 ### Rendering rules
 
@@ -199,7 +226,7 @@ Sprint 81 implements the engine with a conservative default mapping (refined in 
 | Navigation | Kind |
 |---|---|
 | Top-bar/top-level sibling screens | CROSSFADE (or FADE fallback) initially; SLIDE in Sprint 82 |
-| Home → Library / Store / Game Detail / Gallery | PUSH |
+| Home → Library / Store / Game Detail; Media/System → Gallery | PUSH |
 | Back from sub-screen | PUSH reverse |
 | System/Network/Profile/Settings transitions | FADE |
 | Recovery / Installer / splash / game handoff | none (immediate) |
@@ -224,7 +251,7 @@ No platform API, compositor, init, runtime or SDK changes.
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
 | S81-T1 | Verify `RenderTexture2D`/`BeginTextureMode` and screen draw-to-texture on the PlayOS GLES backend and headless; measure 1080p snapshot cost; record fallback decision | `playos-shell` | not started |
-| S81-T2 | Add pure `shell_transition.c/.h` state machine/easing/duration/kind/direction helpers with host tests (`test_transition`) | `playos-shell` | not started |
+| S81-T2 | Add pure `shell_transition.c/.h` state machine/easing/duration/kind/direction helpers with host tests (`test_transition`) | `playos-shell` | done (`eb53728`; timing/easing/state helpers + `transition` ctest; extend for renderer-adjacent state) |
 | S81-T3 | Add transition fields/API to `struct playos_shell`; refactor draw dispatch into `shell_draw_screen`; hook `shell_switch_screen` with immediate bypass rules | `playos-shell` | not started |
 | S81-T4 | Implement FADE veil path (midpoint swap, scrim overlay, timeout, input lockout, full-rate redraw) | `playos-shell` | not started |
 | S81-T5 | Implement snapshot capture/compositor for CROSSFADE/SLIDE/PUSH, reuse/resize texture, fallback to FADE; wire default mapping; verify build/host tests | `playos-shell` | not started |
@@ -244,7 +271,8 @@ No platform API, compositor, init, runtime or SDK changes.
    back-navigation and `previous_screen` behavior is unchanged.
 5. If snapshot texture creation fails, the shell logs once and falls back to FADE; it never
    hangs or leaves stale transition state.
-6. `ctest` passes (including new transition tests), `tools/check-screen-wiring.sh` passes,
+6. `ctest` passes (including the existing `transition` suite), `tools/check-screen-wiring.sh`
+   passes,
    and device/QEMU verification records transition timing and frame time on the Ally.
 
 ---
@@ -252,8 +280,8 @@ No platform API, compositor, init, runtime or SDK changes.
 ## Test Strategy
 
 - **Host (`ctest`):** pure transition timing/easing/kind/direction tests, bypass cases,
-  rapid-request replacement, reduce_motion, snapshot-failure fallback state; existing 19 tests
-  remain green.
+  rapid-request replacement, reduce_motion, snapshot-failure fallback state; extend the
+  existing `transition` suite and keep all 19 suites green.
 - **QEMU:** smoke boot to shell, navigate top bar and Home→Library/System; verify no crash and
   transitions complete under software rendering.
 - **On device (ROG Ally):** hot-swap shell, run through Games/Media/Network/Profile/Settings,
