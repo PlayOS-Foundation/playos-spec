@@ -314,6 +314,11 @@ Completed 2026-12-23 (`playos-shell` `d36365a`).
   16 ms p50 / 20 ms p95 with max 20.4–21.1 ms during transitions; no snapshot-unavailable,
   ERROR, segfault or assertion lines. Virtual pad was destroyed and the shell restarted after
   testing.
+- **Follow-up polish (`playos-shell` `2f0eb5c`):** outgoing snapshots now preserve the
+  top-bar/Home focus highlight (focus is cleared in `shell_switch_screen_now()` after capture,
+  not before), and SLIDE translates the live incoming screen by the spec's opposite ±0.04W
+  settling to 0 via `render_set_frame_offset()`; host 20/20, device shell sha
+  `430ebf447fee66d3576cfdd57f6c924c77c3f00d39f31951669c22c33fe3d182`.
 - **Parked:** direct touch user-pill/library-search injection was not available through
   `playos-dev input` (touch path preserves S81 lockout and passes the slide hint); QEMU
   software smoke not run; `reduce_motion` was verified in S81 and the same bypass is retained.
