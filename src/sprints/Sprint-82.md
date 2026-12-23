@@ -314,11 +314,17 @@ Completed 2026-12-23 (`playos-shell` `d36365a`).
   16 ms p50 / 20 ms p95 with max 20.4–21.1 ms during transitions; no snapshot-unavailable,
   ERROR, segfault or assertion lines. Virtual pad was destroyed and the shell restarted after
   testing.
-- **Follow-up polish (`playos-shell` `2f0eb5c`):** outgoing snapshots now preserve the
+- **Follow-up polish (`playos-shell` `2f0eb5c`):** outgoing snapshots preserve the
   top-bar/Home focus highlight (focus is cleared in `shell_switch_screen_now()` after capture,
-  not before), and SLIDE translates the live incoming screen by the spec's opposite ±0.04W
-  settling to 0 via `render_set_frame_offset()`; host 20/20, device shell sha
+  not before); host 20/20, device shell sha
   `430ebf447fee66d3576cfdd57f6c924c77c3f00d39f31951669c22c33fe3d182`.
+- **PS5-style motion pass (`playos-shell` `cf4c7c9`):** persistent top-bar/status chrome is
+  clipped out of the composited snapshot so it never ghosts; SLIDE is now an opaque
+  full-width horizontal exit of the outgoing content under the fixed top bar
+  (`shell_transition_slide_offset_full()`, host-tested), and PUSH fades the outgoing content
+  below fixed chrome rather than scaling/duplicating the whole frame. Incoming-frame
+  translation was removed. Host 20/20, device shell sha
+  `7724077f7ff87acbecb0f0568d54d250a285291cdede7a144b2a9bb65c25d585`.
 - **Parked:** direct touch user-pill/library-search injection was not available through
   `playos-dev input` (touch path preserves S81 lockout and passes the slide hint); QEMU
   software smoke not run; `reduce_motion` was verified in S81 and the same bypass is retained.
