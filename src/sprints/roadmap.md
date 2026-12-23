@@ -318,8 +318,8 @@ login variants). Stitch labels were aligned to shell names on 2026-12-19.
 
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
-| J1 | [81](Sprint-81.md) — Shell Screen Transition Framework | **done** (2026-12-23; host 20/20 + Ally GLES validated; QEMU/headless smoke parked) | I3/S80; shell-only; input lockout + reduce_motion bypass; no critical-screen motion |
-| J2 | [82](Sprint-82.md) — Screen Transition Choreography and Motion Polish | **done** (2026-12-23; directional SLIDE/PUSH/FADE verified on host + Ally; touch-pill injection/QEMU smoke parked) | J1; directional slides/push/fades, touch/back compatibility, Ally frame-budget verification |
+| J1 | [81](Sprint-81.md) — Shell Screen Transition Framework | **reverted** (2026-12-23; UX preference is instant screen cuts) | I3/S80; not shipped |
+| J2 | [82](Sprint-82.md) — Screen Transition Choreography and Motion Polish | **reverted** (2026-12-23; UX preference is instant screen cuts) | J1; not shipped |
 
 Lane J turns the instant `shell_switch_screen()` cut into a coherent console-style motion
 language while keeping critical scenes and reduced-motion users instant.
@@ -344,19 +344,20 @@ execution order for the remaining sprints. Independent work can run in parallel 
 
 | Order | Sprint | Lane | Status / gate | Notes |
 |---|---|---|---|---|
-| 1 | [81](Sprint-81.md) — Shell Screen Transition Framework | J | **done** (2026-12-23; shell `3e21ed4`; host 20/20 + Ally GLES; QEMU/headless smoke parked) | Delivered the engine, FADE + snapshot compositor, input lockout and close-out |
-| 2 | [82](Sprint-82.md) — Screen Transition Choreography and Motion Polish | J | **done** (2026-12-23; shell `d36365a`; host 20/20 + Ally; touch-pill injection/QEMU smoke parked) | Directional SLIDE/PUSH/FADE choreography, edge cases, Ally verification |
-| 3 | [27](Sprint-27.md) — Identity Backbone (Keycloak) | B | **ready** (2026-12-05) | `playos-cloud` only; can run in parallel with S81/S82 because repos are disjoint |
-| 4 | [25](Sprint-25.md) — PlayOSUniverse P1 (device linking) | B | Phase A + daemon/init/shell pieces can start now (T1, T2 → T5–T7); auth T3/T4/T8 after S27 T1–T4 | S21/S23/S47 gates are already satisfied |
-| 5 | [26](Sprint-26.md) — Website rewrite + SignUp/SignIn | B | frontend-only and independent (`playos-foundation`); backend wiring after S27 | Can start in parallel with S27/S81/S82; no other repo changes |
-| 6 | [24](Sprint-24.md) — Marketplace v1 (P1 + P2) | C | **ready**; depends on S23 + S28 (both done) | Run after S82 to avoid `playos-shell` overlap; P1 can parallel Lane B; P2 entitlements consume S27 roles later |
-| 7 | [65](Sprint-65.md) — Opt-in profiling image and deep diagnostics | D | **optional**; independent | Can run in parallel with any lane; separate defconfig only |
-| 8 | [66](Sprint-66.md) — Optional on-device performance HUD | D | **optional**; after S62–S64 soak | Independent of S65; dev-marker-gated |
-| 9 | [20](Sprint-20.md) — Media/browser strategy assessment | — | **post-MVP assessment only**, unscheduled | No implementation work approved |
+| 1 | [27](Sprint-27.md) — Identity Backbone (Keycloak) | B | **ready** (2026-12-05) | `playos-cloud` only; next implementation sprint |
+| 2 | [25](Sprint-25.md) — PlayOSUniverse P1 (device linking) | B | Phase A + daemon/init/shell pieces can start now (T1, T2 → T5–T7); auth T3/T4/T8 after S27 T1–T4 | S21/S23/S47 gates are already satisfied |
+| 3 | [26](Sprint-26.md) — Website rewrite + SignUp/SignIn | B | frontend-only and independent (`playos-foundation`); backend wiring after S27 | Can start in parallel with S27/S25; no other repo changes |
+| 4 | [24](Sprint-24.md) — Marketplace v1 (P1 + P2) | C | **ready**; depends on S23 + S28 (both done) | P1 can parallel Lane B; P2 entitlements consume S27 roles later |
+| 5 | [65](Sprint-65.md) — Opt-in profiling image and deep diagnostics | D | **optional**; independent | Can run in parallel with any lane; separate defconfig only |
+| 6 | [66](Sprint-66.md) — Optional on-device performance HUD | D | **optional**; after S62–S64 soak | Independent of S65; dev-marker-gated |
+| 7 | [20](Sprint-20.md) — Media/browser strategy assessment | — | **post-MVP assessment only**, unscheduled | No implementation work approved |
 
-**Sequential default:** S27 → S25 → S26 → S24 → S65 → S66 → S20 (S81 and S82 complete).
-**Parallel opportunities:** S27 (`playos-cloud`) and S26 (`playos-foundation`) can overlap
-the S81/S82 shell work; S65 can fill any gap; S24 P1 can overlap Lane B after S82.
+**Sequential default:** S27 → S25 → S26 → S24 → S65 → S66 → S20.
+**Parallel opportunities:** S27 (`playos-cloud`) and S26 (`playos-foundation`) can overlap;
+S65 can fill any gap; S24 P1 can overlap Lane B.
+
+**Reverted 2026-12-23:** [S81](Sprint-81.md) and [S82](Sprint-82.md) (screen transitions)
+were implemented and then reverted after UX feedback — the shell uses instant screen cuts.
 
 Parked verification and follow-ups (not new sprints: Ally live-USB flash, S64 baseline
 refresh/workflow dispatch, on-device 3-strike rollback, older device/human checks) stay in

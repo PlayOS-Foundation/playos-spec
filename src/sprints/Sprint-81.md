@@ -10,8 +10,9 @@ selected transition type, input is locked out until the transition completes, `r
 makes switching instant, and a render-texture failure falls back to the veil fade without
 breaking navigation.
 
-**Status:** ✅ Complete (2026-12-23) — framework implemented on `playos-shell` `3e21ed4` and
-validated on host + ROG Ally (GLES backend); QEMU/software smoke not run (parked).
+**Status:** ⛔ Reverted (2026-12-23) — transition wiring removed after UX feedback; shell
+returns to instant screen cuts (`playos-shell` `4675bef`). The pure timing helpers remain;
+do not re-enable transitions without a new UX decision.
 
 **Sequencing:** Follows [Sprint 80](Sprint-80.md) typography/font work and the recent shell
 navigation consistency changes. Touches `playos-shell` only plus close-out pins in
@@ -313,7 +314,12 @@ No platform API, compositor, init, runtime or SDK changes.
 
 ## Result
 
-Completed 2026-12-23 (`playos-shell` `3e21ed4`).
+Completed 2026-12-23 (`playos-shell` `3e21ed4`), then **reverted** on the same day
+(`playos-shell` `4675bef`) because the UX preference is instant screen switches with no
+transitions. The implementation below is historical; the shell tree matches the pre-S81
+instant-cut behavior (`eb53728`) again.
+
+Original implementation notes (historical):
 
 - **Implementation:** `shell_transition.c/.h` remains the Raylib-free pure state/timing
   module (extended with `shell_transition_uses_snapshot()` / `_fallback_kind()` and host

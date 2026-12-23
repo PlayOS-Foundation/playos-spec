@@ -11,8 +11,8 @@ screens use the veil fade; all transitions respect `reduce_motion`, critical scr
 foreground; device walkthrough with mid-transition stream/screenshots and no frame-time
 regression.
 
-**Status:** ✅ Complete (2026-12-23) — choreography implemented on `playos-shell` `d36365a`
-and validated on host + ROG Ally; touch-pill injection and QEMU smoke parked.
+**Status:** ⛔ Reverted (2026-12-23) — transition choreography removed with Sprint 81 after
+UX feedback; shell uses instant screen cuts (`playos-shell` `4675bef`).
 
 **Sequencing:** Requires [Sprint 81](Sprint-81.md) transition framework complete and pinned
 (done 2026-12-23). Touches `playos-shell` (transition choreography, `main.c` navigation
@@ -288,7 +288,11 @@ No platform API, compositor, init, runtime or SDK changes.
 
 ## Result
 
-Completed 2026-12-23 (`playos-shell` `d36365a`).
+Completed 2026-12-23 (`playos-shell` `d36365a`), then **reverted** on the same day
+(`playos-shell` `4675bef`) with Sprint 81 — transitions are disabled and navigation is
+instant again.
+
+Original implementation notes (historical):
 
 - **T1/T2 — mapping + directional SLIDE:** added `shell_transition_slide_direction_for_step()`
   (right/higher nav step → outgoing shifts left `-1`; left/lower → right `+1`; wrap uses the
