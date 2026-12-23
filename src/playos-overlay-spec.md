@@ -82,7 +82,9 @@ chips (battery/thermal), and a volume bar. Navigation (implemented): the quick m
 **Resume Game**, **Quit Game**, **Performance Profile**. D-pad Up/Down moves focus; A activates the
 focused item; B resumes (hides the overlay) and never quits; D-pad Left/Right steps the volume; SELECT
 opens the power menu. **Quit Game opens a "Quit Game?" confirmation popup** asking the user to confirm
-(A Quit Game / B Cancel); A sends `TerminateGame`, B returns to the quick menu. Within the power menu:
+(A Quit Game / B Cancel); A sends `TerminateGame` and keeps the confirmation panel until the
+compositor hides the overlay on game exit (no flash back to the pause menu), while B returns to the
+quick menu. Within the power menu:
 Up/Down = move cursor, A = confirm, B = back. Within the profile selector: Up/Down or Left/Right =
 change, A = apply, B = back. The d-pad is decoded from both `ABS_HAT0X/ABS_HAT0Y` (xpad / hid-asus on
 the ROG Ally) and `BTN_DPAD_*`. The overlay prefers the dev-companion virtual gamepad when present,
@@ -134,8 +136,10 @@ Notifications are queued; at most one is shown at a time.
 
 Volume is adjusted from the quick menu:
 - D-pad Left/Right: ±5% per step (one step per press edge)
+- Hardware `KEY_VOLUMEUP` / `KEY_VOLUMEDOWN` vendor-node keys are decoded by the overlay while it
+  is visible, step the same master volume, and refresh the bar immediately
 - Calls `playos_audio_set_master_volume(new_volume)`
-- Visual: a `Volume: NN%` status line, plus `(muted)` when muted
+- Visual: a `Volume: NN%` label and bar, plus `(muted)` when muted
 - Mute is not bound in the overlay (there is no L1 mute); the hardware volume keys and alsa handle system level
 
 ---
