@@ -11,13 +11,14 @@ screens use the veil fade; all transitions respect `reduce_motion`, critical scr
 foreground; device walkthrough with mid-transition stream/screenshots and no frame-time
 regression.
 
-**Status:** 🟡 Specified (2026-12-21) — reviewed implementation-ready 2026-12-23; blocked on
-the Sprint 81 engine (S81-T2 helpers exist, T1/T3–T5 pending).
+**Status:** 🟡 Specified (2026-12-21) — reviewed implementation-ready 2026-12-23; Sprint 81
+engine is complete and pinned (`playos-shell` `3e21ed4`).
 
-**Sequencing:** Requires [Sprint 81](Sprint-81.md) transition framework complete and pinned.
-Touches `playos-shell` (transition choreography, `main.c` navigation metadata, screen/graph
-helpers, docs) and close-out pins; no platform API/compositor/init changes. No other sprint
-should write `src/shell_transition.c/.h` or the main draw compositor concurrently.
+**Sequencing:** Requires [Sprint 81](Sprint-81.md) transition framework complete and pinned
+(done 2026-12-23). Touches `playos-shell` (transition choreography, `main.c` navigation
+metadata, screen/graph helpers, docs) and close-out pins; no platform API/compositor/init
+changes. No other sprint should write `src/shell_transition.c/.h` or the main draw compositor
+concurrently.
 
 ---
 
@@ -38,11 +39,15 @@ Then read, in this order: [`playos-shell/AGENTS.md`](../../playos-shell/AGENTS.m
 
 ### State of the world (condensed — still authoritative)
 
-- Today only Sprint 81-T2's pure `shell_transition.c/.h` helpers exist (`playos-shell`
-  `eb53728`); they are not yet wired into `include/shell.h` or `main.c` —
-  `shell_switch_screen()` is still an instant cut. S82 starts only after S81 provides the
-  transition state/compositor, `shell_draw_screen()`, snapshot `RenderTexture2D` handling,
-  FADE fallback and input lockout.
+- Sprint 81 is delivered (`playos-shell` `3e21ed4`): `struct playos_shell` embeds
+  `struct shell_transition transition`; `main.c` owns `g_transition_snapshot` (one reused
+  `RenderTexture2D`), `shell_draw_screen()`, `shell_switch_screen_now()`,
+  `shell_transition_choose_kind()` (conservative mapping: top-level sibling → CROSSFADE,
+  Home→Library/Store/Game Detail + Media/System→Gallery → PUSH, contextual → FADE),
+  `shell_transition_capture()`/`_settle()`/`_advance()`, FADE fallback and input/touch/tone
+  lockout. `render_util.c` has `render_capture_begin/end()` to suppress nested
+  `BeginDrawing()` while drawing into the snapshot FBO. S82 extends the mapping/compositor; do
+  not rewrite the S81 state machine or snapshot capture unless a real bug requires it.
 - The top bar is shared across Home, Library, Media, Network, Profile, Settings, Store and
   System. Its focused state uses `topbar_focus`/`topbar_nav` (0 Games, 1 Media, 2 Network,
   3 User, 4 Settings; `topbar_section_for_screen` maps SCREEN_MEDIA/NETWORK/PROFILE/SETTINGS
@@ -54,10 +59,12 @@ Then read, in this order: [`playos-shell/AGENTS.md`](../../playos-shell/AGENTS.m
   recent list/focus and restores library/game-detail selection). Never rely on rendering a
   previous screen live after `enter()`.
 - Touch handling in `main.c` currently routes the top-bar user pill (`topbar_user_*` rect)
-  and the Game Library search control (`library_search_*` rect); `shell_switch_screen` is
-  called directly from touch/controller paths (`main.c`, `screen_*.c`, and the debug-screen
-  route). Gallery is reached from Media tile 6 or System → Screenshots, and its back returns
-  to Media when `previous_screen == SCREEN_MEDIA`, otherwise Home.
+  and the Game Library search control (`library_search_*` rect); S81 locks all of it (and
+  screen/top-bar update handlers and UI tones) while a transition is active — reserved
+  screenshot/system handling still runs. `shell_switch_screen` is called directly from
+  touch/controller paths (`main.c`, `screen_*.c`, and the debug-screen route). Gallery is
+  reached from Media tile 6 or System → Screenshots, and its back returns to Media when
+  `previous_screen == SCREEN_MEDIA`, otherwise Home.
 - Shell host tests are 20 suites, including `transition` and `screen_wiring` (Stitch
   contract).
 - `reduce_motion` disables easing/scale animations and must make transitions instant.
@@ -67,14 +74,23 @@ Then read, in this order: [`playos-shell/AGENTS.md`](../../playos-shell/AGENTS.m
 - **Direction depends on the actual navigation graph, not enum order.** Top-level order is
   Games → Media → Network → User → Settings (`topbar_nav` / `home.nav` 0–4; User index 3 maps
   to `SCREEN_PROFILE`); use the top-bar nav move/delta and `topbar_section_for_screen`, not
-  `SCREEN_*` enum numeric differences or raw wrap-around subtraction.
+  `SCREEN_*` enum numeric differences or raw wrap-around subtraction. S81's
+  `shell_transition_choose_kind()` currently derives direction as `(to_section >=
+  from_section) ? 1 : -1` for CROSSFADE; S82 must add a caller-supplied nav-step hint from
+  `shell_topbar_update` / Home's `home.nav` handler so a wrap step (e.g. Games→Settings via
+  left) animates in the actual button direction.
+- **S81's slide-offset sign:** `shell_transition_slide_offset()` returns `direction *
+  width * 0.16 * ease_out(p)`; positive `direction` shifts the outgoing snapshot right
+  (backward/lower index), negative shifts left (forward/higher index). Keep the S82 SLIDE
+  mapping consistent with that sign and cover it with pure tests.
 - **Home→Gallery has no direct route.** Gallery is entered from Media tile 6 (`Captures`) or
   `System → Screenshots`; its back returns to Media if `previous_screen == SCREEN_MEDIA`,
   otherwise Home (`screen_gallery.c`). Profile back returns to `previous_screen` except
   Profile/Users collapse to Home.
-- **Do not capture a stale/empty snapshot on rapid input.** If a second switch arrives during
-  a transition, either replace the pending target cleanly or finish/restart from a valid live
-  frame; never snapshot a half-composited frame.
+- **Do not capture a stale/empty snapshot on rapid input.** Input is locked out during a
+  transition; if a programmatic second switch arrives, S81's `shell_transition_settle()`
+  finishes the first before the new capture, so always snapshot from the settled live screen
+  (or fall back to FADE); never snapshot a half-composited frame.
 - **Screen state resets are destructive.** Snapshot before `enter()`, switch state
   immediately, and keep back behavior (`previous_screen`, Home/Library restore, Gallery/Media
   return, Profile return) unchanged.
@@ -134,7 +150,9 @@ before finishing.
    and game foreground remain immediate.
 4. **Durations/easing** — 180–220 ms, ease-out cubic; global constants in one place, not
    per-screen magic numbers. `reduce_motion` makes all transitions instant.
-5. **No transition stacking** — rapid switch requests resolve to the newest valid target;
+5. **No transition stacking** — S81 locks input during a transition; controller/touch
+   presses during it are ignored (no queue). A programmatic second `shell_switch_screen()`
+   settles the active transition first and then starts fresh from the settled live screen;
    transitions time out by wall clock and never leave input locked.
 6. **Compatibility** — `previous_screen`, back paths, top-bar focus, touch targets, screenshot
    capture and the sprint 81 fallback behavior remain intact.
@@ -149,7 +167,7 @@ before finishing.
 
 | Navigation | Kind | Direction | Duration |
 |---|---|---:|---:|
-| Top bar Games ↔ Media ↔ Network ↔ User ↔ Settings | SLIDE | left when moving to a higher top-bar index, right when moving back | 200 ms |
+| Top bar Games ↔ Media ↔ Network ↔ User ↔ Settings | SLIDE | shift outgoing left when moving to a higher top-bar index, right when moving back | 200 ms |
 | Home → Library / Store / Game Detail | PUSH (forward) | depth in | 220 ms |
 | Library / Store / Game Detail → Home | PUSH (reverse) | depth out | 180 ms |
 | Media/System → Gallery; Gallery → Media (if previous) / Home | PUSH (forward/reverse) | depth | 180–220 ms |
@@ -158,10 +176,12 @@ before finishing.
 | Any → Recovery / Installer | NONE | — | 0 ms |
 | Game launch / return from game foreground | NONE | — | 0 ms |
 
-The top-bar direction is derived from the top-bar nav move (higher index = left motion,
-lower = right motion, using the left/right wrap as the actual ±1 step rather than raw
-arithmetic); Home mirrors this with `home.nav` while `home.focus == 2`. All other
-`shell_switch_screen()` call sites map through the same from→to rule table.
+The top-bar direction is derived from the top-bar nav move (higher index = outgoing moves
+left / `direction = -1` in `shell_transition_slide_offset()`; lower = outgoing moves right /
+`direction = +1`; use the actual ±1 wrap step, not raw arithmetic). Home mirrors this with
+`home.nav` while `home.focus == 2`; both callers must pass the step hint into
+`shell_switch_screen()` before clearing their focus state. All other `shell_switch_screen()`
+call sites map through the same from→to rule table.
 
 ### Visual rules
 
@@ -169,9 +189,11 @@ arithmetic); Home mirrors this with `home.nav` while `home.focus == 2`. All othe
   screen starts at the opposite `∓0.04 * screen_width` and settles to 0, or use the same
   offset for both with alpha crossfade; keep the shared XMB backdrop continuous so the motion
   reads as one environment. No hard edge or black flash.
-- **PUSH:** outgoing snapshot dims/fades while incoming live screen fades in with a 0.98→1.0
-  scale; reverse swaps the roles. Keep the background visible under the blend so the XMB
-  waves do not pop.
+- **PUSH:** using the single outgoing snapshot (S81 capture; no second texture), the live
+  incoming screen is drawn normally while the outgoing snapshot fades/dims and gently scales
+  (forward: 1.0→1.04; reverse: 1.04→1.0 or equivalent depth cue). Reverse changes the scale
+  direction and slide sign rather than rendering the incoming screen into a texture. Keep the
+  background visible under the blend so the XMB waves do not pop.
 - **FADE:** Sprint 81 veil through `XMB_BG_DEEP`; no snapshot needed.
 - **Restore semantics:** all animation progress is wall-clock driven; a frame hitch skips
   ahead rather than extending the transition; reduced-motion/high-contrast/OLED themes still
@@ -184,9 +206,10 @@ arithmetic); Home mirrors this with `home.nav` while `home.focus == 2`. All othe
 - Screenshot mid-transition: allowed and captures the blended frame; no special path needed.
 - Resize/DPI change during transition: recreate snapshot at new output size or finish
   immediately; keep the old output dimensions safe.
-- Rapid double-switch: if the incoming screen changes before completion, capture a fresh
-  outgoing snapshot from the settled current screen (or fall back to FADE) and retarget; no
-  stale frame remains.
+- Rapid double-switch: controller/touch input is locked out during a transition (S81), so
+  presses are ignored. A programmatic `shell_switch_screen()` during a transition settles the
+  active transition first (S81 `shell_transition_settle`) and captures a fresh outgoing
+  snapshot from the settled current screen (or falls back to FADE); no stale frame remains.
 
 ---
 
@@ -194,7 +217,7 @@ arithmetic); Home mirrors this with `home.nav` while `home.focus == 2`. All othe
 
 | Repo | Work |
 |---|---|
-| `playos-shell` | Choreography mapping/direction helpers in `shell_transition.c/.h`; wire `main.c` navigation paths and top-bar/Home direction metadata; visual tuning; touch/back compatibility fixes; docs update; host tests for direction mapping/durations |
+| `playos-shell` | Choreography mapping/direction helpers in `shell_transition.c/.h` and `main.c` (`shell_transition_choose_kind()` + top-bar/Home step hint); SLIDE/PUSH compositor visual tuning; touch/back compatibility; docs update; host tests for direction mapping/durations |
 | `playos-spec` | This sprint; close-out result and any shell-spec notes |
 | `playos-refdistro` | Pin shell commit at close-out |
 | `playos-memorymap` | Record result/parked items at close-out |
@@ -207,10 +230,10 @@ No platform API, compositor, init, runtime or SDK changes.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S82-T1 | Navigation graph → transition rule/direction table with pure host tests; expose top-bar nav delta to `shell_switch_screen` callers | `playos-shell` | not started |
+| S82-T1 | Navigation graph → transition rule/direction table with pure host tests; replace S81's conservative top-level CROSSFADE mapping, pass a top-bar/Home nav-step hint into `shell_switch_screen` callers | `playos-shell` | not started |
 | S82-T2 | Tune and implement SLIDE horizontal top-level choreography with continuous XMB backdrop and proper reverse direction | `playos-shell` | not started |
 | S82-T3 | Implement PUSH forward/reverse for Home→Library/Store/Game Detail and Media/System→Gallery, wire FADE for contextual screens; verify rapid input and back state | `playos-shell` | not started |
-| S82-T4 | Harden edge cases: reduce_motion, suspend/game foreground cancellation, touch/top-bar lockout, mid-transition resize/screenshot, fresh snapshot after rapid switch | `playos-shell` | not started |
+| S82-T4 | Harden edge cases: reduce_motion, suspend/game foreground cancellation, touch/top-bar lockout (S81), mid-transition resize/screenshot, fresh snapshot after a programmatic settle/switch | `playos-shell` | not started |
 | S82-T5 | Device verification: controller walkthrough all OpenXMB screens, rapid inputs, touch user pill/library search, mid-transition stream/screenshots, p95 frame timing; update docs/contract | `playos-shell`, `playos-refdistro` | not started |
 | S82-T6 | Close-out: result write-up, pins, roadmap status, memory-map entry | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
 
@@ -255,7 +278,7 @@ No platform API, compositor, init, runtime or SDK changes.
 | Risk | Mitigation |
 |---|---|
 | Slide direction feels wrong at wrap-around or from Home vs sub-screens | Derive direction from top-bar nav index delta; test both directions from Home, Media, Settings and wrap to Games |
-| Snapshot captures a partially composed frame on rapid switches | Retarget with fresh capture or fall back to FADE; wall-clock timeout and host tests for repeated switches |
+| Snapshot captures a partially composed frame on a programmatic rapid switch | Settle the active transition first, capture fresh (or fall back to FADE); wall-clock timeout and host tests for repeated switches |
 | Push/reverse breaks back-stack or Home tile restore | Keep `previous_screen` and screen `enter()` behavior untouched; verify Home→Library→Home, Home→System→Home, Profile/Gallery returns |
 | Touch/topbar events fire behind transition | One input lockout covering `main.c` touch routing and `shell_topbar_update`; clear/restore hit rects after settle |
 | Motion causes frame drops or GPU flashes on Ally | Measure snapshot/composite cost at 1080p, reuse texture, keep durations short, restore GL state; fallback to FADE if budget exceeded |
