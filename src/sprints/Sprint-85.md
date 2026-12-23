@@ -12,10 +12,11 @@ teaches exists and was dry-run verified against the current tree; it routes deta
 procedures to `playos-memorymap/RECIPES/` instead of duplicating specs; no publication,
 tag push or device flash was performed during validation.
 
-**Status:** 🟡 Specified (2026-12-22) — implementation not started.
+**Status:** 🟢 Specified (2026-12-22) — reviewed implementation-ready (2026-12-23).
 
 **Sequencing:** After [Sprint 84](Sprint-84.md) so the skill documents the current
-Buildroot/7.4 build reality (S84 is in progress; examples in this sprint are from S83/S84).
+Buildroot/7.4 build reality (S84 complete 2026-12-23: Buildroot `b13b064`, kernel 7.4,
+Mesa 26.3.2, linux-firmware 20261124; examples in this sprint are from S83/S84).
 Touches `playos-refdistro` (canonical skill, docs pointer), the local user-scope
 `~/.kimi-code/skills/` (shim; not tracked in git), `playos-spec` (this sprint + close-out)
 and `playos-memorymap` (status/pointer at close-out). No application/component changes and no
@@ -52,9 +53,9 @@ the existing skills under `playos-refdistro/.kimi-code/skills/` (`ally-images`,
   `ally-images`, `rogallydeveloper`, `playos-raylib`; `~/.kimi-code/skills/` also holds
   `image-inspect`, `playos-stitch-screen`, `stitch`.
 - Build/release knowledge is currently spread across: root `/home/nikmes/playos/AGENTS.md`,
-  `playos-memorymap/RECIPES/` (01–18), `playos-refdistro/Makefile` targets, `scripts/`,
+  `playos-memorymap/RECIPES/` (01–19), `playos-refdistro/Makefile` targets, `scripts/`,
   `.github/workflows/` (`dev-release.yml`, `release.yml`, `qemu-build.yml`,
-  `intel-build.yml`, `production-build.yml`, `device-test.yml`) and
+  `intel-build.yml`, `production-build.yml`, `device-test.yml`, `device-bench.yml`) and
   `playos-refdistro/versions.lock`.
 - Current operational facts the skill must encode (verified during S83/S84, 2026-12-22):
   - Work from `playos-refdistro`; there is no root git repo. `versions.lock` pins Buildroot,
@@ -77,8 +78,8 @@ the existing skills under `playos-refdistro/.kimi-code/skills/` (`ally-images`,
     `make emulator-run ARGS='--game-dir … --game-id … --timeout 300'` (payload from
     `output/ally/target/usr/share/playos/games/` after `make ally-build`, or
     `sdk/scripts/build-emulator.sh`), and on the Ally
-    `scripts/gfx-capability-check.sh --build --root --sandbox --host $target`,
-    `scripts/boot-timeline.sh`.
+    `scripts/gfx-capability-check.sh --build --root --sandbox --host $target` and
+    `ssh root@$target 'sh -s' < scripts/boot-timeline.sh`.
   - KVM on this workspace: `/dev/kvm` may not be readable after a device reset; grant with
     `sudo setfacl -m u:$USER:rw /dev/kvm` (or `usermod -aG kvm` + relogin).
   - All PlayOS kernels embed `rootfs.cpio` (`CONFIG_INITRAMFS_SOURCE` from
@@ -104,8 +105,8 @@ the existing skills under `playos-refdistro/.kimi-code/skills/` (`ally-images`,
     `production-build`); `gh workflow run dev-release.yml --ref main` is a full dry run
     (uploads artifacts, publishes nothing). Pushing a tag is outward-facing/publishing —
     confirm the version and that `main` is pushed with the user first.
-  - Latest dev tag already pushed before S85: `dev-v0.3.22` at `dd2a88d`; latest S84 stack
-    is on the unmerged `sprint84` branches at the time of writing.
+  - Latest dev tag is `dev-v0.3.22` (`dd2a88d`, S83); S84 is merged to `main`
+    (`playos-refdistro` `1eef588`, `playos-spec` `5db5938`, `playos-memorymap` `43f987f`).
 - Do not duplicate spec contracts or the full memorymap recipes in the skill; the skill is a
   concise operational router/checklist with command examples and safety rules.
 - Device state varies (Ally IP, current slot/version); the skill must not hardcode
@@ -196,7 +197,7 @@ Run the dry-run verification in the sprint before finishing.
 
 ### Skill outline
 
-`playos-build-release/SKILL.md` frontmatter: `name`, `description`, `types: prompt` (match
+`playos-build-release/SKILL.md` frontmatter: `name`, `description`, `type: prompt` (match
 existing style), `whenToUse` covering image builds, QEMU/emulator/device validation, pin and
 Buildroot/kernel bumps, tags/releases and CI troubleshooting; `arguments:` none or optional
 `target` (device IP, or discover/ask).
@@ -249,10 +250,13 @@ bash scripts/verify-versions.sh
 make help                       # confirm every `make` target named in the skill exists
 bash -n scripts/qemu-boot-check.sh scripts/qemu-pivot-check.sh \
         scripts/qemu-update-e2e.sh scripts/qemu-install-check.sh \
-        scripts/qemu-recovery-check.sh scripts/emulator-run.sh \
-        scripts/build-install-kernel.sh scripts/gfx-capability-check.sh
-for w in dev-release release qemu-build intel-build production-build device-test; do
-  gh workflow view "$w" >/dev/null   # read-only; proves workflow files exist
+        scripts/qemu-recovery-check.sh scripts/qemu-boot-manager-check.sh \
+        scripts/emulator-run.sh scripts/build-install-kernel.sh \
+        scripts/gfx-capability-check.sh scripts/boot-timeline.sh \
+        scripts/create-update-bundle.sh scripts/verify-versions.sh
+for w in dev-release.yml release.yml qemu-build.yml intel-build.yml \
+         production-build.yml device-test.yml device-bench.yml; do
+  gh workflow view "$w" >/dev/null   # read-only; proves workflow files exist (use filenames)
 done
 # Non-publishing smoke when S84 artifacts exist:
 bash scripts/qemu-boot-check.sh     # optional; no tag/release/flash
