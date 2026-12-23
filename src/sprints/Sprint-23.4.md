@@ -280,3 +280,13 @@ covers `update_choose_target_slot` for pending-reboot states.
 
 **Verified:** acceptance criteria 1–9 are covered by the host tests, the QEMU shell-driven run
 and the Ally run above; no open verification items remain.
+
+**Fourth device finding (2026-12-22):** on the Ally, four `CheckForUpdate` attempts failed
+with `helper error: no_network` (each ~5 s, a DNS/connect timeout) while the Wi-Fi link was
+reconnecting, but the shell displayed "Could not reach the update server". `handle_fetch_error`
+mapped every helper reason except `tls_failed` to `manifest_fetch_failed`, discarding
+`no_network` even though Sprint 23.4 defines "Not connected to the internet" for it. Fixed in
+`playos-init`: `playos_update_check_result_reason()` passes `no_network` and `tls_failed`
+through, and a check retries transient `no_network`/`timeout`/`download_failed` helper errors
+up to three attempts (1 s apart) before reporting the final mapped reason. Host test:
+`test_update_policy`.
