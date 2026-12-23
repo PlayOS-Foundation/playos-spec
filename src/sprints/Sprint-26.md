@@ -11,7 +11,7 @@ minute (what it is, what it gives players today, and where it is going as a
 platform), and can reach Sign Up / Sign In pages with complete, validated
 forms that honestly state accounts are not live yet.
 
-**Status:** 🟡 Specified (2026-09-27) — implementation not started.
+**Status:** 🟡 Specified (2026-09-27) — implementation-ready (reviewed 2026-12-23); frontend-only and independent of Sprint 27 (backend wiring follows when S27 ships).
 
 ---
 

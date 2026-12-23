@@ -4,9 +4,9 @@
 
 **Primary outcome:** a user links their Ally profile to an account by typing a short code at `playosuniverse.com/activate` (or entering email/password on the OSK); the link survives reboot; a game receives a scoped ticket via `playos_account_ticket()` and never sees the refresh token; unlinking revokes and returns the profile to local-only.
 
-**Status:** 🟡 Specified, implementation-ready for **Phase A** (2026-12-05). Phases B–C are gated on Sprint 21 (profiles) and Sprint 27 (identity backbone), neither of which is implemented yet.
+**Status:** 🟡 Specified (2026-12-05) — implementation-ready for Phase A; S21/S23/S47 gates are satisfied, so Phase A and the daemon/init/shell pieces (T1, T2 → T5–T7) can start now. Phase B auth (T3/T4/T8) remains gated on Sprint 27 T1–T4.
 
-**Sequencing:** See the dependency gates below. `playos-cloud` backend + daemon skeleton can start now; anything that authenticates or writes `profiles.json` cannot.
+**Sequencing:** See the dependency gates below. `playos-cloud` backend + daemon skeleton and the init/daemon/shell profile plumbing can start now (S21 profiled and S23/S47 links are in the image); the Keycloak-backed auth/ticket tasks wait for S27 T1–T4.
 
 ---
 
@@ -46,12 +46,12 @@ Phase A = T1 + T2 + T9 tests. Phase B = T3 + T4 (after S27). Phase C = T5 + T6 +
 
 - `playos-cloud` is a **scaffold only** (README + AGENTS); no server, schema or OpenAPI exists yet.
 - Keycloak/S27 is **not deployed**; there is no realm, no `playos-device` client, no device endpoint running.
-- Sprint 21 profiles are **not implemented**; `/data/config/profiles.json` and `/data/profiles/<pid>/auth/` are reserved paths only, and `linked_account_id` is not written by anything.
+- Sprint 21 profiles are **implemented** (`/data/config/profiles.json` and per-profile dirs exist; `linked_account_id` is already parsed/written by `playos-init/src/profile.c`); `/data/profiles/<pid>/auth/` is still a reserved path this sprint must create/use.
 - The image has **no crypto library** for token sealing; Buildroot has no libsodium/mbedtls package enabled. Vendoring a small AEAD is required (decision 5).
 - Canonical IPC framing already exists in `playos-init/ipc/ipc.h`: `SOCK_SEQPACKET`, `"PLOS"` magic, LE length, JSON with `"v":1` and `"type"`. Reuse it; do not invent a second framing.
 - Trusted sockets are `0660 root:playos-trusted` (gid 1000); games are uid 1001 and cannot connect to them.
 - The game launch path already passes a per-game fd: `PLAYOS_LIFECYCLE_FD`. The account transport must use the same **inherited-fd** pattern.
-- System is an eight-row Media Bar column after S33 (About is row 7); Account becomes row 8.
+- System is the OpenXMB System & Power screen (`screen_system_view.c`, 10 System + 3 Power rows); Account becomes an additional System row.
 - The shell OSK path is `playos_input_request_text()` + `playos_input_poll_text()` (see Network passphrase).
 - `playos-cloud` has no language yet; decision 1 fixes it for this sprint.
 
