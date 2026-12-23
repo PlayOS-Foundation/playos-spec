@@ -63,20 +63,30 @@ The overlay is **always alive** but only visible when the compositor maps it. It
 
 ```
 ┌────────────────────────────────────────────┐
-│  PlayOS                                    │
+│  PlayOS                        [80%] [Normal] │
+│  Paused                                    │
 │  Game: <game-id>                           │
-│  Elapsed: 42s                              │
-│  Battery: 80% (Charging)   Thermal: Normal │
-│  CPU: 52C   GPU: 48C                       │
-│  Volume: 75%                               │
-│  Menu:                                     │
-│   ▶ Resume Game                            │
-│     Quit Game                              │
-│     Performance Profile                    │
+│  ─────────────────────────────────────────  │
+│   Resume Game                              │
+│   Quit Game                                │
+│   Performance Profile              Balanced │
+│  Volume  75%                               │
+│  ██████████████████░░░░░                    │
+│  A Select  B Resume  Up/Down Menu ...      │
 └────────────────────────────────────────────┘
 ```
 
-Navigation (implemented): the quick menu is a focus list — **Resume Game**, **Quit Game**, **Performance Profile**. D-pad Up/Down moves focus; A activates the focused item; B resumes (hides the overlay) and never quits; D-pad Left/Right steps the volume; SELECT opens the power menu. **Quit Game requires holding A for ~0.9 s**, with an on-screen percentage readout so the confirm is visible. Within the power menu: Up/Down = move cursor, A = confirm, B = back. Within the profile selector: Left/Right = change, A = apply, B = back. The d-pad is decoded from both `ABS_HAT0X/ABS_HAT0Y` (xpad / hid-asus on the ROG Ally) and `BTN_DPAD_*`.
+The pause overlay is rendered in the PlayOS blue popup style: the game stays visible under a dimmed
+backdrop, with a rounded deep-navy panel, bright focus border, accent-blue selected rows, status
+chips (battery/thermal), and a volume bar. Navigation (implemented): the quick menu is a focus list —
+**Resume Game**, **Quit Game**, **Performance Profile**. D-pad Up/Down moves focus; A activates the
+focused item; B resumes (hides the overlay) and never quits; D-pad Left/Right steps the volume; SELECT
+opens the power menu. **Quit Game opens a "Quit Game?" confirmation popup** asking the user to confirm
+(A Quit Game / B Cancel); A sends `TerminateGame`, B returns to the quick menu. Within the power menu:
+Up/Down = move cursor, A = confirm, B = back. Within the profile selector: Up/Down or Left/Right =
+change, A = apply, B = back. The d-pad is decoded from both `ABS_HAT0X/ABS_HAT0Y` (xpad / hid-asus on
+the ROG Ally) and `BTN_DPAD_*`. The overlay prefers the dev-companion virtual gamepad when present,
+otherwise the Xbox/ASUS controller.
 
 ### Power Menu (accessed from Quick Menu)
 
