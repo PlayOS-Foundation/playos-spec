@@ -12,7 +12,8 @@ teaches exists and was dry-run verified against the current tree; it routes deta
 procedures to `playos-memorymap/RECIPES/` instead of duplicating specs; no publication,
 tag push or device flash was performed during validation.
 
-**Status:** 🟢 Specified (2026-12-22) — reviewed implementation-ready (2026-12-23).
+**Status:** ✅ Complete (2026-12-23) — skill authored and dry-run verified; no publishing or
+flashing performed.
 
 **Sequencing:** After [Sprint 84](Sprint-84.md) so the skill documents the current
 Buildroot/7.4 build reality (S84 complete 2026-12-23: Buildroot `b13b064`, kernel 7.4,
@@ -247,7 +248,8 @@ Read that file and follow it. Work from `/home/nikmes/playos/playos-refdistro`.
 ```sh
 cd ~/playos/playos-refdistro
 bash scripts/verify-versions.sh
-make help                       # confirm every `make` target named in the skill exists
+make help                       # make help hides digit targets (qemu-update-e2e*);
+                                # confirm every cited target exists in the Makefile
 bash -n scripts/qemu-boot-check.sh scripts/qemu-pivot-check.sh \
         scripts/qemu-update-e2e.sh scripts/qemu-install-check.sh \
         scripts/qemu-recovery-check.sh scripts/qemu-boot-manager-check.sh \
@@ -287,9 +289,9 @@ No application code, build files, workflows or spec contracts change.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S85-T1 | Author the canonical `playos-build-release` skill (build/validation/pin/release/gotchas/pointers) using S83/S84 verified facts and existing recipe/skill patterns; add the user shim and refdistro doc pointer | `playos-refdistro` | not started |
-| S85-T2 | Dry-run verification: check every cited `make` target/script/path/workflow exists and behaves as documented (read-only, no publishing/flash/tag); run `verify-versions.sh` and an optional QEMU boot smoke; fix any discrepancies and record the checklist evidence | `playos-refdistro` | not started |
-| S85-T3 | Close-out: result write-up, spec/roadmap status, memory-map entry and skill pointer, pins | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S85-T1 | Author the canonical `playos-build-release` skill (build/validation/pin/release/gotchas/pointers) using S83/S84 verified facts and existing recipe/skill patterns; add the user shim and refdistro doc pointer | `playos-refdistro` | done |
+| S85-T2 | Dry-run verification: check every cited `make` target/script/path/workflow exists and behaves as documented (read-only, no publishing/flash/tag); run `verify-versions.sh` and an optional QEMU boot smoke; fix any discrepancies and record the checklist evidence | `playos-refdistro` | done |
+| S85-T3 | Close-out: result write-up, spec/roadmap status, memory-map entry and skill pointer, pins | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -344,4 +346,38 @@ No application code, build files, workflows or spec contracts change.
 
 ## Result
 
-Pending — filled at close-out.
+Completed 2026-12-23.
+
+- **Deliverables (S85-T1):** canonical
+  `playos-refdistro/.kimi-code/skills/playos-build-release/SKILL.md` (14,415 bytes, ~3.6k
+  tokens; frontmatter `name`/`description`/`type: prompt`/`whenToUse`); user-scope shim
+  `~/.kimi-code/skills/playos-build-release.md` (frontmatter + canonical path pointer); a
+  short "Agent skills" pointer in `playos-refdistro/AGENTS.md`. The skill is a compact router:
+  preflight/discovery, pin and stack updates (kernel, Buildroot, components), build matrix,
+  validation matrix (QEMU/emulator/Intel/Ally/A-B/tamper), tag/release flow, S83/S84 gotchas,
+  evidence/close-out, and pointers to `playos-memorymap/RECIPES/`, `08-gotchas.md` and the
+  existing device/game skills. Committed in `playos-refdistro` as `220add3`.
+- **Dry-run verification (S85-T2):** `scripts/verify-versions.sh` passed; `bash -n` passed on
+  the 15 cited scripts (`qemu-boot-check.sh`, `qemu-pivot-check.sh`, `qemu-update-e2e.sh`,
+  `qemu-install-check.sh`, `qemu-recovery-check.sh`, `qemu-boot-manager-check.sh`,
+  `emulator-run.sh`, `build-install-kernel.sh`, `gfx-capability-check.sh`,
+  `boot-timeline.sh`, `create-update-bundle.sh`, `verify-versions.sh`,
+  `qemu-update-check.sh`, `flash-usb.sh`, `setup-ubuntu.sh`); `gh workflow view` resolved all
+  seven `.yml` workflows (`dev-release`, `release`, `qemu-build`, `intel-build`,
+  `production-build`, `device-test`, `device-bench`); every cited `make` target exists in the
+  `Makefile` (`setup`, `verify-pins`, `qemu-build`, `emulator-build`, `emulator-run`,
+  `intel-build`, `intel-dev-usb-image`, `ally-build`, `ally-production-build`,
+  `ally-dev-usb-image`, `ally-prod-usb-image`, `update-bundle`, `qemu-pivot-check`,
+  `qemu-update-e2e`, `qemu-shell-update-e2e`). Note: `make help` omits the two
+  `qemu-*-update-e2e` targets because its grep class is `[a-zA-Z_-]+` (no digits); this was
+  recorded as a skill gotcha. All cited paths exist (five defconfigs, board kernel configs,
+  linux/linux-headers hash files, C23 patch, RECIPES 01/03/04/05/06/07/12/13/19, PlayOS map
+  docs, `playos_dev.py`, user shim, canonical skill). Non-publishing smoke
+  `bash scripts/qemu-boot-check.sh` passed on the S84 QEMU artifacts (`playos-init started as
+  PID 1`, dev mode); the device discovery command returned the Ally address. No tag, release
+  workflow dispatch, publishing action, device update or flash was run. The skill catalog
+  picked up the user shim. `tools/check-map.sh` and `verify-versions.sh` are clean; the spec
+  `check-sprints.sh` shows only the pre-existing Sprint-80 missing-section failures.
+- **Close-out (S85-T3):** roadmap D20 marked done; `playos-memorymap/STATUS.md` records this
+  sprint and the skill pointer, `RECIPES/README.md` points to the skill, and the spec commit
+  is pinned in `playos-refdistro/versions.lock`.

@@ -251,7 +251,7 @@ Tooling-only; it does not gate the product lanes and must never ship in producti
 | D17 | [65](Sprint-65.md) — Opt-in profiling image and deep diagnostics | **specified** (2026-12-18) | D15 (patterns/helpers); optional, separate image only; prod lint |
 | D18 | [66](Sprint-66.md) — Optional on-device performance HUD | **specified** (2026-12-18, optional) | D14 + D15; schedule after S62–S64 soak; independent of D16/D17 |
 | D19 | [67](Sprint-67.md) — Faster CI image builds (caching, ccache, dev-channel split) | **implemented** (2026-12-18; warm validation passed; target pilot gated off) | — (CI/build infrastructure; independent of product lanes) |
-| D20 | [85](Sprint-85.md) — Agent Build, Validation and Release Skill | **specified** (2026-12-22) | S84 close-out; documentation/skill only; independent of product lanes |
+| D20 | [85](Sprint-85.md) — Agent Build, Validation and Release Skill | **done** (2026-12-23; skill authored + dry-run verified; no publishing/flash) | S84 close-out; documentation/skill only; independent of product lanes |
 
 ### Lane E — Graphics & SDK compatibility (parallel)
 
