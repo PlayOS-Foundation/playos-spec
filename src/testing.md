@@ -21,6 +21,12 @@ Testing is organized in seven layers, each building on the previous:
 **Layers 1–5 run on every PR and push to `main`.**  
 **Layers 6–7 run on release candidates and scheduled nightly builds.**
 
+**Performance regression (Sprint 64):** dev images run `bench-smoke` nightly and `bench-full`
+weekly through `playos-refdistro/.github/workflows/device-bench.yml` against the checked-in
+`baselines/ally-1080p.json` (tolerances 10% / 5 °C). QEMU/emulator runs validate schema and
+tooling only; softpipe numbers are not a performance baseline. Workloads, baseline update rules
+and the external-tool policy live in `playos-tools/docs/benchmarking.md`.
+
 ---
 
 ## Layer 1 — Host Unit Tests
@@ -180,7 +186,8 @@ Run after every release candidate build. Document results in a test report.
 On a dev image the `playos-dev` suite runner covers the non-interactive checks
 below. The same suite runs nightly from `playos-refdistro`'s
 `.github/workflows/device-test.yml` on a self-hosted runner labelled
-`playos-ally`:
+`playos-ally`; `device-bench.yml` shares the same runner and
+`playos-device-ally` concurrency group for the benchmark suites:
 
 ```sh
 cd playos-tools/tools/playos-dev
