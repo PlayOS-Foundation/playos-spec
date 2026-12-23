@@ -12,8 +12,9 @@ and produces a comparable report against `baselines/ally-1080p.json`; the schedu
 PTS/OpenBenchmarking, GHUL, MangoHud, vkmark, apitrace, hyperfine, fio/iperf3/stress-ng and
 audio/content tools.
 
-**Status:** 🟡 Specified (2026-12-18; reviewed 2026-12-23) — implementation not started.
-Reviewed against the post-S63/S73 tree and the S84 build state; ready for implementation.
+**Status:** ✅ Done (2026-12-23) — T1–T4 implemented and verified on host + Ally (full
+baseline recorded, `bench-smoke` compare green); QEMU schema run, CI workflow dispatch and
+an S84 re-baseline remain parked (see Result).
 
 **Sequencing:** Depends on [Sprint 62](Sprint-62.md) (`PERF` records) and
 [Sprint 63](Sprint-63.md) (truthful bench/profile, suite thresholds, baseline compare,
@@ -310,11 +311,11 @@ exit 0 without running the suite; manual dispatch may fail.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S64-T1 | Add optional perf helper calls to benchmark workload samples; stage `playos_perf.h` / flags for direct Buildroot build and mirror CMake optional block; verify device/desktop builds and packaging | `playos-samples`, `playos-refdistro` | not started |
-| S64-T2 | Author `suites/bench-full.json` + per-workload steps/thresholds and the full Ally baseline (`--baseline-target-class ally-1080p`, keep `shell-idle`/`bunnymark`); validate on QEMU (schema) and Ally (metrics) | `playos-tools` | not started |
-| S64-T3 | Add `.github/workflows/device-bench.yml` (scheduled smoke/full, offline-aware preflight, baseline compare, artifact scan/upload, shared `playos-device-ally` concurrency); record run/attempt | `playos-refdistro` | not started |
-| S64-T4 | Write `docs/benchmarking.md` (workloads, suites, baselines/tolerances, CI, external-tool policy table); update spec `testing.md`; add memory-map recipe 19 | `playos-tools`, `playos-spec`, `playos-memorymap` | not started |
-| S64-T5 | Close-out: Result, pins, roadmap/SUMMARY status, parked checks | `playos-spec`, `playos-refdistro` | not started |
+| S64-T1 | Add optional perf helper calls to benchmark workload samples; stage `playos_perf.h` / flags for direct Buildroot build and mirror CMake optional block; verify device/desktop builds and packaging | `playos-samples`, `playos-refdistro` | done |
+| S64-T2 | Author `suites/bench-full.json` + per-workload steps/thresholds and the full Ally baseline (`--baseline-target-class ally-1080p`, keep `shell-idle`/`bunnymark`); validate on QEMU (schema) and Ally (metrics) | `playos-tools` | done (Ally; QEMU schema parked) |
+| S64-T3 | Add `.github/workflows/device-bench.yml` (scheduled smoke/full, offline-aware preflight, baseline compare, artifact scan/upload, shared `playos-device-ally` concurrency); record run/attempt | `playos-refdistro` | done (workflow authored; dispatch parked) |
+| S64-T4 | Write `docs/benchmarking.md` (workloads, suites, baselines/tolerances, CI, external-tool policy table); update spec `testing.md`; add memory-map recipe 19 | `playos-tools`, `playos-spec`, `playos-memorymap` | done |
+| S64-T5 | Close-out: Result, pins, roadmap/SUMMARY status, parked checks | `playos-spec`, `playos-refdistro` | done |
 
 ---
 
@@ -374,9 +375,47 @@ exit 0 without running the suite; manual dispatch may fail.
 
 ## Result
 
-**Closed:** YYYY-MM-DD on <commit(s)>.
+**Closed:** 2026-12-23 on `playos-tools` `7d755d4`, `playos-samples` `22bcee2`,
+`playos-refdistro` `45ec597` (branch `sprint84`), `playos-spec` `50a2481` + this close-out
+commit, and `playos-memorymap` recipe 19.
 
-- What shipped, with the artifact that proves it (report/baseline files, compare tests, CI
-  run/attempt, Ally/QEMU evidence).
-- What was parked and why (`playos-memorymap/STATUS.md` must carry it too).
-- What this changed in the specs.
+- **S64-T1 (samples):** `bunnymark`, `bullet-hell`, `cel-shading`, `gl-wsi-demo` and
+  `vulkan-wsi-demo` call the optional `playos_perf_frame()` helper behind
+  `PLAYOS_HAVE_PERF`; their CMake files detect `$PLAYOS_SDK/include/playos_perf.h`, and
+  `playos-samples.mk` compiles the same five with the mirrored
+  `br2-external/package/playos-samples/playos_perf.h` and `PLAYOS_HAVE_PERF=1`. Verified SDK
+  device builds for all five, desktop builds for the raylib + GL samples (Vulkan WSI is
+  device-profile only), and an instrumented `bunnymark` on the Ally emitted a real
+  `PERF` record (`fps_avg: 120.11`); the original `/data/games` sample was restored.
+- **S64-T2 (suite + baseline):** `suites/bench-full.json` covers `shell-idle`,
+  `shell-interaction`, `bunnymark`, `bullet-hell`, `cel-shading`, `gl-wsi-demo` and
+  `vulkan-wsi-demo` with the manifest IDs, per-step `requires:["input"]`, picker sign-in and
+  virtual-pad cleanup. A green Ally run on image `0.3.22` (kernel 7.4, report
+  `output/tests/20261223-102441-8d09/report.json`, 154 s) refreshed
+  `baselines/ally-1080p.json` with all seven workload keys
+  (bunnymark 119.78 fps; bullet-hell 55.56, cel-shading 55.57, gl-wsi-demo 54.45,
+  vulkan-wsi-demo 53.79 fps; shell idle/interaction 1 fps per idle policy).
+  `bench-smoke --baseline baselines/ally-1080p.json` then passed
+  (`output/tests/20261223-102724-d6e0/report.json`, baseline `ok: true`). Python tests
+  37/37; `test_bench_full_suite_and_baseline_schema` covers labels, manifest IDs, input
+  requirements, cleanup and baseline keys.
+- **S64-T3 (CI):** `.github/workflows/device-bench.yml` runs nightly `bench-smoke`
+  (`43 4 * * *`), weekly `bench-full` (`13 5 * * 0`) and manual dispatch on the
+  `playos-ally` runner, shares the `playos-device-ally` concurrency group with
+  `device-test.yml`, classifies scheduled preflight failures as `device_unavailable`
+  (step summary + `output/device-unavailable.json`) and scans/uploads reports, CSVs and
+  selected profile artifacts.
+- **S64-T4 (docs):** `playos-tools/docs/benchmarking.md` documents workloads, suite schema,
+  baseline/compare/update rules, CI and the external-tool policy table; `testing.md` notes
+  the benchmark regression layer; memory-map recipe 19 documents the procedure and recipes
+  13/14 are updated. `playos-memorymap/tools/check-map.sh` is clean (19 recipes, 0
+  failures); `check-sprints.sh` has no Sprint-64 issues (three pre-existing Sprint-80
+  section failures remain).
+- **Parked checks:** an actual `device-bench.yml` CI run must wait until the workflow reaches
+  the default branch (GitHub dispatch returns 404 for branch-only workflow files); the QEMU
+  schema run was not executed because the available `output/qemu` image predates the current
+  WSI sample set (host schema/runner tests cover step/report/baseline logic; run it on a
+  fresh QEMU dev image); production image rebuild/lint and a baseline refresh on the final
+  S84 Buildroot/Mesa image remain open. All are recorded in `playos-memorymap/STATUS.md`.
+- **Spec changes:** this Result and the revised Sprint 64 review notes; `testing.md`
+  gained the performance-regression paragraph and the shared device-bench concurrency note.
