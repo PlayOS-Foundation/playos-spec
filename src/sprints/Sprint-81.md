@@ -10,8 +10,8 @@ selected transition type, input is locked out until the transition completes, `r
 makes switching instant, and a render-texture failure falls back to the veil fade without
 breaking navigation.
 
-**Status:** 🟡 Partially implemented (2026-12-23) — S81-T2 pure transition helpers + host
-tests landed (`playos-shell` `eb53728`); T1/T3–T5 engine and close-out remain.
+**Status:** ✅ Complete (2026-12-23) — framework implemented on `playos-shell` `3e21ed4` and
+validated on host + ROG Ally (GLES backend); QEMU/software smoke not run (parked).
 
 **Sequencing:** Follows [Sprint 80](Sprint-80.md) typography/font work and the recent shell
 navigation consistency changes. Touches `playos-shell` only plus close-out pins in
@@ -54,7 +54,7 @@ and the shell section in [`playos-shell-spec.md`](../playos-shell-spec.md).
   underneath; use it only as reference, not as the transition engine.
 - `reduce_motion` is a per-profile preference in `struct playos_shell` and must make screen
   switches instant.
-- The shell has 19 host tests (`ctest --test-dir build`), including `transition` and
+- The shell has 20 host tests (`ctest --test-dir build`), including `transition` and
   `screen_wiring`; `RenderTexture2D` / `BeginTextureMode` are not used anywhere yet.
 
 ### Gotchas that will cost hours
@@ -255,12 +255,12 @@ No platform API, compositor, init, runtime or SDK changes.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S81-T1 | Verify `RenderTexture2D`/`BeginTextureMode` and screen draw-to-texture (including `screen_*_draw` → `render_begin_frame`/`BeginDrawing` inside texture mode, orientation/alpha) on the PlayOS GLES backend and headless; measure 1080p snapshot cost; record fallback decision | `playos-shell` | not started |
+| S81-T1 | Verify `RenderTexture2D`/`BeginTextureMode` and screen draw-to-texture (including `screen_*_draw` → `render_begin_frame`/`BeginDrawing` inside texture mode, orientation/alpha) on the PlayOS GLES backend and headless; measure 1080p snapshot cost; record fallback decision | `playos-shell` | done |
 | S81-T2 | Add pure `shell_transition.c/.h` state machine/easing/duration/kind/direction helpers with host tests (`test_transition`) | `playos-shell` | done (`eb53728`; timing/easing/state helpers + `transition` ctest; extend for renderer-adjacent state) |
-| S81-T3 | Add transition fields/API to `struct playos_shell`; refactor draw dispatch into `shell_draw_screen`; hook `shell_switch_screen` with immediate bypass rules | `playos-shell` | not started |
-| S81-T4 | Implement FADE veil path (midpoint swap, scrim overlay, timeout, input lockout, full-rate redraw) | `playos-shell` | not started |
-| S81-T5 | Implement snapshot capture/compositor for CROSSFADE/SLIDE/PUSH, reuse/resize texture, fallback to FADE; wire default mapping; verify build/host tests | `playos-shell` | not started |
-| S81-T6 | Close-out: result write-up, pins, roadmap status, memory-map entry | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S81-T3 | Add transition fields/API to `struct playos_shell`; refactor draw dispatch into `shell_draw_screen`; hook `shell_switch_screen` with immediate bypass rules | `playos-shell` | done |
+| S81-T4 | Implement FADE veil path (midpoint swap, scrim overlay, timeout, input lockout, full-rate redraw) | `playos-shell` | done |
+| S81-T5 | Implement snapshot capture/compositor for CROSSFADE/SLIDE/PUSH, reuse/resize texture, fallback to FADE; wire default mapping; verify build/host tests | `playos-shell` | done |
+| S81-T6 | Close-out: result write-up, pins, roadmap status, memory-map entry | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -286,7 +286,7 @@ No platform API, compositor, init, runtime or SDK changes.
 
 - **Host (`ctest`):** pure transition timing/easing/kind/direction tests, bypass cases,
   rapid-request replacement, reduce_motion, snapshot-failure fallback state; extend the
-  existing `transition` suite and keep all 19 suites green.
+  existing `transition` suite and keep all 20 suites green.
 - **QEMU:** smoke boot to shell, navigate top bar and Home→Library/System; verify no crash and
   transitions complete under software rendering.
 - **On device (ROG Ally):** hot-swap shell, run through Games/Media/Network/Profile/Settings,
@@ -313,4 +313,39 @@ No platform API, compositor, init, runtime or SDK changes.
 
 ## Result
 
-Pending — filled at close-out.
+Completed 2026-12-23 (`playos-shell` `3e21ed4`).
+
+- **Implementation:** `shell_transition.c/.h` remains the Raylib-free pure state/timing
+  module (extended with `shell_transition_uses_snapshot()` / `_fallback_kind()` and host
+  tests for fallback/flags). `struct playos_shell` now embeds `struct shell_transition` and
+  `rendered_once`; `main.c` owns one lazily created/reused/resized `RenderTexture2D`
+  (`g_transition_snapshot`), `shell_draw_screen()`, `shell_switch_screen_now()`, and the
+  transition driver (`shell_transition_settle/advance`). `render_util` adds
+  `render_capture_begin/end()` so `screen_*_draw` → `render_begin_frame()` skips
+  `BeginDrawing()` while rendering into the snapshot FBO. S81 default mapping: top-level
+  sibling screens CROSSFADE, Home→Library/Store/Game Detail + Media/System→Gallery PUSH
+  (reverse on return), other contextual switches FADE, Recovery/Installer/splash/game
+  handoff/reduce-motion/no-rendered-frame immediate. Input lockout skips touch/topbar/screen
+  updates and UI tones during a transition; reserved screenshot/system handling still runs;
+  suspend/game-start settles immediately; a second switch settles the first before starting;
+  snapshot failure logs once and falls back to FADE.
+- **Host verification:** `cmake --build build` produces zero warnings; `ctest --test-dir
+  build --output-on-failure` passes **20/20** (including extended `transition` and
+  `screen_wiring`); `tools/check-screen-wiring.sh` passes.
+- **Ally verification:** device shell deployed (sha256
+  `045942312bc010479a14366d48c5ecbb0f953abde8c87413af01a345a391efcd`, build `3e21ed4`);
+  `shell-stderr.log` recorded: `transition kind=2 dir=1 0->14 snapshot=1` (Home→Media
+  CROSSFADE), `kind=2 dir=-1 14->0 snapshot=1` (back), `kind=4 dir=1 0->12 snapshot=1`
+  (Home→Store PUSH), `kind=4 dir=-1 12->0 snapshot=1` (reverse), `kind=1 dir=1 0->11
+  snapshot=0` / `kind=1 11->0 snapshot=0` (Home↔System FADE), and `kind=1 8->0 snapshot=0`
+  (login FADE). Slow-duration capture on the real GLES backend confirmed the outgoing
+  snapshot is upright, alpha-blended and scaled correctly for CROSSFADE and PUSH, and the
+  FADE scrim dims the live/new screen without black frames. `reduce_motion=true` (config +
+  shell restart) produced no transition records and switched instantly. No
+  `transition snapshot unavailable`, `ERROR`, segfault or assertion lines. Shell frame logs
+  around transitions showed p50 16 ms / p95 20 ms (max 152–158 ms only during the test's
+  screenshot capture); transitions run full-rate for 180–220 ms.
+- **Parked:** QEMU/software-renderer smoke and headless-shell snapshot verification were not
+  run (the shell has no headless backend; the GLES snapshot path was verified on the Ally).
+  `render_capture_begin/end` is a small renderer-util addition beyond the original design's
+  "main.c only" wording, needed to avoid nested `BeginDrawing()` inside `BeginTextureMode`.

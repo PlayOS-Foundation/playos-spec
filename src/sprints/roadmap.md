@@ -318,8 +318,8 @@ login variants). Stitch labels were aligned to shell names on 2026-12-19.
 
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
-| J1 | [81](Sprint-81.md) — Shell Screen Transition Framework | **in progress** — S81-T2 helpers landed (`eb53728`), engine T1/T3–T5 pending; reviewed implementation-ready (2026-12-23) | I3/S80; shell-only; input lockout + reduce_motion bypass; no critical-screen motion |
-| J2 | [82](Sprint-82.md) — Screen Transition Choreography and Motion Polish | **ready** (reviewed 2026-12-23; blocked on S81 engine) | J1; directional slides/push/fades, touch/back compatibility, Ally frame-budget verification |
+| J1 | [81](Sprint-81.md) — Shell Screen Transition Framework | **done** (2026-12-23; host 20/20 + Ally GLES validated; QEMU/headless smoke parked) | I3/S80; shell-only; input lockout + reduce_motion bypass; no critical-screen motion |
+| J2 | [82](Sprint-82.md) — Screen Transition Choreography and Motion Polish | **ready** (reviewed 2026-12-23; S81 engine delivered) | J1; directional slides/push/fades, touch/back compatibility, Ally frame-budget verification |
 
 Lane J turns the instant `shell_switch_screen()` cut into a coherent console-style motion
 language while keeping critical scenes and reduced-motion users instant.
@@ -344,8 +344,8 @@ execution order for the remaining sprints. Independent work can run in parallel 
 
 | Order | Sprint | Lane | Status / gate | Notes |
 |---|---|---|---|---|
-| 1 | [81](Sprint-81.md) — Shell Screen Transition Framework | J | **in progress** (T2 helpers + `test_transition` landed in shell `eb53728`; T1/T3–T5 open) | Finish the engine, FADE + snapshot compositor, and close-out first |
-| 2 | [82](Sprint-82.md) — Screen Transition Choreography and Motion Polish | J | **ready**; blocked on S81 engine | Directional SLIDE/PUSH/FADE choreography, edge cases, Ally verification |
+| 1 | [81](Sprint-81.md) — Shell Screen Transition Framework | J | **done** (2026-12-23; shell `3e21ed4`; host 20/20 + Ally GLES; QEMU/headless smoke parked) | Delivered the engine, FADE + snapshot compositor, input lockout and close-out |
+| 2 | [82](Sprint-82.md) — Screen Transition Choreography and Motion Polish | J | **ready** (next; S81 engine delivered) | Directional SLIDE/PUSH/FADE choreography, edge cases, Ally verification |
 | 3 | [27](Sprint-27.md) — Identity Backbone (Keycloak) | B | **ready** (2026-12-05) | `playos-cloud` only; can run in parallel with S81/S82 because repos are disjoint |
 | 4 | [25](Sprint-25.md) — PlayOSUniverse P1 (device linking) | B | Phase A + daemon/init/shell pieces can start now (T1, T2 → T5–T7); auth T3/T4/T8 after S27 T1–T4 | S21/S23/S47 gates are already satisfied |
 | 5 | [26](Sprint-26.md) — Website rewrite + SignUp/SignIn | B | frontend-only and independent (`playos-foundation`); backend wiring after S27 | Can start in parallel with S27/S81/S82; no other repo changes |
@@ -354,7 +354,7 @@ execution order for the remaining sprints. Independent work can run in parallel 
 | 8 | [66](Sprint-66.md) — Optional on-device performance HUD | D | **optional**; after S62–S64 soak | Independent of S65; dev-marker-gated |
 | 9 | [20](Sprint-20.md) — Media/browser strategy assessment | — | **post-MVP assessment only**, unscheduled | No implementation work approved |
 
-**Sequential default:** S81 → S82 → S27 → S25 → S26 → S24 → S65 → S66 → S20.
+**Sequential default:** S82 → S27 → S25 → S26 → S24 → S65 → S66 → S20 (S81 complete).
 **Parallel opportunities:** S27 (`playos-cloud`) and S26 (`playos-foundation`) can overlap
 the S81/S82 shell work; S65 can fill any gap; S24 P1 can overlap Lane B after S82.
 

@@ -58,7 +58,7 @@ Then read, in this order: [`playos-shell/AGENTS.md`](../../playos-shell/AGENTS.m
   called directly from touch/controller paths (`main.c`, `screen_*.c`, and the debug-screen
   route). Gallery is reached from Media tile 6 or System → Screenshots, and its back returns
   to Media when `previous_screen == SCREEN_MEDIA`, otherwise Home.
-- Shell host tests are 19 suites, including `transition` and `screen_wiring` (Stitch
+- Shell host tests are 20 suites, including `transition` and `screen_wiring` (Stitch
   contract).
 - `reduce_motion` disables easing/scale animations and must make transitions instant.
 
@@ -237,7 +237,7 @@ No platform API, compositor, init, runtime or SDK changes.
 
 ## Test Strategy
 
-- **Host (`ctest`):** pure direction/kind/duration/rapid-switch/bypass tests; existing 19
+- **Host (`ctest`):** pure direction/kind/duration/rapid-switch/bypass tests; existing 20
   suites (including `transition` and `screen_wiring`) remain green; wiring guard.
 - **QEMU:** boot smoke and top-bar/Home navigation with software renderer; verify no crash
   and all transitions settle under TCG timing.
