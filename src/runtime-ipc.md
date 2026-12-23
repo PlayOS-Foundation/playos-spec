@@ -264,6 +264,15 @@ Fire-and-forget. `playos-init` delivers `PLAYOS_LIFECYCLE_SUSPEND` to the active
 
 ---
 
+#### `PauseDownload` / `StopDownload`
+```json
+{ "v": 1, "type": "PauseDownload" }
+{ "v": 1, "type": "StopDownload" }
+```
+Fire-and-forget controls for the active internet update download. `PauseDownload` stops the fetch helper while keeping the `.part` file and cached manifest fields so a later `StartDownload` for the same version resumes the transfer. `StopDownload` stops the helper and discards the `.part` file. No response is sent.
+
+---
+
 #### `ApplyUpdate`
 ```json
 { "v": 1, "type": "ApplyUpdate", "path": "/data/updates/0.2.0.playosb" }
