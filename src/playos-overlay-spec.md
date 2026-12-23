@@ -86,7 +86,8 @@ opens the power menu. **Quit Game opens a "Quit Game?" confirmation popup** aski
 Up/Down = move cursor, A = confirm, B = back. Within the profile selector: Up/Down or Left/Right =
 change, A = apply, B = back. The d-pad is decoded from both `ABS_HAT0X/ABS_HAT0Y` (xpad / hid-asus on
 the ROG Ally) and `BTN_DPAD_*`. The overlay prefers the dev-companion virtual gamepad when present,
-otherwise the Xbox/ASUS controller.
+otherwise the Xbox/ASUS controller; if the open evdev node disappears it closes the
+fd and re-scans so the physical controller takes over.
 
 ### Power Menu (accessed from Quick Menu)
 
