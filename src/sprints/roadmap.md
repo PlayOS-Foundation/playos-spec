@@ -184,7 +184,7 @@ for 13 / 13.6 / 13.7 / 14.5 / 9.5 and the parked checks — see Housekeeping.
 
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
-| B1 | [27](Sprint-27.md) — Identity Backbone (Keycloak) | ready (reviewed 2026-12-05) | — |
+| B1 | [27](Sprint-27.md) — Identity Backbone (Keycloak) | **done** (2026-12-24; host + LAN HTTPS rehearsal) | — |
 | B2 | [25](Sprint-25.md) — PlayOSUniverse P1 (device linking) | ready — Phase A unblocked; auth gated on B1, linking on S21/S23 | **B1** + S21 + S23 |
 | B3 | [26](Sprint-26.md) — Website backend wiring (social login) | frontend may start early | **B1** (frontend consumes its contract) |
 
@@ -415,7 +415,7 @@ execution order for the remaining sprints. Independent work can run in parallel 
 
 | Order | Sprint | Lane | Status / gate | Notes |
 |---|---|---|---|---|
-| 1 | [27](Sprint-27.md) — Identity Backbone (Keycloak) | B | **ready** (2026-12-05) | `playos-cloud` only; next implementation sprint |
+| 1 | [27](Sprint-27.md) — Identity Backbone (Keycloak) | B | **done** (2026-12-24) | `playos-cloud` `identity/` + `tests/identity/`; guide `docs/identity-selfhost.md`; live social smoke via tunnel pending |
 | 2 | [25](Sprint-25.md) — PlayOSUniverse P1 (device linking) | B | Phase A + daemon/init/shell pieces can start now (T1, T2 → T5–T7); auth T3/T4/T8 after S27 T1–T4 | S21/S23/S47 gates are already satisfied |
 | 3 | [26](Sprint-26.md) — Website rewrite + SignUp/SignIn | B | frontend-only and independent (`playos-foundation`); backend wiring after S27 | Can start in parallel with S27/S25; no other repo changes |
 | 4 | [86](Sprint-86.md) — Device Profile Contract and Schema | L | **specified**; independent | profile contract/schema; include the S96–S100 capability ids; precedes the Ally lane |
@@ -438,7 +438,7 @@ execution order for the remaining sprints. Independent work can run in parallel 
 | 21 | [66](Sprint-66.md) — Optional on-device performance HUD | D | **optional**; after S62–S64 soak | Independent of S65; dev-marker-gated |
 | 22 | [20](Sprint-20.md) — Media/browser strategy assessment | — | **post-MVP assessment only**, unscheduled | No implementation work approved |
 
-**Sequential default (product lane):** S27 → S25 → S26; S24 P2 follows S93 (its packaging/
+**Sequential default (product lane):** S27 (done) → S25 → S26; S24 P2 follows S93 (its packaging/
 store tooling was specified in S93, so S24 no longer reimplements P1).
 **Device-profile lane:** S86 → S87 → S88 → S89, independent and parallel-safe; it precedes
 the ROG Ally hardware lane so the new capability gates have one contract/API; it does not

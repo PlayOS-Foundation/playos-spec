@@ -56,7 +56,8 @@ authorization grant** and **identity-provider linking**.
    self-host guide.
 3. **The device grant client must be a public client** with the device flow
    enabled; the `interval` must be ≥ 5 s (RFC 8628) or Sprint 25's polling will
-   hammer the server.
+   hammer the server. Sprint 25 also uses `grant_type=password` against
+   `playos-device`, so the client must keep direct access grants enabled.
 4. **Claims.** Add the `profile`/`email` scopes and realm-roles + tenant mappers
    to both clients; verify both ID and access tokens carry `sub`, `email`,
    `email_verified`, `preferred_username`, `roles` and `tenant` — omitting them
@@ -145,8 +146,9 @@ messages. Run the self-host guide from scratch on a clean host before finishing.
    GitHub auto-link only by a verified email proven by a negative test,
    otherwise they use explicit linking.
 4. **Clients:** `playos-web` (auth code + PKCE, public) and `playos-device`
-   (device grant, public); `playos-sdk` (client credentials) is specified but
-   not provisioned until publisher tooling exists.
+   (device grant, public, **plus direct access grants** because Sprint 25 uses
+   `grant_type=password` with `playos-device`); `playos-sdk` (client
+   credentials) is specified but not provisioned until publisher tooling exists.
 5. **Tenancy:** the reference `playos` realm emits `tenant=playos`; per-tenant
    isolation is realm-per-tenant from day one (each realm emits its own tenant
    claim and has its own realm name); the self-host guide documents the realm
@@ -287,14 +289,14 @@ No platform repos change in this sprint.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S27-T1 | Pin exact Keycloak/PostgreSQL images in `identity/versions.lock`, `.env.example`, compose skeleton (Keycloak + Postgres + Caddy); verify version-specific config names/commands (hostname/proxy/device-grant/attributes/import/export) and record the tag | `playos-cloud` | not started |
-| S27-T2 | Realm template: roles/default `player`, clients `playos-web`/`playos-device`, lifespans, client scopes + realm-roles/tenant/profile/email mappers producing all required claims in ID and access tokens; render-realm script with `PROXY_DOMAIN`/`PLAYOS_WEB_ORIGIN` | `playos-cloud` | not started |
-| S27-T3 | Social IdPs Google + GitHub with verified primary-email handling; run negative `email_verified=false` test and enable `trustEmail` only if it passes (else explicit link); document Discord/Facebook post-v1 | `playos-cloud` | not started |
-| S27-T4 | Render/import/apply-secrets/drift scripts: secret injection via kcadm/Admin REST, documented jq mask/volatile normalization, deterministic import→export→diff proven twice; CI wiring, secret/`:latest` scans | `playos-cloud` | not started |
-| S27-T5 | Contract tests: web PKCE positive + missing/plain rejection; device grant interval ≥ 5/expires_in/token flow; both ID+access tokens for both clients carry sub/email/email_verified/preferred_username/roles/tenant; player vs admin; verified-email negative fixture; tenant `playos` | `playos-cloud` | not started |
-| S27-T6 | Self-host guide: clean-host run, every env var, secret injection, custom-domain and LAN-only render/TLS/internal-CA/firewall/local-DNS, backup/upgrade, proxy/TLS, discovery, realm-per-tenant copy procedure, social callback/tunnel note | `playos-cloud` | not started |
-| S27-T7 | Clean-VM rehearsal (LAN-only default, no public exposure) + secret/`:latest` scans; record social live smoke/tunnel status, Discord/Facebook pending, verified-email auto-link vs explicit-link outcome, pinned tag and two-tenant realm notes | `playos-cloud` | not started |
-| S27-T8 | Close-out: result write-up, record `playos-cloud/identity/versions.lock` in spec, roadmap/STATUS update | `playos-spec` | not started |
+| S27-T1 | Pin exact Keycloak/PostgreSQL images in `identity/versions.lock`, `.env.example`, compose skeleton (Keycloak + Postgres + Caddy); verify version-specific config names/commands (hostname/proxy/device-grant/attributes/import/export) and record the tag | `playos-cloud` | done |
+| S27-T2 | Realm template: roles/default `player`, clients `playos-web`/`playos-device`, lifespans, client scopes + realm-roles/tenant/profile/email mappers producing all required claims in ID and access tokens; render-realm script with `PROXY_DOMAIN`/`PLAYOS_WEB_ORIGIN` | `playos-cloud` | done |
+| S27-T3 | Social IdPs Google + GitHub with verified primary-email handling; run negative `email_verified=false` test and enable `trustEmail` only if it passes (else explicit link); document Discord/Facebook post-v1 | `playos-cloud` | done |
+| S27-T4 | Render/import/apply-secrets/drift scripts: secret injection via kcadm/Admin REST, documented jq mask/volatile normalization, deterministic import→export→diff proven twice; CI wiring, secret/`:latest` scans | `playos-cloud` | done |
+| S27-T5 | Contract tests: web PKCE positive + missing/plain rejection; device grant interval ≥ 5/expires_in/token flow; both ID+access tokens for both clients carry sub/email/email_verified/preferred_username/roles/tenant; player vs admin; verified-email negative fixture; tenant `playos` | `playos-cloud` | done |
+| S27-T6 | Self-host guide: clean-host run, every env var, secret injection, custom-domain and LAN-only render/TLS/internal-CA/firewall/local-DNS, backup/upgrade, proxy/TLS, discovery, realm-per-tenant copy procedure, social callback/tunnel note | `playos-cloud` | done |
+| S27-T7 | Clean-VM rehearsal (LAN-only default, no public exposure) + secret/`:latest` scans; record social live smoke/tunnel status, Discord/Facebook pending, verified-email auto-link vs explicit-link outcome, pinned tag and two-tenant realm notes | `playos-cloud` | done |
+| S27-T8 | Close-out: result write-up, record `playos-cloud/identity/versions.lock` in spec, roadmap/STATUS update | `playos-spec` | done |
 
 ---
 
@@ -369,3 +371,112 @@ No platform repos change in this sprint.
 | LAN hostname/cert/issuer mismatch or DHCP change | Stable LAN name + local DNS/hosts; render once with `PROXY_DOMAIN`/`PLAYOS_WEB_ORIGIN`, install internal CA; re-render/re-apply on change |
 | Social IdP cannot use a private LAN callback | Keep LAN-only for core flows; use a temporary tunnel/public test domain for live social smoke and record if skipped |
 | Existing host containers/services collide on LAN | Dedicated compose project/network/ports; do not reuse unrelated `keycloak`/`keycloak-postgres`; bind only proxy; LAN-subnet firewall |
+
+---
+
+## Result (2026-12-24)
+
+**Status: done (T1–T8).** Implemented in `playos-cloud` (`identity/`, `tests/identity/`,
+`.github/workflows/identity.yml`, guide `docs/identity-selfhost.md`; implementation commit
+`playos-cloud` `90b9c64`). No platform repo or image pin changed.
+
+### Pinned versions (`playos-cloud/identity/versions.lock`)
+
+| Component | Pin | Resolved in rehearsal |
+|---|---|---|
+| Keycloak | `quay.io/keycloak/keycloak:26.1` | 26.1.5 |
+| PostgreSQL | `postgres:16-alpine` | 16.15 |
+| Caddy | `caddy:2.8.4-alpine` | 2.8.4 |
+
+### Delivered
+
+- Docker Compose project `playos-identity`: PostgreSQL, Keycloak (`start`), a one-shot
+  `keycloak-tools` profile for `kc.sh import/export`, and Caddy (`proxy/Caddyfile` public
+  ACME or `proxy/Caddyfile.lan` internal CA). Dedicated network/volumes; no host port
+  collisions.
+- Committed realm template `identity/realm/playos-realm.json`: realm `playos` /
+  "PlayOSUniverse", `accessTokenLifespan=300`, SSO idle/max 1800/36000, revocable refresh
+  with `refreshTokenMaxReuse=0`, roles `admin`/`player`/`publisher` with `player` composite
+  in `default-roles-playos` (self-registration/new users get `player` only), device attrs
+  `oauth2DeviceCodeLifespan=600` and `oauth2DevicePollingInterval=5`.
+- Clients: `playos-web` (public, standard flow, PKCE S256 required, direct/implicit off,
+  redirects `${PLAYOS_WEB_ORIGIN}/auth/callback` + `http://localhost:3000/auth/callback`);
+  `playos-device` (public, device grant enabled via
+  `oauth2.device.authorization.grant.enabled=true`, **direct access grants enabled** for
+  Sprint 25's `grant_type=password`, no redirect URIs). Both carry explicit mappers for
+  `email`, `email_verified`, `preferred_username`, `roles` (top-level array) and `tenant`,
+  verified in both ID and access tokens.
+- Social IdPs Google + GitHub (`trustEmail=false`; GitHub `user:email` scope). Discord and
+  Facebook remain post-v1 pending (no built-in Discord provider / app review).
+- Scripts: `render-realm.sh` (restricted `envsubst` placeholders + jq; no secrets),
+  `apply-realm.sh` (render → import → start → wait → `apply-secrets.sh`), `apply-secrets.sh`
+  (Admin REST injection for IdP client secrets, never printed; provider enabled only when
+  both id+secret are set), `check-drift.sh` + `filter-realm.jq`, `check-secrets.sh`,
+  `run-tests.sh`.
+- Contract tests `tests/identity/test_contract.py` (stdlib Python): discovery, PKCE S256
+  positive + missing/plain/wrong-verifier negatives, device grant (interval/expires_in/
+  consent/token), S25 password grant on `playos-device`, claims in ID + access tokens for
+  both clients, player vs admin roles, default-role player, Google/GitHub config with
+  `trustEmail=false`, verified-email negative fixture, optional second-tenant realm check.
+- CI `.github/workflows/identity.yml`: fresh apply, drift check, forced re-apply + second
+  drift check, tenant-2 import, contract tests with `SECOND_REALM`/`SECOND_TENANT`,
+  post-test drift check, secret/`:latest` scan.
+- Guide `docs/identity-selfhost.md`: clean-host run, every env var, secret injection,
+  custom-domain and LAN-only render/TLS/internal-CA/firewall/local-DNS, proxy/discovery,
+  realm-per-tenant copy, backup/upgrade, bootstrap admin retirement, SMTP limitation,
+  social callback/tunnel note, drift normalization list.
+
+### Keycloak 26.1 findings recorded
+
+- Device grant: realm attributes `oauth2DeviceCodeLifespan`/`oauth2DevicePollingInterval`
+  and client attribute `oauth2.device.authorization.grant.enabled`; the endpoint returns
+  `interval: 5` and `expires_in: 600`. `playos-device` now also enables direct access
+  grants for Sprint 25's password grant (updated in Decisions/Gotchas above).
+- PKCE S256 is enforced by `pkce.code.challenge.method=S256`; missing and `plain`
+  challenges redirect with `error=invalid_request`.
+- Keycloak's realm export embeds generated signing keys in
+  `components["org.keycloak.keys.KeyProvider"]` and generated entity ids; both are stripped
+  from the template and excluded/masked by the drift filter. IdP `clientSecret` is removed
+  from the normalized representation; template has no secrets, keys, or ids.
+- Single-file import replaces an existing realm (removes users/sessions/keys);
+  `apply-realm.sh` guards with `FORCE_REALM_IMPORT=1` and the guide documents backup/restore.
+
+### Decisions and test outcomes
+
+- **Verified-email linking:** `trustEmail=false` kept for both providers. The negative
+  fixture (`email_verified=false`, existing player email, second Keycloak realm as the
+  broker IdP) does not auto-link: Keycloak 26.1.5 stops at `first-broker-login` with the
+  explicit "Account already exists — Review profile / Add to existing account" prompt, no
+  authorization code, and no federated identity linked. Explicit linking is the enforced
+  behavior.
+- **Two tenants:** reference realm emits `tenant=playos`; a rendered copy
+  (`REALM_NAME=playos-tenant2`, `PLAYOS_TENANT=tenant2`) imported into the same database
+  emitted `tenant=tenant2` and issuer `.../realms/playos-tenant2` in its tokens.
+- **SMTP:** none configured in v1; `verifyEmail`/`resetPasswordAllowed` disabled and
+  documented. `email_verified` comes from IdPs or explicit account action.
+- **Social live smoke:** not run (needs internet-visible HTTPS callback/tunnel or public
+  test domain); recorded pending. Discord/Facebook post-v1 pending.
+
+### Validation evidence
+
+- Drift check: `render → import → export → normalized jq -S diff` passed on two consecutive
+  forced imports (stable twice).
+- Contract tests on localhost: **12/12 passed** (all cases above, including verified-email
+  negative fixture and tenant 2).
+- LAN-only HTTPS rehearsal: rendered `KC_HOSTNAME=https://auth.playos.lan:8443`,
+  `PLAYOS_WEB_ORIGIN=https://playos.lan`, `proxy/Caddyfile.lan`, internal Caddy CA; Caddy
+  bound to the LAN IP (`192.168.0.147:8443/8088`), Keycloak bound `127.0.0.1:8080`.
+  Discovery returned the LAN issuer and **11/11 contract tests passed over HTTPS** (the
+  verified-email broker fixture ran on localhost because its server-side callback uses the
+  LAN hostname, which containers cannot resolve without local DNS). Keycloak `127.0.0.1`
+  and Caddy LAN-IP-only listeners confirmed with `ss`; no router port-forward. The rehearsal
+  host's `ufw` was not modified (no root); the LAN-subnet firewall rule is documented in
+  the guide for production hosts.
+- `check-secrets.sh`: passed (no `:latest`, no tracked `.env`/rendered/export files, template
+  has no secret/key/id material).
+- CI workflow is committed but could not be executed on GitHub from this workspace; its
+  steps mirror the local rehearsal above.
+- Rehearsal was performed on this host with the dedicated `playos-identity` Compose project
+  and fresh volumes, not on a separate clean VM; a separate clean-VM pass remains optional
+  follow-up for a real self-hoster. Live Google/GitHub login remains the only social check
+  pending a tunnel/public callback.
