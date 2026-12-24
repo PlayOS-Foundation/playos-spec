@@ -13,8 +13,10 @@ inaccessible to uid 1001 games; QEMU/Intel (no hci0) stay unchanged.
 **Status:** 🟡 Specified (2026-12-24) — implementation not started.
 
 **Sequencing:** Fourth sprint of the ROG Ally 7.4 hardware lane (S96–S100); independent of
-S96–S98 except shared edits to `board/ally/linux.config` (coordinate the merge order).
-Bluetooth audio is explicitly out of scope (ADR-0007; needs the post-MVP audio service).
+S96–S98 except shared edits to `board/ally/linux.config` (coordinate the merge order);
+depends on [Sprint 89](Sprint-89.md) for the `playos_device_*` capability API
+(`wireless.bluetooth` gate). Bluetooth audio is explicitly out of scope (ADR-0007; needs
+the post-MVP audio service).
 Touches `playos-refdistro` (kernel config, defconfig, packages, `playos-bt`, init
 supervision), `playos-init` (supervision + private bus), `playos-runtime` (trusted
 wrappers/control surface), `playos-shell` (Settings → Input UI), `playos-spec` (ADR-0023 +

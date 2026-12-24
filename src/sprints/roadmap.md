@@ -234,9 +234,9 @@ Lane H   S75 SDF vector primitives ─▶ S76 SVG raster/texture cache ─▶ S7
 Lane I   S78 Stitch-to-shell playbook + screen contract/wiring checker ─▶ Settings OpenXMB + Store placeholder/verification ─▶ S79 typography scale + readable small type + status HUD icons
 Lane J   S81 shell transition framework (fade/snapshot compositor + input lockout) ─▶ S82 transition choreography (directional slides, push/reverse, contextual fades, device motion polish)
 Lane K   S83 kernel 7.4 migration ─▶ S84 Buildroot/graphics stack refresh (independent of product lanes; gates future kernel/graphics work)
-Lane L   S86 device profile contract ─▶ S87 build export/install ─▶ S88 runtime loader/API ─▶ S89 consumer migration/diagnostics (independent of product lanes)
+Lane L   S86 device profile contract ─▶ S87 build export/install ─▶ S88 runtime loader/API ─▶ S89 consumer migration/diagnostics (independent of product lanes; precedes Lane N's capability gates)
+Lane N   S96 ASUS WMI/Armoury + power profiles ─▶ S97 suspend/S0i3 + MCU ─▶ S98 battery/TDP/display ─▶ S99 Bluetooth (MT7922) ─▶ S100 DRM panic (independent; shared Ally kernel config; S98/S99 consume S89 API)
 Lane M   S90 SDK truth/docs/skills ─▶ S91 unified CLI/scaffolding ─▶ S92 standalone SDK bundle/versioning ─▶ S93 .gpk packaging/store ─▶ S94 device deploy/run/log ─▶ S95 content/API/agent integration (independent of product lanes; S92/S93 can overlap)
-Lane N   S96 ASUS WMI/Armoury + power profiles ─▶ S97 suspend/S0i3 + MCU ─▶ S98 battery/TDP/display ─▶ S99 Bluetooth (MT7922) ─▶ S100 DRM panic (independent; shared Ally kernel config)
 Lane D   S62 metrics contract ──▶ S63 devd tune/profile/baseline ──┬──▶ S64 benchmark workloads + CI
                   │                                               ├──▶ S65 opt-in profiling image (optional)
                   │                                               └──▶ S66 on-device HUD (optional, after soak)
@@ -398,8 +398,8 @@ keep other target configs unchanged.
 |---|---|---|---|
 | N1 | [96](Sprint-96.md) — ROG Ally ASUS WMI/Armoury Enablement and Firmware Power Profiles | **specified** (2026-12-24) | —; enables the ASUS WMI/Armoury attributes used by N2/N3 and the Ally MCU path for N2 |
 | N2 | [97](Sprint-97.md) — ROG Ally Suspend/S0i3 and MCU Wake | **specified** (2026-12-24) | **N1** (ASUS WMI/MCU); adds PM/SUSPEND/RTC_CLASS/AMD_PMC kernel config + init suspend/log/clock validation |
-| N3 | [98](Sprint-98.md) — ROG Ally Battery Care, TDP and Display Controls | **specified** (2026-12-24) | **N1** (Armoury/battery sysfs); init IPC/sysfs policy + runtime wrappers + shell Settings rows |
-| N4 | [99](Sprint-99.md) — ROG Ally Bluetooth (MT7922) Radio and Controller Support | **specified** (2026-12-24) | **N1** (shared Ally kernel config); kernel BT/firmware, private trusted D-Bus + minimal BlueZ/`playos-bt`, shell pairing UI; ADR for private bus |
+| N3 | [98](Sprint-98.md) — ROG Ally Battery Care, TDP and Display Controls | **specified** (2026-12-24) | **N1** (Armoury/battery sysfs) + **S89** capability API; init IPC/sysfs policy + runtime wrappers + shell Settings rows |
+| N4 | [99](Sprint-99.md) — ROG Ally Bluetooth (MT7922) Radio and Controller Support | **specified** (2026-12-24) | **N1** (shared Ally kernel config) + **S89** capability API; kernel BT/firmware, private trusted D-Bus + minimal BlueZ/`playos-bt`, shell pairing UI; ADR for private bus |
 | N5 | [100](Sprint-100.md) — ROG Ally DRM Panic Diagnostics | **specified** (2026-12-24) | **N1** (shared Ally kernel config); DRM_PANIC/FONT_TER16x32 + scratch panic proof; no runtime change |
 
 Lane N covers only the ROG Ally wins found in the 7.4 kernel review: ASUS WMI/Armoury and
@@ -418,42 +418,43 @@ execution order for the remaining sprints. Independent work can run in parallel 
 | 1 | [27](Sprint-27.md) — Identity Backbone (Keycloak) | B | **ready** (2026-12-05) | `playos-cloud` only; next implementation sprint |
 | 2 | [25](Sprint-25.md) — PlayOSUniverse P1 (device linking) | B | Phase A + daemon/init/shell pieces can start now (T1, T2 → T5–T7); auth T3/T4/T8 after S27 T1–T4 | S21/S23/S47 gates are already satisfied |
 | 3 | [26](Sprint-26.md) — Website rewrite + SignUp/SignIn | B | frontend-only and independent (`playos-foundation`); backend wiring after S27 | Can start in parallel with S27/S25; no other repo changes |
-| 4 | [96](Sprint-96.md) — ROG Ally ASUS WMI/Armoury Enablement and Firmware Power Profiles | N | **specified**; independent | 7.4 ASUS WMI/Armoury config + platform_profile/EPP mapping; gates S97/S98 and the BT/panic config coordination |
-| 5 | [97](Sprint-97.md) — ROG Ally Suspend/S0i3 and MCU Wake | N | after S96 (N1) | PM/SUSPEND/RTC_CLASS/AMD_PMC + Ally MCU path; on-device sleep/wake/clock proof |
-| 6 | [98](Sprint-98.md) — ROG Ally Battery Care, TDP and Display Controls | N | after S96 (N1) | battery charge limit, PPT/TDP presets, panel overdrive; init IPC + shell UI |
-| 7 | [99](Sprint-99.md) — ROG Ally Bluetooth (MT7922) Radio and Controller Support | N | after S96 (shared Ally kernel config; coordinate) | private trusted D-Bus + minimal BlueZ/`playos-bt` + controller pairing UI; ADR |
-| 8 | [100](Sprint-100.md) — ROG Ally DRM Panic Diagnostics | N | after S96 (shared Ally kernel config; coordinate) | DRM_PANIC/FONT_TER16x32 + scratch panic proof; no runtime change |
-| 9 | [90](Sprint-90.md) — SDK Truth, Documentation and Agent Surface | M | **specified**; independent | docs/skills/CI truth baseline; starts the SDK chain that delivers S24's P1 |
-| 10 | [91](Sprint-91.md) — Unified `playos` CLI and Project Scaffolding | M | after S90 (M1) | `playos` CLI + scaffolding/validation |
-| 11 | [93](Sprint-93.md) — Deterministic `.gpk` Packaging, Signing and Store Tooling | M | after S91 (M2) | canonical P1 packaging/store tooling for S24; gates S24 P2 + S94; S92 can overlap |
-| 12 | [24](Sprint-24.md) — Marketplace v1 (P2 store client, official store, E2E) | C | **after S93** + S27 roles | P1 CLI from S93; S24-T2 C verify lib remains for the device worker; S28 done |
-| 13 | [92](Sprint-92.md) — Reproducible Standalone SDK Distribution and Versioning | M | after S91 (M2) | standalone versioned SDK bundle; may overlap S93 |
-| 14 | [94](Sprint-94.md) — SDK Device Deploy, Run and Log Loop | M | after S91 + S93 (M2 + M4) | dev image atomic deploy/run/log |
-| 15 | [95](Sprint-95.md) — SDK Developer Content, API Cookbook and Agent Integration | M | after S90/S91; final after S92–S94 | starters/API/CI/agent integration |
-| 16 | [86](Sprint-86.md) — Device Profile Contract and Schema | L | **specified**; independent | `playos-spec` + `playos-reference-devices`; start alongside Lane B if device portability is prioritized |
-| 17 | [87](Sprint-87.md) — Build-Time Profile Export and Image Selection | L | after S86 (L1) | `playos-refdistro` profile export/install and image assertions |
-| 18 | [88](Sprint-88.md) — Runtime Device Profile Loader and Public Device API | L | after S87 (L2) | `playos-platform-api` loader/API + init status |
-| 19 | [89](Sprint-89.md) — Consumer Migration, Hardware Quirks and Profile Diagnostics | L | after S88 (L3) | compositor/shell/overlay/tools migration + validation |
+| 4 | [86](Sprint-86.md) — Device Profile Contract and Schema | L | **specified**; independent | profile contract/schema; include the S96–S100 capability ids; precedes the Ally lane |
+| 5 | [87](Sprint-87.md) — Build-Time Profile Export and Image Selection | L | after S86 (L1) | `playos-refdistro` profile export/install, pin and image assertions |
+| 6 | [88](Sprint-88.md) — Runtime Device Profile Loader and Public Device API | L | after S87 (L2) | `playos-platform-api` loader/API + init status |
+| 7 | [89](Sprint-89.md) — Consumer Migration, Hardware Quirks and Profile Diagnostics | L | after S88 (L3) | compositor/shell/overlay/tools migration; S98/S99 capability gates use `playos_device_*` |
+| 8 | [96](Sprint-96.md) — ROG Ally ASUS WMI/Armoury Enablement and Firmware Power Profiles | N | **specified**; independent (after S89 in this queue) | 7.4 ASUS WMI/Armoury config + platform_profile/EPP mapping; gates S97/S98 |
+| 9 | [97](Sprint-97.md) — ROG Ally Suspend/S0i3 and MCU Wake | N | after S96 (N1) | PM/SUSPEND/RTC_CLASS/AMD_PMC + Ally MCU path; on-device sleep/wake/clock proof |
+| 10 | [98](Sprint-98.md) — ROG Ally Battery Care, TDP and Display Controls | N | after S96 (N1) + S89 capability API | battery charge limit, PPT/TDP presets, panel overdrive; init IPC + shell UI |
+| 11 | [99](Sprint-99.md) — ROG Ally Bluetooth (MT7922) Radio and Controller Support | N | after S96 (shared Ally kernel config) + S89 capability API | private trusted D-Bus + minimal BlueZ/`playos-bt` + controller pairing UI; ADR |
+| 12 | [100](Sprint-100.md) — ROG Ally DRM Panic Diagnostics | N | after S96 (shared Ally kernel config; coordinate) | DRM_PANIC/FONT_TER16x32 + scratch panic proof; no runtime change |
+| 13 | [90](Sprint-90.md) — SDK Truth, Documentation and Agent Surface | M | **specified**; independent | docs/skills/CI truth baseline; starts the SDK chain that delivers S24's P1 |
+| 14 | [91](Sprint-91.md) — Unified `playos` CLI and Project Scaffolding | M | after S90 (M1) | `playos` CLI + scaffolding/validation |
+| 15 | [93](Sprint-93.md) — Deterministic `.gpk` Packaging, Signing and Store Tooling | M | after S91 (M2) | canonical P1 packaging/store tooling for S24; gates S24 P2 + S94; S92 can overlap |
+| 16 | [24](Sprint-24.md) — Marketplace v1 (P2 store client, official store, E2E) | C | **after S93** + S27 roles | P1 CLI from S93; S24-T2 C verify lib remains for the device worker; S28 done |
+| 17 | [92](Sprint-92.md) — Reproducible Standalone SDK Distribution and Versioning | M | after S91 (M2) | standalone versioned SDK bundle; may overlap S93 |
+| 18 | [94](Sprint-94.md) — SDK Device Deploy, Run and Log Loop | M | after S91 + S93 (M2 + M4) | dev image atomic deploy/run/log |
+| 19 | [95](Sprint-95.md) — SDK Developer Content, API Cookbook and Agent Integration | M | after S90/S91; final after S92–S94 | starters/API/CI/agent integration |
 | 20 | [65](Sprint-65.md) — Opt-in profiling image and deep diagnostics | D | **optional**; independent | Can run in parallel with any lane; separate defconfig only |
 | 21 | [66](Sprint-66.md) — Optional on-device performance HUD | D | **optional**; after S62–S64 soak | Independent of S65; dev-marker-gated |
 | 22 | [20](Sprint-20.md) — Media/browser strategy assessment | — | **post-MVP assessment only**, unscheduled | No implementation work approved |
 
 **Sequential default (product lane):** S27 → S25 → S26; S24 P2 follows S93 (its packaging/
 store tooling was specified in S93, so S24 no longer reimplements P1).
+**Device-profile lane:** S86 → S87 → S88 → S89, independent and parallel-safe; it precedes
+the ROG Ally hardware lane so the new capability gates have one contract/API; it does not
+gate Lane B, and Lane B does not gate it.
 **ROG Ally hardware lane:** S96 → S97 → S98 → S99 → S100, sequential on the shared Ally
-kernel config (S97/S98 depend on S96; S99/S100 rebase after prior config edits);
-independent and parallel-safe with the other lanes; S96 is the recommended first hardware
-sprint (small kernel config + firmware power-profile mapping).
+kernel config (S97/S98 depend on S96; S99/S100 rebase after prior config edits); S98/S99
+consume S89's `playos_device_*` capability API; S96/S97/S100 are kernel/init-heavy and may
+run in parallel with S86–S89 if rebases are coordinated.
 **SDK maturity lane:** S90 → S91 → S93/S92 → S94 → S95, independent and parallel-safe;
 S93 is the canonical packaging/store tooling and gates S24 P2 and S94; S92 can overlap S93
 and S95 content work can begin after S90/S91.
-**Device-profile lane:** S86 → S87 → S88 → S89, independent and parallel-safe; it does not
-gate Lane B, and Lane B does not gate it.
 **Optional / assessment (after the lanes, or filling gaps):** S65 → S66; S20 is assessment
 only and unscheduled.
 **Parallel opportunities:** S27 (`playos-cloud`) and S26 (`playos-foundation`) can overlap;
 S65 can fill any gap; Lanes L, M and N can run alongside any of them; S24 P2 can overlap
-Lane L once S93 lands.
+Lane L once S93 lands; S96/S97/S100 can overlap the device-profile lane.
 
 **Reverted 2026-12-23:** [S81](Sprint-81.md) and [S82](Sprint-82.md) (screen transitions)
 were implemented and then reverted after UX feedback — the shell uses instant screen cuts.

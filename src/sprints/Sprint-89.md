@@ -137,6 +137,10 @@ existing shell/compositor/overlay behavior remains green.
    `playos_device_has_capability`; profile-supported + probe-present intersection is the
    contract. No consumer may treat profile-declared capability as presence without the
    probe/effective result. Existing feature behavior stays unchanged where probe confirms it.
+   The ROG Ally 7.4 hardware features from S96–S100 (`power.firmware_profile`,
+   `power.suspend_s0i3`, `power.battery_limit`, `power.tdp`, `display.panel_overdrive`,
+   `wireless.bluetooth`) use these same profile ids/API gates; S98/S99 consume them for
+   Settings row visibility instead of hardcoding sysfs checks in the shell.
 5. **Display policy:** EDID/probed display facts remain authoritative; profile display
    defaults are used only when the probe has no preferred mode/default. Ally 1080p/120 Hz
    behavior must not regress.

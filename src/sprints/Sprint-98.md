@@ -14,10 +14,12 @@ unchanged.
 **Status:** 🟡 Specified (2026-12-24) — implementation not started.
 
 **Sequencing:** Third sprint of the ROG Ally 7.4 hardware lane (S96–S100); depends on
-[Sprint 96](Sprint-96.md) (ASUS WMI/Armoury attributes present on the Ally). Independent of
-[Sprint 97](Sprint-97.md) except shared `board/ally/linux.config` edits. Touches
-`playos-init` (new control messages + boot apply), `playos-runtime` (trusted wrappers),
-`playos-shell` (Settings rows + persistence), `playos-spec`, `playos-memorymap`.
+[Sprint 96](Sprint-96.md) (ASUS WMI/Armoury attributes present on the Ally) and on
+[Sprint 89](Sprint-89.md) for the `playos_device_*` capability API (`power.battery_limit`,
+`power.tdp`, `display.panel_overdrive` gates). Independent of [Sprint 97](Sprint-97.md)
+except shared `board/ally/linux.config` edits. Touches `playos-init` (new control messages
++ boot apply), `playos-runtime` (trusted wrappers), `playos-shell` (Settings rows +
+persistence), `playos-spec`, `playos-memorymap`.
 
 ---
 

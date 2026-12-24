@@ -94,7 +94,10 @@ pending. Commit per task; run tools/check-sprints.sh and mdbook build before fin
    is the machine contract.
 3. **Capability ids are stable strings** (e.g. `input.basic`, `input.touch`,
    `input.keyboard`, `input.touchpad`, `input.mouse`, `display.info`, `display.brightness`,
-   `power.battery`, `system.overlay`), declared as booleans under `[capabilities]`.
+   `power.battery`, `system.overlay`, plus the ROG Ally 7.4 hardware ids
+   `power.firmware_profile`, `power.suspend_s0i3`, `power.battery_limit`, `power.tdp`,
+   `display.panel_overdrive`, `wireless.bluetooth`), declared as booleans under
+   `[capabilities]`.
 4. **Input actions are stable logical names** (`home_button`, `quick_settings_button`,
    gamepad/keyboard/touchpad/mouse nodes, D-pad and face-button aliases); physical evdev/HID
    aliases and per-device quirks are data, not duplicated C constants.
@@ -118,7 +121,10 @@ Document:
 - `[input]` mapping/aliases for home, quick-settings, volume keys, controller, keyboard,
   touchpad, mouse, D-pad and face buttons;
 - `[display]` default width/height/refresh-rate with EDID precedence;
-- `[capabilities]` allowed ids and their meaning;
+- `[capabilities]` allowed ids and their meaning, including the optional ROG Ally 7.4
+  hardware ids (`power.firmware_profile`, `power.suspend_s0i3`, `power.battery_limit`,
+  `power.tdp`, `display.panel_overdrive`, `wireless.bluetooth`) that S96–S100 declare and
+  S98/S99 gate on;
 - compatibility rules: v1 rejects unknown keys at build time; additive fields require a
   schema-version decision;
 - runtime merge/fallback rules that S87–S89 will implement (profile-supported + probe-present;
@@ -172,8 +178,8 @@ wire it into that repo's CI; document it in README/AGENTS/gen-context/ROADMAP.
 3. Validation runs in reference-devices CI (or a documented workflow check) and passes.
 4. Reference-devices README/AGENTS/gen-context/ROADMAP no longer claim the schema is pending;
    they point to the spec contract and explicitly state runtime/build wiring is S87–S89.
-5. `tools/check-sprints.sh` reports only the pre-existing Sprint-80 failures (or zero) and
-   no new failures/warnings for S86; Result section records commands and evidence.
+5. `tools/check-sprints.sh` reports 0 failures/0 warnings and no new failures/warnings for
+   S86; Result section records commands and evidence.
 
 ---
 
