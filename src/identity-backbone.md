@@ -77,6 +77,10 @@ provider), with scopes limited to `openid profile email`.
   procedure. Do not use an unassigned user attribute for `tenant`.
 - Deployment: docker-compose (Keycloak + PostgreSQL) behind an HTTPS reverse
   proxy (Caddy or nginx); all secrets via environment, never in the repo.
+- LAN/offline test deployment is supported: the same stack can render a private
+  LAN hostname with a local CA and no internet exposure; email/password, PKCE
+  and device grant work on the LAN, while live social-provider login requires an
+  internet-visible HTTPS callback (temporary tunnel or public test domain).
 - Realm configuration is **code**: the realm export lives in `playos-cloud`
   and is applied by CI; drift between the export and a live realm is a test
   failure. Secret values are injected at apply time and masked in the drift

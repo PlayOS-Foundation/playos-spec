@@ -14,7 +14,7 @@ accounts, whose social logins merge only by verified email (negative case
 tested), and whose OIDC discovery document matches the contracts Sprint 25
 (device) and Sprint 26 (website) will consume.
 
-**Status:** 🟡 Specified, implementation-ready (reconciled 2026-12-24) — pin versions, realm-as-code and the drift procedure below before starting; no platform repos change.
+**Status:** 🟡 Specified, implementation-ready (finalized 2026-12-24) — pin versions, realm-as-code and the drift procedure below before starting; no platform repos change.
 
 **Sequencing:** this sprint precedes **Sprint 25** (PlayOSUniverse P1) and the
 backend wiring of **Sprint 26** (website). Sprint 26's frontend may start
@@ -166,6 +166,11 @@ messages. Run the self-host guide from scratch on a clean host before finishing.
    realm-roles (`roles` claim) and tenant mappers; both ID and access tokens
    carry `sub`, `email`, `email_verified`, `preferred_username`, `roles` and
    `tenant`.
+10. **LAN-only test mode is first-class:** the same compose stack can render a
+    private LAN hostname (`PROXY_DOMAIN`/`PLAYOS_WEB_ORIGIN`) with a local CA and
+    no internet exposure; email/password, PKCE and the device grant work on the
+    LAN, while live Google/GitHub login requires an internet-visible HTTPS
+    callback (temporary tunnel or public test domain).
 
 ---
 
@@ -241,6 +246,32 @@ guide documents the copy/rename procedure. No user attribute is required or
 assigned. The two-tenant isolation check in Sprint 25 uses tenant-scoped tokens
 from two tenant realms/fixtures.
 
+### LAN-only test deployment (no internet exposure)
+
+Supported as a first-class mode for local testing and the clean-VM rehearsal:
+
+- **Hostnames:** render with a stable LAN name, e.g. `PROXY_DOMAIN=auth.playos.lan`,
+  `PLAYOS_WEB_ORIGIN=https://playos.lan`; `KC_HOSTNAME`, issuer, discovery and
+  `playos-web` redirects all follow the rendered name. Clients need local DNS or
+  `/etc/hosts`; changing the name later requires re-render/re-apply.
+- **TLS:** use Caddy's internal CA or a small internal CA; install the CA in the
+  test browser and in the PlayOS test image (so `playos-account`/libcurl trusts
+  it). Plain HTTP is dev-only at localhost.
+- **Network isolation:** bind only the proxy to the LAN interface; keep
+  Keycloak/PostgreSQL on the compose network; firewall allows only the LAN
+  subnet; no router port-forward. Do not reuse unrelated host containers
+  (existing `keycloak`/`keycloak-postgres` in this workspace host are not ours).
+- **Works offline:** admin UI, email/password registration/sign-in, OIDC
+  discovery, `playos-web` PKCE (local site) and `playos-device` device grant;
+  Sprint 25 points `universe-url` at the LAN URL with `universe-realm=playos`.
+- **Social IdPs:** Google/GitHub redirect the browser to a public HTTPS callback
+  and reject private RFC1918 redirect URIs. For live social testing use a
+  temporary tunnel mapped to the same hostname (or a public test domain); in
+  pure LAN-only mode run provider configuration + the verified-email negative
+  contract test and record live social login as not run/tunnel-tested.
+- **Security:** strong bootstrap/admin credentials, remove bootstrap env after
+  first setup, brute-force protection on, no DB/admin ports published.
+
 ---
 
 ## Required Repository Changes
@@ -261,8 +292,8 @@ No platform repos change in this sprint.
 | S27-T3 | Social IdPs Google + GitHub with verified primary-email handling; run negative `email_verified=false` test and enable `trustEmail` only if it passes (else explicit link); document Discord/Facebook post-v1 | `playos-cloud` | not started |
 | S27-T4 | Render/import/apply-secrets/drift scripts: secret injection via kcadm/Admin REST, documented jq mask/volatile normalization, deterministic import→export→diff proven twice; CI wiring, secret/`:latest` scans | `playos-cloud` | not started |
 | S27-T5 | Contract tests: web PKCE positive + missing/plain rejection; device grant interval ≥ 5/expires_in/token flow; both ID+access tokens for both clients carry sub/email/email_verified/preferred_username/roles/tenant; player vs admin; verified-email negative fixture; tenant `playos` | `playos-cloud` | not started |
-| S27-T6 | Self-host guide: clean-host run, every env var, secret injection, custom-domain render, backup/upgrade, proxy/TLS, discovery, realm-per-tenant copy procedure | `playos-cloud` | not started |
-| S27-T7 | Clean-VM rehearsal + secret/`:latest` scans; record Discord/Facebook pending, verified-email auto-link vs explicit-link outcome, pinned tag and two-tenant realm notes | `playos-cloud` | not started |
+| S27-T6 | Self-host guide: clean-host run, every env var, secret injection, custom-domain and LAN-only render/TLS/internal-CA/firewall/local-DNS, backup/upgrade, proxy/TLS, discovery, realm-per-tenant copy procedure, social callback/tunnel note | `playos-cloud` | not started |
+| S27-T7 | Clean-VM rehearsal (LAN-only default, no public exposure) + secret/`:latest` scans; record social live smoke/tunnel status, Discord/Facebook pending, verified-email auto-link vs explicit-link outcome, pinned tag and two-tenant realm notes | `playos-cloud` | not started |
 | S27-T8 | Close-out: result write-up, record `playos-cloud/identity/versions.lock` in spec, roadmap/STATUS update | `playos-spec` | not started |
 
 ---
@@ -271,13 +302,15 @@ No platform repos change in this sprint.
 
 1. A fresh `docker compose up` on a clean host renders and applies the realm
    exactly (roles, clients, IdPs, mappers, secrets from env) — realm as code,
-   no manual steps; default and custom-domain render are documented.
+   no manual steps; default, custom-domain and LAN-only renders are documented.
 2. Public self-registration and every social first-login create **player**
    accounts only; `admin`/`publisher` are unreachable from public flows.
-3. Google and GitHub logins work and merge only by verified email (negative
-   `email_verified=false` test proves no auto-link); providers failing the
-   negative test use explicit linking; Discord/Facebook are recorded as
-   post-v1 pending per Part XVI §4.
+3. Google and GitHub provider configuration and the negative
+   `email_verified=false` contract test pass (no auto-link; explicit linking when
+   a provider fails the negative test); live Google/GitHub login smoke is
+   recorded when an internet-visible HTTPS callback is available (tunnel or
+   public test domain), and Discord/Facebook are recorded post-v1 pending per
+   Part XVI §4.
 4. `playos-web` completes an authorization-code + PKCE S256 flow and rejects
    missing/plain challenges; `playos-device` returns a device code, user code,
    `interval ≥ 5`, `expires_in`, and completes the device grant.
@@ -289,13 +322,18 @@ No platform repos change in this sprint.
 6. No secrets in repository, committed realm, export or logs; `.env.example`
    covers every env var; `apply-secrets.sh` injects them from env.
 7. OIDC discovery (`/.well-known/openid-configuration`) matches Part XVI for
-   the rendered hostname (default and localhost dev), so Sprint 25/26 can wire
-   against it without surprises.
+   default, localhost dev and LAN-only rendered hostnames, so Sprint 25/26 can
+   wire against it without surprises.
 8. CI applies the realm and fails on drift; import→export→masked `jq -S` diff
    is proven stable twice; only documented volatile/secret fields are
    normalized; no image tag is `latest` and no secret value is committed.
 9. Spec result section filled; SUMMARY/roadmap updated; `identity/versions.lock`
    recorded in the Result (no refdistro image pin required).
+10. LAN-only mode works without public exposure: with a rendered LAN hostname
+    and trusted internal CA, a LAN browser completes email/password + PKCE and
+    a device completes the device grant; no router port-forward is needed; the
+    firewall is restricted to the LAN and only the proxy is bound; social live
+    smoke records tunnel/skip status.
 
 ## Test Strategy
 
@@ -304,8 +342,13 @@ No platform repos change in this sprint.
   access tokens, both clients) + verified-email negative fixture + role tests;
   drift export/mask/`jq -S`/diff twice; `:latest`/secret scans.
 - **Manual/self-host:** the self-host guide executed from scratch on a clean
-  VM, including custom `PROXY_DOMAIN`/`PLAYOS_WEB_ORIGIN` render and the
-  realm-per-tenant copy procedure.
+  VM in **LAN-only** mode first (LAN hostname, internal CA, LAN-only firewall,
+  no port-forward; LAN browser + simulated device flows), then the custom-domain
+  render and realm-per-tenant copy procedure; social live smoke via tunnel/public
+  callback recorded separately when available.
+- **LAN/no-public:** verify discovery/issuer, redirects, PKCE and device grant
+  work with no internet path to the host; confirm only the proxy port is bound
+  and the LAN firewall rule is in place.
 - **Consumer checks:** a stub `playos-web` PKCE flow and a stub device-grant
   client (small scripts in `playos-cloud/tests/`), plus a two-tenant token
   fixture for Sprint 25 isolation checks.
@@ -323,3 +366,6 @@ No platform repos change in this sprint.
 | Keycloak version-specific names/commands | T1 pins and verifies hostname/proxy/import/export/device-grant/client attribute names; record tag/config in guide |
 | Claim omissions in tokens | Explicit client scopes/mappers and T5 assertions for ID + access tokens on both clients |
 | Version drift | Exact image tags in `identity/versions.lock`; no `latest` |
+| LAN hostname/cert/issuer mismatch or DHCP change | Stable LAN name + local DNS/hosts; render once with `PROXY_DOMAIN`/`PLAYOS_WEB_ORIGIN`, install internal CA; re-render/re-apply on change |
+| Social IdP cannot use a private LAN callback | Keep LAN-only for core flows; use a temporary tunnel/public test domain for live social smoke and record if skipped |
+| Existing host containers/services collide on LAN | Dedicated compose project/network/ports; do not reuse unrelated `keycloak`/`keycloak-postgres`; bind only proxy; LAN-subnet firewall |
