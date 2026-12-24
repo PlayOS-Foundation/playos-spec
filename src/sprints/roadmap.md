@@ -131,6 +131,10 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [83](Sprint-83.md) | Linux 7.4 Kernel Upgrade | Pin kernel 7.4 with matching headers and enforced hash, migrate the five kernel configs, validate QEMU/emulator/Ally and A/B updates |
 | [84](Sprint-84.md) | Buildroot and Graphics Stack Refresh | Bump the Buildroot pin to the 2026-12 master snapshot (Mesa 26.3.2, linux-firmware 20261124, wlroots 0.20.2, wayland-protocols 1.50, wpa 2.12.2, curl 8.24.0) on kernel 7.4 and validate all targets |
 | [85](Sprint-85.md) | Agent Build, Validation and Release Skill | Author and dry-run verify a maintained `playos-build-release` skill for the distribution build/test/pin/tag-release loop |
+| [86](Sprint-86.md) | Device Profile Contract and Schema | Make per-device profiles a normative, versioned, machine-validated contract with capability/action ids, merge/fallback rules and CI validation |
+| [87](Sprint-87.md) | Build-Time Profile Export and Image Selection | Validate/export the selected profile at build time, install it read-only in every target image and assert the installed profile in CI |
+| [88](Sprint-88.md) | Runtime Device Profile Loader and Public Device API | Load the installed profile in `libplayos`, expose stable device/capability/input/display API, merge with probes and report identity in init status |
+| [89](Sprint-89.md) | Consumer Migration, Hardware Quirks and Profile Diagnostics | Migrate compositor/shell/overlay/libplayos input and quirks to the profile contract; add read-only diagnostics and QEMU/Ally validation |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -218,6 +222,7 @@ Lane H   S75 SDF vector primitives ─▶ S76 SVG raster/texture cache ─▶ S7
 Lane I   S78 Stitch-to-shell playbook + screen contract/wiring checker ─▶ Settings OpenXMB + Store placeholder/verification ─▶ S79 typography scale + readable small type + status HUD icons
 Lane J   S81 shell transition framework (fade/snapshot compositor + input lockout) ─▶ S82 transition choreography (directional slides, push/reverse, contextual fades, device motion polish)
 Lane K   S83 kernel 7.4 migration ─▶ S84 Buildroot/graphics stack refresh (independent of product lanes; gates future kernel/graphics work)
+Lane L   S86 device profile contract ─▶ S87 build export/install ─▶ S88 runtime loader/API ─▶ S89 consumer migration/diagnostics (independent of product lanes)
 Lane D   S62 metrics contract ──▶ S63 devd tune/profile/baseline ──┬──▶ S64 benchmark workloads + CI
                   │                                               ├──▶ S65 opt-in profiling image (optional)
                   │                                               └──▶ S66 on-device HUD (optional, after soak)
@@ -337,7 +342,22 @@ QEMU/emulator/Ally/A-B validation; S84 bumped the pinned Buildroot to the 2026-1
 snapshot (`b13b064`) for Mesa 26.3.2, linux-firmware 20261124 and refreshed platform packages,
 validated on the same 7.4 kernel.
 
-### Remaining implementation order (tracked, 2026-12-23)
+### Lane L — Device profile contract and runtime wiring (independent, parallel-safe)
+
+| Order | Sprint | Status | Depends on |
+|---|---|---|---|
+| L1 | [86](Sprint-86.md) — Device Profile Contract and Schema | **specified** (2026-12-24) | —; touches `playos-spec`, `playos-reference-devices` |
+| L2 | [87](Sprint-87.md) — Build-Time Profile Export and Image Selection | **specified** (2026-12-24) | **L1**; touches `playos-refdistro`, `playos-reference-devices` pin |
+| L3 | [88](Sprint-88.md) — Runtime Device Profile Loader and Public Device API | **specified** (2026-12-24) | **L2**; touches `playos-platform-api`, `playos-init` |
+| L4 | [89](Sprint-89.md) — Consumer Migration, Hardware Quirks and Profile Diagnostics | **specified** (2026-12-24) | **L3**; touches `playos-compositor`, `playos-shell`, `playos-overlay`, `playos-tools`, `playos-platform-api` |
+
+Lane L turns `playos-reference-devices` metadata into a real PlayOS contract: spec/schema,
+build-time export and per-target image selection, a cached `libplayos` loader/API with
+profile+probe capability intersection, then consumer migration and read-only diagnostics.
+It is independent of the identity/content lanes and can run in parallel; the three profiles
+are metadata until S89 closes the consumer migration.
+
+### Remaining implementation order (tracked, 2026-12-24)
 
 The lane tables above remain the dependency contract; this queue is the current tracked
 execution order for the remaining sprints. Independent work can run in parallel as noted.
@@ -351,10 +371,16 @@ execution order for the remaining sprints. Independent work can run in parallel 
 | 5 | [65](Sprint-65.md) — Opt-in profiling image and deep diagnostics | D | **optional**; independent | Can run in parallel with any lane; separate defconfig only |
 | 6 | [66](Sprint-66.md) — Optional on-device performance HUD | D | **optional**; after S62–S64 soak | Independent of S65; dev-marker-gated |
 | 7 | [20](Sprint-20.md) — Media/browser strategy assessment | — | **post-MVP assessment only**, unscheduled | No implementation work approved |
+| L1 | [86](Sprint-86.md) — Device Profile Contract and Schema | L | **specified**; independent | `playos-spec` + `playos-reference-devices`; start alongside Lane B if device portability is prioritized |
+| L2 | [87](Sprint-87.md) — Build-Time Profile Export and Image Selection | L | after L1 | `playos-refdistro` profile export/install and image assertions |
+| L3 | [88](Sprint-88.md) — Runtime Device Profile Loader and Public Device API | L | after L2 | `playos-platform-api` loader/API + init status |
+| L4 | [89](Sprint-89.md) — Consumer Migration, Hardware Quirks and Profile Diagnostics | L | after L3 | compositor/shell/overlay/tools migration + validation |
 
-**Sequential default:** S27 → S25 → S26 → S24 → S65 → S66 → S20.
+**Sequential default (product lane):** S27 → S25 → S26 → S24 → S65 → S66 → S20.
+**Device-profile lane:** S86 → S87 → S88 → S89, independent and parallel-safe; it does not
+gate Lane B, and Lane B does not gate it.
 **Parallel opportunities:** S27 (`playos-cloud`) and S26 (`playos-foundation`) can overlap;
-S65 can fill any gap; S24 P1 can overlap Lane B.
+S65 can fill any gap; S24 P1 can overlap Lane B; Lane L can run alongside any of them.
 
 **Reverted 2026-12-23:** [S81](Sprint-81.md) and [S82](Sprint-82.md) (screen transitions)
 were implemented and then reverted after UX feedback — the shell uses instant screen cuts.
