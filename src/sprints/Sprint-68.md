@@ -16,7 +16,7 @@ modal-only `users_draw_hint_row` stays local for now; `tests/test_xmb_layout.c` 
 in CTest; at 1920×1080 Login, Home and Game Library match the pre-sprint build under the
 defined comparison protocol, and idle/active performance does not regress.
 
-**Status:** 🟡 Specified (2026-12-19) — implementation not started.
+**Status:** ✅ Done (2026-12-19; evidence in `playos-memorymap/STATUS.md` §Sprints).
 
 **Sequencing:** First shell-restructuring sprint; depends on the completed S60/S61 OpenXMB
 screens and S62/S63 perf tooling (for before/after measurement). Gates

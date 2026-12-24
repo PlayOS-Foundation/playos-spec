@@ -16,7 +16,7 @@ deferred to Sprint 71); one host-tested tolerant `json_util` replaces every shel
 the gamepad fallback fd is closed; host suites cover the parser and state resets; navigation
 and JSON-driven flows pass on QEMU and the Ally.
 
-**Status:** 🟡 Specified (2026-12-19) — implementation not started.
+**Status:** ✅ Done (2026-12-19; evidence in `playos-memorymap/STATUS.md` §Sprints).
 
 **Sequencing:** Depends on [Sprint 68](Sprint-68.md) and [Sprint 69](Sprint-69.md) (shared kit
 and `SCREEN_LIBRARY` already add the new screen/route). Gates

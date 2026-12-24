@@ -12,6 +12,13 @@ update/uninstall it — with a tampered package rejected by name.
 
 **Status:** 🟡 Specified (2026-12-06) — implementation not started.
 
+**Sequencing:** P2 (store worker, `playos_store.h`, shell Store screen, official store,
+device E2E) starts after [Sprint 93](Sprint-93.md) (`.gpk` and static-store tooling, the
+canonical P1 now) and needs the roles from [Sprint 27](Sprint-27.md). Do not reimplement the
+`pkg`/`store`/`publish` CLI (S24-T3/T4/T5): consume S93's `playos` commands; keep S24-T2's C
+verify lib for the on-device worker. Touches `playos-marketplace`, `playos-platform-api`,
+`playos-shell`, `playos-refdistro`, and `playos-tools`.
+
 ---
 
 ## Handover for a new agent — start here

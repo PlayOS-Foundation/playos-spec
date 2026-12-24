@@ -14,7 +14,7 @@ placeholder entries live in a `library_placeholder` provider and covers load thr
 `cover_registry`; the Game Library keeps its 12 entries (7 installed, 10 demos), filters,
 search/sort placeholder toasts, cover art, shared top bar/footer and visual layout on the Ally.
 
-**Status:** 🟡 Specified (2026-12-19) — implementation not started.
+**Status:** ✅ Done (2026-12-19; evidence in `playos-memorymap/STATUS.md` §Sprints).
 
 **Sequencing:** Depends on [Sprint 68](Sprint-68.md) (shared `xmb_ui`/`xmb_layout`/
 `xmb_tokens`; library screen must use the kit, not duplicate it). Gates

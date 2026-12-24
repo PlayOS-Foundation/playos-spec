@@ -15,7 +15,8 @@ names; a static store built by the tools verifies in CI.
 **Sequencing:** After [Sprint 91](Sprint-91.md) (CLI/manifest validation); can overlap
 [Sprint 92](Sprint-92.md). Touches `playos-tools` (CLI package/store modules, tests, docs),
 `playos-spec` (package/store contract clarifications/status), `playos-refdistro` only for dev
-key/docs pointer if needed; no device runtime install client in this sprint (S94/S25+).
+key/docs pointer if needed; no device runtime install client in this sprint (S94/S24+).
+S24 P2 consumes this sprint's packaging/store commands as its P1.
 
 ---
 

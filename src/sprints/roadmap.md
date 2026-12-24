@@ -96,9 +96,9 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [47](Sprint-47.md) | System Time and a Trustworthy Clock | Kernel RTC, non-blocking SNTP in init, floor file, one status contract, suspend-safe |
 | [48](Sprint-48.md) | Wi-Fi Profiles That Survive | Saved key reused on reconnect and boot; retry instead of one-shot auto-connect; forget |
 | [49](Sprint-49.md) | Time Zone Selection with Real DST | IANA zones in Date & Time, tzdata in the image, manual entry in local time |
-| [52](Sprint-52.md) | Endless Assault Mode (local-only) | Free-roaming vertical shooter mode for the local Galaga port; never shipped |
-| [51](Sprint-51.md) | Galaga Cabinet Pass (local-only) | CRT curvature/vignette/glow, score roll-up, warp-in, power transitions, hit-stop, hi-score table and attract loop; never shipped |
 | [50](Sprint-50.md) | Galaga Arcade Polish (local-only) | Launch, pause/options, persistence, interpolation, CRT scanlines, additive lighting and feedback for the local Galaga port; never committed or shipped — **implemented 2026-12-08** |
+| [51](Sprint-51.md) | Galaga Cabinet Pass (local-only) | CRT curvature/vignette/glow, score roll-up, warp-in, power transitions, hit-stop, hi-score table and attract loop; never shipped |
+| [52](Sprint-52.md) | Endless Assault Mode (local-only) | Free-roaming vertical shooter mode for the local Galaga port; never shipped |
 | [53](Sprint-53.md) | METracker PSP Tracker Sample Port (1080p) | Portable PlayOS sample: PSP tracker UI at 1080p, raylib AudioStream tracker playback, lifecycle-safe — **complete 2026-12-16** (T1–T9; automated Ally checks verified; human feel/audio/background checks parked) |
 | [54](Sprint-54.md) | Raylib GLSL 330 Shader Compatibility on GLES 3.0 | Translate desktop GLSL 330 vertex/fragment shaders to ES 3.00 in PlayOS raylib; one EGL/GLES3 backend — **complete 2026-12-17** (T1–T8; Ally + emulator verified) |
 | [55](Sprint-55.md) | Graphics Stack Enablement (OpenGL 4.6, GLES 3.2, Vulkan 1.3) | Image ships/exposes desktop GL via EGL/GLVND, Vulkan loader + RADV, GLES 3.2; sandbox allowlist updated — **complete 2026-12-17** (T1–T6; host, QEMU and Ally root+sandboxed verified) |
@@ -106,7 +106,8 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [57](Sprint-57.md) | Renderer-Agnostic SDK Core (Platform + Graphics Stacks, Raylib Optional) | Layered SDK: libplayos + graphics stack in core, raylib under optional frameworks — **done 2026-12-17** |
 | [58](Sprint-58.md) | Raylib Framework Variants: GLES 3.0 (default) and Desktop OpenGL 4.3 | Optional raylib framework targets ES3 (unchanged) or desktop GL 4.3 core via distinct lib/pkg-config — **done 2026-12-18** |
 | [59](Sprint-59.md) | Graphics SDK Tooling, Starter Templates and End-to-End Consolidation | Host SPIR-V helper, starter templates, capability/migration docs, full lane regression and close-out — **done 2026-12-18** |
-| [60](Sprint-60.md) | PlayOS Shell and Login Visual/Interaction Polish (XMB-inspired) | XMB-inspired visual system, vertical rail, profile-card login, hero detail, top HUD/hints, final icons + procedural fallback — **specified 2026-12-18** |
+| [60](Sprint-60.md) | PlayOS Shell and Login Visual/Interaction Polish (XMB-inspired) | XMB-inspired visual system, vertical rail, profile-card login, hero detail, top HUD/hints, final icons + procedural fallback — **implemented 2026-12-18** |
+| [61](Sprint-61.md) | Screenshot Albums | Per-profile screenshot albums, X Albums menu, START Move, OSK create/rename, delete returns screenshots to root — **done 2026-12-18** |
 | [62](Sprint-62.md) | Performance Metrics Contract and Frame Telemetry | One versioned schema on existing stderr logs; dev-gated PERF records from shell/compositor, optional header-only SDK helper, golden-vector formulas + methodology |
 | [63](Sprint-63.md) | Dev Companion Profiling, Tune/Monitor and Baseline Compare | Real multi-role bench/perf, game logs, downloadable profile reports, `tune`/`monitor`, suite thresholds, baseline compare |
 | [64](Sprint-64.md) | Benchmark Workloads and Regression CI | `bench-full` over shell/raylib/GL/Vulkan samples, full baseline, periodic device-bench workflow, benchmarking docs + external-tool policy — **done 2026-12-23** (host + Ally; QEMU schema/CI dispatch parked) |
@@ -186,13 +187,13 @@ for 13 / 13.6 / 13.7 / 14.5 / 9.5 and the parked checks — see Housekeeping.
 
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
-| C1 | [21](Sprint-21.md) — Local User Profiles | ready (reviewed 2026-12-15: PlayStation-style user picker — existing user, unlimited Add User, Guest) | — (foundation for S25's `linked_account_id`) |
+| C1 | [21](Sprint-21.md) — Local User Profiles | **done** (2026-12-15; QEMU 38/38, Ally 49/49) | — (foundation for S25's `linked_account_id`) |
 | C2a | [23.1](Sprint-23.1.md) — Bundle v3 and the update key | **done** | C0 (clock not needed yet — no network) |
 | C2b | [23.2](Sprint-23.2.md) — Release artifacts and the signed manifest | **done** (CI dry run green) | C2a |
 | C2c | [23.3](Sprint-23.3.md) — Fetch, preflight and staging | **T1–T9 done** (T8 host harness + rootfs assertion 19/19; T9 close-out) | C2a, C2b, C0 (clock) |
 | C2d | [23.4](Sprint-23.4.md) — Shell flow and end-to-end | **done** (2026-12-15: T1–T6; QEMU shell-driven 26/26; Ally apply/tamper/rollback) | C2c |
 | C2 | [23](Sprint-23.md) — umbrella: decisions, contract, definition of done | **done** (2026-12-15) | C2a–C2d |
-| C3 | [24](Sprint-24.md) — Marketplace v1 (P1 + P2) | ready | C2 + S28 (Store screen); later P2 entitlements consume B1's roles |
+| C3 | [24](Sprint-24.md) — Marketplace v1 (P1 + P2) | **P2 ready after S93**; P1 packaging/store tooling is delivered by S93 (S24 consumes it) | S93 + S27 roles + S28 (Store screen); C2 done |
 
 ### Lane C0 — Platform foundations (gates C and B)
 
@@ -371,7 +372,7 @@ are metadata until S89 closes the consumer migration.
 | M1 | [90](Sprint-90.md) — SDK Truth, Documentation and Agent Surface | **specified** (2026-12-24) | —; touches `playos-tools`, `playos-refdistro` skills |
 | M2 | [91](Sprint-91.md) — Unified `playos` CLI and Project Scaffolding | **specified** (2026-12-24) | **M1**; touches `playos-tools` SDK CLI/templates |
 | M3 | [92](Sprint-92.md) — Reproducible Standalone SDK Distribution and Versioning | **specified** (2026-12-24) | **M2**; may overlap M4; touches `playos-refdistro`, `playos-tools` |
-| M4 | [93](Sprint-93.md) — Deterministic `.gpk` Packaging, Signing and Store Tooling | **specified** (2026-12-24) | **M2**; may overlap M3; touches `playos-tools`, spec package/store docs |
+| M4 | [93](Sprint-93.md) — Deterministic `.gpk` Packaging, Signing and Store Tooling | **specified** (2026-12-24) | **M2**; may overlap M3; canonical P1 for S24 and gates S24 P2 + S94; touches `playos-tools`, spec package/store docs |
 | M5 | [94](Sprint-94.md) — SDK Device Deploy, Run and Log Loop | **specified** (2026-12-24) | **M4**; touches `playos-tools`, `playos-devd` in `playos-refdistro` |
 | M6 | [95](Sprint-95.md) — SDK Developer Content, API Cookbook and Agent Integration | **specified** (2026-12-24) | **M2** docs can start early; final after M1–M5; touches SDK docs/templates/samples/skills |
 
@@ -390,30 +391,33 @@ execution order for the remaining sprints. Independent work can run in parallel 
 | 1 | [27](Sprint-27.md) — Identity Backbone (Keycloak) | B | **ready** (2026-12-05) | `playos-cloud` only; next implementation sprint |
 | 2 | [25](Sprint-25.md) — PlayOSUniverse P1 (device linking) | B | Phase A + daemon/init/shell pieces can start now (T1, T2 → T5–T7); auth T3/T4/T8 after S27 T1–T4 | S21/S23/S47 gates are already satisfied |
 | 3 | [26](Sprint-26.md) — Website rewrite + SignUp/SignIn | B | frontend-only and independent (`playos-foundation`); backend wiring after S27 | Can start in parallel with S27/S25; no other repo changes |
-| 4 | [24](Sprint-24.md) — Marketplace v1 (P1 + P2) | C | **ready**; depends on S23 + S28 (both done) | P1 can parallel Lane B; P2 entitlements consume S27 roles later |
-| 5 | [86](Sprint-86.md) — Device Profile Contract and Schema | L | **specified**; independent | `playos-spec` + `playos-reference-devices`; start alongside Lane B if device portability is prioritized |
-| 6 | [87](Sprint-87.md) — Build-Time Profile Export and Image Selection | L | after 5 (L1) | `playos-refdistro` profile export/install and image assertions |
-| 7 | [88](Sprint-88.md) — Runtime Device Profile Loader and Public Device API | L | after 6 (L2) | `playos-platform-api` loader/API + init status |
-| 8 | [89](Sprint-89.md) — Consumer Migration, Hardware Quirks and Profile Diagnostics | L | after 7 (L3) | compositor/shell/overlay/tools migration + validation |
-| 9 | [90](Sprint-90.md) — SDK Truth, Documentation and Agent Surface | M | **specified**; independent | docs/skills/CI truth baseline |
-| 10 | [91](Sprint-91.md) — Unified `playos` CLI and Project Scaffolding | M | after 9 (M1) | `playos` CLI + scaffolding/validation |
-| 11 | [92](Sprint-92.md) — Reproducible Standalone SDK Distribution and Versioning | M | after 10 (M2) | standalone versioned SDK bundle |
-| 12 | [93](Sprint-93.md) — Deterministic `.gpk` Packaging, Signing and Store Tooling | M | after 10 (M2) | `.gpk` + static store/publish v1 |
-| 13 | [94](Sprint-94.md) — SDK Device Deploy, Run and Log Loop | M | after 12 (M4) | dev image atomic deploy/run/log |
-| 14 | [95](Sprint-95.md) — SDK Developer Content, API Cookbook and Agent Integration | M | after 9–13 (M1–M5; docs can start earlier) | starters/API/CI/agent integration |
+| 4 | [90](Sprint-90.md) — SDK Truth, Documentation and Agent Surface | M | **specified**; independent | docs/skills/CI truth baseline; starts the SDK chain that delivers S24's P1 |
+| 5 | [91](Sprint-91.md) — Unified `playos` CLI and Project Scaffolding | M | after 4 (M1) | `playos` CLI + scaffolding/validation |
+| 6 | [93](Sprint-93.md) — Deterministic `.gpk` Packaging, Signing and Store Tooling | M | after 5 (M2) | canonical P1 packaging/store tooling for S24; gates S24 P2 + S94; S92 can overlap |
+| 7 | [24](Sprint-24.md) — Marketplace v1 (P2 store client, official store, E2E) | C | **after 6** (S93) + S27 roles | P1 CLI from S93; S24-T2 C verify lib remains for the device worker; S28 done |
+| 8 | [92](Sprint-92.md) — Reproducible Standalone SDK Distribution and Versioning | M | after 5 (M2) | standalone versioned SDK bundle; may overlap 6 |
+| 9 | [94](Sprint-94.md) — SDK Device Deploy, Run and Log Loop | M | after 5 + 6 (M2 + M4) | dev image atomic deploy/run/log |
+| 10 | [95](Sprint-95.md) — SDK Developer Content, API Cookbook and Agent Integration | M | after 4–9 (docs can start earlier) | starters/API/CI/agent integration |
+| 11 | [86](Sprint-86.md) — Device Profile Contract and Schema | L | **specified**; independent | `playos-spec` + `playos-reference-devices`; start alongside Lane B if device portability is prioritized |
+| 12 | [87](Sprint-87.md) — Build-Time Profile Export and Image Selection | L | after 11 (L1) | `playos-refdistro` profile export/install and image assertions |
+| 13 | [88](Sprint-88.md) — Runtime Device Profile Loader and Public Device API | L | after 12 (L2) | `playos-platform-api` loader/API + init status |
+| 14 | [89](Sprint-89.md) — Consumer Migration, Hardware Quirks and Profile Diagnostics | L | after 13 (L3) | compositor/shell/overlay/tools migration + validation |
 | 15 | [65](Sprint-65.md) — Opt-in profiling image and deep diagnostics | D | **optional**; independent | Can run in parallel with any lane; separate defconfig only |
 | 16 | [66](Sprint-66.md) — Optional on-device performance HUD | D | **optional**; after S62–S64 soak | Independent of S65; dev-marker-gated |
 | 17 | [20](Sprint-20.md) — Media/browser strategy assessment | — | **post-MVP assessment only**, unscheduled | No implementation work approved |
 
-**Sequential default (product lane):** S27 → S25 → S26 → S24.
+**Sequential default (product lane):** S27 → S25 → S26; S24 P2 follows S93 (its packaging/
+store tooling was specified in S93, so S24 no longer reimplements P1).
+**SDK maturity lane:** S90 → S91 → S93/S92 → S94 → S95, independent and parallel-safe;
+S93 is the canonical packaging/store tooling and gates S24 P2 and S94; S92 can overlap S93
+and S95 content work can begin after S90/S91.
 **Device-profile lane:** S86 → S87 → S88 → S89, independent and parallel-safe; it does not
 gate Lane B, and Lane B does not gate it.
-**SDK maturity lane:** S90 → S91 → S92 → S93 → S94 → S95, independent and parallel-safe;
-S92/S93 can overlap and S95 content work can begin after S90/S91.
 **Optional / assessment (after the lanes, or filling gaps):** S65 → S66; S20 is assessment
 only and unscheduled.
 **Parallel opportunities:** S27 (`playos-cloud`) and S26 (`playos-foundation`) can overlap;
-S65 can fill any gap; S24 P1 can overlap Lane B; Lanes L and M can run alongside any of them.
+S65 can fill any gap; Lanes L and M can run alongside any of them; S24 P2 can overlap Lane L
+once S93 lands.
 
 **Reverted 2026-12-23:** [S81](Sprint-81.md) and [S82](Sprint-82.md) (screen transitions)
 were implemented and then reverted after UX feedback — the shell uses instant screen cuts.

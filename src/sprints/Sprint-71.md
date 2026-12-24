@@ -19,8 +19,7 @@ lives in `s->network` (`shell_network_state`) with the `net_*` API taking
 `struct playos_shell *`; the unused embedded Wi-Fi panel functions are removed. Network/System/
 Power flows are verified on QEMU and the Ally; idle/active performance is unchanged.
 
-**Status:** 🟡 Specified (2026-12-19) — implementation not started. Readiness-reviewed
-2026-12-19 against the post-Sprint-70 `playos-shell` tree.
+**Status:** ✅ Done (2026-12-19; evidence in `playos-memorymap/STATUS.md` §Sprints).
 
 **Sequencing:** Depends on [Sprint 68](Sprint-68.md) (kit), [Sprint 69](Sprint-69.md)
 (screen split/models) and [Sprint 70](Sprint-70.md) (navigation/state/JSON hygiene). Gates

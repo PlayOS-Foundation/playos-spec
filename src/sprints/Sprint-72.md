@@ -18,8 +18,7 @@ themes (blue/dark/high-contrast/oled/midnight), accent modes, status-bar modes a
 reduce-motion behavior are preserved; host suites pass; all screens are verified at 1920×1080
 on the Ally and Recovery/Installer remain GL-safe on QEMU.
 
-**Status:** 🟡 Specified (2026-12-19) — implementation not started. Readiness-reviewed
-2026-12-19 against the post-Sprint-71 `playos-shell` tree.
+**Status:** ✅ Done (2026-12-19; evidence in `playos-memorymap/STATUS.md` §Sprints).
 
 **Sequencing:** Depends on [Sprint 68](Sprint-68.md) (OpenXMB kit/tokens),
 [Sprint 69](Sprint-69.md) (Home/Library split),
