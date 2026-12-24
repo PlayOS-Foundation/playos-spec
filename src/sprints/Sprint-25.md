@@ -353,7 +353,7 @@ Builds: Go module `github.com/PlayOS-Foundation/playos-cloud` (`go test ./...`);
 | S25-T5 | Init: supervise daemon, `AccountLinkChanged`, `AccountGameBind`/SCM_RIGHTS + `PLAYOS_ACCOUNT_FD`, atomic `linked_account_id` write, profile-delete auth cleanup, IPC/tests | `playos-init` | S21 (satisfied) | done |
 | S25-T6 | libplayos `playos_account.h` API + `PLAYOS_ACCOUNT_FD` ticket transport + `account.sock` client + stub + tests | `playos-platform-api` | T5 | done |
 | S25-T7 | Shell `SCREEN_ACCOUNT`, System row index 8 (11 rows), state machine/re-auth, masked OSK password, unlink confirm, wiring/tests | `playos-shell` | T5 | done |
-| S25-T8 | E2E: code link, password, reboot, re-auth, ticket verify/JWKS rotation, unlink/revoke offline, two tenants, Landlock probe, LAN CA, screenshots | `playos-cloud` / all | T4,T5,T6,T7 | done (host + real-stack E2E; Ally image/screenshots parked) |
+| S25-T8 | E2E: code link, password, reboot, re-auth, ticket verify/JWKS rotation, unlink/revoke offline, two tenants, Landlock probe, LAN CA, screenshots | `playos-cloud` / all | T4,T5,T6,T7 | done (host + real-stack E2E + Ally LAN device E2E; OSK/Landlock/offline residuals parked) |
 | S25-T9 | Close-out: result, pins, roadmap/STATUS, post-MVP updates | `playos-spec`, `playos-refdistro`, `playos-memorymap` | T8 | done |
 
 ---
@@ -401,9 +401,9 @@ Builds: Go module `github.com/PlayOS-Foundation/playos-cloud` (`go test ./...`);
 
 ## Result (2026-12-24)
 
-**Implemented** (T1–T9), verified on host and against the real S27 Keycloak /
-PostgreSQL stack; the on-device image build/flash + Ally screenshots remain
-parked (no image was built or flashed for this sprint).
+**Implemented** (T1–T9), verified on host, against the real S27 Keycloak /
+PostgreSQL stack, and end-to-end on the ROG Ally (dev image `0.3.24`, kernel
+`7.4.0`, LAN HTTPS identity stack `auth.playos.lan:8443`).
 
 ### Delivered
 
@@ -411,7 +411,7 @@ parked (no image was built or flashed for this sprint).
 |---|---|---|
 | `playos-cloud` | `45f7655` | Go 1.22 account service (`cmd/accountd`, `internal/{tenancy,auth,tickets,accounts,httpapi}`, embedded `migrations/`), OpenAPI `api/openapi.yaml`, TLS mock `cmd/mock` + `internal/mock`, C99 musl daemon `daemon/` (libcurl + Monocypher core/Ed25519 + canonical IPC framing; sealing, device/password/refresh/rotation/revoke, ticket JWKS verification/cache, unlink/`revoke_pending`, SCM_RIGHTS game bind), daemon CTest (3/3) + mock integration test, compose/Caddy account integration, `docs/account-selfhost.md` |
 | `playos-init` | `c346cf9` | `AccountLinkChanged` handler (atomic `linked_account_id` write, validation), account daemon supervision/restart, `AccountGameBind` SCM_RIGHTS + `PLAYOS_ACCOUNT_FD` socketpair at game launch, auth dir cleanup on profile delete, `ipc.h` types; 12/12 host tests |
-| `playos-platform-api` | `5d8410a` | `playos_account.h` + `playos_account.c` (canonical `account.sock` client, `PLAYOS_ACCOUNT_FD` ticket transport, JSON escaping, password zeroing, negative-errno mapping), version 0.4.0; 7/7 host tests incl. `test_account` |
+| `playos-platform-api` | `5d8410a` + `a1f2c11` | `playos_account.h` + `playos_account.c` (canonical `account.sock` client, `PLAYOS_ACCOUNT_FD` ticket transport, JSON escaping, password zeroing, negative-errno mapping), version 0.4.0; 7/7 host tests incl. `test_account`; `a1f2c11` fixes a use-after-free in `frame_recv_json` (returned `frame->length` after `free(frame)`; on musl the 64 KiB buffer is unmapped and entering System → Account crashed the shell) |
 | `playos-shell` | `0a9b58c` | `SCREEN_ACCOUNT` panel (checking/unlinked/code/linked/re-auth/error, masked OSK email+password, link/start/cancel, unlink confirm), System row 11 with Account at index 8, screen wiring/debug scene; 21/21 host tests + screen-wiring guard |
 | `playos-refdistro` | pin commit | `playos-account` Buildroot package (`libcurl` + `ca-certificates` selection), `src/playos-cloud` symlink, `PLAYOS_CLOUD_COMMIT` pin, `PLAYOS_LOCAL_PACKAGES`, ally/ally-production/qemu defconfigs; musl cross-compile of the daemon succeeded with the Ally Buildroot toolchain |
 
@@ -445,11 +445,40 @@ parked (no image was built or flashed for this sprint).
 - Cross-compile: `cmake` with the Ally Buildroot toolchain produced a musl
   `playos-account` (`/lib/ld-musl-x86_64.so.1`) linking the image's libcurl.
 
+### On-device LAN E2E (2026-12-24)
+
+Verified on the ROG Ally running the `dev-v0.3.24` image (kernel `7.4.0`),
+against the S27 LAN identity stack (`https://auth.playos.lan:8443`, internal CA
+mounted as `/data/config/universe-ca.crt`, `universe-url`/`realm`/`tenant`/
+`ca-bundle` config in `/data/config`):
+
+- System → Account opened as a signed-in local profile (`Player 1`): `State Not
+  linked`, A started the device code (`PAYE-CLLY`), `Activate at
+  https://auth.playos.lan:8443/realms/playos/device`; the browser signed in as
+  `allytest`, accepted device consent, and the panel switched to `State Linked /
+  Account allytest`.
+- `/data/profiles/default/auth/refresh_token` is 0600 in a 0700 directory and
+  starts with `PLSA1`; init wrote `default.linked_account_id` in
+  `profiles.json`.
+- The bind probe returned a daemon-verified EdDSA ticket (`iss
+  https://auth.playos.lan:8443`, `aud cloud-saves`, `tenant playos`, `sub` =
+  linked account id, `title` = bound game id, `expires_in 300`).
+- After reboot the link persisted (sealed token and `linked_account_id`), the
+  daemon loaded the configured issuer, and a ticket succeeded through the
+  refresh-token flow (first attempt immediately after Wi-Fi came up returned
+  `offline`; retry succeeded).
+- Unlink via X → confirm A showed `Not linked` / `Account unlinked`, removed the
+  sealed token and cleared `linked_account_id`; the auth directory ended empty
+  (revocation succeeded, no `revoke_pending`).
+- Shell crash found and fixed while testing: `playos-platform-api` `a1f2c11`
+  (use-after-free in `frame_recv_json`). The 0.3.24 image still contains
+  `5d8410a`; the fix is verified on-device via a bind-mounted musl build and is
+  included in the next dev image (`dev-v0.3.25`).
+
 ### Parked / not run
 
-- Full Buildroot image build (`make ally-build`/`qemu-build`) and flashing the
-  Ally with the new init/shell/libplayos/daemon: not performed (no flash
-  authorization); on-device OSK/account screenshots, reboot persistence and
-  Landlock probe therefore remain to be exercised on a fresh image.
+- On-device residual checks: masked OSK email/password link, game Landlock
+  denial probe for `/data/profiles/<id>/auth` and `/data/system/account`,
+  offline `revoke_pending` retry, and two-tenant/relink on device.
 - Device social live smoke remains pending from S27 (needs internet-visible
   HTTPS callback/tunnel).

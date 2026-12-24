@@ -185,8 +185,8 @@ for 13 / 13.6 / 13.7 / 14.5 / 9.5 and the parked checks — see Housekeeping.
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
 | B1 | [27](Sprint-27.md) — Identity Backbone (Keycloak) | **done** (2026-12-24; host + LAN HTTPS rehearsal) | — |
-| B2 | [25](Sprint-25.md) — PlayOSUniverse P1 (device linking) | **implemented** (2026-12-24; host + real-stack E2E; Ally image/screenshots parked) | **B1** (done) + S21 + S23 |
-| B3 | [26](Sprint-26.md) — Website rewrite + SignUp/SignIn | **frontend done** (2026-09-27; verified 2026-12-24); backend wiring + `/activate` follow-up | B1 (done) / S25 (implemented) |
+| B2 | [25](Sprint-25.md) — PlayOSUniverse P1 (device linking) | **done** (2026-12-24; host + real-stack E2E + Ally LAN device E2E on `0.3.24`; OSK/Landlock/offline residuals parked) | **B1** (done) + S21 + S23 |
+| B3 | [26](Sprint-26.md) — Website rewrite + SignUp/SignIn | **frontend done** (2026-09-27; verified 2026-12-24); backend wiring + `/activate` follow-up | B1 (done) / S25 (done) |
 
 ### Lane C — Content & delivery (parallel to Lane B)
 
@@ -416,7 +416,7 @@ execution order for the remaining sprints. Independent work can run in parallel 
 | Order | Sprint | Lane | Status / gate | Notes |
 |---|---|---|---|---|
 | 1 | [27](Sprint-27.md) — Identity Backbone (Keycloak) | B | **done** (2026-12-24) | `playos-cloud` `identity/` + `tests/identity/`; guide `docs/identity-selfhost.md`; live social smoke via tunnel pending |
-| 2 | [25](Sprint-25.md) — PlayOSUniverse P1 (device linking) | B | **implemented** (2026-12-24; host + real-stack E2E; Ally image/screenshots parked) | S27 done; refdistro package added; new image build/flash pending |
+| 2 | [25](Sprint-25.md) — PlayOSUniverse P1 (device linking) | B | **done** (2026-12-24; host + real-stack E2E + Ally LAN device E2E; libplayos UAF fix `a1f2c11` in `dev-v0.3.25`) | S27 done; residual OSK/Landlock/offline device checks parked |
 | 3 | [26](Sprint-26.md) — Website rewrite + SignUp/SignIn | B | frontend-only and independent (`playos-foundation`); backend wiring after S27 | Can start in parallel with S27/S25; no other repo changes |
 | 4 | [86](Sprint-86.md) — Device Profile Contract and Schema | L | **specified**; independent | profile contract/schema; include the S96–S100 capability ids; precedes the Ally lane |
 | 5 | [87](Sprint-87.md) — Build-Time Profile Export and Image Selection | L | after S86 (L1) | `playos-refdistro` profile export/install, pin and image assertions |
