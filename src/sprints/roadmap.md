@@ -391,25 +391,27 @@ execution order for the remaining sprints. Independent work can run in parallel 
 | 2 | [25](Sprint-25.md) — PlayOSUniverse P1 (device linking) | B | Phase A + daemon/init/shell pieces can start now (T1, T2 → T5–T7); auth T3/T4/T8 after S27 T1–T4 | S21/S23/S47 gates are already satisfied |
 | 3 | [26](Sprint-26.md) — Website rewrite + SignUp/SignIn | B | frontend-only and independent (`playos-foundation`); backend wiring after S27 | Can start in parallel with S27/S25; no other repo changes |
 | 4 | [24](Sprint-24.md) — Marketplace v1 (P1 + P2) | C | **ready**; depends on S23 + S28 (both done) | P1 can parallel Lane B; P2 entitlements consume S27 roles later |
-| 5 | [65](Sprint-65.md) — Opt-in profiling image and deep diagnostics | D | **optional**; independent | Can run in parallel with any lane; separate defconfig only |
-| 6 | [66](Sprint-66.md) — Optional on-device performance HUD | D | **optional**; after S62–S64 soak | Independent of S65; dev-marker-gated |
-| 7 | [20](Sprint-20.md) — Media/browser strategy assessment | — | **post-MVP assessment only**, unscheduled | No implementation work approved |
-| L1 | [86](Sprint-86.md) — Device Profile Contract and Schema | L | **specified**; independent | `playos-spec` + `playos-reference-devices`; start alongside Lane B if device portability is prioritized |
-| L2 | [87](Sprint-87.md) — Build-Time Profile Export and Image Selection | L | after L1 | `playos-refdistro` profile export/install and image assertions |
-| L3 | [88](Sprint-88.md) — Runtime Device Profile Loader and Public Device API | L | after L2 | `playos-platform-api` loader/API + init status |
-| L4 | [89](Sprint-89.md) — Consumer Migration, Hardware Quirks and Profile Diagnostics | L | after L3 | compositor/shell/overlay/tools migration + validation |
-| M1 | [90](Sprint-90.md) — SDK Truth, Documentation and Agent Surface | M | **specified**; independent | docs/skills/CI truth baseline |
-| M2 | [91](Sprint-91.md) — Unified `playos` CLI and Project Scaffolding | M | after M1 | `playos` CLI + scaffolding/validation |
-| M3 | [92](Sprint-92.md) — Reproducible Standalone SDK Distribution and Versioning | M | after M2 | standalone versioned SDK bundle |
-| M4 | [93](Sprint-93.md) — Deterministic `.gpk` Packaging, Signing and Store Tooling | M | after M2 | `.gpk` + static store/publish v1 |
-| M5 | [94](Sprint-94.md) — SDK Device Deploy, Run and Log Loop | M | after M4 | dev image atomic deploy/run/log |
-| M6 | [95](Sprint-95.md) — SDK Developer Content, API Cookbook and Agent Integration | M | after M1–M5 (docs can start earlier) | starters/API/CI/agent integration |
+| 5 | [86](Sprint-86.md) — Device Profile Contract and Schema | L | **specified**; independent | `playos-spec` + `playos-reference-devices`; start alongside Lane B if device portability is prioritized |
+| 6 | [87](Sprint-87.md) — Build-Time Profile Export and Image Selection | L | after 5 (L1) | `playos-refdistro` profile export/install and image assertions |
+| 7 | [88](Sprint-88.md) — Runtime Device Profile Loader and Public Device API | L | after 6 (L2) | `playos-platform-api` loader/API + init status |
+| 8 | [89](Sprint-89.md) — Consumer Migration, Hardware Quirks and Profile Diagnostics | L | after 7 (L3) | compositor/shell/overlay/tools migration + validation |
+| 9 | [90](Sprint-90.md) — SDK Truth, Documentation and Agent Surface | M | **specified**; independent | docs/skills/CI truth baseline |
+| 10 | [91](Sprint-91.md) — Unified `playos` CLI and Project Scaffolding | M | after 9 (M1) | `playos` CLI + scaffolding/validation |
+| 11 | [92](Sprint-92.md) — Reproducible Standalone SDK Distribution and Versioning | M | after 10 (M2) | standalone versioned SDK bundle |
+| 12 | [93](Sprint-93.md) — Deterministic `.gpk` Packaging, Signing and Store Tooling | M | after 10 (M2) | `.gpk` + static store/publish v1 |
+| 13 | [94](Sprint-94.md) — SDK Device Deploy, Run and Log Loop | M | after 12 (M4) | dev image atomic deploy/run/log |
+| 14 | [95](Sprint-95.md) — SDK Developer Content, API Cookbook and Agent Integration | M | after 9–13 (M1–M5; docs can start earlier) | starters/API/CI/agent integration |
+| 15 | [65](Sprint-65.md) — Opt-in profiling image and deep diagnostics | D | **optional**; independent | Can run in parallel with any lane; separate defconfig only |
+| 16 | [66](Sprint-66.md) — Optional on-device performance HUD | D | **optional**; after S62–S64 soak | Independent of S65; dev-marker-gated |
+| 17 | [20](Sprint-20.md) — Media/browser strategy assessment | — | **post-MVP assessment only**, unscheduled | No implementation work approved |
 
-**Sequential default (product lane):** S27 → S25 → S26 → S24 → S65 → S66 → S20.
+**Sequential default (product lane):** S27 → S25 → S26 → S24.
 **Device-profile lane:** S86 → S87 → S88 → S89, independent and parallel-safe; it does not
 gate Lane B, and Lane B does not gate it.
 **SDK maturity lane:** S90 → S91 → S92 → S93 → S94 → S95, independent and parallel-safe;
 S92/S93 can overlap and S95 content work can begin after S90/S91.
+**Optional / assessment (after the lanes, or filling gaps):** S65 → S66; S20 is assessment
+only and unscheduled.
 **Parallel opportunities:** S27 (`playos-cloud`) and S26 (`playos-foundation`) can overlap;
 S65 can fill any gap; S24 P1 can overlap Lane B; Lanes L and M can run alongside any of them.
 
