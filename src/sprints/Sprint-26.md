@@ -91,7 +91,7 @@ other repository; all other repos are read-only reference. The close-out task S2
 DELIVERABLE: rewrite site/index.html into a product-focused site with NO sprint/progress/
 roadmap content (what PlayOS is, what players get today, and a "Coming to PlayOS" vision
 section); add site/signup.html and site/signin.html with social-login buttons
-(Google/GitHub/Discord; Facebook if approved) + email/password forms, client-side
+(Google/GitHub; Discord/Facebook pending post-v1 per Part XVI §4) + email/password forms, client-side
 validation, and an honest "accounts are not live yet" submit state (no network requests,
 no stored secrets). Keep the site static and dependency-free (no build step, GitHub Pages
 deploy unchanged), keep the existing dark teal branding, and use the name
@@ -127,8 +127,8 @@ python3 -m http.server -d site before finishing.
    only if presented as open platform, not status).
 4. **SignUp/SignIn are frontend-only for now, and the auth contract is
    Sprint 27 / Part XVI.** Two pages (or one auth page with tabs) offering:
-   **social buttons** (Google, GitHub, Discord; Facebook when its app review
-   is approved) that would redirect through the `playos-web` client of the
+   **social buttons** (Google, GitHub; Discord/Facebook when enabled per
+   Part XVI §4) that would redirect through the `playos-web` client of the
    identity backbone, plus **email + password** as the fallback with
    client-side validation (email format, min password length, match on
    signup), password visibility toggle, accessible labels. Submit shows the
@@ -154,7 +154,7 @@ python3 -m http.server -d site before finishing.
 | Page | Content |
 |---|---|
 | `index.html` | Hero, what PlayOS is, player features (today), screenshots, coming-to-PlayOS vision, docs/GitHub, footer |
-| `signup.html` | Account creation: social buttons (Google/GitHub/Discord/Facebook-when-approved) + email/password/confirm form + honest not-live notice |
+| `signup.html` | Account creation: social buttons (Google/GitHub; Discord/Facebook pending post-v1) + email/password/confirm form + honest not-live notice |
 | `signin.html` | Sign-in: social buttons + email/password form + not-live notice + "forgot password" as disabled hint |
 | `404.html` | Existing, nav-updated |
 
@@ -163,8 +163,8 @@ Shared: `assets/style.css` (extend, keep the dark teal theme), new
 
 ### SignUp/SignIn behaviour
 
-- Social buttons render per Part XVI §4 (Google, GitHub, Discord; Facebook if
-  approved) and are wired to the `playos-web` client redirect URLs as stubs —
+- Social buttons render per Part XVI §4 (Google, GitHub; Discord/Facebook
+  pending post-v1) and are wired to the `playos-web` client redirect URLs as stubs —
   clicking shows the same honest "not live yet" state.
 - Email/password validation on submit + inline errors (email regex,
   password ≥ 10 chars, confirm matches for signup).

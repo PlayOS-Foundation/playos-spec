@@ -100,7 +100,7 @@ Run `go test ./...` and the daemon CTest. Commit per task.
 ## Decisions locked
 
 1. **Languages:** `playos-cloud` backend is **Go 1.22** (single static binary, PostgreSQL, docker-compose); the on-device daemon is **C99 static musl** like `playos-devd` (small, reuses the canonical IPC framing, supervised by init).
-2. **Auth endpoints belong to Keycloak** (Part XVI), not to a custom API: device grant `POST /realms/playos/protocol/openid-connect/auth/device`, token `POST /realms/playos/protocol/openid-connect/token`, logout/revoke `/realms/playos/protocol/openid-connect/logout` + revocation endpoint.
+2. **Auth endpoints belong to Keycloak** (Part XVI), not to a custom API: device grant `POST /realms/<realm>/protocol/openid-connect/auth/device`, token `POST /realms/<realm>/protocol/openid-connect/token`, logout/revoke `/realms/<realm>/protocol/openid-connect/logout` + revocation endpoint; `<realm>` is the configured tenant realm (default `playos`; realm-per-tenant per Part XVI §6).
 3. **`playos-cloud` owns only the account layer:** `GET /api/v1/account`, `POST /api/v1/tickets`, `POST /api/v1/unlink`, `GET /api/v1/.well-known/jwks.json`, plus OpenAPI + migrations. It validates Keycloak access tokens via JWKS.
 4. **Daemon socket:** `playos-account` listens on `/run/playos/account.sock` (`SOCK_SEQPACKET`, `0660 root:playos-trusted`) using the canonical `PLOS` framing. The shell connects directly; init supervises.
 5. **Sealing:** vendored **Monocypher** (2 files, BSD-2) with XChaCha20-Poly1305; device key `/data/system/account.key` (32 random bytes from `getrandom`, 0600, created on first boot); file format `"PLSA1"` + 24-byte nonce + ciphertext+tag.
@@ -108,7 +108,7 @@ Run `go test ./...` and the daemon CTest. Commit per task.
 7. **Tickets are Ed25519 JWTs** signed by `playos-cloud`: claims `iss`, `sub` (account), `aud` (service), `tenant`, `title` (game id), `iat`, `exp` (≤ 300 s), `jti`. Public JWKS is cached by the daemon; games treat the ticket as opaque.
 8. **`linked_account_id` is written only by init**, after a validated `AccountLinkChanged {profile_id, account_id}` control message from the daemon (uid 0 peer).
 9. **Account UI is System → Account (ninth row)**, a rail-less panel like About; Settings keeps its five tabs.
-10. **Config:** `/data/config/universe-url` (default official instance) and `/data/config/universe-tenant` (default `playos`); both 0644, validated on load.
+10. **Config:** `/data/config/universe-url` (default official instance), `/data/config/universe-realm` (default `playos`; per-tenant realm name) and `/data/config/universe-tenant` (default `playos`); all 0644, validated on load.
 11. **Timeouts:** connect 5 s, request total 10 s, ticket request 2 s; no cloud call on the game-launch critical path.
 12. **v1 scope is accounts + linking only**; entitlements (P2), saves (P3), leaderboards (P4), achievements (P5), online play (P6) are later.
 13. **Unlink is local-first.** The daemon reads the sealed token, attempts Keycloak revocation, deletes the live token, and writes the sealed `revoke_pending` file if the server was unreachable; `AccountUnlink` succeeds as soon as the local deletion is durable. The pending revocation is retried on daemon start and on the next successful network call, then the file is deleted. Init clears `linked_account_id` only after the daemon reports local success.
@@ -141,14 +141,14 @@ game (uid 1001)
 
 | # | Method + path | Auth | Request | Response |
 |---|---|---|---|---|
-| 1 | `POST /realms/playos/protocol/openid-connect/auth/device` | client `playos-device` | `client_id`, `scope=openid profile email` | `device_code`, `user_code`, `verification_uri`, `verification_uri_complete`, `expires_in`, `interval` |
-| 2 | `POST /realms/playos/protocol/openid-connect/token` | form | `grant_type=urn:ietf:params:oauth:grant-type:device_code`, `device_code`, `client_id` | `access_token`, `refresh_token`, `expires_in`, `token_type`; errors `authorization_pending`, `slow_down`, `expired_token`, `access_denied` |
+| 1 | `POST /realms/<realm>/protocol/openid-connect/auth/device` | client `playos-device` | `client_id`, `scope=openid profile email` | `device_code`, `user_code`, `verification_uri`, `verification_uri_complete`, `expires_in`, `interval` |
+| 2 | `POST /realms/<realm>/protocol/openid-connect/token` | form | `grant_type=urn:ietf:params:oauth:grant-type:device_code`, `device_code`, `client_id` | `access_token`, `refresh_token`, `expires_in`, `token_type`; errors `authorization_pending`, `slow_down`, `expired_token`, `access_denied` |
 | 3 | `POST .../token` | form | `grant_type=password`, `username`, `password`, `client_id` | same as #2 |
 | 4 | `POST .../token` | form | `grant_type=refresh_token`, `refresh_token`, `client_id` | same as #2 |
 | 5 | `GET /api/v1/account` | Bearer access | — | `{account_id, display_name, avatar_url, tenant}` |
 | 6 | `POST /api/v1/tickets` | Bearer access | `{service, title}` | `{ticket, expires_in}` |
 | 7 | `POST /api/v1/unlink` | Bearer access | `{profile_id}` | `{unbound: true}` — removes the server-side device/profile binding; the token revocation itself is #8 |
-| 8 | `POST /realms/playos/protocol/openid-connect/revoke` (or `logout`) | form | `token`, `token_type_hint=refresh_token`, `client_id` | 200/204 |
+| 8 | `POST /realms/<realm>/protocol/openid-connect/revoke` (or `logout`) | form | `token`, `token_type_hint=refresh_token`, `client_id` | 200/204 |
 | 9 | `GET /api/v1/.well-known/jwks.json` | none | — | Ed25519 JWKS |
 
 All cloud responses are JSON, `application/json`, with `{"error":"code","message":"text"}` on failure. The OpenAPI file is the source of truth in `playos-cloud/api/openapi.yaml` and covers **only** the `/api/v1` cloud endpoints — the Keycloak OIDC endpoints are documented by the realm export, not duplicated here.
@@ -274,7 +274,7 @@ Builds: Go module `github.com/PlayOS-Foundation/playos-cloud` (`go test ./...`);
 4. `playos_account_ticket()` returns an Ed25519 JWT with `aud`, `tenant`, `title`, `exp ≤ 300`; a game cannot read the refresh token or another profile's auth directory.
 5. Unlink deletes the sealed token immediately, attempts Keycloak revocation, clears `linked_account_id` and leaves saves/settings intact; offline, it writes `revoke_pending` and revokes on the next online start (verified by log).
 6. With the network down, link/poll/ticket return a typed offline error within 10 s / 2 s and the game still launches.
-7. `playos-cloud` deploys from `deploy/docker-compose.yml` behind the documented proxy, passes `go test ./...` and the contract tests, and isolates two tenants.
+7. `playos-cloud` deploys from `deploy/docker-compose.yml` behind the documented proxy, passes `go test ./...` and the contract tests, and isolates two tenants (two per-tenant realm/token fixtures per Part XVI §6).
 8. Spec result filled; SUMMARY/roadmap/post-MVP updated; pins bumped.
 
 ---

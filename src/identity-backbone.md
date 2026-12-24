@@ -37,6 +37,10 @@ One identity system, three consumers:
 - **Account linking by email:** signing in with a second IdP that asserts the
   same verified email merges into the existing account (reference: Keycloak
   identity-provider linking). Unverified-email IdPs must not auto-merge.
+  The reference enables auto-link (`trustEmail`) for a provider only after a
+  negative test proves a matching email with `email_verified=false` is refused;
+  otherwise that provider uses explicit account linking. GitHub must supply a
+  verified primary email; missing/unverified email never auto-links.
 
 ## 4. Identity providers (v1)
 
@@ -45,8 +49,8 @@ One identity system, three consumers:
 | Email + password | Base, always enabled |
 | Google | Enabled |
 | GitHub | Enabled |
-| Discord | Enabled |
-| Facebook | **Enabled when app review is approved; may lag the others** |
+| Discord | **Post-v1 — no built-in Keycloak provider; enabled only with a pinned maintained provider** |
+| Facebook | **Post-v1 — enabled when app review is approved** |
 
 Each social provider is brokered through the reference (Keycloak identity
 provider), with scopes limited to `openid profile email`.
@@ -54,8 +58,9 @@ provider), with scopes limited to `openid profile email`.
 ## 5. Token contracts
 
 - ID token and access token are JWTs with: `sub` (stable account id),
-  `email`, `email_verified`, `preferred_username`, `roles`, `tenant`
-  (attribute; v1 default `playos`).
+  `email`, `email_verified`, `preferred_username`, `roles`, `tenant`.
+  The reference realm emits `tenant=playos`; per-tenant realms emit their own
+  tenant value. Both tokens for both clients must carry the full claim set.
 - **Device authorization grant** (for `playos-device`) follows RFC 8628:
   `device_code`, `user_code` (short, e.g. `ABCD-EFGH`), `verification_uri`,
   `verification_uri_complete`, `interval` (≥ 5 s), `expires_in`.
@@ -64,13 +69,18 @@ provider), with scopes limited to `openid profile email`.
 
 ## 6. Tenancy and self-hosting
 
-- v1: one realm, `tenant` attribute/group per org/OEM/community.
-- Scaling path: realm-per-tenant, documented in the self-host guide.
+- v1 reference: the `playos` realm is the default tenant and emits
+  `tenant=playos` in its tokens.
+- Multi-tenant isolation from day one is **realm-per-tenant**: each tenant
+  realm carries its own realm name and `tenant` claim value; `playos-cloud`
+  data is tenant-scoped. The self-host guide documents the realm copy/rename
+  procedure. Do not use an unassigned user attribute for `tenant`.
 - Deployment: docker-compose (Keycloak + PostgreSQL) behind an HTTPS reverse
   proxy (Caddy or nginx); all secrets via environment, never in the repo.
 - Realm configuration is **code**: the realm export lives in `playos-cloud`
   and is applied by CI; drift between the export and a live realm is a test
-  failure.
+  failure. Secret values are injected at apply time and masked in the drift
+  comparison; committed realm files contain no secrets.
 
 ## 7. Integration rules
 
