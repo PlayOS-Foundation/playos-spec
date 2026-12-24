@@ -11,7 +11,7 @@ minute (what it is, what it gives players today, and where it is going as a
 platform), and can reach Sign Up / Sign In pages with complete, validated
 forms that honestly state accounts are not live yet.
 
-**Status:** ✅ Done (frontend, implemented 2026-09-27; verified and closed out 2026-12-24). Backend wiring of the forms/`/activate` to the S27 identity backbone and S25 account service remains the follow-up.
+**Status:** ✅ Done (frontend implemented 2026-09-27; verified and closed out 2026-12-24; backend wiring + `/activate` BFF implemented 2026-12-24).
 
 ---
 
@@ -261,14 +261,36 @@ verified and closed out in this pass.
   visibility toggles, labelled inputs, and an honest "accounts are not live yet"
   submit state via `submitAuth()`; no network requests and no storage.
 - `assets/auth.js` keeps the Part XVI `playos-web` client id and `email`/
-  `password` field names for later wiring; `assets/auth.css` extends the dark
-  teal branding; nav/footer/404 updated; GoatCounter and the dependency-free
-  GitHub Pages deploy workflow are unchanged.
+  `password` field names; `assets/auth.css` extends the dark teal branding;
+  nav/footer/404 updated; GoatCounter and the dependency-free GitHub Pages
+  deploy workflow are unchanged. (On the static deployment the pages stay
+  not-live; with the BFF present they redirect to `/auth/*` — see below.)
 - Verification: no sprint/roadmap strings in the site DOM; all pages and assets
   return 200 from `python3 -m http.server -d site`; signup/signin inputs are
   labelled; deploy workflow remains static-only.
 
-**Follow-up (not part of this sprint):** wire the forms to the S27 identity
-backbone (`playos-web` authorization code + PKCE) and add the device-link
-`/activate` route consuming the S25 account daemon's user code; live social
-providers still need an internet-visible callback.
+**Backend wiring + `/activate` (follow-up done 2026-12-24):**
+
+- `playos-cloud` `f20bcb9`: Go website BFF (`cmd/web`, `internal/web`) for the
+  public `playos-web` client — `/auth/login` (authorization code + PKCE S256),
+  `/auth/register` (`prompt=create`), `/auth/social/{google|github}`
+  (`kc_idp_hint`), `/auth/callback` (server-side code exchange, RS256 ID-token
+  verification against realm JWKS with `iss`/`aud`/`nonce`/`exp`, in-memory
+  session + HttpOnly cookie), `/auth/session`, `/auth/logout`, `/activate`
+  (requires a BFF session, validates `user_code`, redirects to Keycloak's
+  device verification page) and static serving of the Foundation site;
+  `Dockerfile.web`, Compose `web` service, Caddy routes for `/auth/*`,
+  `/activate*` and the static site on `PROXY_DOMAIN` + `PLAYOS_WEB_DOMAIN`,
+  docs + CI. Go tests in `internal/web` cover login/callback/session, PKCE,
+  `/activate` auth + code validation, open-redirect rejection and static
+  serving; `go test ./...` green.
+- `playos-foundation` `1c7bedc`: `assets/auth.js` detects a live BFF via
+  `/auth/session` and redirects valid sign-in/sign-up/social actions to
+  `/auth/login`, `/auth/register`, `/auth/social/<provider>`; the static GitHub
+  Pages deployment keeps the honest not-live state.
+- Live LAN verification (2026-12-24): `https://playos.lan:8443` served the site
+  and BFF; `/auth/login` → Keycloak login (`allytest`) → callback/ID-token
+  verification → session; `/activate?user_code=<code>` redirected through
+  Keycloak device consent to `Device Login Successful` and the Ally linked a
+  profile end-to-end through `/activate`. Live social login still needs an
+  internet-visible HTTPS callback/tunnel.

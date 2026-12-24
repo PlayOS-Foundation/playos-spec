@@ -186,7 +186,7 @@ for 13 / 13.6 / 13.7 / 14.5 / 9.5 and the parked checks — see Housekeeping.
 |---|---|---|---|
 | B1 | [27](Sprint-27.md) — Identity Backbone (Keycloak) | **done** (2026-12-24; host + LAN HTTPS rehearsal) | — |
 | B2 | [25](Sprint-25.md) — PlayOSUniverse P1 (device linking) | **done** (2026-12-24; host + real-stack E2E + Ally LAN device E2E on `0.3.24`; OSK/Landlock/offline residuals parked) | **B1** (done) + S21 + S23 |
-| B3 | [26](Sprint-26.md) — Website rewrite + SignUp/SignIn | **frontend done** (2026-09-27; verified 2026-12-24); backend wiring + `/activate` follow-up | B1 (done) / S25 (done) |
+| B3 | [26](Sprint-26.md) — Website rewrite + SignUp/SignIn | **done** (frontend 2026-09-27; verified 2026-12-24; backend wiring + `/activate` BFF verified on LAN 2026-12-24; live social smoke pending) | B1 (done) / S25 (done) |
 
 ### Lane C — Content & delivery (parallel to Lane B)
 
@@ -417,7 +417,7 @@ execution order for the remaining sprints. Independent work can run in parallel 
 |---|---|---|---|---|
 | 1 | [27](Sprint-27.md) — Identity Backbone (Keycloak) | B | **done** (2026-12-24) | `playos-cloud` `identity/` + `tests/identity/`; guide `docs/identity-selfhost.md`; live social smoke via tunnel pending |
 | 2 | [25](Sprint-25.md) — PlayOSUniverse P1 (device linking) | B | **done** (2026-12-24; host + real-stack E2E + Ally LAN device E2E; libplayos UAF fix `a1f2c11` in `dev-v0.3.25`) | S27 done; residual OSK/Landlock/offline device checks parked |
-| 3 | [26](Sprint-26.md) — Website rewrite + SignUp/SignIn | B | frontend-only and independent (`playos-foundation`); backend wiring after S27 | Can start in parallel with S27/S25; no other repo changes |
+| 3 | [26](Sprint-26.md) — Website rewrite + SignUp/SignIn | B | **done** — frontend in `playos-foundation`; BFF + `/activate` in `playos-cloud` `f20bcb9`, wired frontend `1c7bedc`, verified on LAN | Live social login needs an internet-visible HTTPS callback |
 | 4 | [86](Sprint-86.md) — Device Profile Contract and Schema | L | **specified**; independent | profile contract/schema; include the S96–S100 capability ids; precedes the Ally lane |
 | 5 | [87](Sprint-87.md) — Build-Time Profile Export and Image Selection | L | after S86 (L1) | `playos-refdistro` profile export/install, pin and image assertions |
 | 6 | [88](Sprint-88.md) — Runtime Device Profile Loader and Public Device API | L | after S87 (L2) | `playos-platform-api` loader/API + init status |
