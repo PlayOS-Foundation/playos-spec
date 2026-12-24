@@ -135,6 +135,12 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [87](Sprint-87.md) | Build-Time Profile Export and Image Selection | Validate/export the selected profile at build time, install it read-only in every target image and assert the installed profile in CI |
 | [88](Sprint-88.md) | Runtime Device Profile Loader and Public Device API | Load the installed profile in `libplayos`, expose stable device/capability/input/display API, merge with probes and report identity in init status |
 | [89](Sprint-89.md) | Consumer Migration, Hardware Quirks and Profile Diagnostics | Migrate compositor/shell/overlay/libplayos input and quirks to the profile contract; add read-only diagnostics and QEMU/Ally validation |
+| [90](Sprint-90.md) | SDK Truth, Documentation and Agent Surface | Correct stale SDK docs/skills/templates, add generic SDK skill and lightweight SDK validation CI |
+| [91](Sprint-91.md) | Unified `playos` CLI and Project Scaffolding | Add stdlib `playos` CLI: templates/new/validate/build/run/test/doctor with JSON and exit-code contracts |
+| [92](Sprint-92.md) | Reproducible Standalone SDK Distribution and Versioning | Build/extract/verify a versioned standalone SDK bundle with manifest, checksums and release publication |
+| [93](Sprint-93.md) | Deterministic `.gpk` Packaging, Signing and Store Tooling | Implement spec `.gpk` package/verify/inspect, static store tools and publish v1 |
+| [94](Sprint-94.md) | SDK Device Deploy, Run and Log Loop | Add dev-only atomic game deploy/run/log integration to devd/playos-dev and SDK CLI; retire manual tar/SSH |
+| [95](Sprint-95.md) | SDK Developer Content, API Cookbook and Agent Integration | Richer starters, API/task docs, C++/FFI guidance, CI/engine guides, updated skills/MCP and agent-path validation |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -223,6 +229,7 @@ Lane I   S78 Stitch-to-shell playbook + screen contract/wiring checker ─▶ Se
 Lane J   S81 shell transition framework (fade/snapshot compositor + input lockout) ─▶ S82 transition choreography (directional slides, push/reverse, contextual fades, device motion polish)
 Lane K   S83 kernel 7.4 migration ─▶ S84 Buildroot/graphics stack refresh (independent of product lanes; gates future kernel/graphics work)
 Lane L   S86 device profile contract ─▶ S87 build export/install ─▶ S88 runtime loader/API ─▶ S89 consumer migration/diagnostics (independent of product lanes)
+Lane M   S90 SDK truth/docs/skills ─▶ S91 unified CLI/scaffolding ─▶ S92 standalone SDK bundle/versioning ─▶ S93 .gpk packaging/store ─▶ S94 device deploy/run/log ─▶ S95 content/API/agent integration (independent of product lanes; S92/S93 can overlap)
 Lane D   S62 metrics contract ──▶ S63 devd tune/profile/baseline ──┬──▶ S64 benchmark workloads + CI
                   │                                               ├──▶ S65 opt-in profiling image (optional)
                   │                                               └──▶ S66 on-device HUD (optional, after soak)
@@ -357,6 +364,22 @@ profile+probe capability intersection, then consumer migration and read-only dia
 It is independent of the identity/content lanes and can run in parallel; the three profiles
 are metadata until S89 closes the consumer migration.
 
+### Lane M — SDK developer experience (independent, parallel-safe)
+
+| Order | Sprint | Status | Depends on |
+|---|---|---|---|
+| M1 | [90](Sprint-90.md) — SDK Truth, Documentation and Agent Surface | **specified** (2026-12-24) | —; touches `playos-tools`, `playos-refdistro` skills |
+| M2 | [91](Sprint-91.md) — Unified `playos` CLI and Project Scaffolding | **specified** (2026-12-24) | **M1**; touches `playos-tools` SDK CLI/templates |
+| M3 | [92](Sprint-92.md) — Reproducible Standalone SDK Distribution and Versioning | **specified** (2026-12-24) | **M2**; may overlap M4; touches `playos-refdistro`, `playos-tools` |
+| M4 | [93](Sprint-93.md) — Deterministic `.gpk` Packaging, Signing and Store Tooling | **specified** (2026-12-24) | **M2**; may overlap M3; touches `playos-tools`, spec package/store docs |
+| M5 | [94](Sprint-94.md) — SDK Device Deploy, Run and Log Loop | **specified** (2026-12-24) | **M4**; touches `playos-tools`, `playos-devd` in `playos-refdistro` |
+| M6 | [95](Sprint-95.md) — SDK Developer Content, API Cookbook and Agent Integration | **specified** (2026-12-24) | **M2** docs can start early; final after M1–M5; touches SDK docs/templates/samples/skills |
+
+Lane M turns the layered SDK build toolchain into a mature developer product: truthful docs
+and agent skills, one `playos` CLI for scaffolding/validation/build/run, a standalone
+versioned SDK bundle, deterministic `.gpk` packaging/store tooling, a safe dev device
+deploy/run/log loop, and task-based content/API/engine/agent guidance.
+
 ### Remaining implementation order (tracked, 2026-12-24)
 
 The lane tables above remain the dependency contract; this queue is the current tracked
@@ -375,12 +398,20 @@ execution order for the remaining sprints. Independent work can run in parallel 
 | L2 | [87](Sprint-87.md) — Build-Time Profile Export and Image Selection | L | after L1 | `playos-refdistro` profile export/install and image assertions |
 | L3 | [88](Sprint-88.md) — Runtime Device Profile Loader and Public Device API | L | after L2 | `playos-platform-api` loader/API + init status |
 | L4 | [89](Sprint-89.md) — Consumer Migration, Hardware Quirks and Profile Diagnostics | L | after L3 | compositor/shell/overlay/tools migration + validation |
+| M1 | [90](Sprint-90.md) — SDK Truth, Documentation and Agent Surface | M | **specified**; independent | docs/skills/CI truth baseline |
+| M2 | [91](Sprint-91.md) — Unified `playos` CLI and Project Scaffolding | M | after M1 | `playos` CLI + scaffolding/validation |
+| M3 | [92](Sprint-92.md) — Reproducible Standalone SDK Distribution and Versioning | M | after M2 | standalone versioned SDK bundle |
+| M4 | [93](Sprint-93.md) — Deterministic `.gpk` Packaging, Signing and Store Tooling | M | after M2 | `.gpk` + static store/publish v1 |
+| M5 | [94](Sprint-94.md) — SDK Device Deploy, Run and Log Loop | M | after M4 | dev image atomic deploy/run/log |
+| M6 | [95](Sprint-95.md) — SDK Developer Content, API Cookbook and Agent Integration | M | after M1–M5 (docs can start earlier) | starters/API/CI/agent integration |
 
 **Sequential default (product lane):** S27 → S25 → S26 → S24 → S65 → S66 → S20.
 **Device-profile lane:** S86 → S87 → S88 → S89, independent and parallel-safe; it does not
 gate Lane B, and Lane B does not gate it.
+**SDK maturity lane:** S90 → S91 → S92 → S93 → S94 → S95, independent and parallel-safe;
+S92/S93 can overlap and S95 content work can begin after S90/S91.
 **Parallel opportunities:** S27 (`playos-cloud`) and S26 (`playos-foundation`) can overlap;
-S65 can fill any gap; S24 P1 can overlap Lane B; Lane L can run alongside any of them.
+S65 can fill any gap; S24 P1 can overlap Lane B; Lanes L and M can run alongside any of them.
 
 **Reverted 2026-12-23:** [S81](Sprint-81.md) and [S82](Sprint-82.md) (screen transitions)
 were implemented and then reverted after UX feedback — the shell uses instant screen cuts.
