@@ -159,7 +159,7 @@ is retired. The shell modernization lane (28–40) and the C0 platform
 foundations (47–49) are complete; only small device-verification closes remain
 for 13 / 13.6 / 13.7 / 14.5 / 9.5 and the parked checks — see Housekeeping.
 
-### Lane A — Shell modernization (in progress)
+### Lane A — Shell modernization (complete)
 
 | Order | Sprint | Status | Gates |
 |---|---|---|---|

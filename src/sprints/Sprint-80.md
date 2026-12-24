@@ -37,7 +37,15 @@ pins at close-out; no platform API, compositor, init or SDK changes.
 - **Assets:** `assets/fonts/IBMPlexSans-{Regular,Medium,SemiBold}.ttf`,
   `IBMPlexMono-Regular.ttf`, `LICENSE-IBMPlex.txt` (SIL OFL 1.1).
 
-## Tasks
+## Required Repository Changes
+
+| Repo | Work |
+|---|---|
+| `playos-shell` | Pure font registry (`shell_fonts.c/.h`), per-profile `font` setting, family-aware font loading/live reload, Appearance `Font` row and dropdown, bundled IBM Plex assets/licence, host tests |
+| `playos-refdistro` | Rebuild the shell/rootfs and verify the Appearance dropdown on the Ally |
+| `playos-memorymap` | Record the result, bump the shell pin, update `STATUS.md` evidence |
+
+## Agent Task Breakdown
 
 | Task | Deliverable | Repo | Status |
 |---|---|---|---|
@@ -47,7 +55,7 @@ pins at close-out; no platform API, compositor, init or SDK changes.
 | S80-T4 | Appearance `Font` row + dropdown overlay + input handling | `playos-shell` | done |
 | S80-T5 | Verify host ctest 19/19, Buildroot rebuild/hot-swap, Ally Appearance drop-down screenshots, font persistence | `playos-shell`/refdistro/memorymap | done |
 
-## Acceptance
+## Acceptance Criteria (exit)
 
 1. Appearance lists `Font` below `Text size`; A opens the dropdown, Up/Down chooses, A applies,
    B cancels.
