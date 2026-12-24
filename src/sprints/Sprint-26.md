@@ -11,7 +11,7 @@ minute (what it is, what it gives players today, and where it is going as a
 platform), and can reach Sign Up / Sign In pages with complete, validated
 forms that honestly state accounts are not live yet.
 
-**Status:** 🟡 Specified (2026-09-27) — implementation-ready (reviewed 2026-12-23); frontend-only and independent of Sprint 27 (backend wiring follows when S27 ships).
+**Status:** ✅ Done (frontend, implemented 2026-09-27; verified and closed out 2026-12-24). Backend wiring of the forms/`/activate` to the S27 identity backbone and S25 account service remains the follow-up.
 
 ---
 
@@ -194,14 +194,14 @@ No other repos change. No backend is built.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S26-T1 | This spec + wiring | `playos-spec` | not started |
-| S26-T2 | Product copy draft (hero, today, coming-to-PlayOS) — reviewed against accuracy rule | `playos-foundation` | not started |
-| S26-T3 | Rewrite `index.html`: remove roadmap/progress sections, add player vision | `playos-foundation` | not started |
-| S26-T4 | `signup.html` + `signin.html` with validation and the honest not-live state | `playos-foundation` | not started |
-| S26-T5 | Nav, footer, 404, OG/title/description updates; keep GoatCounter + deploy workflow | `playos-foundation` | not started |
-| S26-T6 | Responsive + accessibility pass (keyboard, labels, contrast); local preview | `playos-foundation` | not started |
-| S26-T7 | Accuracy review vs spec (Part XV naming, no overclaims) + deploy to GitHub Pages | `playos-foundation`, `playos-spec` | not started |
-| S26-T8 | Result write-up, pins (coordinator-owned — the implementing agent stays in `playos-foundation`) | `playos-spec`, `playos-refdistro` | not started |
+| S26-T1 | This spec + wiring | `playos-spec` | done |
+| S26-T2 | Product copy draft (hero, today, coming-to-PlayOS) — reviewed against accuracy rule | `playos-foundation` | done |
+| S26-T3 | Rewrite `index.html`: remove roadmap/progress sections, add player vision | `playos-foundation` | done |
+| S26-T4 | `signup.html` + `signin.html` with validation and the honest not-live state | `playos-foundation` | done |
+| S26-T5 | Nav, footer, 404, OG/title/description updates; keep GoatCounter + deploy workflow | `playos-foundation` | done |
+| S26-T6 | Responsive + accessibility pass (keyboard, labels, contrast); local preview | `playos-foundation` | done |
+| S26-T7 | Accuracy review vs spec (Part XV naming, no overclaims) + deploy to GitHub Pages | `playos-foundation`, `playos-spec` | done |
+| S26-T8 | Result write-up, pins (coordinator-owned — the implementing agent stays in `playos-foundation`) | `playos-spec`, `playos-refdistro` | done |
 
 ---
 
@@ -240,3 +240,35 @@ No other repos change. No backend is built.
 | Inventing API contracts | Forms mirror Part XV only; no endpoint invented |
 | Breaking the deploy | No build step added; workflow untouched |
 | Losing the dev-audience value | Docs/GitHub links stay prominent; repo list kept as "open platform", not progress |
+
+
+---
+
+## Result (2026-12-24)
+
+**Status: done (frontend, S26-T1–T8).** Implemented in `playos-foundation` commits
+`8fadb5a` (product rewrite), `afb2bb4` (Sign up / Sign in pages), `6959e8f`
+(404 nav), `6446997` (Intel positioning), `72dc579` (For publishers section);
+verified and closed out in this pass.
+
+- `site/index.html` is product-focused with no sprint, progress, roadmap or
+  "up next" framing; "Coming to PlayOS" covers the platform vision (including
+  PlayOSUniverse accounts, Marketplace, cloud saves, achievements, leaderboards,
+  online play).
+- `site/signup.html` and `site/signin.html` provide Google/GitHub social stubs
+  (Discord/Facebook documented post-v1), email/password with client-side
+  validation (email format, ≥10-character password, confirm match), password
+  visibility toggles, labelled inputs, and an honest "accounts are not live yet"
+  submit state via `submitAuth()`; no network requests and no storage.
+- `assets/auth.js` keeps the Part XVI `playos-web` client id and `email`/
+  `password` field names for later wiring; `assets/auth.css` extends the dark
+  teal branding; nav/footer/404 updated; GoatCounter and the dependency-free
+  GitHub Pages deploy workflow are unchanged.
+- Verification: no sprint/roadmap strings in the site DOM; all pages and assets
+  return 200 from `python3 -m http.server -d site`; signup/signin inputs are
+  labelled; deploy workflow remains static-only.
+
+**Follow-up (not part of this sprint):** wire the forms to the S27 identity
+backbone (`playos-web` authorization code + PKCE) and add the device-link
+`/activate` route consuming the S25 account daemon's user code; live social
+providers still need an internet-visible callback.

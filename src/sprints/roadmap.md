@@ -186,7 +186,7 @@ for 13 / 13.6 / 13.7 / 14.5 / 9.5 and the parked checks — see Housekeeping.
 |---|---|---|---|
 | B1 | [27](Sprint-27.md) — Identity Backbone (Keycloak) | **done** (2026-12-24; host + LAN HTTPS rehearsal) | — |
 | B2 | [25](Sprint-25.md) — PlayOSUniverse P1 (device linking) | **implemented** (2026-12-24; host + real-stack E2E; Ally image/screenshots parked) | **B1** (done) + S21 + S23 |
-| B3 | [26](Sprint-26.md) — Website backend wiring (social login) | frontend may start early | **B1** (frontend consumes its contract) |
+| B3 | [26](Sprint-26.md) — Website rewrite + SignUp/SignIn | **frontend done** (2026-09-27; verified 2026-12-24); backend wiring + `/activate` follow-up | B1 (done) / S25 (implemented) |
 
 ### Lane C — Content & delivery (parallel to Lane B)
 
