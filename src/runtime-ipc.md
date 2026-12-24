@@ -676,3 +676,74 @@ Rules:
   `"profile_id"` field with the active profile id.
 - The shell opens the user picker before any launch request; no profile message
   is available to games (trusted socket auth unchanged).
+
+---
+
+## PlayOSUniverse account (Sprint 25)
+
+Two channels are added for the on-device `playos-account` daemon; both reuse
+the canonical PLOS framing (§4).
+
+### `account.sock` (daemon ↔ shell / init)
+
+`/run/playos/account.sock` is `SOCK_SEQPACKET`, mode `0660`, owner
+`root:playos-trusted`. Games run as uid 1001 and cannot connect. The daemon
+accepts one request per connection for shell/tooling clients and closes it
+after the reply; every reply carries `"v":1`, `"ok"` and `"error"` on failure.
+
+| Type | Request | Reply |
+|---|---|---|
+| `AccountLinkStart` | `{"profile_id":"default"}` | `{"ok":true,"code":"ABCD-EFGH","url":"…","url_complete":"…","expires_in":600,"interval":5}` or `busy`/`already_linked`/`offline`/`timeout`/`denied`/`io` |
+| `AccountLinkPoll` | `{}` | `{"ok":true,"state":"pending|linked|expired|error","account_name":"…","error":"…"}` (never blocks > 2 s) |
+| `AccountLinkPassword` | `{"profile_id","email","password"}` | `{"ok":true,"state":"linked","account_name":"…"}` or `invalid_credentials`/`rate_limited`/`already_linked`/`offline`/`bad_profile`/`io` |
+| `AccountLinkState` | `{"profile_id":"default"}` | `{"ok":true,"state":"unlinked|linked|reauth_required","linked":bool,"account_name":"…"}` |
+| `AccountUnlink` | `{"profile_id":"default"}` | `{"ok":true,"state":"unlinked"}` (local-first; revocation is retried asynchronously) |
+| `AccountCancel` | `{}` | `{"ok":true}` |
+
+`AccountGameBind` is an init-only request on the same socket carrying one file
+descriptor via `SCM_RIGHTS` (the daemon end of the per-game socketpair):
+
+```json
+{ "v": 1, "type": "AccountGameBind", "pid": 1234, "game_id": "bunnymark", "profile_id": "default" }
+```
+
+The daemon verifies the peer is root/uid 0, validates `game_id`/`profile_id`,
+stores the received fd bound to `(pid, game_id, profile_id)` and replies
+`{"ok":true}` (closing the fd on any error). On EOF/HUP the binding is dropped.
+
+### `control.sock` — `AccountLinkChanged`
+
+Sent by the root `playos-account` daemon to init after a local link/unlink:
+
+```json
+{ "v": 1, "type": "AccountLinkChanged", "profile_id": "default", "account_id": "<sub or empty>" }
+```
+
+Init validates the profile exists and the account id (`[A-Za-z0-9._-]{1,64}`
+when non-empty), rewrites `/data/config/profiles.json` atomically (init is the
+only writer of `linked_account_id`), and replies
+`{"v":1,"type":"AccountLinkChanged","ok":true}` or
+`{"v":1,"type":"AccountLinkChanged","ok":false,"error":"bad_profile|bad_account|io"}`.
+Deleting a profile also removes its `/data/profiles/<id>/auth/` credentials.
+
+### Per-game `PLAYOS_ACCOUNT_FD`
+
+At launch init creates a `socketpair(AF_UNIX, SOCK_SEQPACKET)`, passes the game
+end as `PLAYOS_ACCOUNT_FD`, and binds the daemon end with `AccountGameBind`.
+The game's libplayos sends only:
+
+```json
+{ "v": 1, "type": "Ticket", "service": "cloud-saves" }
+```
+
+and receives:
+
+```json
+{ "v": 1, "type": "TicketReply", "ok": true, "ticket": "<opaque JWT>", "expires_in": 280 }
+```
+
+or `{"ok":false,"error":"unlinked|reauth_required|offline|timeout|denied"}`.
+The daemon derives the game id and profile from the bind record, never from the
+request; tickets are verified against the cloud JWKS and cached per
+`(profile, account, game, service)`. A game that never receives a ticket keeps
+running; the account layer never blocks launch.

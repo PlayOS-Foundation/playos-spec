@@ -412,6 +412,19 @@ Log output is written to `/data/log/<game-id>/session-<timestamp>.log` and to th
 
 ---
 
+### 5.9 `playos_account.h` (Sprint 25)
+
+PlayOSUniverse account linking (trusted/shell surface) and scoped game tickets.
+Games call only `playos_account_supported()` and `playos_account_ticket()`
+over the inherited `PLAYOS_ACCOUNT_FD`; link management uses the canonical
+`account.sock` client and is unavailable to games. Returns `0` on success and
+negative-errno style values on failure; `playos_account_link_poll()` returns
+`0` pending / `1` linked / `-1` error. Full signatures and semantics are in
+[Sprint 25](sprints/Sprint-25.md) and `include/playos/playos_account.h`;
+`PLAYOS_API_VERSION` stays 1 and the library version is 0.4.0 (additive).
+
+---
+
 ## 6. Backend Architecture
 
 `libplayos` uses an internal backend interface to abstract platform details. The backend is selected at runtime via the `PLAYOS_BACKEND` environment variable or auto-detection.

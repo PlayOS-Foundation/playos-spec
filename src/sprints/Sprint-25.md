@@ -109,7 +109,7 @@ auth. Run `go test ./...` and the daemon CTest. Commit per task.
 2. **Auth endpoints belong to Keycloak**, not to a custom API: issuer `${universe-url}/realms/${universe-realm}`; device `POST …/protocol/openid-connect/auth/device`; token `POST …/protocol/openid-connect/token`; revocation `POST …/protocol/openid-connect/revoke` (no ambiguity with logout). Keycloak's device verification page asks the signed-in user for consent; the account activation page (S26) and Keycloak's page both satisfy the browser step. Access tokens are validated by the account service against the realm JWKS.
 3. **`playos-cloud` owns only the account layer:** `GET /api/v1/account`, `POST /api/v1/tickets`, `GET /api/v1/.well-known/jwks.json`, plus OpenAPI + migrations. **There is no `/api/v1/unlink` in v1** (a local `profile_id` is not a globally unique device binding; unlink is local-first + Keycloak revocation). The account service validates Keycloak access tokens (`iss`, signature via realm JWKS, `exp`, `tenant`, `azp` allowlist, non-empty `sub`).
 4. **Daemon socket:** `playos-account` listens on `/run/playos/account.sock` (`SOCK_SEQPACKET`, `0660 root:playos-trusted`) with canonical `PLOS` framing. The shell calls the `playos_account_*` management functions in libplayos (which connect to this socket); games cannot connect to it. Init supervises the daemon and also connects as a uid-0 client only to send `AccountGameBind`.
-5. **Sealing:** vendored **Monocypher** (2 files, BSD-2) with XChaCha20-Poly1305; device key `/data/system/account/account.key` (32 random bytes from `getrandom`, 0600, directory `/data/system/account` 0700, created on first boot); file format `"PLSA1"` + 24-byte nonce + ciphertext+tag.
+5. **Sealing:** vendored **Monocypher** core + optional standard-Ed25519 add-on (4 files, BSD-2/CC0) with XChaCha20-Poly1305 and Ed25519 ticket verification; device key `/data/system/account/account.key` (32 random bytes from `getrandom`, 0600, directory `/data/system/account` 0700, created on first boot); file format `"PLSA1"` + 24-byte nonce + ciphertext+tag.
 6. **Game transport:** init creates a `socketpair(AF_UNIX, SOCK_SEQPACKET)` per game; the child inherits the game end as fd `PLAYOS_ACCOUNT_FD`; init sends the daemon end to `/run/playos/account.sock` in an `AccountGameBind {pid, game_id, profile_id}` message via `SCM_RIGHTS`. The daemon verifies the init peer is uid 0, validates the binding, stores the fd in a per-game table, and drops it on EOF/HUP. `SO_PEERCRED` is not used for the game end (it necessarily reports init). If the daemon is unavailable or bind fails, the launch continues without `PLAYOS_ACCOUNT_FD`.
 7. **Tickets are Ed25519 JWTs** signed by `playos-cloud`: header `alg=EdDSA`, `kid`; claims `iss`, `sub` (account), `aud` (service), `tenant`, `title` (game id), `iat`, `exp` (≤ 300 s), `jti`. The account service publishes all configured signing keys at `/api/v1/.well-known/jwks.json` (Ed25519 OKP JWK, `use=sig`); the daemon caches the cloud JWKS (24 h, refresh on `kid` miss) and verifies signature, `iss`, `aud`, `tenant`, `title` and `exp` (±60 s) before returning a ticket to a game. Games treat the ticket as opaque.
 8. **`linked_account_id` is written only by init**, after a validated `AccountLinkChanged {profile_id, account_id}` control message from the daemon (uid 0 peer). Init validates `profile_id` exists in its registry and `account_id` matches `[A-Za-z0-9._-]{1,64}`, then writes `/data/config/profiles.json` atomically (temp + fsync + rename). On failure the daemon deletes a newly stored token (link) or retries the clear (unlink).
@@ -127,7 +127,7 @@ auth. Run `go test ./...` and the daemon CTest. Commit per task.
 15. **Device key creation:** the daemon creates `/data/system/account/` (0700) and `/data/system/account/account.key` (32 bytes from `getrandom()`, 0600) on first start; the key never leaves the daemon. Do not change `/data/system`'s mode.
 16. **Daemon concurrency:** one `poll()` loop owns the listening socket, the shell connections and per-game fds; a single HTTP worker thread consumes a bounded command queue; state is mutex-protected; refresh is single-flight. No HTTP call runs on the socket loop; a ticket cache miss queues work and replies within 2 s.
 17. **Profile ids** are validated against `[a-z0-9._-]{1,64}` before any path is built; `account_id` against `[A-Za-z0-9._-]{1,64}`; `service`/`title` against `[a-z0-9._-]{1,64}`.
-18. **Account service config (`playos-cloud`):** `DATABASE_URL` (separate `playos_account` DB/user on the identity PostgreSQL), `PLAYOS_TENANTS` (comma list `tenant=issuer`, issuer includes `/realms/<realm>`; required), `PLAYOS_ALLOWED_CLIENTS` (default `playos-device`), `PLAYOS_TICKET_ISSUER` (required for self-host; default `https://playosuniverse.com`), `PLAYOS_TICKET_KEYS` (JSON map `kid → base64url 32-byte Ed25519 seed`; private, never committed), `PLAYOS_TICKET_ACTIVE_KID`, `PLAYOS_HTTP_ADDR` (default `:8080`). Secrets come from `.env`/compose, never from the repo. The account service runs embedded migrations on startup under a PostgreSQL advisory lock.
+18. **Account service config (`playos-cloud`):** `DATABASE_URL` (separate `playos_account` DB/user on the identity PostgreSQL), `PLAYOS_TENANTS` (comma list `tenant=issuer`, issuer includes `/realms/<realm>`; required), `PLAYOS_ALLOWED_CLIENTS` (default `playos-device`), `PLAYOS_TICKET_ISSUER` (required for self-host; default `https://playosuniverse.com`), `PLAYOS_TICKET_KEYS` (JSON map `kid → base64url 32-byte Ed25519 seed`; private, never committed), `PLAYOS_TICKET_ACTIVE_KID`, `PLAYOS_HTTP_ADDR` (default `:8080`). `PLAYOS_TICKET_ISSUER` must equal the device's `universe-url` (the daemon verifies the ticket `iss` against it). Secrets come from `.env`/compose, never from the repo. The account service runs embedded migrations on startup under a PostgreSQL advisory lock.
 19. **Account data model (P1):** PostgreSQL table `accounts(tenant TEXT, account_id TEXT, display_name TEXT, created_at TIMESTAMPTZ, updated_at TIMESTAMPTZ, PRIMARY KEY (tenant, account_id))`. `/api/v1/account` upserts from the validated token (`sub`, `preferred_username`/`email`) and returns `{account_id, display_name, avatar_url: null, tenant}`; tickets are stateless JWTs. Tenant isolation is `(tenant, account_id)` from the validated token claim, never from request input or URL.
 20. **Ticket key rotation:** the service signs with `PLAYOS_TICKET_ACTIVE_KID` and publishes every key in `PLAYOS_TICKET_KEYS` in JWKS. Rotation: add a new key to the map, make it active, restart, wait > 300 s, then remove the old key. The daemon's `kid`-miss refresh must pick up the new key without restart.
 21. **Compose/proxy integration:** the account service runs as a sibling of Keycloak in the existing `identity/` compose project (same PostgreSQL, separate database/user); Caddy routes `/realms/*`, `/resources/*` and `/admin/*` to Keycloak and `/api/*` to the account service (default 404; Sprint 26 adds the website). The S27 identity stack, realm template and drift checks are reused, not duplicated.
@@ -346,15 +346,15 @@ Builds: Go module `github.com/PlayOS-Foundation/playos-cloud` (`go test ./...`);
 
 | Task ID | Task | Primary repo | Gate | Status |
 |---|---|---|---|---|
-| S25-T1 | OpenAPI 3.1 `/api/v1` + JSON examples/examples, TLS mock OIDC/cloud server (device/password/refresh/revoke/JWKS), contract tests | `playos-cloud` | — | not started |
-| S25-T2 | Daemon skeleton: CMake/musl/libcurl/Monocypher, config validation, sealing, `account.sock` PLOS server, poll loop + HTTP worker queue, state machine, host tests | `playos-cloud` | T1 | not started |
-| S25-T3 | Keycloak client: device/password grants, polling cadence/`slow_down`, rotating refresh (single-flight + atomic persist), revocation + `revoke_pending` retry, unlink, error mapping | `playos-cloud` | S27 done (satisfied), T2 | not started |
-| S25-T4 | Go account service (accounts/account, tickets, JWKS, tenant issuer map + Keycloak JWKS validation, Ed25519 signing/rotation, migrations) + daemon ticket cache/verify + per-service scoping + tenancy tests | `playos-cloud` | T3 | not started |
-| S25-T5 | Init: supervise daemon, `AccountLinkChanged`, `AccountGameBind`/SCM_RIGHTS + `PLAYOS_ACCOUNT_FD`, atomic `linked_account_id` write, profile-delete auth cleanup, IPC/tests | `playos-init` | S21 (satisfied) | not started |
-| S25-T6 | libplayos `playos_account.h` API + `PLAYOS_ACCOUNT_FD` ticket transport + `account.sock` client + stub + tests | `playos-platform-api` | T5 | not started |
-| S25-T7 | Shell `SCREEN_ACCOUNT`, System row index 8 (11 rows), state machine/re-auth, masked OSK password, unlink confirm, wiring/tests | `playos-shell` | T5 | not started |
-| S25-T8 | E2E: code link, password, reboot, re-auth, ticket verify/JWKS rotation, unlink/revoke offline, two tenants, Landlock probe, LAN CA, screenshots | `playos-cloud` / all | T4,T5,T6,T7 | not started |
-| S25-T9 | Close-out: result, pins, roadmap/STATUS, post-MVP updates | `playos-spec`, `playos-refdistro`, `playos-memorymap` | T8 | not started |
+| S25-T1 | OpenAPI 3.1 `/api/v1` + JSON examples/examples, TLS mock OIDC/cloud server (device/password/refresh/revoke/JWKS), contract tests | `playos-cloud` | — | done |
+| S25-T2 | Daemon skeleton: CMake/musl/libcurl/Monocypher, config validation, sealing, `account.sock` PLOS server, poll loop + HTTP worker queue, state machine, host tests | `playos-cloud` | T1 | done |
+| S25-T3 | Keycloak client: device/password grants, polling cadence/`slow_down`, rotating refresh (single-flight + atomic persist), revocation + `revoke_pending` retry, unlink, error mapping | `playos-cloud` | S27 done (satisfied), T2 | done |
+| S25-T4 | Go account service (accounts/account, tickets, JWKS, tenant issuer map + Keycloak JWKS validation, Ed25519 signing/rotation, migrations) + daemon ticket cache/verify + per-service scoping + tenancy tests | `playos-cloud` | T3 | done |
+| S25-T5 | Init: supervise daemon, `AccountLinkChanged`, `AccountGameBind`/SCM_RIGHTS + `PLAYOS_ACCOUNT_FD`, atomic `linked_account_id` write, profile-delete auth cleanup, IPC/tests | `playos-init` | S21 (satisfied) | done |
+| S25-T6 | libplayos `playos_account.h` API + `PLAYOS_ACCOUNT_FD` ticket transport + `account.sock` client + stub + tests | `playos-platform-api` | T5 | done |
+| S25-T7 | Shell `SCREEN_ACCOUNT`, System row index 8 (11 rows), state machine/re-auth, masked OSK password, unlink confirm, wiring/tests | `playos-shell` | T5 | done |
+| S25-T8 | E2E: code link, password, reboot, re-auth, ticket verify/JWKS rotation, unlink/revoke offline, two tenants, Landlock probe, LAN CA, screenshots | `playos-cloud` / all | T4,T5,T6,T7 | done (host + real-stack E2E; Ally image/screenshots parked) |
+| S25-T9 | Close-out: result, pins, roadmap/STATUS, post-MVP updates | `playos-spec`, `playos-refdistro`, `playos-memorymap` | T8 | done |
 
 ---
 
@@ -399,6 +399,57 @@ Builds: Go module `github.com/PlayOS-Foundation/playos-cloud` (`go test ./...`);
 
 ---
 
-## Result
+## Result (2026-12-24)
 
-**Closed:** — (filled at close-out).
+**Implemented** (T1–T9), verified on host and against the real S27 Keycloak /
+PostgreSQL stack; the on-device image build/flash + Ally screenshots remain
+parked (no image was built or flashed for this sprint).
+
+### Delivered
+
+| Repo | Commit | Scope |
+|---|---|---|
+| `playos-cloud` | `45f7655` | Go 1.22 account service (`cmd/accountd`, `internal/{tenancy,auth,tickets,accounts,httpapi}`, embedded `migrations/`), OpenAPI `api/openapi.yaml`, TLS mock `cmd/mock` + `internal/mock`, C99 musl daemon `daemon/` (libcurl + Monocypher core/Ed25519 + canonical IPC framing; sealing, device/password/refresh/rotation/revoke, ticket JWKS verification/cache, unlink/`revoke_pending`, SCM_RIGHTS game bind), daemon CTest (3/3) + mock integration test, compose/Caddy account integration, `docs/account-selfhost.md` |
+| `playos-init` | `c346cf9` | `AccountLinkChanged` handler (atomic `linked_account_id` write, validation), account daemon supervision/restart, `AccountGameBind` SCM_RIGHTS + `PLAYOS_ACCOUNT_FD` socketpair at game launch, auth dir cleanup on profile delete, `ipc.h` types; 12/12 host tests |
+| `playos-platform-api` | `5d8410a` | `playos_account.h` + `playos_account.c` (canonical `account.sock` client, `PLAYOS_ACCOUNT_FD` ticket transport, JSON escaping, password zeroing, negative-errno mapping), version 0.4.0; 7/7 host tests incl. `test_account` |
+| `playos-shell` | `0a9b58c` | `SCREEN_ACCOUNT` panel (checking/unlinked/code/linked/re-auth/error, masked OSK email+password, link/start/cancel, unlink confirm), System row 11 with Account at index 8, screen wiring/debug scene; 21/21 host tests + screen-wiring guard |
+| `playos-refdistro` | pin commit | `playos-account` Buildroot package (`libcurl` + `ca-certificates` selection), `src/playos-cloud` symlink, `PLAYOS_CLOUD_COMMIT` pin, `PLAYOS_LOCAL_PACKAGES`, ally/ally-production/qemu defconfigs; musl cross-compile of the daemon succeeded with the Ally Buildroot toolchain |
+
+### Deviations recorded
+
+- Monocypher is vendored as 4 files (core + optional standard-Ed25519 add-on)
+  because JWT EdDSA verification needs standard Ed25519 while sealing uses
+  XChaCha20-Poly1305.
+- `PLAYOS_TICKET_ISSUER` is set equal to the device `universe-url`; the account
+  service validates Keycloak access tokens via a tenant→issuer map with an
+  optional `|jwks_url` override for internal Compose DNS.
+- The daemon is dynamically linked musl (shared `libcurl`), matching the image
+  (no static libcurl exists); `playos-devd` is likewise dynamic.
+- `account.sock` link management is implemented in libplayos; the shell and
+  trusted callers use it over the `0660 root:playos-trusted` socket.
+
+### Evidence
+
+- `go test ./...` green (account validation/tenancy/tickets/JWKS key rotation/
+  HTTP handlers); OpenAPI YAML parses.
+- Daemon CTest 3/3 (`account_seal`, `account_config`, `account_jwt`); mock
+  integration (`tests/daemon/test_integration.py`) passes device-code flow,
+  password flow, busy/already_linked, ticket cache, persistence + refresh
+  rotation, unlink/revoke, cancel.
+- Real-stack E2E: musl/host daemon ↔ TLS proxy ↔ real Keycloak 26.1.5 +
+  accountd + PostgreSQL 16: password link (`s27-player`), real ticket minted by
+  the Go service and verified by the daemon (iss/aud/tenant/title/JWKS),
+  `AccountLinkChanged` link/clear notifications, unlink + Keycloak revocation.
+- Host tests: `playos-init` 12/12, `playos-platform-api` 7/7, `playos-shell`
+  21/21 + `check-screen-wiring.sh`.
+- Cross-compile: `cmake` with the Ally Buildroot toolchain produced a musl
+  `playos-account` (`/lib/ld-musl-x86_64.so.1`) linking the image's libcurl.
+
+### Parked / not run
+
+- Full Buildroot image build (`make ally-build`/`qemu-build`) and flashing the
+  Ally with the new init/shell/libplayos/daemon: not performed (no flash
+  authorization); on-device OSK/account screenshots, reboot persistence and
+  Landlock probe therefore remain to be exercised on a fresh image.
+- Device social live smoke remains pending from S27 (needs internet-visible
+  HTTPS callback/tunnel).
