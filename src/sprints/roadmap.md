@@ -185,7 +185,7 @@ for 13 / 13.6 / 13.7 / 14.5 / 9.5 and the parked checks — see Housekeeping.
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
 | B1 | [27](Sprint-27.md) — Identity Backbone (Keycloak) | **done** (2026-12-24; host + LAN HTTPS rehearsal) | — |
-| B2 | [25](Sprint-25.md) — PlayOSUniverse P1 (device linking) | ready — Phase A unblocked; auth gated on B1, linking on S21/S23 | **B1** + S21 + S23 |
+| B2 | [25](Sprint-25.md) — PlayOSUniverse P1 (device linking) | **ready** (reviewed 2026-12-24; all gates satisfied — S27 done) | **B1** (done) + S21 + S23 |
 | B3 | [26](Sprint-26.md) — Website backend wiring (social login) | frontend may start early | **B1** (frontend consumes its contract) |
 
 ### Lane C — Content & delivery (parallel to Lane B)
@@ -416,7 +416,7 @@ execution order for the remaining sprints. Independent work can run in parallel 
 | Order | Sprint | Lane | Status / gate | Notes |
 |---|---|---|---|---|
 | 1 | [27](Sprint-27.md) — Identity Backbone (Keycloak) | B | **done** (2026-12-24) | `playos-cloud` `identity/` + `tests/identity/`; guide `docs/identity-selfhost.md`; live social smoke via tunnel pending |
-| 2 | [25](Sprint-25.md) — PlayOSUniverse P1 (device linking) | B | Phase A + daemon/init/shell pieces can start now (T1, T2 → T5–T7); auth T3/T4/T8 after S27 T1–T4 | S21/S23/S47 gates are already satisfied |
+| 2 | [25](Sprint-25.md) — PlayOSUniverse P1 (device linking) | B | **next** — reviewed implementation-ready 2026-12-24; all gates satisfied (S27 done); start with T1 | S21/S23/S47 satisfied; T1 first |
 | 3 | [26](Sprint-26.md) — Website rewrite + SignUp/SignIn | B | frontend-only and independent (`playos-foundation`); backend wiring after S27 | Can start in parallel with S27/S25; no other repo changes |
 | 4 | [86](Sprint-86.md) — Device Profile Contract and Schema | L | **specified**; independent | profile contract/schema; include the S96–S100 capability ids; precedes the Ally lane |
 | 5 | [87](Sprint-87.md) — Build-Time Profile Export and Image Selection | L | after S86 (L1) | `playos-refdistro` profile export/install, pin and image assertions |

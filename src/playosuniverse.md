@@ -27,7 +27,7 @@ Two paths; **device-code is primary**.
 
 ### 2.1 Device-code flow (primary)
 
-1. Shell → "Link account" → requests a code from `playos-cloud`.
+1. Shell → "Link account" → the on-device account daemon requests a device code from the identity backbone's Keycloak device endpoint (`playos-device`).
 2. Device displays `ABCD-EFGH` and `playosuniverse.com/activate`.
 3. The user registers or signs in on any phone/PC browser.
 4. The device polls the auth endpoint; on completion it receives a
@@ -56,7 +56,8 @@ The platform never hands a game raw account credentials:
   trusted account service (`playos-account`, part of `playos-cloud` client
   tooling running as a trusted process on-device).
 - **Session tickets** — short-lived, scoped to `(account, title, service)`,
-  minted by the account service and handed to a game via libplayos on launch.
+  minted by the `playos-cloud` account service, verified/cached by the
+  on-device `playos-account` daemon, and handed to a game via libplayos on launch.
 - Games call `playos_account_*()` (Part §5) and receive tickets/claims; they
   never see the refresh token.
 
@@ -82,18 +83,38 @@ the implementing repo; every service must document a self-hosted deployment
 ## 5. Platform API surface (to be added with P1)
 
 ```c
-/* libplayos — playos_account.h (future; weak hooks like playos_input.h) */
+/* libplayos — playos_account.h (added with Sprint 25; weak hooks like playos_input.h) */
+#define PLAYOS_ACCOUNT_TICKET_MAX 1024
+
+typedef enum {
+    PLAYOS_ACCOUNT_STATE_UNLINKED        = 0,
+    PLAYOS_ACCOUNT_STATE_LINKED          = 1,
+    PLAYOS_ACCOUNT_STATE_REAUTH_REQUIRED = 2,
+} PlayOSAccountState;
+
 int  playos_account_supported(void);
-int  playos_account_link_start(char *code_out, size_t code_len,
-                              char *url_out, size_t url_len);
-int  playos_account_link_poll(int *linked);          /* 0 pending, 1 linked */
-int  playos_account_link_state(int *linked, char *account_name, size_t n);
-int  playos_account_unlink(void);
+
+/* Shell/trusted callers (account.sock, 0660 root:playos-trusted). */
+int  playos_account_link_start(const char *profile_id,
+                               char *code_out, size_t code_len,
+                               char *url_out, size_t url_len);
+int  playos_account_link_poll(int *linked);          /* 0 pending, 1 linked, -1 error */
+int  playos_account_link_password(const char *profile_id,
+                                  const char *email, const char *password);
+int  playos_account_link_state(const char *profile_id, int *state,
+                               char *account_name, size_t n);
+int  playos_account_unlink(const char *profile_id);
+int  playos_account_cancel(void);
+
+/* Games: inherited PLAYOS_ACCOUNT_FD socketpair; returns a scoped ticket. */
 int  playos_account_ticket(const char *service, char *ticket_out, size_t n);
 ```
 
-Games call only `playos_account_ticket()` (scoped) and read claims; everything
-else is shell/trusted-layer surface.
+Games call only `playos_account_supported()`/`playos_account_ticket()` (over
+`PLAYOS_ACCOUNT_FD`) and treat the ticket as opaque; everything else is
+shell/trusted-layer surface over `/run/playos/account.sock` and is unavailable to
+games (uid 1001 cannot connect). Full task details are in
+[Sprint 25](sprints/Sprint-25.md).
 
 ## 6. Self-hosting and tenancy
 
