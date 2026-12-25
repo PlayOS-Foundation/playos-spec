@@ -150,3 +150,47 @@ runtime probe and implementation must also provide it.
    `playos-reference-devices` (CI runs it on every profile and on the invalid
    fixtures).
 5. Do not add image-build instructions or buildroot configs here.
+
+## 9. Build-time artifact (Sprint 87) {#build-artifact}
+
+Every image target selects one profile in its Buildroot defconfig and enables the
+`playos-device-profile` package. The authoring source is
+`playos-reference-devices`, pinned by `PLAYOS_REFERENCE_DEVICES_COMMIT` in
+`playos-refdistro/versions.lock` and cloned into `src/playos-reference-devices`
+by `make setup`.
+
+### Target selection
+
+| Target defconfig(s) | Selected profile id |
+|---|---|
+| `playos_ally_defconfig`, `playos_ally_production_defconfig` | `rog-ally` |
+| `playos_qemu_x86_64_defconfig`, `playos_emulator_defconfig` | `generic-desktop` |
+| `playos_intel_pc_defconfig` | `generic-desktop` |
+
+`asus-ultrabook` remains reference-only until a physical bring-up target selects
+it. `scripts/verify-versions.sh` fails if any defconfig has no profile, selects an
+unknown id, or does not match this mapping.
+
+### Export and installed files
+
+The Buildroot host-side exporter (`playos-refdistro/scripts/export-device-profile.py`)
+is stdlib-only and mirrors `schemas/device-profile-v1.json`; it fails the build on
+an invalid profile, a missing profile id or a `device.id` mismatch. It writes:
+
+- `/usr/share/playos/device-profile.json` — canonical normalized JSON:
+  - top-level key order: `schema_version`, `device`, `input`, `display`,
+    `capabilities`;
+  - `device` keys: `id`, `name`, `targetType`;
+  - `input`: only fields present in the TOML, in schema property order;
+  - `display` keys: `default_width`, `default_height`, `refresh_rate`;
+  - `capabilities`: all 15 ids in schema property order; capability ids omitted
+    from the TOML are normalized to `false`;
+  - UTF-8, two-space indentation, trailing newline.
+- `/usr/share/playos/device-profile.sha256` — sha256sum-compatible sidecar
+  (`<sha256>  device-profile.json`) for the exact bytes above.
+
+The installed artifact is read-only rootfs data; no `/data` or game-writable copy
+exists. `scripts/check-device-profile.sh --profile-id <id> --target DIR
+[--squashfs FILE] [--cpio FILE]` regenerates the expected JSON/hash from the
+pinned source and asserts byte equality in built artifacts; image CI workflows
+run this check for every target.

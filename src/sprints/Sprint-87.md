@@ -10,7 +10,7 @@ intended profile.
 invalid profiles; `versions.lock` and `make setup` pin the reference-devices source; CI and
 image checks assert the installed profile.
 
-**Status:** 🟡 Specified (2026-12-24) — implementation not started.
+**Status:** 🟢 Done (2026-12-25) — build-time export, per-target selection and image assertions are wired; the runtime loader remains Sprint 88.
 
 **Sequencing:** After [Sprint 86](Sprint-86.md) (schema and normalized profiles); gates
 Sprints 88–89. Touches `playos-refdistro`, `playos-reference-devices` (only if pin/tooling
@@ -162,10 +162,10 @@ profile or selects an unknown profile.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S87-T1 | Pin `playos-reference-devices` in `versions.lock`, update `verify-versions.sh`/`make setup` to clone or symlink it into `src/`, and verify fresh-clone behavior | `playos-refdistro` | not started |
-| S87-T2 | Add deterministic profile validation/export tool + Buildroot package installing `/usr/share/playos/device-profile.json`; fail build on invalid/unknown profile | `playos-refdistro` | not started |
-| S87-T3 | Wire profile selection into all five defconfigs, add target mapping checks and image/CI assertions (QEMU/emulator/Intel/Ally dev+prod) | `playos-refdistro` | not started |
-| S87-T4 | Close-out: Result evidence (artifact paths/hashes, commands), pins, roadmap/STATUS/feature-page updates | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S87-T1 | Pin `playos-reference-devices` in `versions.lock`, update `verify-versions.sh`/`make setup` to clone or symlink it into `src/`, and verify fresh-clone behavior | `playos-refdistro` | done |
+| S87-T2 | Add deterministic profile validation/export tool + Buildroot package installing `/usr/share/playos/device-profile.json`; fail build on invalid/unknown profile | `playos-refdistro` | done |
+| S87-T3 | Wire profile selection into all five defconfigs, add target mapping checks and image/CI assertions (QEMU/emulator/Intel/Ally dev+prod) | `playos-refdistro` | done |
+| S87-T4 | Close-out: Result evidence (artifact paths/hashes, commands), pins, roadmap/STATUS/feature-page updates | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -215,5 +215,59 @@ profile or selects an unknown profile.
 
 ## Result
 
-**Closed:** _pending_ — fill at close-out with pin/sha, artifact paths and checksums,
-defconfig mapping evidence, CI/check commands and any parked checks.
+**Closed:** 2026-12-25 — `playos-refdistro` `0f780a2` (S87 implementation), spec close-out
+`device-profiles.md` §9. `playos-reference-devices` is unchanged (`bd9c9ef`, already contains
+the S86 validated profiles and fixtures).
+
+### Implemented
+
+- **Pin/setup:** `versions.lock` pins
+  `PLAYOS_REFERENCE_DEVICES_COMMIT=bd9c9eff151fb448e6b8ee2f8373672adb0b77b7` and
+  `PLAYOS_REFERENCE_DEVICES_SOURCE=https://github.com/PlayOS-Foundation/playos-reference-devices`;
+  `verify-versions.sh` requires a full 40-char SHA; `make setup` clones and checks out the pin
+  into `src/playos-reference-devices` (gitignored; workspace symlink points at the sibling repo).
+- **Exporter:** `scripts/export-device-profile.py` is stdlib-only (Python 3.11+ `tomllib`),
+  mirrors `schemas/device-profile-v1.json` strictly (unknown keys, types, ranges, patterns,
+  enum, required fields), normalizes to canonical JSON with fixed key order and capability
+  defaults, and writes a sha256sum-compatible sidecar. Invalid/missing profiles and
+  `--expect-id` mismatches fail the build.
+- **Buildroot package:** `br2-external/package/playos-device-profile/` depends on
+  `host-python3`, installs `/usr/share/playos/device-profile.json` and
+  `/usr/share/playos/device-profile.sha256`; `BR2_PLAYOS_DEVICE_PROFILE` is an explicit
+  top-level string (empty default) in `br2-external/Config.in`, and `playos-device-profile`
+  is in `PLAYOS_LOCAL_PACKAGES` so profile edits propagate.
+- **Defconfig selection:** `playos_ally_defconfig` and `playos_ally_production_defconfig`
+  select `rog-ally`; `playos_qemu_x86_64_defconfig`, `playos_emulator_defconfig` and
+  `playos_intel_pc_defconfig` select `generic-desktop`; all enable
+  `BR2_PACKAGE_PLAYOS_DEVICE_PROFILE=y`. `verify-versions.sh` rejects missing, unknown or
+  mismapped selections.
+- **Checks/CI:** `scripts/check-device-profile.sh` asserts byte equality and hash against the
+  pinned profile in `--target`, `--squashfs` and `--cpio` artifacts. Added to the `qemu`,
+  `production`, `intel`, `dev-release` (ally-dev/intel-dev/ally-prod) and `release` workflows.
+  New `.github/workflows/device-profile.yml` runs the pin/mapping check, the exporter schema
+  cross-check and fixture tests on relevant pushes/PRs.
+
+### Evidence
+
+- `make device-profile-test` / `bash scripts/test-device-profile.sh`: exporter constants match
+  `schemas/device-profile-v1.json`; all 3 profiles export deterministically; 2 valid fixtures
+  accepted; 6 invalid fixtures rejected; missing profile and id mismatch rejected.
+- Exported hashes: `rog-ally` `1f11ba2056b949581dc445bb6ff221f82de89eda6b323402a26ee285e1a42c7c`;
+  `generic-desktop` `e29e132a443e573d730e2c04205ca685492ec01276495c3bfac0d4dd1aa52694`;
+  `asus-ultrabook` `3c0899d637558be9de0317b45002deac19cb68e4e4d03e79bc14a0a47ec1d8f9`.
+- Local Buildroot package rebuild in `output/ally`: installed
+  `output/ally/target/usr/share/playos/device-profile.json` (`id=rog-ally`,
+  `schema_version=1`, sha256 `1f11ba20…`) and passed
+  `scripts/check-device-profile.sh --profile-id rog-ally --target output/ally/target` plus
+  synthetic squashfs and cpio checks; wrong profile id rejects.
+- CI: Device Profile Export Check run
+  [51775040428](https://github.com/PlayOS-Foundation/playos-refdistro/actions/runs/51775040428)
+  **success**.
+- `bash -n` on modified scripts and YAML parse of all workflows pass.
+
+### Parked
+
+- Full image builds (`qemu`, `emulator`, `intel`, `ally`, `ally-production`) were not rerun
+  end-to-end for this close-out; the new per-image assertion steps run on the next CI builds
+  (Ally dev/prod, QEMU, Intel). Local package/artifact verification covers `rog-ally`.
+- Runtime loading/consumption is intentionally unchanged (Sprint 88/Sprint 89).
