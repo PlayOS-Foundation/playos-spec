@@ -44,7 +44,9 @@ deploy/run commands.
 ### State of the world (condensed — still authoritative)
 
 - **SDK after S104/S105:** `sdk/frameworks/sdl3/` has SDL3 3.4.20 (Wayland video, EGL desktop GL + GLES, ALSA,
-  no X11/KMSDRM/PulseAudio/PipeWire/DBus/HIDAPI/libudev, `SDL_JOYSTICK_VIRTUAL=ON`, Vulkan off) plus the
+  SDL's X11/GLX/KMSDRM video drivers and PulseAudio/PipeWire/DBus/libudev disabled, HIDAPI joystick
+  drivers/libusb off (HIDAPI subsystem on as the virtual-joystick CMake gate), `SDL_VIRTUAL_JOYSTICK=ON` /
+  config `SDL_JOYSTICK_VIRTUAL 1`, Vulkan off; GLVND/X11 client libs for desktop GL) plus the
   dependency closure and SDK-relative `.pc`; `sdk/meson/` + Meson-aware `build-device.sh`/`build-emulator.sh`;
   `templates/sdl3-game/` is a minimal Meson SDL3 starter; generated dirs (`sdk/frameworks`, `sdk/lib`, …) are
   wiped by export — committed glue source lives outside them (e.g. `sdk/frameworks-src/playos-sdl/`).
@@ -83,9 +85,10 @@ deploy/run commands.
 
 ### Gotchas that will cost hours
 
-- **Virtual joystick flag is mandatory:** if S104's SDL3 lacks `SDL_JOYSTICK_VIRTUAL=ON`, `SDL_AttachVirtualJoystick`
-  / `SDL_SetJoystickVirtualAxis/Button` don't exist. Verify early; escalate to S104 rather than building a
-  second SDL3 locally.
+- **Virtual joystick flag is mandatory:** if S104's SDL3 lacks `SDL_VIRTUAL_JOYSTICK=ON` (config
+  `SDL_JOYSTICK_VIRTUAL 1`), `SDL_AttachVirtualJoystick` / `SDL_SetJoystickVirtualAxis/Button` don't exist.
+  Verify early (`nm -D libSDL3.so`, `SDL_build_config.h`); escalate to S104 rather than building a second SDL3
+  locally.
 - **Input must run on the main thread with the SDL event pump:** synthesize/update virtual joystick state from
   the same loop that pumps SDL events; don't touch SDL joystick APIs from a worker thread. Axis/button IDs follow
   `SDL_GAMEPAD_BUTTON_*`/`SDL_GAMEPAD_AXIS_*` standard mapping; feed `SDL_SetJoystickVirtualButton` and
@@ -145,7 +148,7 @@ emulator/QEMU and Ally sandboxed runtime validation with devd input injection/sc
 docs + memorymap updates. No image/Buildroot change; no Landlock/seccomp allowlist edits.
 
 FIRST ACTIONS: cd /home/nikmes/playos && git -C playos-tools status -sb && git -C playos-tools log --oneline -3,
-check the S104 SDL3 build has SDL_JOYSTICK_VIRTUAL=ON and the Ally dev image identity from S104,
+check the S104 SDL3 build has SDL_VIRTUAL_JOYSTICK=ON (SDL_JOYSTICK_VIRTUAL 1) and the Ally dev image identity from S104,
 then implement S106-T1..T5. Commit per task.
 ```
 
@@ -248,7 +251,7 @@ then implement S106-T1..T5. Commit per task.
 
 | Risk | Mitigation |
 |---|---|
-| S104 SDL3 lacks `SDL_JOYSTICK_VIRTUAL` (build flag missing) | Verify at sprint start; escalate to S104/rebuild the package; do not fork SDL locally |
+| S104 SDL3 lacks `SDL_VIRTUAL_JOYSTICK` (build flag missing) | Verify at sprint start (`SDL_build_config.h`, `nm -D`); escalate to S104/rebuild the package; do not fork SDL locally |
 | SDL real joystick/udev still scanned (reserved buttons/raw evdev leak) | Disable scanning in bridge/build; verify no `/dev/input`/`/run/udev` opens; document any hint needed |
 | Virtual-pad mapping/axis range mistakes (deadzone/drift/trigger mismatch) | Use SDL 3.4 standard mapping API; test dpad/stick/triggers with devd injection; document deadzone/min-range handling; update gotchas |
 | Input/SDL calls from non-main thread | Bridge poll is main-thread only in documented API; starter demonstrates; tests cover |

@@ -45,8 +45,10 @@ Then read, in this order: `playos-tools/AGENTS.md`, `playos-tools/docs/{sdk,grap
 
 - **S104–S106 (Phase 1, done before this sprint):** images (incl. Ally dev image identity recorded in S104
   Result) carry shared PlayOS-configured SDL3 3.4.20 + FreeType/libpng/libwebp/zstd/opus/opusfile/libunibreak
-  (Wayland + EGL desktop GL/GLES + ALSA; no X11/KMSDRM/PulseAudio/PipeWire/DBus/HIDAPI/libdecor/libudev,
-  `SDL_JOYSTICK_VIRTUAL=ON`, Vulkan off). SDK has `sdk/frameworks/sdl3` + Meson cross support +
+  (Wayland + EGL desktop GL/GLES + ALSA; SDL's X11/GLX/KMSDRM video drivers and PulseAudio/PipeWire/DBus/
+  libdecor/libudev disabled, HIDAPI joystick drivers/libusb off; `SDL_VIRTUAL_JOYSTICK=ON` / config
+  `SDL_JOYSTICK_VIRTUAL 1`, Vulkan off). SDK has `sdk/frameworks/sdl3` +
+  Meson cross support +
   `libplayos_sdl.a`/`playos_sdl` header/`playos-sdl.pc`; the `templates/sdl3-game` starter demonstrates the
   bridge in the sandbox (input, lifecycle, fullscreen, storage) on Ally + emulator.
 - **S107 (done before this sprint):** `playos-tools/ports/taisei/` pins upstream Taisei 1.4.x, patches, builds
@@ -82,7 +84,7 @@ Then read, in this order: `playos-tools/AGENTS.md`, `playos-tools/docs/{sdk,grap
 
 ### Gotchas that will cost hours
 
-- **Verify S104's `SDL_JOYSTICK_VIRTUAL=ON` and S106's bridge behavior first.** If virtual joystick is missing or
+- **Verify S104's `SDL_VIRTUAL_JOYSTICK=ON` (config `SDL_JOYSTICK_VIRTUAL 1`) and S106's bridge behavior first.** If virtual joystick is missing or
   the bridge API is wrong for Taisei's event loop, fix/adapt it in `sdk/frameworks-src/playos-sdl/` (small,
   documented, non-ABI) or patch Taisei's `src/gamepad.c`/input path in `ports/taisei/patches/`.
 - **Controller-only menus:** upstream Taisei menus use gamepad keys but some screens/options (keyboard binding

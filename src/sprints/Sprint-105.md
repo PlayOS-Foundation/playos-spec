@@ -65,8 +65,9 @@ Then read, in this order: `playos-tools/AGENTS.md`, `playos-tools/docs/sdk.md`,
 - **Templates:** `playos-tools/templates/{gl-wsi,vulkan-wsi,raylib-game}/` — CMakeLists, `manifest.json`
   (`com.example.*` placeholder), `assets/icon.png`, README.
 - **After S104:** images contain PlayOS-configured `libSDL3.so.0` + FreeType/libpng/libwebp/zstd/opus/opusfile/
-  libunibreak as shared libraries (Wayland + EGL desktop GL/GLES + ALSA; no X11/GLX/PulseAudio/PipeWire/libdecor/
-  libudev; virtual joystick on; Vulkan off). The SDK toolchain sysroot (`sdk/toolchain/.../sysroot`) is copied
+  libunibreak as shared libraries (Wayland + EGL desktop GL/GLES + ALSA; SDL's X11/GLX video drivers and
+  PulseAudio/PipeWire/libdecor/libudev disabled; GLVND + Mesa GLX + X11 client libraries present on all five for
+  desktop GL; virtual joystick on via `SDL_VIRTUAL_JOYSTICK=ON`; Vulkan off). The SDK toolchain sysroot (`sdk/toolchain/.../sysroot`) is copied
   wholesale from the Buildroot output, so staging headers/libs/pkg-config for selected packages exist there.
 - **Host tools (current machine):** `meson` 1.3.2 is installed at `/usr/bin/meson` (too old for some games;
   this sprint documents a newer Meson requirement path — `pipx`/venv or the Buildroot `host-meson` 1.12.1 in
@@ -211,8 +212,10 @@ only after reading the script, then implement S105-T1..T4. Commit per task.
 2. Isolated `pkg-config --exists/--cflags/--libs sdl3` and every exported dependency package succeed; a
    missing-`.pc`/absolute-path negative fixture fails the check as designed.
 3. A Meson SDL3 app (`templates/sdl3-game`) builds for the device profile through the SDK into a musl `bin/game`
-   (interpreter `ld-musl-x86_64.so.1`); NEEDED contains `libSDL3.so.0` + only allowed image/SDK libs (no X11,
-   no host paths, no second SDL3); build log shows SDK toolchain and SDK framework pkg-config resolution.
+   (interpreter `ld-musl-x86_64.so.1`); NEEDED contains `libSDL3.so.0` + only allowed image/SDK libs (no host
+   paths, no second SDL3, no PulseAudio/PipeWire/libudev); `SDL_build_config.h` has Wayland/EGL/GL/GLES/ALSA and
+   `SDL_JOYSTICK_VIRTUAL`, no X11/KMSDRM video drivers; build log shows SDK toolchain and SDK framework
+   pkg-config resolution.
 4. `smoke.sh` and `validate-templates.sh` pass for the existing three templates + `sdk-reference` and the new
    SDL3 starter; `base_checks`/isolation assertions are extended and green.
 5. Docs updated (framework list, layout, Meson profile, host requirements, SDL porting notes); no host library

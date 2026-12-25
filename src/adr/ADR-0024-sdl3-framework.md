@@ -22,9 +22,13 @@ A/B rootfs updates, bypasses `versions.lock` reproducibility, and repeats the sa
 (input/lifecycle/fullscreen/storage) in every game.
 
 The pinned Buildroot (`b13b064`, 2027.02-git) already carries `sdl3` 3.4.20 and the runtime dependencies, but its
-recipe is desktop-flavored: `SDL_OPENGL` is gated on X11/GLX, `SDL_VULKAN=OFF`, `SDL_JOYSTICK_VIRTUAL=OFF`,
-`SDL_LIBUDEV=ON` whenever udev is present (the game sandbox cannot read `/run/udev`), and there is no explicit ALSA
-dependency.
+recipe is desktop-flavored: `SDL_OPENGL` is gated on `XORG7`/GLX, `SDL_VULKAN=OFF`, the virtual-joystick option
+is never set (Buildroot passes the unrecognised `SDL_JOYSTICK_VIRTUAL=OFF`; SDL3's option is
+`SDL_VIRTUAL_JOYSTICK` and its CMake dependency on `SDL_HIDAPI` forces it off when `SDL_HIDAPI=OFF`),
+`SDL_LIBUDEV=ON` whenever udev is present (the game sandbox cannot read `/run/udev`), and there is no explicit
+ALSA dependency. Only Ally dev/prod currently ship
+desktop GL (GLVND + Mesa GLX + X11 client libraries, no Xorg server); the other x86_64 targets are Mesa
+EGL+GLES-only.
 
 ## Decision
 
@@ -33,10 +37,14 @@ dependency.
    by games. The shared runtime stack it needs is shipped the same way: FreeType, libpng, libwebp, zstd,
    opus/opusfile, libunibreak.
 2. **PlayOS SDL3 configuration (Phase 1):** SDL3 3.4.20 with Wayland video, EGL-backed desktop GL and GLES,
-   ALSA audio, virtual joystick enabled; X11/GLX, KMSDRM, PulseAudio, PipeWire, DBus, HIDAPI, libdecor and
-   libudev disabled; Vulkan/SDL-GPU disabled initially (`gl33`/`gles30` paths are sufficient; revisit with a
-   later sprint if needed). The Buildroot integration is a thin `br2-external` package/override; the upstream
-   Buildroot pin is not modified and no SDL source patches are added.
+   ALSA audio, virtual joystick enabled (the HIDAPI subsystem stays on only because `SDL_VIRTUAL_JOYSTICK`
+   depends on it; HIDAPI joystick drivers and libusb are off); SDL's X11/GLX video drivers, KMSDRM, PulseAudio,
+   PipeWire, JACK, sndio, OSS, DBus, libdecor and libudev disabled; Vulkan/SDL-GPU disabled initially
+   (`gl33`/`gles30` paths are sufficient; revisit with a later sprint if needed). Desktop GL parity is extended
+   to QEMU/emulator/Intel with the Ally pattern (GLVND + Mesa GLX + `XORG7`; X11 client libraries only, never an
+   Xorg server or Xwayland). The Buildroot integration is a distinct `br2-external` `playos-sdl3` package
+   reusing the pinned SDL3 source; the upstream Buildroot pin is not modified and no SDL source patches are
+   added.
 3. **The SDK exports `sdk/frameworks/sdl3/`**: SDL3 headers/libraries, the dependency closure's headers/libraries
    and SDK-relative `pkg-config` files (including header-only `cglm`), never visible to non-SDL projects. Core
    pkg-config and the raylib framework are unchanged. The SDK gains first-class **Meson cross-build support**
