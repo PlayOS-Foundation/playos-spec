@@ -434,7 +434,7 @@ image/Buildroot/`versions.lock` change is needed in Phase 2. Governed by
 
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
-| O1 | [104](Sprint-104.md) — SDL3 Framework Runtime in Buildroot and Target Images | **specified** (2026-12-25) | —; Phase 1; touches `playos-refdistro` (br2-external package, five defconfigs, image checks) |
+| O1 | [104](Sprint-104.md) — SDL3 Framework Runtime in Buildroot and Target Images | **done** (2026-12-25) | —; Phase 1; touches `playos-refdistro` (br2-external package, five defconfigs, image checks) |
 | O2 | [105](Sprint-105.md) — SDK SDL3 Framework Export and Meson Cross-Build Support | **specified** (2026-12-25) | **O1**; Phase 1; touches `playos-refdistro` (`export-sdk.sh`), `playos-tools` (SDK framework/Meson/templates/docs) |
 | O3 | [106](Sprint-106.md) — PlayOS–SDL3 Bridge and Framework End-to-End Validation | **specified** (2026-12-25) | **O1 + O2**; Phase 1; touches `playos-tools` (bridge/template/docs) |
 | O4 | [107](Sprint-107.md) — Taisei SDK Build and PlayOS Game Bundle | **specified** (2026-12-25) | **O1–O3**; Phase 2; touches `playos-tools` (`ports/taisei`) |
@@ -472,7 +472,7 @@ execution order for the remaining sprints. Independent work can run in parallel 
 | 22 | [65](Sprint-65.md) — Opt-in profiling image and deep diagnostics | D | **optional**; independent | Can run in parallel with any lane; separate defconfig only |
 | 23 | [66](Sprint-66.md) — Optional on-device performance HUD | D | **optional**; after S62–S64 soak | Independent of S65; dev-marker-gated |
 | 24 | [20](Sprint-20.md) — Media/browser strategy assessment | — | **post-MVP assessment only**, unscheduled | No implementation work approved |
-| 25 | [104](Sprint-104.md) — SDL3 Framework Runtime in Buildroot and Target Images | O | **specified** (2026-12-25); Phase 1 #1 | SDL3 + dep stack as shared PlayOS framework libs in all five images; image assertion + size budget; enables Phase 2 runtime |
+| 25 | [104](Sprint-104.md) — SDL3 Framework Runtime in Buildroot and Target Images | O | **done** (2026-12-25); Phase 1 #1 | SDL3 + dep stack as shared PlayOS framework libs in all five images; image assertion + size budget; enables Phase 2 runtime |
 | 26 | [105](Sprint-105.md) — SDK SDL3 Framework Export and Meson Cross-Build Support | O | **specified** (2026-12-25); after S104; Phase 1 #2 | `sdk/frameworks/sdl3` + Meson cross build + SDL3 starter; no image change |
 | 27 | [106](Sprint-106.md) — PlayOS–SDL3 Bridge and Framework End-to-End Validation | O | **specified** (2026-12-25); after S104+S105; Phase 1 #3 | `playos_sdl` bridge + sandboxed emulator/Ally validation; no image change |
 | 28 | [107](Sprint-107.md) — Taisei SDK Build and PlayOS Game Bundle | O | **specified** (2026-12-25); Phase 2 #1; after S104–S106 | SDK-only Taisei build/bundle; first frame/audio/storage on Ally; no distribution change |

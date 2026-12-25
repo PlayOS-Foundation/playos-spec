@@ -15,7 +15,7 @@ libdecor/libudev dependency compiled into `libSDL3.so.0`, and an image assertion
 and the `SDL_build_config.h` driver set from the built rootfs; QEMU boot and the Ally dev-image boot remain
 green.
 
-**Status:** 🟡 Specified (2026-12-25) — implementation not started.
+**Status:** ✅ Done (2026-12-25) — implemented in `playos-refdistro` `e720d4c`; S105/S106 follow.
 
 **Sequencing:** Phase 1 of Lane O (framework work), first sprint. Phase 1 = S104 → S105 → S106; Phase 2 =
 S107 → S108. S104 gates S105 (the SDK exports what the images contain) and S106 (the SDL3 build options the
@@ -259,11 +259,11 @@ Do not edit upstream buildroot/package/sdl3 or any non-x86_64 target.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S104-T1 | Add `playos-sdl3` br2-external package (upstream 3.4.20 source/hash, locked CMake options incl. `SDL_HIDAPI=ON` gate + `SDL_HIDAPI_JOYSTICK/LIBUSB=OFF` + `SDL_VIRTUAL_JOYSTICK=ON`/`SDL_JACK/SNDIO/OSS/PIPEWIRE=OFF`, explicit ALSA + Wayland/EGL/GLES/GL/xkbcommon deps, explicit shared+static); record the mechanism chosen | `playos-refdistro` | not started |
-| S104-T2 | Select `playos-sdl3` + FreeType/libpng/webp/zstd/opus/opusfile/libunibreak (and closure) in all five x86_64 defconfigs; add the Ally desktop-GL block (XORG7 + LIBGLVND + MESA3D_OPENGL_GLX) to QEMU/emulator/Intel unless a target is recorded as gated; capture `SDL_build_config.h`/CMakeCache evidence for the locked options | `playos-refdistro` | not started |
-| S104-T3 | Add the image assertion script (`scripts/check-sdl-framework.sh` or extension of the existing check) for `--target` + `--squashfs`/`--cpio`: required libs/sonames, forbidden NEEDED, `SDL_build_config.h` driver flags (Wayland/EGL/GL/GLES/ALSA/virtual joystick; no X11/KMSDRM/Pulse/PipeWire/libudev) and `SDL_AttachVirtualJoystick` symbol; wire it into the image workflows (`qemu-build`, `dev-release`, `production-build`, `intel-build`, `release`) + negative fixture | `playos-refdistro` | not started |
-| S104-T4 | Build all five targets, record per-target pre/post image sizes split (a) SDL3+deps / (b) GL parity and within-budget check; run `scripts/qemu-boot-check.sh`; build/apply a dev image with the owner's go-ahead (`playos-dev update --from-squashfs …`) and record version/slot/rootfs hash for Phase 2 | `playos-refdistro` | not started |
-| S104-T5 | Close-out: accept ADR-0024, Result write-up, size table, pins/roadmap/STATUS, memorymap gotchas | `playos-spec`, `playos-memorymap`, `playos-refdistro` | not started |
+| S104-T1 | Add `playos-sdl3` br2-external package (upstream 3.4.20 source/hash, locked CMake options incl. `SDL_HIDAPI=ON` gate + `SDL_HIDAPI_JOYSTICK/LIBUSB=OFF` + `SDL_VIRTUAL_JOYSTICK=ON`/`SDL_JACK/SNDIO/OSS/PIPEWIRE=OFF`, explicit ALSA + Wayland/EGL/GLES/GL/xkbcommon deps, explicit shared+static); record the mechanism chosen | `playos-refdistro` | done |
+| S104-T2 | Select `playos-sdl3` + FreeType/libpng/webp/zstd/opus/opusfile/libunibreak (and closure) in all five x86_64 defconfigs; add the Ally desktop-GL block (XORG7 + LIBGLVND + MESA3D_OPENGL_GLX) to QEMU/emulator/Intel unless a target is recorded as gated; capture `SDL_build_config.h`/CMakeCache evidence for the locked options | `playos-refdistro` | done |
+| S104-T3 | Add the image assertion script (`scripts/check-sdl-framework.sh` or extension of the existing check) for `--target` + `--squashfs`/`--cpio`: required libs/sonames, forbidden NEEDED, `SDL_build_config.h` driver flags (Wayland/EGL/GL/GLES/ALSA/virtual joystick; no X11/KMSDRM/Pulse/PipeWire/libudev) and `SDL_AttachVirtualJoystick` symbol; wire it into the image workflows (`qemu-build`, `dev-release`, `production-build`, `intel-build`, `release`) + negative fixture | `playos-refdistro` | done |
+| S104-T4 | Build all five targets, record per-target pre/post image sizes split (a) SDL3+deps / (b) GL parity and within-budget check; run `scripts/qemu-boot-check.sh`; build/apply a dev image with the owner's go-ahead (`playos-dev update --from-squashfs …`) and record version/slot/rootfs hash for Phase 2 | `playos-refdistro` | done |
+| S104-T5 | Close-out: accept ADR-0024, Result write-up, size table, pins/roadmap/STATUS, memorymap gotchas | `playos-spec`, `playos-memorymap`, `playos-refdistro` | done |
 
 ---
 
@@ -330,6 +330,62 @@ Do not edit upstream buildroot/package/sdl3 or any non-x86_64 target.
 
 ## Result
 
-**Closed:** _pending_ — fill at close-out with package mechanism, `SDL_build_config.h`/CMakeCache evidence,
-target/squashfs/cpio assertion output, per-target size table (SDL3+deps / GL parity), QEMU boot and Ally dev
-image version/slot/hash.
+**Closed:** 2026-12-25 (S104-T1..T5) — implementation `playos-refdistro` `e720d4c`.
+
+### Implementation
+
+- `br2-external/package/playos-sdl3/{Config.in,playos-sdl3.mk,playos-sdl3.hash}`: SDL3 3.4.20 as
+  `playos-sdl3` reusing the upstream source/hash. CMake options: `SDL_WAYLAND=ON`, `SDL_X11=OFF`,
+  `SDL_KMSDRM=OFF`, `SDL_OPENGL=ON`, `SDL_OPENGLES=ON`, `SDL_ALSA=ON`, `SDL_PULSEAUDIO/PIPEWIRE/JACK/SNDIO/OSS=OFF`,
+  `SDL_DBUS=OFF`, `SDL_HIDAPI=ON` (virtual-joystick gate) with
+  `SDL_HIDAPI_JOYSTICK=OFF SDL_HIDAPI_LIBUSB=OFF`, `SDL_LIBUDEV=OFF`, `SDL_VIRTUAL_JOYSTICK=ON`,
+  `SDL_WAYLAND_LIBDECOR=OFF`, `SDL_VULKAN=OFF`, `SDL_SHARED=ON SDL_STATIC=ON`; explicit deps `alsa-lib libegl
+  libgles libxkbcommon wayland wayland-protocols` (+ `libgl` when `BR2_PACKAGE_HAS_LIBGL`).
+- All five defconfigs: `BR2_PACKAGE_PLAYOS_SDL3` + `FREETYPE LIBPNG WEBP ZSTD OPUS OPUSFILE LIBUNIBREAK`;
+  QEMU/emulator/Intel gain the Ally desktop-GL block (`XORG7 + LIBGLVND + MESA3D_OPENGL_GLX`, X11 client
+  libraries only).
+- `scripts/check-sdl-framework.sh` (`--target`/`--squashfs`/`--cpio`/`--build-dir`/`--config-header`): generated
+  `SDL_build_config.h` flags (Wayland/EGL/GL/GLES2/ALSA/virtual joystick on; X11/KMSDRM/Pulse/PipeWire/JACK/
+  sndio/OSS/HIDAPI joystick/libudev off), target/squashfs/cpio libraries + closure, forbidden NEEDED and
+  virtual-joystick symbols; negative fixtures (missing `libSDL3.so.0`; `SDL_VIDEO_DRIVER_X11`) fail as expected.
+- Wired into `qemu-build`, `dev-release` (ally, intel, ally-production), `production-build`, `intel-build`,
+  `release`.
+
+### Evidence
+
+- All five builds rc=0 (`make ally-build`, `ally-production-build`, `qemu-build`, `emulator-build`,
+  `intel-build`); `check-sdl-framework.sh` passes on every target artifact (target + squashfs/cpio).
+- Generated config: `SDL_VIDEO_DRIVER_WAYLAND 1`, `SDL_VIDEO_OPENGL(_EGL/_ES2)`, `SDL_AUDIO_DRIVER_ALSA 1`
+  (alsa dynamic), `SDL_JOYSTICK_VIRTUAL 1`, joystick drivers `linux mfi virtual`; no X11/KMSDRM/HIDAPI/libudev.
+- `scripts/qemu-boot-check.sh --timeout 60`: rc=0, `playos-init started as PID 1`.
+
+### Size table (bytes, pre → post)
+
+| Target | Baseline | S104 | Delta | Split |
+|---|---:|---:|---:|---|
+| Ally dev (squashfs) | 77,643,776 | 80,056,320 | +2,412,544 (2.30 MiB) | (a) SDL3+deps |
+| Ally production (squashfs) | 72,617,984 | 75,014,144 | +2,396,160 (2.29 MiB) | (a) SDL3+deps |
+| Intel (squashfs) | 74,633,216 | 78,929,920 | +4,296,704 (4.10 MiB) | (a) ≈2.3 MiB + (b) GL parity ≈1.8 MiB |
+| QEMU (cpio, uncompressed) | 84,547,072 | 96,164,864 | +11,617,792 | (a)+(b); gzip now 32,648,858 |
+| emulator (cpio, uncompressed) | 73,546,752 | 85,538,304 | +11,991,552 | (a)+(b); gzip now 27,457,336 |
+
+(a) ≤ 3 MB compressed and total ≤ 6 MB compressed are verified on the compressed images (Ally dev/prod,
+Intel); QEMU/emulator artifacts are uncompressed cpio (no pre-change gzip baseline recorded).
+
+### Ally dev image (identity for S105–S108)
+
+- `output/ally/images/rootfs.squashfs`: 80,056,320 bytes, sha256
+  `f44c204db07b84f0902ffe69a05a1f5c54d8fbc5a325119c69311eca0dcee29c`; build-info `PLAYOS_VERSION=dev`,
+  spec `05b35b2…`, shell `ef18772…`, kernel 7.4, build date 2026-12-25T16:52:32Z.
+- Applied via `playos-dev update --from-squashfs output/ally/images/rootfs.squashfs --version 0.3.30`
+  (v3 rootfs+boot bundle; v1 rootfs-only is rejected `boot_ab_requires_v2`; a failed earlier upload with the same
+  filename blocks re-upload until `/data/updates/playos-0.3.30.playosb` is removed).
+- After reboot: active slot **b**, health **good**, slot version **dev** (bundle 0.3.30); shell/compositor/devd
+  running; `/usr/lib/libSDL3.so.0.4.20` plus freetype/libpng16/opus/opusfile/libunibreak/libwebp/libzstd
+  present on device; host screenshot `/tmp/s104-ally-boot.png` (302,426 B, sha256 `131d143e…`).
+
+### Notes
+
+- SSH `reboot` did not restart the device; use the devd `reboot` request (init orderly reboot) instead.
+- Production/QEMU/Intel runtime behavior is covered by the assertions and QEMU boot only; SDL runtime behavior
+  is S106.
