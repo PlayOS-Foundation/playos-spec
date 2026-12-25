@@ -444,7 +444,8 @@ Buildroot or `versions.lock` change.
   `libz.so.1`, `libzstd.so.1`; `bin/game`: `libc.so`. Two clean builds' file lists and NEEDED sets compared
   identical (`diff` of the build-info files empty).
 - **Ally (S104 dev image, slot b, bundle 0.3.30, spec `05b35b2…`, shell `ef18772…`):** deployed via the
-  `rogallydeveloper` SSH-tar recipe (201 MB streamed to `.new`, atomic swap keeping `.old`); `playos-dev games
+  `rogallydeveloper` SSH-tar recipe (201 MB streamed to `.new`, atomic swap keeping `.old`, removed after
+  verification to avoid a duplicate devd listing); `playos-dev games
   list` shows `org.taisei-project.taisei` "Taisei Project" 1.4.6. Launch: init
   `spawning game: org.taisei-project.taisei`, `game spawned ... PID 1708`, `GameSurfaceReady`,
   `CompositorStateChanged state=GAME_FOREGROUND`; compositor `fps ... game=60`. Screenshot
