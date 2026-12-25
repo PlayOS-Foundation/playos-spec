@@ -155,6 +155,11 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [106](Sprint-106.md) | PlayOS–SDL3 Bridge and Framework End-to-End Validation | Reusable `playos_sdl` bridge (libplayos input → SDL virtual gamepad, lifecycle, fullscreen/storage defaults) + sandboxed SDL3 validation on emulator and Ally — **Phase 1 (framework)** |
 | [107](Sprint-107.md) | Taisei SDK Build and PlayOS Game Bundle | SDK-only musl build of upstream Taisei Project (`gl33`) packaged as a self-contained `/data/games/org.taisei-project.taisei` bundle; no distribution change — **Phase 2 (port)** |
 | [108](Sprint-108.md) | Taisei PlayOS Integration, Verification and SDL Porting Playbook | Controller-only input, lifecycle, fullscreen, per-profile storage and sandbox audit verified on Ally + emulator; reusable SDL3 porting playbook — **Phase 2 (port + SDK integration)** |
+| [109](Sprint-109.md) | PlayOSUniverse Cloud Service Scaffold and Postgres Service Pattern | Ticket-verifying Go service kit (JWKS/tenant/Postgres per-service DB/migrations/rate limit), backup discovery and self-host guide — **Lane P start** |
+| [110](Sprint-110.md) | PlayOSUniverse P4 Leaderboards and High Scores | Tenant-scoped leaderboards service: signed board definitions, best-score API (top-N/around-me), Postgres storage, Compose/Caddy/VPS deployment |
+| [111](Sprint-111.md) | PlayOSUniverse P5 Achievements and Trophies | Tenant-scoped achievements service: signed definitions, idempotent unlocks, monotonic progress/list API, Postgres storage, Compose/Caddy deployment |
+| [112](Sprint-112.md) | PlayOS SDK Cloud Services Integration (Leaderboards, Achievements, Offline Queue) | Additive `playos_cloud.h` libplayos API, daemon-supplied base URL/trusted shell tickets, local-first saves queue, manifest schema, sample and SDK docs |
+| [113](Sprint-113.md) | PlayOS Shell Cloud Services UI (Trophies and Leaderboards) | OpenXMB Trophies and Leaderboards screens, Game Detail summaries/entry points, offline/unlinked states and non-blocking refresh |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -255,6 +260,8 @@ Lane D   S62 metrics contract ──▶ S63 devd tune/profile/baseline ──┬
                   └──────────────────────────────────────────────────▶ (all depend on S62 records)
          S85 agent build/validation/release skill (operational playbook; no product dependency)
 Lane O   [Phase 1 — framework: S104 SDL3 runtime ─▶ S105 SDK SDL3 framework + Meson ─▶ S106 PlayOS-SDL bridge + smoke] ─▶ [Phase 2 — port: S107 Taisei build/bundle ─▶ S108 Taisei integration + playbook] (new 2026-12-25; independent of product lanes; Phase 2 adds no image change)
+Lane P   S109 cloud service scaffold ─┬─▶ S110 P4 leaderboards ─┐
+                                      └─▶ S111 P5 achievements ─┴─▶ S112 SDK cloud API/offline queue ─▶ S113 shell Trophies/Leaderboards UI (new 2026-12-25; after S25/S103; no image change)
 ```
 
 [ADR-0020](adr/ADR-0020-renderer-agnostic-sdk.md) governs Lane E.
@@ -440,6 +447,26 @@ image/Buildroot/`versions.lock` change is needed in Phase 2. Governed by
 | O4 | [107](Sprint-107.md) — Taisei SDK Build and PlayOS Game Bundle | **done** (2026-12-25) | **O1–O3**; Phase 2; touches `playos-tools` (`ports/taisei`) |
 | O5 | [108](Sprint-108.md) — Taisei PlayOS Integration, Verification and SDL Porting Playbook | **done** (2026-12-25) | **O4** (+ O3 bridge); Phase 2; touches `playos-tools`, close-out docs |
 
+### Lane P — PlayOSUniverse cloud services (P4/P5, S109–S113)
+
+The service pattern and contracts are in [Part XV-A — Cloud Services](../cloud-services.md).
+**P1 (S109)** delivers the ticket-verifying Go service scaffold, per-service PostgreSQL
+database/role pattern, backups and self-host docs. **P2/P3 (S110/S111)** implement the
+concrete services (leaderboards, achievements/trophies) on that scaffold, in parallel if
+Compose/Caddy merges are coordinated. **P4 (S112)** adds the additive `libplayos`/SDK
+integration (offline queue, manifest schema, sample, docs) and **P5 (S113)** adds the
+OpenXMB shell Trophies/Leaderboards UI. Independent of the hardware and SDL3/Taisei
+lanes; needs S103's public identity stack for live verification. No image/Buildroot
+change (SDK export uses existing payload).
+
+| Order | Sprint | Status | Depends on |
+|---|---|---|---|
+| P1 | [109](Sprint-109.md) — PlayOSUniverse Cloud Service Scaffold and Postgres Service Pattern | **specified** (2026-12-25) | S25/S101 + S103; gates P2/P3 |
+| P2 | [110](Sprint-110.md) — PlayOSUniverse P4 Leaderboards and High Scores | **specified** (2026-12-25) | P1; S25 tickets; S103 live stack |
+| P3 | [111](Sprint-111.md) — PlayOSUniverse P5 Achievements and Trophies | **specified** (2026-12-25) | P1; S25 tickets; S103 live stack (parallel with P2) |
+| P4 | [112](Sprint-112.md) — PlayOS SDK Cloud Services Integration | **specified** (2026-12-25) | P2 + P3; S25/S102; gates P5 |
+| P5 | [113](Sprint-113.md) — PlayOS Shell Cloud Services UI | **specified** (2026-12-25) | P2 + P3 + P4; S78/S101 shell OpenXMB patterns |
+
 ### Remaining implementation order (tracked, 2026-12-25)
 
 The lane tables above remain the dependency contract; this queue is the current tracked
@@ -477,6 +504,11 @@ execution order for the remaining sprints. Independent work can run in parallel 
 | 27 | [106](Sprint-106.md) — PlayOS–SDL3 Bridge and Framework End-to-End Validation | O | **done** (2026-12-25); Phase 1 #3 | `playos_sdl` bridge + sandboxed emulator/Ally validation; no image change |
 | 28 | [107](Sprint-107.md) — Taisei SDK Build and PlayOS Game Bundle | O | **done** (2026-12-25); Phase 2 #1 | SDK-only Taisei build/bundle (`playos-tools` `58ce602`); 1080p title frame/audio/storage on Ally; no distribution change |
 | 29 | [108](Sprint-108.md) — Taisei PlayOS Integration, Verification and SDL Porting Playbook | O | **done** (2026-12-25); Phase 2 #2; Lane O complete | controller-only input, lifecycle/audio suspend, two-profile storage, perf, SDL3 porting playbook (`playos-tools` `4d6c49b`); no image/allowlist change |
+| 30 | [109](Sprint-109.md) — PlayOSUniverse Cloud Service Scaffold and Postgres Service Pattern | P | **specified** (2026-12-25); first cloud-services sprint | ticket verifier/JWKS, tenant middleware, per-service DB/role/migrations, backup discovery, self-host guide |
+| 31 | [110](Sprint-110.md) — PlayOSUniverse P4 Leaderboards and High Scores | P | **specified**; after S109 (P1) | `leaderboardd`, signed board defs, best-score/top-N/around-me API, Compose/Caddy/VPS deploy |
+| 32 | [111](Sprint-111.md) — PlayOSUniverse P5 Achievements and Trophies | P | **specified**; after S109 (P1); parallel with S110 | `achievementd`, signed definitions, idempotent unlock/progress/list API, Compose/Caddy/VPS deploy |
+| 33 | [112](Sprint-112.md) — PlayOS SDK Cloud Services Integration | P | **specified**; after S110 + S111 | `playos_cloud.h` libplayos API, daemon base URL/trusted shell ticket, local saves queue, manifest schema, sample/docs |
+| 34 | [113](Sprint-113.md) — PlayOS Shell Cloud Services UI | P | **specified**; after S112 (and S110/S111) | OpenXMB Trophies/Leaderboards screens, Game Detail entries, offline/unlinked states, non-blocking refresh |
 
 **Sequential default (product lane):** S27 (done) → S25 → S26 → S101 (on-device registration + Account
 screen) → S102 (shared durable store) → S103 (public identity exposure on a Hetzner VPS + GitHub Pages
@@ -492,6 +524,10 @@ run in parallel with S86–S89 if rebases are coordinated.
 **SDK maturity lane:** S90 → S91 → S93/S92 → S94 → S95, independent and parallel-safe;
 S93 is the canonical packaging/store tooling and gates S24 P2 and S94; S92 can overlap S93
 and S95 content work can begin after S90/S91.
+**Cloud services lane (Lane P, new 2026-12-25):** S109 (scaffold) → S110 (leaderboards) and
+S111 (achievements) in parallel → S112 (SDK/libplayos + offline queue) → S113 (shell
+Trophies/Leaderboards UI). Contracts in [Part XV-A — Cloud Services](../cloud-services.md);
+needs the public identity stack (S103) for live verification; no image/Buildroot change.
 **SDL3 framework / Taisei lane (Lane O, new 2026-12-25):** Phase 1 = S104 → S105 → S106
 (framework: image runtime, SDK framework + Meson, bridge + validation); Phase 2 = S107 → S108
 (Taisei build/bundle, integration + playbook). Phase 2 adds no Buildroot/image/`versions.lock`
@@ -500,8 +536,9 @@ the product, SDK-maturity and hardware lanes; ADR-0024 governs it.
 **Optional / assessment (after the lanes, or filling gaps):** S65 → S66; S20 is assessment
 only and unscheduled.
 **Parallel opportunities:** S27 (`playos-cloud`) and S26 (`playos-foundation`) can overlap;
-S65 can fill any gap; Lanes L, M, N and O can run alongside any of them; S24 P2 can overlap
-Lane L once S93 lands; S96/S97/S100 can overlap the device-profile lane.
+S65 can fill any gap; Lanes L, M, N, O and P can run alongside any of them; S24 P2 can
+overlap Lane L once S93 lands; S96/S97/S100 can overlap the device-profile lane; S110
+and S111 can run in parallel after S109 if Compose/Caddy edits are coordinated.
 
 **Reverted 2026-12-23:** [S81](Sprint-81.md) and [S82](Sprint-82.md) (screen transitions)
 were implemented and then reverted after UX feedback — the shell uses instant screen cuts.

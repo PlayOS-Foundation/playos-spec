@@ -83,13 +83,22 @@ linked account does **not** make a game trusted.
 | P1 | Accounts + linking | register, device-code, token exchange, link/unlink | none needed (linking is online by definition) |
 | P2 | Account entitlements | entitlements service: list grants for account; bridges Part XI marketplace items | device-local free entitlements (Part XI §6) |
 | P3 | Cloud saves | manifest upload/download on game launch/exit; conflict = newest-wins + user choice | local saves (Sprint 21) |
-| P4 | Leaderboards / high scores | submit score, read top-N around player | local best times |
-| P5 | Achievements / trophies | definitions shipped signed in the `.gpk` (Part X) or catalog (Part XI); unlock events; progress | local unlock list |
+| P4 | Leaderboards / high scores | submit best score per board; read top-N around player; signed manifest board definitions; ticket `aud=leaderboards` — [Sprint 110](sprints/Sprint-110.md) | local best times |
+| P5 | Achievements / trophies | signed manifest/catalog definitions; idempotent unlock events; monotonic progress; ticket `aud=achievements` — [Sprint 111](sprints/Sprint-111.md) | local unlock list |
 | P6 | Friends / presence / matchmaking / online play | roster, presence, invites, match tickets | local multiplayer only |
 
-P1 is specified in Sprint 25; P2–P6 are future sprints. `playos-cloud` remains
-the implementing repo; every service must document a self-hosted deployment
-(its own golden rule) and must be multi-tenant from the start.
+P1 is specified in Sprint 25. The shared service pattern and the v1 P4/P5
+contracts (ticket verification, PostgreSQL data models, HTTP APIs, offline queues
+and manifest definitions) are specified in
+[Part XV-A — Cloud Services](cloud-services.md) and delivered by
+[Sprint 109](sprints/Sprint-109.md) (scaffold),
+[Sprint 110](sprints/Sprint-110.md) (P4 leaderboards),
+[Sprint 111](sprints/Sprint-111.md) (P5 achievements),
+[Sprint 112](sprints/Sprint-112.md) (SDK/platform API) and
+[Sprint 113](sprints/Sprint-113.md) (shell UI). P2/P3/P6 are future sprints using
+the same pattern. `playos-cloud` remains the implementing repo; every service must
+document a self-hosted deployment (its own golden rule) and must be multi-tenant
+from the start.
 
 ## 5. Platform API surface (to be added with P1)
 

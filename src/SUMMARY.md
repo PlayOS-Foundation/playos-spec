@@ -26,6 +26,7 @@
 - [Part XIII — Store Tooling & Publishing](store-tooling.md)
 - [Part XV — PlayOSUniverse (Online Identity & Cloud Services)](playosuniverse.md)
 - [Part XVI — Identity Backbone (OIDC / Keycloak reference)](identity-backbone.md)
+- [Part XV-A — PlayOSUniverse Cloud Services (Service Pattern, Leaderboards, Achievements)](cloud-services.md)
 
 ---
 
@@ -187,6 +188,11 @@
 - [Sprint 106 — PlayOS–SDL3 Bridge and Framework End-to-End Validation](sprints/Sprint-106.md)
 - [Sprint 107 — Taisei SDK Build and PlayOS Game Bundle](sprints/Sprint-107.md)
 - [Sprint 108 — Taisei PlayOS Integration, Verification and SDL Porting Playbook](sprints/Sprint-108.md)
+- [Sprint 109 — PlayOSUniverse Cloud Service Scaffold and Postgres Service Pattern](sprints/Sprint-109.md)
+- [Sprint 110 — PlayOSUniverse P4 Leaderboards and High Scores](sprints/Sprint-110.md)
+- [Sprint 111 — PlayOSUniverse P5 Achievements and Trophies](sprints/Sprint-111.md)
+- [Sprint 112 — PlayOS SDK Cloud Services Integration (Leaderboards, Achievements, Offline Queue)](sprints/Sprint-112.md)
+- [Sprint 113 — PlayOS Shell Cloud Services UI (Trophies and Leaderboards)](sprints/Sprint-113.md)
 - [Post-MVP Features](post-mvp.md)
 - [Networking Options — Wi-Fi & Bluetooth](sprints/network-options.md)
 - [ROG Ally Input Handling](sprints/input-handling.md)
