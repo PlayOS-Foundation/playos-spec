@@ -464,7 +464,7 @@ change (SDK export uses existing payload).
 | P1 | [109](Sprint-109.md) — PlayOSUniverse Cloud Service Scaffold and Postgres Service Pattern | **done** (2026-12-25) | S25/S101 + S103; unblocks P2/P3 |
 | P2 | [110](Sprint-110.md) — PlayOSUniverse P4 Leaderboards and High Scores | **done** (2026-12-25) | P1; S25 tickets; S103 live stack |
 | P3 | [111](Sprint-111.md) — PlayOSUniverse P5 Achievements and Trophies | **done** (2026-12-25) | P1; S25 tickets; S103 live stack |
-| P4 | [112](Sprint-112.md) — PlayOS SDK Cloud Services Integration | **specified** (2026-12-25) | P2 + P3; S25/S102; gates P5 |
+| P4 | [112](Sprint-112.md) — PlayOS SDK Cloud Services Integration | **done** (2026-12-25) | P2 + P3; S25/S102; unblocks P5 |
 | P5 | [113](Sprint-113.md) — PlayOS Shell Cloud Services UI | **specified** (2026-12-25) | P2 + P3 + P4; S78/S101 shell OpenXMB patterns |
 
 ### Remaining implementation order (revised 2026-12-25)
@@ -480,8 +480,8 @@ lane alongside it, then complete the SDK/marketplace chain, with optional work l
 | 1 | [109](Sprint-109.md) — PlayOSUniverse Cloud Service Scaffold and Postgres Service Pattern | P (primary) | **done** (2026-12-25) | ticket verifier/JWKS, tenant middleware, per-service DB/role/migrations, backup discovery, self-host guide; unblocks S110/S111 |
 | 2a | [110](Sprint-110.md) — PlayOSUniverse P4 Leaderboards and High Scores | P (primary) | **done** (2026-12-25) | `leaderboardd`, signed board defs, best-score/top-N/around-me API, Compose/Caddy/VPS |
 | 2b | [111](Sprint-111.md) — PlayOSUniverse P5 Achievements and Trophies | P (primary) | **done** (2026-12-25) | `achievementd`, signed definitions, idempotent unlock/progress/list API, Compose/Caddy/VPS |
-| 3 | [112](Sprint-112.md) — PlayOS SDK Cloud Services Integration | P (primary) | **next** — S110 + S111 done | `playos_cloud.h` libplayos API, daemon base URL/trusted shell ticket, local saves queue, manifest schema, sample/docs |
-| 4 | [113](Sprint-113.md) — PlayOS Shell Cloud Services UI | P (primary) | after S112 | OpenXMB Trophies/Leaderboards screens, Game Detail entries, offline/unlinked states, non-blocking refresh |
+| 3 | [112](Sprint-112.md) — PlayOS SDK Cloud Services Integration | P (primary) | **done** (2026-12-25) | `playos_cloud.h` libplayos API, daemon base URL/trusted shell ticket, local saves queue, manifest schema, sample/docs; host tests 9/9, template validation 8/8 |
+| 4 | [113](Sprint-113.md) — PlayOS Shell Cloud Services UI | P (primary) | **next** — after S112 (done) | OpenXMB Trophies/Leaderboards screens, Game Detail entries, offline/unlinked states, non-blocking refresh |
 | 5 | [97](Sprint-97.md) — ROG Ally Suspend/S0i3 and MCU Wake | N (parallel) | after S96; can start alongside S109 | PM/SUSPEND/RTC_CLASS/AMD_PMC + Ally MCU path; on-device sleep/wake/clock proof — highest-impact Ally hardware item |
 | 6 | [98](Sprint-98.md) — ROG Ally Battery Care, TDP and Display Controls | N (parallel) | after S97 (shared kernel config) + S89 | battery charge limit, PPT/TDP presets, panel overdrive; init IPC + shell UI |
 | 7 | [99](Sprint-99.md) — ROG Ally Bluetooth (MT7922) Radio and Controller Support | N (parallel) | after S98 (shared kernel config) + S89 | private trusted D-Bus + minimal BlueZ/`playos-bt` + controller pairing UI; ADR |
@@ -499,9 +499,9 @@ lane alongside it, then complete the SDK/marketplace chain, with optional work l
 
 **Recommended execution notes:**
 
-- **Primary product track (P):** S109 → S110/S111 (parallel, both done) → **S112 next** → S113. S103 is
-  closed, the live identity stack is ready, and both cloud services are live; S112/S113
-  complete the game + shell loop.
+- **Primary product track (P):** S109 → S110/S111 (parallel, both done) → S112 (done) → **S113 next**. S103 is
+  closed, the live identity stack is ready, both cloud services are live, and the SDK/game
+  cloud API is in place; S113 completes the shell loop.
 - **ROG Ally hardware track (N):** S97 → S98 → S99 → S100 can run in parallel with P, but
   is sequential within itself because the four sprints share the Ally kernel config and
   device-profile gates. Start S97 (suspend/S0i3) first — highest user impact.

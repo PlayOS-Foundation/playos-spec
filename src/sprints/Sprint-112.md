@@ -13,7 +13,7 @@ local-first results when offline or unlinked — and the same header supports tr
 shell reads. Host tests, sample builds, template validation and the manifest schema all
 pass; no image/Buildroot change is required.
 
-**Status:** 🟡 Specified (2026-12-25) — implementation not started.
+**Status:** 🟢 Done (2026-12-25) — implemented and host-verified; live-device round trip parked.
 
 **Sequencing:** Requires S110 (leaderboards API) and S111 (achievements API) plus S25
 (account ticket transport) and S102 (durable store patterns); `playos-cloud` daemon
@@ -298,4 +298,42 @@ fallback (no `base_url` → `-ENOTSUP`/clear error), and peer rejection.
 
 ## Result
 
-**Closed:** — (filled at close-out).
+**Closed:** 2026-12-25.
+
+- **playos-platform-api** `d924b29` (0.7.0, `PLAYOS_API_VERSION_MINOR 7`, SONAME unchanged):
+  `include/playos/playos_cloud.h` + `src/playos_cloud.c` — local-first
+  `saves/.playos/cloud/{leaderboards,achievements}.json` (atomic tmp+fsync+rename;
+  manifest `order` higher/lower local bests; monotonic achievements; pending queue),
+  bounded libcurl transport (2000/5000 ms; 401/403→`-EACCES`, 429→`-EAGAIN`,
+  404→`-ENOENT`, network→`-ENETUNREACH`/`-ETIMEDOUT`), daemon `base_url`/`title`
+  ticket context, trusted-shell `ServiceTicket` + `playos_cloud_shell_get`;
+  `tests/test_cloud.c` covers offline local-first, pending clear on sync, legacy
+  daemon fallback, unlinked fallback, shell tickets, HTTP status mapping.
+  Host CTest **9/9** (`test_cloud` new); device musl build clean (libcurl NEEDED via
+  libplayos).
+- **playos-cloud** `e11c50a`: daemon ticket replies add `base_url` + `title`; new
+  peer-checked `ServiceTicket` shell message; `docs/account-selfhost.md` documents the
+  wire shape; daemon CTest **3/3**; `tests/daemon/test_integration.py` asserts
+  `base_url`/`title` and `ServiceTicket` success/denial (updated; live mock-binary
+  run not repeated here).
+- **playos-tools** `062c782`: `sdk/scripts/validate-manifest.py` + `validate-templates.sh`
+  cloud validation; `docs/cloud-services.md` cookbook, `docs/sdk.md` link; `playos.pc`
+  0.7.0 + `-lcurl`. `validate-templates.sh` **8/8** variants green; all four template
+  manifests validate.
+- **playos-samples** `3e4bb76`: `cloud-demo` (`playos_cloud.h`, manifest with 2 boards
+  + 2 achievements, offline fallback, README); desktop and device musl builds succeed
+  (NEEDED `libplayos.so.0`, `ld-musl`), emulator build staged successfully from the
+  same device binary; offline run recorded JSON/local queue files. Emulator boot was
+  not used as a pass gate: the sample is a headless non-graphics reference, so the
+  compositor reports no game surface (`compositor reported no game surface`).
+- **playos-spec** `a529aea` (+close-out): `game-manifest-v1.json` optional
+  `leaderboards` (≤32) / `achievements` (≤128) schemas with slug/order/score limits;
+  `platform-api.md` §5.10 exact signatures/errors; `cloud-services.md` §5 updated.
+- **playos-refdistro**: `playos-platform-api.mk` 0.7.0 + `libcurl` dependency;
+  pins updated to the commits above.
+- **Parked (not verified here):** live `cloud-demo` round trip against the VPS
+  `leaderboardd`/`achievementd` with a linked profile and device/Ally hot-swap
+  (host tests use a mock account socket + mock HTTP server; the Ally image/OTA is
+  unchanged by S112); daemon Python integration with rebuilt Go mock binary; full
+  Buildroot rebuild of the image with 0.7.0/`libcurl` dependency.
+
