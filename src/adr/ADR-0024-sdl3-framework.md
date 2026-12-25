@@ -1,6 +1,6 @@
 # ADR-0024 — SDL3 as a First-Class Framework (Runtime + SDK) and Third-Party SDL Ports
 
-**Status:** Accepted (2026-12-25) — S104 runtime landed; S105/S106 complete the SDK and bridge.
+**Status:** Accepted (2026-12-25) — S104 runtime and S105 SDK framework/Meson support landed; S106 completes the bridge.
 **Related:** [ADR-0020](ADR-0020-renderer-agnostic-sdk.md) (renderer-agnostic SDK), [ADR-0003](ADR-0003-libc-choice.md) (musl), [ADR-0007](ADR-0007-audio-stack.md) (ALSA), [ADR-0013](ADR-0013-input-delivery.md) (input delivery), [game-window-contract.md](../game-window-contract.md), Sprints [57](../sprints/Sprint-57.md), [59](../sprints/Sprint-59.md), [104](../sprints/Sprint-104.md)–[108](../sprints/Sprint-108.md).
 
 ## Context

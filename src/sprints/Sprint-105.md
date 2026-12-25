@@ -11,7 +11,7 @@ queries resolve; a Meson SDL3 starter builds for the device profile through the 
 linking only allowed image/SDK sonames; `smoke.sh`/`validate-templates.sh` are green and the docs describe
 `frameworks/sdl3` + the Meson profile.
 
-**Status:** 🟡 Specified (2026-12-25) — implementation not started.
+**Status:** ✅ Done (2026-12-25) — implemented in `playos-refdistro` `9c13063` and `playos-tools` `b78baeb`; S106 follows.
 
 **Sequencing:** Phase 1 of Lane O, after [S104](Sprint-104.md) (image libraries exist and S104 fixes the SDL3 options).
 S105 gates S106 (the bridge source and its export build on this framework; S106 adds `libplayos_sdl.a`, its
@@ -298,11 +298,11 @@ only after reading the script, then implement S105-T1..T4. Commit per task.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S105-T1 | Extend `export-sdk.sh` to export `frameworks/sdl3`: SDL3 + full closure (`freetype2`, `libpng16`/`libpng` + headers incl. `png*.h` symlinks, `libwebp`, `libsharpyuv`, `libzstd`, `opus`, `opusfile`, `ogg`, `libunibreak` + `linebreak.h`/`graphemebreak.h`/`wordbreak.h`, `zlib`) with headers/libs/`.pc`; add cglm v0.9.7 (`888aca08…`) headers + `LICENSE` + synthetic `cglm.pc`; extend `gen_pc` for literal `/usr` (incl. `-L/usr/lib`/`-I/usr/include`) + libunibreak stray line; assert idempotency, no absolute paths, isolated pkg-config resolution; keep raylib/Core unchanged; no `playos_sdl` artifacts | `playos-refdistro`, `playos-tools` | not started |
-| S105-T2 | Add Meson cross-build support: `sdk/meson/playos-cross.ini.in` resolved to absolute SDK paths per build (no `sys_root`; SDK toolchain binaries c/cpp/ar/ranlib/strip/pkgconfig), auto-detect `meson.build` in `build-device.sh` after `CMakeLists.txt` while preserving CMake behavior, give `build-emulator.sh` the same Meson path (or refactor to one helper), identical isolated `PKG_CONFIG_*` behavior (no `PKG_CONFIG_SYSROOT_DIR`), no CMake-only flags passed to Meson, clear `meson` availability/version message | `playos-tools` | not started |
-| S105-T3 | Add `templates/sdl3-game` Meson starter (`meson.build`, `src/main.c`, complete manifest id `com.example.template-sdl3-game` with `graphics: "gl33"` and all required keys incl. icon, README, `assets/icon.png`); extend `validate-templates.sh` with an explicit SDL3 branch (not the CMake loop) and `smoke.sh` with SDL framework pkg-config checks + Meson device build, assert musl ABI and NEEDED allowlist (`libSDL3.so.0`, no raylib/X11/Pulse/PipeWire/libudev) | `playos-tools` | not started |
-| S105-T4 | Update docs: `docs/sdk.md` (framework list, `frameworks/sdl3` layout, Meson profile, host Meson/wayland-scanner prerequisites incl. Buildroot host-meson PATH caveat), `docs/graphics.md` SDL porting section (SDL3 supported, SDL2/Vulkan off, bridge in S106), template README; record export/smoke evidence | `playos-tools` | not started |
-| S105-T5 | Close-out: Result, export/closure table, command evidence, pins (cglm/versions), memorymap + roadmap/SUMMARY status | `playos-spec`, `playos-memorymap` | not started |
+| S105-T1 | Extend `export-sdk.sh` to export `frameworks/sdl3`: SDL3 + full closure (`freetype2`, `libpng16`/`libpng` + headers incl. `png*.h` symlinks, `libwebp`, `libsharpyuv`, `libzstd`, `opus`, `opusfile`, `ogg`, `libunibreak` + `linebreak.h`/`graphemebreak.h`/`wordbreak.h`, `zlib`) with headers/libs/`.pc`; add cglm v0.9.7 (`888aca08…`) headers + `LICENSE` + synthetic `cglm.pc`; extend `gen_pc` for literal `/usr` (incl. `-L/usr/lib`/`-I/usr/include`) + libunibreak stray line; assert idempotency, no absolute paths, isolated pkg-config resolution; keep raylib/Core unchanged; no `playos_sdl` artifacts | `playos-refdistro`, `playos-tools` | done |
+| S105-T2 | Add Meson cross-build support: `sdk/meson/playos-cross.ini.in` resolved to absolute SDK paths per build (no `sys_root`; SDK toolchain binaries c/cpp/ar/ranlib/strip/pkgconfig), auto-detect `meson.build` in `build-device.sh` after `CMakeLists.txt` while preserving CMake behavior, give `build-emulator.sh` the same Meson path (or refactor to one helper), identical isolated `PKG_CONFIG_*` behavior (no `PKG_CONFIG_SYSROOT_DIR`), no CMake-only flags passed to Meson, clear `meson` availability/version message | `playos-tools` | done |
+| S105-T3 | Add `templates/sdl3-game` Meson starter (`meson.build`, `src/main.c`, complete manifest id `com.example.template-sdl3-game` with `graphics: "gl33"` and all required keys incl. icon, README, `assets/icon.png`); extend `validate-templates.sh` with an explicit SDL3 branch (not the CMake loop) and `smoke.sh` with SDL framework pkg-config checks + Meson device build, assert musl ABI and NEEDED allowlist (`libSDL3.so.0`, no raylib/X11/Pulse/PipeWire/libudev) | `playos-tools` | done |
+| S105-T4 | Update docs: `docs/sdk.md` (framework list, `frameworks/sdl3` layout, Meson profile, host Meson/wayland-scanner prerequisites incl. Buildroot host-meson PATH caveat), `docs/graphics.md` SDL porting section (SDL3 supported, SDL2/Vulkan off, bridge in S106), template README; record export/smoke evidence | `playos-tools` | done |
+| S105-T5 | Close-out: Result, export/closure table, command evidence, pins (cglm/versions), memorymap + roadmap/SUMMARY status | `playos-spec`, `playos-memorymap` | done |
 
 ---
 
@@ -373,6 +373,88 @@ only after reading the script, then implement S105-T1..T4. Commit per task.
 
 ## Result
 
-**Closed:** _pending_ — fill at close-out with framework file/closure lists, pkg-config assertions, Meson
-cross-file template/build evidence (incl. no-`sys_root`), template/smoke outputs, cglm pin
-(`888aca08d5bdf38e873ec23d6cac42d7f23a669c`), host-tool versions and any known gaps.
+**Closed:** 2026-12-25 (S105-T1..T5) — implementation `playos-refdistro` `9c13063`, `playos-tools` `b78baeb`.
+
+### Implementation
+
+- `playos-refdistro/scripts/export-sdk.sh` (`9c13063`): exports `sdk/frameworks/sdl3/` on every run
+  (idempotent; `frameworks/` is recreated):
+  - Headers: `SDL3/` (75 headers), `freetype2/` (incl. `ft2build.h`), `libpng16/` + top-level
+    `png.h`/`pngconf.h`/`pnglibconf.h`, `webp/` (+ `sharpyuv/`), `opus/` (incl. `opusfile.h`), `ogg/`,
+    `zlib.h`/`zconf.h`, `zstd.h`/`zstd_errors.h`, `linebreak.h`/`graphemebreak.h`/`wordbreak.h`/
+    `unibreakbase.h`/`unibreakdef.h`, and cglm `include/cglm/**`.
+  - Libraries: shared + dev symlinks only — `libSDL3.so.0.4.20`, `libfreetype.so.6.20.6`,
+    `libpng16.so.16.59.0`, `libwebp.so.7.2.0`, `libsharpyuv.so.0.1.2`, `libzstd.so.1.6.0`,
+    `libopus.so.0.11.1`, `libopusfile.so.0.4.5`, `libogg.so.0.8.6`, `libunibreak.so.8.0.0`,
+    `libz.so.1.4`; `libSDL3.a` and `.la` files are excluded by an explicit guard.
+  - pkg-config: `sdl3`, `freetype2`, `libpng16`, `libpng`, `libwebp`, `libsharpyuv`, `libzstd`, `opus`,
+    `opusfile`, `ogg`, `libunibreak`, `zlib` + synthetic `cglm.pc` (Version 0.9.7, no Libs). All use
+    `prefix=${pcfiledir}/..` (resolves to `sdk/frameworks/sdl3`), strip `Requires.private` and
+    `${pc_sysrootdir}`, normalize literal `/usr` vars and `-L/usr/lib`/`-I/usr/include`, drop the stray
+    `libunibreak:` line, and fail if any absolute host/build path remains.
+  - cglm: committed `sdk/frameworks-src/cglm/{include/cglm/**,LICENSE}` from upstream v0.9.7
+    (`888aca08d5bdf38e873ec23d6cac42d7f23a669c`, MIT); exported to `include/cglm` and
+    `licenses/cglm/LICENSE`.
+  - Core `sdk/` and `frameworks/raylib` are unchanged; no `playos_sdl` artifacts (S106 owns them).
+- `playos-tools` (`b78baeb`):
+  - `sdk/meson/playos-cross.ini.in`: cross-file template with `@PLAYOS_SDK@` placeholders for
+    `c`/`cpp`/`ar`/`ranlib`/`strip` and `pkgconfig = 'pkg-config'`, `[host_machine]`; **no**
+    `[properties] sys_root`.
+  - `sdk/scripts/lib-meson-device.sh`: shared Meson device build — checks Meson >= 1.0, resolves the
+    template into `<build>/.playos-cross.ini` with absolute SDK paths, runs `meson setup` (with
+    `--reconfigure` when present) + `meson compile`.
+  - `sdk/scripts/build-device.sh` and `build-emulator.sh`: CMake if `CMakeLists.txt` exists, else Meson
+    if `meson.build` exists; existing CMake flow/args unchanged; Meson gets no CMake `-D` flags.
+  - `templates/sdl3-game/`: Meson starter (`meson.build`, `src/main.c`, `README.md`, `assets/icon.png`,
+    manifest id `com.example.template-sdl3-game`, `graphics: "gl33"`, all required keys); fullscreen
+    SDL3 OpenGL renderer + libplayos lifecycle/input, B/TERMINATE exits.
+  - `sdk/scripts/validate-templates.sh`: explicit `sdl3-game` checks (Meson project, no
+    `CMakeLists.txt`, manifest keys/id/graphics/icon) and a Meson device build branch asserting musl,
+    `libSDL3.so.0`/`libplayos`, no raylib/X11/GLX/Pulse/PipeWire/libudev, the generated cross file with
+    the SDK toolchain and no `sys_root`.
+  - `sdk/scripts/smoke.sh`: SDL3 closure pkg-config checks (exists/cflags/libs, framework-relative
+    prefixes, versions 3.4.20/0.9.7, no host `/usr`, no core `sdl3.pc`, no `libSDL3.a`, `playos.pc` no
+    SDL) plus a musl compile/link smoke including SDL3, FreeType, libpng, libwebp, zstd, opusfile,
+    linebreak, zlib and cglm headers.
+  - `docs/sdk.md`, `docs/graphics.md`: framework layout, SDL3 pkg-config, Meson profile/cross-file
+    no-`sys_root`, host Meson/wayland-scanner prerequisites and PATH caveat, SDL3 porting notes and
+    template row.
+
+### Evidence
+
+- `export-sdk.sh` run twice from `output/ally` (rc=0 both): SDL3 framework tree hash identical
+  (`b054b41f…`), 19 top-level include entries (75 SDL3 headers + closure dirs/files), 13 pkg-config
+  files, 11 shared-library families; Core/raylib unchanged.
+- Isolated checks: `pkg-config --exists/--cflags/--libs` for all 13 SDL pcs + closure; `sdl3` 3.4.20,
+  `cglm` 0.9.7; prefixes resolve to `$SDK/frameworks/sdl3`; `playos.pc` pulls no SDL; no `/usr` paths.
+- Negative fixtures: a fixture pc with `-L/opt/host/lib` fails with `still contains an absolute
+  host/build path`; a missing source pc fails with `required SDL3 framework pkg-config source missing`;
+  the fixture with the `libunibreak:` line and literal `/usr`/`-L/usr/lib` normalizes to
+  `${pcfiledir}/..`, `-L${libdir}`, `-I${includedir}` and resolves.
+- Meson device build: `build-device.sh templates/sdl3-game` → `sdl3 found: YES 3.4.20`,
+  `playos found: YES 0.3.0`, musl interpreter `ld-musl-x86_64.so.1`; NEEDED
+  `libSDL3.so.0`, `libplayos.so.0`, `libc.so`; compile args use
+  `$SDK/frameworks/sdl3/include` (no `$sysroot` prefix); cross file has no `sys_root`.
+- `build-emulator.sh templates/sdl3-game` with a stub runner built the same Meson device binary, staged
+  `game-payload/{bin/game,manifest.json,assets/icon.png}` and invoked the runner with the manifest id.
+- `validate-templates.sh`: all 8 variants pass (`gl-wsi` gles3/gl46/desktop, `vulkan-wsi` device +
+  SPIR-V, `raylib-game` es3/gl43/desktop, `sdl3-game` device via Meson).
+- `smoke.sh`: rc=0 including `smoke: SDL3 framework pkg-config + compile/link ok` and all templates;
+  the compile/link smoke binary is musl.
+- Host tools used: Meson 1.3.2 (`/usr/bin/meson`), ninja 1.11.1, pkg-config 1.8.1, SDK GCC 15.3.0
+  (musl), host Python 3.12.3.
+
+### Known gaps
+
+- `build-desktop.sh` remains CMake-only (documented); the Meson profile is device/emulator only.
+- Runtime (Wayland/EGL window, audio, input, lifecycle) is not claimed here — S106.
+- `validate-templates.sh` still requires host `glslangValidator` for the existing CMake shader templates
+  (unchanged).
+- `libzstd`'s pkg-config package name is `libzstd` (not `zstd`).
+
+### Pins
+
+- cglm v0.9.7 = `888aca08d5bdf38e873ec23d6cac42d7f23a669c` (MIT).
+- SDL3 framework versions follow S104: SDL3 3.4.20, FreeType 2.13.3 (pc 26.6.20), libpng 1.6.59,
+  libwebp/libsharpyuv 1.6.0 (so 7.2.0), zstd 1.6.0, opus 1.6.1, opusfile 0.12, ogg 1.3.6,
+  libunibreak 8.0, zlib 1.4.

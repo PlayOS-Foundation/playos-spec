@@ -149,7 +149,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [100](Sprint-100.md) | ROG Ally DRM Panic Diagnostics | Enable AMDGPU DRM panic screen on the Ally panel with visual proof and no production debug triggers |
 | [101](Sprint-101.md) | PlayOSUniverse On-Device Registration and Dedicated Account Screen | Create player-only accounts on the Ally (accountd + Keycloak service account + daemon/libplayos + OSK wizard) and redesign Account as a dedicated OpenXMB screen with visible inline button labels |
 | [102](Sprint-102.md) | Shared Durable Store for Global and Per-Profile Persistence | Harden global/profile persistence with one shared C99 store: checksummed envelope, atomic generations, quarantine/recovery, locking, modes, migration and fault-injection tests |
-| [103](Sprint-103.md) | Public PlayOSUniverse Identity Exposure and Web Registration | Expose the identity stack (Keycloak + BFF + accountd) on a public HTTPS origin via router/DNS/ACME, wire GitHub Pages Sign Up/Sign In/Activate to it, and complete public registration safely |
+| [103](Sprint-103.md) | Public PlayOSUniverse Identity Exposure and Web Registration | Expose the identity stack (Keycloak + BFF + accountd) on a public HTTPS origin on a Hetzner Cloud VPS (DNS/ACME), wire GitHub Pages Sign Up/Sign In/Activate to it, and complete public registration safely |
 | [104](Sprint-104.md) | SDL3 Framework Runtime in Buildroot and Target Images | Ship SDL3 3.4.20 + FreeType/libpng/libwebp/zstd/opus/opusfile/libunibreak as shared, PlayOS-configured framework libraries in all five x86_64 images, size-bounded and image-asserted — **Phase 1 (framework)** |
 | [105](Sprint-105.md) | SDK SDL3 Framework Export and Meson Cross-Build Support | Export SDL3 + dependency closure as `sdk/frameworks/sdl3` (SDK-relative pkg-config, header-only cglm), add Meson cross-build support and an SDL3 starter template — **Phase 1 (framework)** |
 | [106](Sprint-106.md) | PlayOS–SDL3 Bridge and Framework End-to-End Validation | Reusable `playos_sdl` bridge (libplayos input → SDL virtual gamepad, lifecycle, fullscreen/storage defaults) + sandboxed SDL3 validation on emulator and Ally — **Phase 1 (framework)** |
@@ -196,7 +196,7 @@ for 13 / 13.6 / 13.7 / 14.5 / 9.5 and the parked checks — see Housekeeping.
 | B2 | [25](Sprint-25.md) — PlayOSUniverse P1 (device linking) | **done** (2026-12-24; host + real-stack E2E + Ally LAN device E2E on `0.3.24`; OSK/Landlock/offline residuals parked) | **B1** (done) + S21 + S23 |
 | B3 | [26](Sprint-26.md) — Website rewrite + SignUp/SignIn | **done** (frontend 2026-09-27; verified 2026-12-24; backend wiring + `/activate` BFF verified on LAN 2026-12-24; live social smoke pending) | B1 (done) / S25 (done) |
 | B4 | [101](Sprint-101.md) — PlayOSUniverse On-Device Registration and Dedicated Account Screen | **done** (2026-12-25; accountd create + daemon/libplayos + OpenXMB wizard) | B2 (done) + B1 (done); extends S25 with account creation + OpenXMB Account redesign |
-| B5 | [103](Sprint-103.md) — Public PlayOSUniverse Identity Exposure and Web Registration | **in progress** (2026-12-25; config/scripts/tests + Pages wiring landed; router/DNS/ACME cutover parked) | B3 (done) + B1/B2 (done) + S101/S102 (done); router/DNS/ACME + GitHub Pages auth links |
+| B5 | [103](Sprint-103.md) — Public PlayOSUniverse Identity Exposure and Web Registration | **in progress** (2026-12-25; config/scripts/tests + Pages wiring + VPS prep kit landed; VPS creation + DNS/ACME cutover parked after home double-NAT) | B3 (done) + B1/B2 (done) + S101/S102 (done); Hetzner VPS + DNS/ACME + GitHub Pages auth links |
 
 ### Lane C — Content & delivery (parallel to Lane B)
 
@@ -435,7 +435,7 @@ image/Buildroot/`versions.lock` change is needed in Phase 2. Governed by
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
 | O1 | [104](Sprint-104.md) — SDL3 Framework Runtime in Buildroot and Target Images | **done** (2026-12-25) | —; Phase 1; touches `playos-refdistro` (br2-external package, five defconfigs, image checks) |
-| O2 | [105](Sprint-105.md) — SDK SDL3 Framework Export and Meson Cross-Build Support | **specified** (2026-12-25) | **O1**; Phase 1; touches `playos-refdistro` (`export-sdk.sh`), `playos-tools` (SDK framework/Meson/templates/docs) |
+| O2 | [105](Sprint-105.md) — SDK SDL3 Framework Export and Meson Cross-Build Support | **done** (2026-12-25) | **O1**; Phase 1; touches `playos-refdistro` (`export-sdk.sh`), `playos-tools` (SDK framework/Meson/templates/docs) |
 | O3 | [106](Sprint-106.md) — PlayOS–SDL3 Bridge and Framework End-to-End Validation | **specified** (2026-12-25) | **O1 + O2**; Phase 1; touches `playos-tools` (bridge/template/docs) |
 | O4 | [107](Sprint-107.md) — Taisei SDK Build and PlayOS Game Bundle | **specified** (2026-12-25) | **O1–O3**; Phase 2; touches `playos-tools` (`ports/taisei`) |
 | O5 | [108](Sprint-108.md) — Taisei PlayOS Integration, Verification and SDL Porting Playbook | **specified** (2026-12-25) | **O4** (+ O3 bridge); Phase 2; touches `playos-tools`, close-out docs |
@@ -452,7 +452,7 @@ execution order for the remaining sprints. Independent work can run in parallel 
 | 3 | [26](Sprint-26.md) — Website rewrite + SignUp/SignIn | B | **done** — frontend in `playos-foundation`; BFF + `/activate` in `playos-cloud` `f20bcb9`, wired frontend `1c7bedc`, verified on LAN | Live social login needs an internet-visible HTTPS callback |
 | 4 | [101](Sprint-101.md) — PlayOSUniverse On-Device Registration and Dedicated Account Screen | B | **done** (2026-12-25) | accountd create + Keycloak service account; daemon `AccountRegister` + libplayos; OpenXMB Account screen + registration wizard |
 | 5 | [102](Sprint-102.md) — Shared Durable Store for Global and Per-Profile Persistence | C0 | **done** (2026-12-25) | shared `libplayos-store` (CRC envelope, atomic generations, quarantine, lock, path helpers) + shell/init/account adoption + fault-injection tests |
-| 5a | [103](Sprint-103.md) — Public PlayOSUniverse Identity Exposure and Web Registration | B | **in progress** (2026-12-25; config/scripts/tests + Pages wiring; operator router/DNS/ACME pending) | public HTTPS identity origin (router/DNS/ACME) + GitHub Pages Sign Up/Sign In/Activate links |
+| 5a | [103](Sprint-103.md) — Public PlayOSUniverse Identity Exposure and Web Registration | B | **in progress** (2026-12-25; config/scripts/tests + Pages wiring + VPS prep kit; operator VPS/DNS/ACME pending) | public HTTPS identity origin on a Hetzner VPS (DNS/ACME) + GitHub Pages Sign Up/Sign In/Activate links |
 | 6 | [86](Sprint-86.md) — Device Profile Contract and Schema | L | **done** (2026-12-25) | contract + schema + validator/CI; profiles validate; gates S87–S89 |
 | 7 | [87](Sprint-87.md) — Build-Time Profile Export and Image Selection | L | **done** (2026-12-25) | `playos-refdistro` profile export/install, pin and image assertions; S88 next |
 | 8 | [88](Sprint-88.md) — Runtime Device Profile Loader and Public Device API | L | **done** (2026-12-25) | `playos-platform-api` loader/API + init status; S89 next |
@@ -473,13 +473,13 @@ execution order for the remaining sprints. Independent work can run in parallel 
 | 23 | [66](Sprint-66.md) — Optional on-device performance HUD | D | **optional**; after S62–S64 soak | Independent of S65; dev-marker-gated |
 | 24 | [20](Sprint-20.md) — Media/browser strategy assessment | — | **post-MVP assessment only**, unscheduled | No implementation work approved |
 | 25 | [104](Sprint-104.md) — SDL3 Framework Runtime in Buildroot and Target Images | O | **done** (2026-12-25); Phase 1 #1 | SDL3 + dep stack as shared PlayOS framework libs in all five images; image assertion + size budget; enables Phase 2 runtime |
-| 26 | [105](Sprint-105.md) — SDK SDL3 Framework Export and Meson Cross-Build Support | O | **specified** (2026-12-25); after S104; Phase 1 #2 | `sdk/frameworks/sdl3` + Meson cross build + SDL3 starter; no image change |
+| 26 | [105](Sprint-105.md) — SDK SDL3 Framework Export and Meson Cross-Build Support | O | **done** (2026-12-25); Phase 1 #2 | `sdk/frameworks/sdl3` + Meson cross build + SDL3 starter; no image change |
 | 27 | [106](Sprint-106.md) — PlayOS–SDL3 Bridge and Framework End-to-End Validation | O | **specified** (2026-12-25); after S104+S105; Phase 1 #3 | `playos_sdl` bridge + sandboxed emulator/Ally validation; no image change |
 | 28 | [107](Sprint-107.md) — Taisei SDK Build and PlayOS Game Bundle | O | **specified** (2026-12-25); Phase 2 #1; after S104–S106 | SDK-only Taisei build/bundle; first frame/audio/storage on Ally; no distribution change |
 | 29 | [108](Sprint-108.md) — Taisei PlayOS Integration, Verification and SDL Porting Playbook | O | **specified** (2026-12-25); Phase 2 #2; after S107 | input/lifecycle/storage verification + SDL3 porting playbook; no image/allowlist change |
 
 **Sequential default (product lane):** S27 (done) → S25 → S26 → S101 (on-device registration + Account
-screen) → S102 (shared durable store) → S103 (public identity exposure via router/DNS/ACME + GitHub Pages
+screen) → S102 (shared durable store) → S103 (public identity exposure on a Hetzner VPS + GitHub Pages
 links; independent of the hardware/SDK lanes); S24 P2 follows S93 (its packaging/store tooling was specified in S93, so S24 no longer
 reimplements P1).
 **Device-profile lane:** S86 → S87 → S88 → S89, independent and parallel-safe; it precedes
