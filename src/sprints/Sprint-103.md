@@ -557,6 +557,12 @@ for that evidence.
   - `docs/identity-selfhost.md` has the public deployment section (backup, env, router/DNS,
     Caddy validate, realm update, admin access, verification, device config, rollback);
     `docs/account-selfhost.md` uses the single `auth.playos.dev` public origin.
+  - **PlayOS login/registration theme (post-cutover follow-up):** custom Keycloak theme
+    `playos` in `identity/keycloak/themes/playos` (inherits `keycloak.v2`) restyles the
+    registration/sign-in pages with the OpenXMB shell palette (deep-blue glass card, cyan
+    focus accent), Space Grotesk + IBM Plex Sans fonts, the PlayOS mark and
+    PlayOSUniverse copy; mounted read-only in Compose and selected via realm
+    `loginTheme: playos` (template + live user-preserving update + config checks).
   - **VPS prep kit (T8):** `identity/deploy/hetzner-cloud-init.yaml` (Ubuntu 24.04
     bootstrap: packages, 2 GB swap, UFW 22/80/443, fail2ban, Docker, clones both repos to
     `/opt`, backup dir), `identity/scripts/backup-postgres.sh` (dumps `keycloak` +
