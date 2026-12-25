@@ -547,6 +547,16 @@ operator's router port-forward + DNS A record, and T7 close-out waits for that e
 
 ### Verification already run
 
+- **Local public-stack rehearsal (`playos-cloud/identity/scripts/test-public-local.sh`)**
+  **passed** on 2026-12-25: disposable `playos-public-test` Compose project (separate
+  network/volumes, ports 18080/18443/18081, dummy secrets, Caddy internal CA,
+  `https://auth.lvh.me:18443`) — realm import, `update-public-origin.sh`, `check-drift.sh`,
+  `/admin*` + `/realms/master*` 404, public issuer, contract tests 15 run / 2 skipped
+  (broker fixture needs trusted CA; optional second tenant), `public-smoke.sh` ok (issuer,
+  endpoints, admin/master denial, `/auth/session`, site, TLS), BFF login →
+  `/auth/session authenticated`, `/activate` → Keycloak device verification, and
+  `/auth/register` → Keycloak `prompt=create`; the disposable stack is removed afterwards
+  and the live LAN stack is untouched.
 - **CI:** `playos-cloud` identity workflow run `51796204059` **success** (fresh apply,
   drift checks, second tenant, contract tests including new hardening tests, public config
   checks, secret scan); `playos-foundation` Pages deploy run `51796209718` **success**
