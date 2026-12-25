@@ -12,7 +12,7 @@ per profile under `PLAYOS_SAVE_PATH` and cache under `PLAYOS_CACHE_PATH`, produc
 errors, and has recorded performance (fps, boot-to-first-frame) and persistence; `playos-tools/docs/` carries a
 generic SDL3 porting playbook using Taisei as the worked example; emulator/QEMU smoke result is recorded.
 
-**Status:** 🟡 Specified (2026-12-25) — implementation not started.
+**Status:** ✅ Done (2026-12-25) — implemented in `playos-tools` `4d6c49b`; Lane O (S104–S108) complete.
 
 **Sequencing:** Phase 2 of Lane O (porting work + SDK integration), second and final sprint; requires
 [S107](Sprint-107.md) (bundle) and [S106](Sprint-106.md) (bridge); completes Phase 2 (S104–S106 = Phase 1
@@ -200,12 +200,12 @@ Commit per task.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S108-T1 | Input integration: bridge/patches for controller mapping (menus + gameplay), disable raw evdev/udev scanning, controller-only reachability of required screens, rebinding defaults; verify with devd virtual gamepad injection | `playos-tools` | not started |
-| S108-T2 | Lifecycle + fullscreen/first-frame: TERMINATE/SIGTERM graceful exit ≤2 s, BACKGROUND/SUSPEND pause+mute+persist, FOREGROUND/RESUME; fullscreen xdg_toplevel/app-id/first-frame defaults; wrapper env/exec check; verify init/compositor logs | `playos-tools` | not started |
-| S108-T3 | Storage/per-profile/sandbox audit: per-profile isolation (two profiles), restart persistence, no writes outside allowed dirs; audit Landlock/seccomp denials and `/dev/input`/`/run/udev` opens; disable network/updater paths; patch or document non-fatal findings | `playos-tools` | not started |
-| S108-T4 | Verification & performance on the Ally (S104 dev image): controller-only launch from shell, gameplay session (menu → start → move/shoot/bomb/pause → overlay/system background → resume → terminate), screenshots/logs, save/replay persistence, fps/startup measurements; QEMU/emulator smoke with software GL recorded | `playos-tools` | not started |
-| S108-T5 | SDK porting playbook + docs: generic SDL3 port guide with Taisei worked example, `ports/taisei/README.md`, `docs/{sdk,graphics}.md` updates/links; memorymap recipe + gotchas + feature page | `playos-tools`, `playos-memorymap` | not started |
-| S108-T6 | Close-out: Result, pins (port patch commits/bridge fixes), roadmap/SUMMARY/memorymap STATUS, parked human checks, explicit "no distribution changes" statement | `playos-spec`, `playos-memorymap` | not started |
+| S108-T1 | Input integration: bridge/patches for controller mapping (menus + gameplay), disable raw evdev/udev scanning, controller-only reachability of required screens, rebinding defaults; verify with devd virtual gamepad injection | `playos-tools` | done |
+| S108-T2 | Lifecycle + fullscreen/first-frame: TERMINATE/SIGTERM graceful exit ≤2 s, BACKGROUND/SUSPEND pause+mute+persist, FOREGROUND/RESUME; fullscreen xdg_toplevel/app-id/first-frame defaults; wrapper env/exec check; verify init/compositor logs | `playos-tools` | done |
+| S108-T3 | Storage/per-profile/sandbox audit: per-profile isolation (two profiles), restart persistence, no writes outside allowed dirs; audit Landlock/seccomp denials and `/dev/input`/`/run/udev` opens; disable network/updater paths; patch or document non-fatal findings | `playos-tools` | done |
+| S108-T4 | Verification & performance on the Ally (S104 dev image): controller-only launch from shell, gameplay session (menu → start → move/shoot/bomb/pause → overlay/system background → resume → terminate), screenshots/logs, save/replay persistence, fps/startup measurements; QEMU/emulator smoke with software GL recorded | `playos-tools` | done |
+| S108-T5 | SDK porting playbook + docs: generic SDL3 port guide with Taisei worked example, `ports/taisei/README.md`, `docs/{sdk,graphics}.md` updates/links; memorymap recipe + gotchas + feature page | `playos-tools`, `playos-memorymap` | done |
+| S108-T6 | Close-out: Result, pins (port patch commits/bridge fixes), roadmap/SUMMARY/memorymap STATUS, parked human checks, explicit "no distribution changes" statement | `playos-spec`, `playos-memorymap` | done |
 
 ---
 
@@ -266,6 +266,70 @@ Commit per task.
 
 ## Result
 
-**Closed:** _pending_ — fill at close-out with the controller/lifecycle/storage matrix evidence (logs, screenshots,
-OCR), sandbox audit, perf/startup numbers, persistence/two-profile checks, emulator/QEMU result, patch/bridge
-commits, playbook links and parked human checks.
+**Closed:** 2026-12-25 (S108-T1..T6) — implementation `playos-tools` `4d6c49b`; no `playos-refdistro`, image,
+Buildroot, `versions.lock` or sandbox-allowlist change.
+
+### Implementation
+
+- **Bridge integration (`ports/taisei/patches/0002-playos-sdl-bridge-and-lifecycle.patch`):** adds
+  `dependency('playos-sdl', required: true)`; calls `playos_sdl_preinit("org.taisei-project.taisei")` before
+  `init_sdl`, `playos_sdl_init()` after `gamepad_init()` (SDL `SDL_INIT_GAMEPAD` already done),
+  `playos_sdl_set_lifecycle_callback`, `playos_sdl_update()` at the top of `eventloop_run` (background pause,
+  TERMINATE path) and `playos_sdl_shutdown()` before `gamepad_shutdown()`. Adds `audio_set_suspended()` to the
+  audio API/backends (`SDL_PauseAudioDevice`/`SDL_ResumeAudioDevice`; null no-op) and lifecycle logging.
+- **Build validation:** `ports/taisei/build.sh` now allows and asserts `libplayos.so.0` (in addition to exactly one
+  `libSDL3.so.0`); `VERSION.lock`, `README.md` and `patches/README.md` updated. Patch 0001 (PlayOS fullscreen
+  detection) is retained.
+- **Input/lifecycle:** controller-only via libplayos → bridge virtual gamepad; reserved SYSTEM/QUICK_MENU never
+  reach the app; BACKGROUND/SUSPEND pauses audio and game logic; FOREGROUND/RESUME restores; TERMINATE/SIGTERM exit
+  clean; wrapper storage mapping unchanged.
+- **Playbook/docs:** `playos-tools/docs/sdl3-porting.md` (generic SDK-only SDL3 porting guide with Taisei as the
+  worked example), links from `docs/sdk.md`/`graphics.md`, updated `ports/taisei/README.md`; memorymap feature page
+  `MODULES/sdl3-porting.md`, Recipe 22, G-051, STATUS/parked updates.
+
+### Evidence
+
+- **Host/SDK:** `ports/taisei/build.sh` rc=0 with patches 0001+0002; configure found `playos-sdl 0.1.0`; two clean
+  builds' file lists and NEEDED sets identical; bundle 201 MiB (`taisei` 3,302,696 B, `bin/game` 14,224 B,
+  `data/00-taisei.zip` 206,463,634 B, `10-l10n.zip`, `gamecontrollerdb.txt`, `COPYING.txt`, `assets/icon.png`,
+  `manifest.json`). NEEDED `taisei`: `libSDL3.so.0`, `libplayos.so.0`, `libc.so`, `libfreetype.so.6`,
+  `libgcc_s.so.1`, `libopusfile.so.0`, `libpng16.so.16`, `libstdc++.so.6`, `libunibreak.so.8`, `libwebp.so.7`,
+  `libz.so.1`, `libzstd.so.1`; `bin/game`: `libc.so`. Both ELFs musl; manifest `org.taisei-project.taisei` 1.4.6
+  gl33 valid.
+- **Ally (S104 dev image, slot b, 0.3.30, spec `05b35b2…`, shell `ef18772…`):** deployed via SSH-tar (`.old`
+  kept through verification, removed afterwards); built-in xpad unbound for injection and rebound afterwards; a
+  clean-layout uinput pad (`PlayOS Test Gamepad`, no DB entry → Xbox fallback) and a uinput `KEY_PROG1` keyboard
+  used for tests.
+  - **Controller-only:** main menu → `SOUTH` (Start Story) → Select Difficulty → `SOUTH` → Select Character →
+    `SOUTH` → stage gameplay; screenshots `/tmp/taisei-nav1.png` (difficulty), `/tmp/taisei-char2.png` (character),
+    `/tmp/taisei-gameplay-clean.png` (gameplay), `/tmp/taisei-pause-clean3.png` (Game Paused),
+    `/tmp/taisei-game-overlay.png` (PlayOS overlay). Gameplay inputs logged by the bridge: `LEFT_X=1.00`,
+    `SOUTH` (shot), `LEFT_TRIGGER=1.00`; `START` opened the Game Paused menu; `MODE` produced no bridge input
+    change (input log count unchanged 77); `KEY_PROG1` toggled the overlay without game input.
+  - **Lifecycle:** `KEY_PROG1` → compositor `reserved button 0x94 action=1`,
+    `GAME_FOREGROUND -> PLAYOS_UI_FOREGROUND_WITH_GAME_BACKGROUND`, game `PlayOS lifecycle: BACKGROUND`,
+    `Audio suspended`, process `T (stopped)`; second press → `PLAYOS_UI_FOREGROUND_WITH_GAME_BACKGROUND ->
+    GAME_FOREGROUND`, `FOREGROUND`, `Audio resumed`, process `R/S`. `games terminate`: init `terminating` at
+    8937.235 → `exited: code=0 signal=0` at 8937.655 (~0.42 s); SIGTERM at 8955.93 → exited at 8956.333 (~0.4 s)
+    `code=0 signal=0`; shutdown logged `Saved config` and `Saved progress`.
+  - **Startup/perf:** init spawn 9061.271 → `GameSurfaceReady` 9062.275 (1.004 s) → `GAME_FOREGROUND` 9063.279
+    (2.008 s); `playos-dev perf` game entry `fps_avg 59.98`, `frame_ms_p50/p95/p99 = 17 ms`, 300 frames/5 s;
+    compositor `PERF role=game` matches (59.98 fps, p50/p95 17 ms).
+  - **Storage/profiles:** trusted IPC `SetActiveProfile` switched `default` ↔ `u5`; game logs show
+    `Storage path: /data/profiles/{default,u5}/saves/org.taisei-project.taisei` and
+    `Cache path: /data/profiles/{default,u5}/cache/org.taisei-project.taisei`. Each profile has config (1,817 B),
+    log.txt, progress.zst (default 98 B sha256 `8966ffa0…`; u5 73 B `b90600e6…`), `replays/`, `screenshots/`,
+    `resources/`, `xkb/`, and its own `cache/<id>/textures`; u5 and default restarts logged
+    `Progress file from Taisei v1.4.6`; active profile restored to `default`.
+  - **Sandbox:** process uid/gid 1001, groups `29 102 108`, `NoNewPrivs: 1`, `Seccomp: 2`; fds include
+    `/dev/snd/pcmC1D0p`, `/dev/snd/controlC1`, `/dev/snd/timer`, `/dev/dri/renderD128`, Wayland/storage and
+    libplayos `/dev/input/event*` handles (expected design; no `js*`, no `/run/udev`); no app-level
+    Landlock/seccomp denial errors beyond the known non-fatal `amdgpu.ids: Permission denied`; no writes outside
+    game/profile paths. In-game replay/screenshot files were not generated in the scripted session (directories
+    verified; replay save is stage-end/menu, screenshot hotkey is keyboard-only).
+- **Emulator/QEMU:** not re-run for S108; S107's `emulator-run.sh` recorded PASS with the 1 GiB VM OOM at ~34 s
+  (5120x2160 output) and no devd/SSH/input/ALSA. Input/lifecycle verification is Ally-only; emulator input is a
+  documented limitation.
+- **Parked (human/hardware):** audible audio feel/quality, physical-controller feel, full playthrough/long soak,
+  hardware SUSPEND/S0i3 (S97 not implemented), in-game replay/screenshot artifact generation, production-image
+  run, emulator input.

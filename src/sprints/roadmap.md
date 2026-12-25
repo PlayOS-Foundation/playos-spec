@@ -438,7 +438,7 @@ image/Buildroot/`versions.lock` change is needed in Phase 2. Governed by
 | O2 | [105](Sprint-105.md) — SDK SDL3 Framework Export and Meson Cross-Build Support | **done** (2026-12-25) | **O1**; Phase 1; touches `playos-refdistro` (`export-sdk.sh`), `playos-tools` (SDK framework/Meson/templates/docs) |
 | O3 | [106](Sprint-106.md) — PlayOS–SDL3 Bridge and Framework End-to-End Validation | **done** (2026-12-25) | **O1 + O2**; Phase 1; touches `playos-tools` (bridge/template/docs) |
 | O4 | [107](Sprint-107.md) — Taisei SDK Build and PlayOS Game Bundle | **done** (2026-12-25) | **O1–O3**; Phase 2; touches `playos-tools` (`ports/taisei`) |
-| O5 | [108](Sprint-108.md) — Taisei PlayOS Integration, Verification and SDL Porting Playbook | **specified** (2026-12-25) | **O4** (+ O3 bridge); Phase 2; touches `playos-tools`, close-out docs |
+| O5 | [108](Sprint-108.md) — Taisei PlayOS Integration, Verification and SDL Porting Playbook | **done** (2026-12-25) | **O4** (+ O3 bridge); Phase 2; touches `playos-tools`, close-out docs |
 
 ### Remaining implementation order (tracked, 2026-12-25)
 
@@ -476,7 +476,7 @@ execution order for the remaining sprints. Independent work can run in parallel 
 | 26 | [105](Sprint-105.md) — SDK SDL3 Framework Export and Meson Cross-Build Support | O | **done** (2026-12-25); Phase 1 #2 | `sdk/frameworks/sdl3` + Meson cross build + SDL3 starter; no image change |
 | 27 | [106](Sprint-106.md) — PlayOS–SDL3 Bridge and Framework End-to-End Validation | O | **done** (2026-12-25); Phase 1 #3 | `playos_sdl` bridge + sandboxed emulator/Ally validation; no image change |
 | 28 | [107](Sprint-107.md) — Taisei SDK Build and PlayOS Game Bundle | O | **done** (2026-12-25); Phase 2 #1 | SDK-only Taisei build/bundle (`playos-tools` `58ce602`); 1080p title frame/audio/storage on Ally; no distribution change |
-| 29 | [108](Sprint-108.md) — Taisei PlayOS Integration, Verification and SDL Porting Playbook | O | **specified** (2026-12-25); Phase 2 #2; after S107 (done) | input/lifecycle/storage verification + SDL3 porting playbook; no image/allowlist change |
+| 29 | [108](Sprint-108.md) — Taisei PlayOS Integration, Verification and SDL Porting Playbook | O | **done** (2026-12-25); Phase 2 #2; Lane O complete | controller-only input, lifecycle/audio suspend, two-profile storage, perf, SDL3 porting playbook (`playos-tools` `4d6c49b`); no image/allowlist change |
 
 **Sequential default (product lane):** S27 (done) → S25 → S26 → S101 (on-device registration + Account
 screen) → S102 (shared durable store) → S103 (public identity exposure on a Hetzner VPS + GitHub Pages
