@@ -199,7 +199,7 @@ Close-out task S103-T7 is coordinator-owned.
 3. **Single Hetzner Cloud VPS is the primary public entry point.** The original home-router
    path (DHCP reservation for `192.168.0.147`, WAN 80/443 port forwarding) was abandoned
    after the home connection turned out to be double-NATed (`192.168.10.40` inner WAN), so
-   inbound ports never reached the host. A CX22-class Ubuntu 24.04 VPS runs the full identity
+   inbound ports never reached the host. A CAX11-class Arm64 Ubuntu 24.04 VPS (or x86 CPX22) runs the full identity
    Compose stack; only Caddy binds public 80/443 (ACME), Keycloak stays `127.0.0.1`, and the
    `auth.playos.dev` A record points to the VPS IPv4. Bootstrap/runbook live in
    `playos-cloud/identity/deploy/hetzner-cloud-init.yaml`,
@@ -262,10 +262,12 @@ The home-router variant was dropped: the inner router WAN is `192.168.10.40` (do
 so WAN 80/443 never reaches the host, and nginx owns host port 80 there. Proceed on a
 Hetzner Cloud VPS instead (full runbook: `playos-cloud/docs/identity-vps-deploy.md`).
 
-1. Create a CX22 (2 vCPU / 4 GB / 40 GB) Ubuntu 24.04 server with public IPv4, Hetzner
-   firewall allowing inbound TCP 22/80/443 (UDP 443 optional), and the cloud-init from
+1. Create a CAX11 (2 Arm64/Ampere vCPU / 4 GB / 40 GB NVMe; €6.49/month incl. IPv4 excl.
+   VAT) Ubuntu 24.04 server with public IPv4, Hetzner firewall allowing inbound TCP 22/80/443
+   (UDP 443 optional), and the cloud-init from
    `playos-cloud/identity/deploy/hetzner-cloud-init.yaml` (installs Docker, UFW, fail2ban,
-   2 GB swap, clones both repos under `/opt`).
+   2 GB swap, clones both repos under `/opt`). All pinned images publish `linux/arm64`
+   manifests; `accountd`/`web` Go builds run natively on the server.
 2. Add IPv4 DNS A record `auth.playos.dev` → VPS public IPv4 at GoDaddy (TTL 300 while
    validating). Do not change the `playos.dev` apex/`www` GitHub Pages records; no
    `playosuniverse.com` record is needed; omit AAAA unless IPv6 is intentional. Wait for
@@ -603,7 +605,8 @@ for that evidence.
 - **Home-router path abandoned:** the inner router WAN is `192.168.10.40` (double NAT;
   public IP `31.153.7.38`), so WAN 80/443 forwarding never reaches the host; nginx also
   owns host :80 there. Do not spend more time on router/DNS/STUN workarounds.
-- **Create the Hetzner VPS:** CX22 Ubuntu 24.04 with the cloud-init from
+- **Create the Hetzner VPS:** CAX11 Ubuntu 24.04 (Arm64; all pinned images publish
+  `linux/arm64` manifests) with the cloud-init from
   `playos-cloud/identity/deploy/hetzner-cloud-init.yaml`, public IPv4, firewall 22/80/443;
   then repoint the GoDaddy `auth.playos.dev` A record from the home IP to the VPS IPv4
   (leave the `playos.dev` apex/Pages records untouched).
