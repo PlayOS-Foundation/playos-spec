@@ -11,7 +11,7 @@ assets; `readelf` confirms it links only allowed image/SDK libraries; the bundle
 Ally via existing dev tooling, reaches the title/menu first frame at 1080p under the init sandbox, creates its
 storage under `PLAYOS_SAVE_PATH`/`PLAYOS_CACHE_PATH`, and the shell library lists it.
 
-**Status:** 🟡 Specified (2026-12-25) — implementation not started.
+**Status:** ✅ Done (2026-12-25) — implemented in `playos-tools` `58ce602`; S108 follows.
 
 **Sequencing:** Phase 2 of Lane O (porting work), first sprint. Requires S104–S106 (image SDL3 runtime, SDK
 `frameworks/sdl3` + Meson cross build, bridge available for tail work). Gates [S108](Sprint-108.md) (input,
@@ -309,12 +309,12 @@ S107-T1..T5. Commit per task.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S107-T1 | Pin upstream Taisei (tag v1.4.6 + commit `5bfc9b8…`, the three submodule commits, wrap revisions/hashes; no tarball exists) and scaffold `ports/taisei/` (fetch/build script skeleton, manifest, wrapper source, icon from `xdg/icons/taisei-512.png`, README, attribution, patches dir, `COPYING.txt` handling) | `playos-tools` | not started |
-| S107-T2 | Implement the SDK-only Meson cross build (gl33 only, flags in Decision 3, SDL3/opusfile/cglm et al. from SDK framework, remaining subprojects/wraps pinned/static, relocatable + package_data, musl) with host-prerequisite checks (Meson ≥1.10, Python+zstd, version v1.4.6 not v1.4.5 fallback); document flags and cache/offline behavior | `playos-tools` | not started |
-| S107-T3 | Implement the static-musl `bin/game` wrapper and bundle assembler producing `org.taisei-project.taisei/` (`taisei`, `data/{00-taisei.zip,l10n zip,gamecontrollerdb.txt}`, `COPYING.txt`, `bin/game`, `manifest.json`, `assets/icon.png`; env mapping per Decision 6, exec) and verify default fullscreen config (`storage/config`) | `playos-tools` | not started |
-| S107-T4 | Static bundle validation: manifest schema/fields, musl interpreter, NEEDED allowlist (incl. single libSDL3, no host paths), permissions, size, two-build comparison; record results | `playos-tools` | not started |
-| S107-T5 | Deploy to the Ally dev image via the `rogallydeveloper` SSH-tar recipe (no `playos-dev` game-install command; apply the S104 image via `playos-dev update --from-squashfs` if not already on the Ally) to `/data/games/org.taisei-project.taisei`; verify shell library listing and launch under the init sandbox: first frame/title/menu at 1080p with gl33 (`Created a new window: … (fullscreen)`, `GameSurfaceReady`/`GAME_FOREGROUND`), audio opens, storage under `PLAYOS_SAVE_PATH`/`PLAYOS_CACHE_PATH`, no writes outside sandbox; capture `playos-dev shot`/logs and record startup/perf and parked items | `playos-tools` | not started |
-| S107-T6 | Close-out: Result, pins (upstream/submodules/wraps/tool versions), roadmap/SUMMARY/memorymap updates; note no distribution changes | `playos-spec`, `playos-memorymap` | not started |
+| S107-T1 | Pin upstream Taisei (tag v1.4.6 + commit `5bfc9b8…`, the three submodule commits, wrap revisions/hashes; no tarball exists) and scaffold `ports/taisei/` (fetch/build script skeleton, manifest, wrapper source, icon from `xdg/icons/taisei-512.png`, README, attribution, patches dir, `COPYING.txt` handling) | `playos-tools` | done |
+| S107-T2 | Implement the SDK-only Meson cross build (gl33 only, flags in Decision 3, SDL3/opusfile/cglm et al. from SDK framework, remaining subprojects/wraps pinned/static, relocatable + package_data, musl) with host-prerequisite checks (Meson ≥1.10, Python+zstd, version v1.4.6 not v1.4.5 fallback); document flags and cache/offline behavior | `playos-tools` | done |
+| S107-T3 | Implement the static-musl `bin/game` wrapper and bundle assembler producing `org.taisei-project.taisei/` (`taisei`, `data/{00-taisei.zip,l10n zip,gamecontrollerdb.txt}`, `COPYING.txt`, `bin/game`, `manifest.json`, `assets/icon.png`; env mapping per Decision 6, exec) and verify default fullscreen config (`storage/config`) | `playos-tools` | done |
+| S107-T4 | Static bundle validation: manifest schema/fields, musl interpreter, NEEDED allowlist (incl. single libSDL3, no host paths), permissions, size, two-build comparison; record results | `playos-tools` | done |
+| S107-T5 | Deploy to the Ally dev image via the `rogallydeveloper` SSH-tar recipe (no `playos-dev` game-install command; apply the S104 image via `playos-dev update --from-squashfs` if not already on the Ally) to `/data/games/org.taisei-project.taisei`; verify shell library listing and launch under the init sandbox: first frame/title/menu at 1080p with gl33 (`Created a new window: … (fullscreen)`, `GameSurfaceReady`/`GAME_FOREGROUND`), audio opens, storage under `PLAYOS_SAVE_PATH`/`PLAYOS_CACHE_PATH`, no writes outside sandbox; capture `playos-dev shot`/logs and record startup/perf and parked items | `playos-tools` | done |
+| S107-T6 | Close-out: Result, pins (upstream/submodules/wraps/tool versions), roadmap/SUMMARY/memorymap updates; note no distribution changes | `playos-spec`, `playos-memorymap` | done |
 
 ---
 
@@ -389,5 +389,98 @@ S107-T1..T5. Commit per task.
 
 ## Result
 
-**Closed:** _pending_ — fill at close-out with upstream/submodule/wrap pins, host tool versions, build/NEEDED
-evidence, bundle file list/size, two-build comparison, Ally screenshot/log/storage evidence and parked items.
+**Closed:** 2026-12-25 (S107-T1..T6) — implementation `playos-tools` `58ce602`; no `playos-refdistro`, image,
+Buildroot or `versions.lock` change.
+
+### Implementation
+
+- **Recipe (`playos-tools/ports/taisei/`):** `VERSION.lock` (tag `v1.4.6` = `5bfc9b8…`, submodule commits
+  `external/basis_universal` `380ef93…`, `external/gamecontrollerdb` `7988b5e…`, `external/koishi` `f899ac2…`,
+  wrap revisions, SDK dependency versions, host tool versions), `build.sh`, `patches/0001-video-playos-wayland-fullscreen.patch`,
+  `wrapper/game.c`, `manifest.json`, `assets/icon.png` (upstream 512 px), `README.md`, `patches/README.md`;
+  `docs/sdk.md` `Ports` section. Upstream is fetched/verified in `~/.cache/playos-taisei/src`; the build tree,
+  cache and `ports/taisei/out/` (gitignored) stay out of git.
+- **SDK-only cross build:** Meson 1.12.1, Python 3.15.3 (`compression.zstd`), ninja 1.13.2, `/usr/bin/pkg-config`
+  1.8.1 and the SDK musl GCC 15.3.0 toolchain; `--wrap-mode=nofallback`; resolved SDK deps `sdl3 3.4.20` (framework
+  `libSDL3.so`), `cglm 0.9.7`, `opusfile 0.12`, `freetype2 26.6.20`, `libpng 1.6.59`, `libwebp 1.6.0`, `zlib 1.4`,
+  `libzstd 1.6.0`, `libunibreak 8.0`; no vorbis, mimalloc or downloaded wrap subprojects. Build choices:
+  `-Dallocator=libc` (the mimalloc wrap fails cross-configure), `-Db_lto=false` (SDK `ar` lacks the LTO plugin),
+  `-Ddefault_library=shared -Dkoishi:default_library=static` (otherwise `default_library=static` resolves the
+  sysroot `libSDL3.a`; Taisei's own libraries are explicit `static_library()`), `gl33` only, relocatable,
+  `package_data`, release/strip. The generated cross file uses the absolute host `pkg-config` (Buildroot's
+  `output/<target>/host/bin/pkg-config` wrapper injects its own sysroot). Project version is asserted `1.4.6`;
+  the patched source copy gets `.VERSION=1.4.6` so `git describe`'s `-dirty` suffix is not used.
+- **Patch:** `0001-video-playos-wayland-fullscreen.patch` — on `PLAYOS_GAME_ID` + Wayland, request
+  `SDL_WINDOW_RESIZABLE` so SDL accepts the PlayOS compositor's output-sized configure, and treat an
+  output-sized window as fullscreen (`video_is_fullscreen()` and the startup window log). The PlayOS compositor
+  sizes every xdg_toplevel to the output on its initial configure without advertising the xdg fullscreen state,
+  which otherwise made SDL clear `SDL_WINDOW_FULLSCREEN` and leave Taisei at 800x600 windowed.
+- **Wrapper (`bin/game`):** SDK musl C (`ld-musl-x86_64.so.1`, NEEDED `libc.so` only); resolves the game dir from
+  `PLAYOS_INSTALL_PATH` (fallback cwd), sets `TAISEI_RES_PATH=<game>/data`,
+  `TAISEI_STORAGE_PATH=$PLAYOS_SAVE_PATH`, `TAISEI_CACHE_PATH=$PLAYOS_CACHE_PATH`, `XDG_DATA_HOME`/`XDG_CONFIG_HOME`
+  = save, `XDG_CACHE_HOME` = cache, `HOME` fallback, `TAISEI_RENDERER=gl33`, SDL hints (`SDL_VIDEO_DRIVER=wayland`,
+  `SDL_AUDIO_DRIVER=alsa`, `SDL_APP_ID=org.taisei-project.taisei`, `SDL_VIDEO_WAYLAND_ALLOW_LIBDECOR=0`,
+  `SDL_JOYSTICK_LINUX_CLASSIC=1`, `SDL_JOYSTICK_HIDAPI=0`, `SDL_HIDAPI_UDEV=0`,
+  `SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS=1`), creates `<save>/xkb`, adds INFO to console/stderr log levels so the
+  startup `Resource/Storage/Cache path` lines reach the init game log, then `execv(<game>/taisei, argv)`.
+- **Bundle (`org.taisei-project.taisei/`, 201 MiB):** `manifest.json` (`id`/dirname, "Taisei Project", version
+  `1.4.6`, `bin/game`, `api_version: 1`, `x86_64`, `graphics: gl33`, `controllers: true`, `network: false`,
+  description, icon), `bin/game`, `taisei`, `data/00-taisei.zip`, `data/10-l10n.zip`,
+  `data/gamecontrollerdb.txt`, `COPYING.txt`, `assets/icon.png`.
+- **Built-in validation (`build.sh`):** musl interpreter on both ELFs; NEEDED allowlist; exactly one
+  `libSDL3.so.0`; wrapper only `libc.so`; no host/build paths in ELFs or absolute symlinks; manifest fields and
+  `id ==` directory name; required bundle files; non-world-writable permissions; build-info file for comparison.
+
+### Evidence
+
+- **Host/SDK:** `PATH=playos-refdistro/output/ally/host/bin:$PATH playos-tools/ports/taisei/build.sh` rc=0
+  repeatedly (clean rebuild each run). Log: `resolved dependencies: freetype2 26.6.20, libpng 1.6.59, libwebp
+  1.6.0, zlib 1.4, libzstd 1.6.0, libunibreak 8.0, opusfile 0.12`; `taisei version: 1.4.6; sdl3: 3.4.20 from
+  .../sdk/frameworks/sdl3/.../libSDL3.so`; `Project version: 1.4.6`; `manifest ok: org.taisei-project.taisei
+  1.4.6 (gl33)`. Bundle files: `COPYING.txt` 2,478 B; `assets/icon.png` 36,724 B; `bin/game` 14,224 B;
+  `data/00-taisei.zip` 206,463,634 B; `data/10-l10n.zip` 245,789 B; `data/gamecontrollerdb.txt` 594,729 B;
+  `manifest.json` 358 B; `taisei` 3,212,880 B. NEEDED `taisei`: `libSDL3.so.0`, `libc.so`, `libfreetype.so.6`,
+  `libgcc_s.so.1`, `libopusfile.so.0`, `libpng16.so.16`, `libstdc++.so.6`, `libunibreak.so.8`, `libwebp.so.7`,
+  `libz.so.1`, `libzstd.so.1`; `bin/game`: `libc.so`. Two clean builds' file lists and NEEDED sets compared
+  identical (`diff` of the build-info files empty).
+- **Ally (S104 dev image, slot b, bundle 0.3.30, spec `05b35b2…`, shell `ef18772…`):** deployed via the
+  `rogallydeveloper` SSH-tar recipe (201 MB streamed to `.new`, atomic swap keeping `.old`); `playos-dev games
+  list` shows `org.taisei-project.taisei` "Taisei Project" 1.4.6. Launch: init
+  `spawning game: org.taisei-project.taisei`, `game spawned ... PID 1708`, `GameSurfaceReady`,
+  `CompositorStateChanged state=GAME_FOREGROUND`; compositor `fps ... game=60`. Screenshot
+  `/tmp/taisei-shot-3.png` (1920x1080, sha256 `3614adb1…`, identical to the prior patched run) shows the 1080p
+  title/main menu with "Taisei Project" and version 1.4.6. Game log: `Taisei v1.4.6 release`, `Using SDL 3.4.20`,
+  `Using driver 'wayland'`, `Created a new window: 1920x1080 (fullscreen)`, `OpenGL version: 4.6 (Core Profile)
+  Mesa 26.3.2`, `AMD Radeon Graphics (radeonsi, phoenix, ACO, DRM 3.65, 7.4.0)`, `Renderer backend gl33
+  initialized`, `Available audio drivers: alsa disk dummy`, `Using driver 'alsa'`, `Audio subsystem initialized
+  (SDL)`; startup INFO: `Resource path: /data/games/org.taisei-project.taisei/data`, `Storage path:
+  /data/profiles/default/saves/org.taisei-project.taisei`, `Local resource path:
+  .../saves/org.taisei-project.taisei/resources`, `Cache path:
+  /data/profiles/default/cache/org.taisei-project.taisei`.
+- **Sandbox/process/storage:** `/proc/1708/exe` = `/data/games/org.taisei-project.taisei/taisei`, cmdline
+  `.../bin/game` (wrapper `exec`), uid/gid 1001, groups `29 102 108`, `NoNewPrivs: 1`, `Seccomp: 2`; fds include
+  `/dev/snd/pcmC1D0p`, `/dev/snd/controlC1`, `/dev/snd/timer`, `/dev/dri/renderD128`, Wayland sockets and
+  `.../saves/org.taisei-project.taisei/log.txt`; no `/dev/input/event*` or `/dev/input/js*`. Environment shows
+  the Decision 6 mapping (`PLAYOS_*`/`TAISEI_*`/`SDL_*`/`XDG_*`). Save dir contains `config` (1,817 B),
+  `progress.zst` (73 B), `log.txt`, `replays/`, `screenshots/`, `resources/`, `xkb/`; cache contains
+  `textures/basisu-*`. Stop: `playos-dev games terminate` → init `terminating game org.taisei-project.taisei
+  (force=0)` then `exited: code=0 signal=0` (~0.2 s); shutdown logs `Saved config to .../config` and `Saved
+  progress to .../progress.zst` (mtimes updated); relaunch logs `Progress file from Taisei v1.4.6`. Non-fatal
+  messages: `/usr/share/libdrm/amdgpu.ids: Permission denied`; upstream v1.4.6 ships no `res/shader/global.pp`
+  (optional postprocess pipeline) and no `res/config.default` (optional customization hook), so those VFS messages
+  are expected; one first-run menu-commit `Rename failed` was logged before config/progress existed, while the
+  shutdown saves and subsequent restarts are clean.
+- **Emulator (optional):** `playos-refdistro/scripts/emulator-run.sh --game-dir
+  playos-tools/ports/taisei/out/org.taisei-project.taisei --game-id org.taisei-project.taisei --keep` →
+  `emulator run PASSED` (`init honoured playos.autostart=org.taisei-project.taisei`, `device artifact passed
+  manifest/exec/sandbox checks`, `compositor rendered the game`; kept `/tmp/playos-emulator.Rf5wd6`). Kept game
+  log: `Taisei v1.4.6 release`, `Using driver 'wayland'`, `OpenGL version: 3.3 (Core Profile) Mesa 26.3.2`
+  (softpipe), `Created a new window: 5120x2160 (fullscreen)` (emulator output), Resource/Storage/Cache paths;
+  compositor `GAME_STARTING -> GAME_FOREGROUND` and `game=2 commits/s` at 8 s. The 1 GiB emulator VM OOM-killed
+  the game at ~34 s while transcoding textures (`Out of memory: Killed process ... taisei`, signal 9); no full
+  title frame, and no ALSA device in the emulator image (`SDL_OpenAudioDeviceStream` failed, null audio backend).
+  Emulator is functional-only/non-gating; the Ally run is the accepted runtime evidence.
+- **Not claimed / S108:** controller input and menus with a pad, BACKGROUND/SUSPEND/RESUME/FOREGROUND lifecycle,
+  fullscreen toggle polish (F11/options on the PlayOS surface), per-profile storage isolation across two profiles,
+  gameplay/audio human verification and the SDL3 porting playbook. SDK/runtime and image/Buildroot files were not
+  changed.
