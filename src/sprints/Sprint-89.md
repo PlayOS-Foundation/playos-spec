@@ -10,7 +10,7 @@ Command Center / volume / face-swap mappings and capability gates; QEMU uses
 profile id/hash, effective capabilities and probe/profile mismatches; existing shell/overlay/
 game behavior remains green.
 
-**Status:** 🟡 Specified (2026-12-24) — implementation not started.
+**Status:** 🟢 Done (2026-12-25) — compositor/shell/overlay/devd/CLI consume the profile with fallbacks and diagnostics; host + QEMU + Ally evidence recorded, physical hardware-feel checks parked.
 
 **Sequencing:** After [Sprint 88](Sprint-88.md) (loader + public API + init status); closes the
 device-profile lane. Touches `playos-compositor`, `playos-shell`, `playos-overlay` (in
@@ -219,12 +219,12 @@ artifact in S87.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S89-T1 | Migrate compositor reserved/system action mapping to the profile input contract with fallback; add/update tests | `playos-compositor` | not started |
-| S89-T2 | Migrate shell input/quirk/capability usage to the profile API; preserve no-duplicate system toggle and existing tests | `playos-shell` | not started |
-| S89-T3 | Migrate overlay (and libplayos evdev backend if needed) gamepad/volume/face-swap/quirk mapping with fallback; cross-build warning-free | `playos-refdistro`, `playos-platform-api` | not started |
-| S89-T4 | Add read-only profile id/hash/effective capability/mismatch diagnostics to `playos-dev`/`playos-devd` and dev docs | `playos-tools` | not started |
-| S89-T5 | Run validation matrix (host tests, cross-builds, QEMU generic-desktop, Ally rog-ally), record commands/results/screenshots/log lines | all touched repos | not started |
-| S89-T6 | Close-out: Result write-up, pins/versions.lock, roadmap/STATUS/feature-page updates and parked-check list | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S89-T1 | Migrate compositor reserved/system action mapping to the profile input contract with fallback; add/update tests | `playos-compositor` | done |
+| S89-T2 | Migrate shell input/quirk/capability usage to the profile API; preserve no-duplicate system toggle and existing tests | `playos-shell` | done |
+| S89-T3 | Migrate overlay (and libplayos evdev backend if needed) gamepad/volume/face-swap/quirk mapping with fallback; cross-build warning-free | `playos-refdistro`, `playos-platform-api` | done (cross-build; volume-node hardware injection parked) |
+| S89-T4 | Add read-only profile id/hash/effective capability/mismatch diagnostics to `playos-dev`/`playos-devd` and dev docs | `playos-tools` | done |
+| S89-T5 | Run validation matrix (host tests, cross-builds, QEMU generic-desktop, Ally rog-ally), record commands/results/screenshots/log lines | all touched repos | done (host/QEMU/Ally; physical button/volume/quit human checks parked) |
+| S89-T6 | Close-out: Result write-up, pins/versions.lock, roadmap/STATUS/feature-page updates and parked-check list | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -283,5 +283,80 @@ artifact in S87.
 
 ## Result
 
-**Closed:** _pending_ — fill at close-out with profile mapping diffs, host/cross-build
-results, QEMU/Ally evidence, diagnostics output, commits/pins and parked checks.
+**Closed:** 2026-12-25 — `playos-platform-api` `66ff051`, `playos-compositor` `1d8ea05`,
+`playos-shell` `ef18772`, `playos-tools` `de654a6`, `playos-refdistro` `e5fd077` + pins
+`2ee37a0`; spec close-out; memorymap updated.
+
+### Consumer migration (profile first, built-in fallback preserved)
+
+- **`playos-platform-api`**: default action map adds `KEY_F16` → QUICK_SETTINGS and
+  `KEY_F17` → HOME (ROG Ally hid-asus aliases); `backend_evdev.c` reserved-button handling
+  resolves `playos_device_input_action()` first (HOME→SYSTEM, QUICK_SETTINGS→QUICK_MENU) with
+  the existing `BUTTON_MAP` fallback so games still never receive reserved buttons; `test_device`
+  extended. Note the v1 `home_button`/`quick_settings_button` profile aliases are vendor tokens
+  (`asus_armoury`/`asus_command_center`), so numeric reserved-key resolution uses the API's
+  built-in Xbox/ASUS alias fallback for this profile.
+- **`playos-compositor`**: `system_button.c` resolves reserved keys through
+  `reserved_action()` (profile/API first, built-in switch fallback); HOME toggles the overlay,
+  QUICK_SETTINGS is consumed; logs the active profile id/schema at init; links libplayos and
+  the Buildroot package depends on `playos-platform-api`. Host build + ctest 2/2 (`gpu-select`,
+  `perf-stats`) pass; no new warnings.
+- **`playos-shell`**: `input.c` resolves HOME/QUICK_SETTINGS/VOLUME_UP/VOLUME_DOWN through
+  `playos_device_input_action()` before the legacy switch, preserving the owner invariant
+  (keyboard/vendor HOME is swallowed for the compositor; gamepad `BTN_MODE` drives shell
+  `ShowOverlay`; `KEY_F18` release handling and meta fallback stay in the legacy switch).
+  Standard face buttons/d-pad remain on the per-device DB + Ally face-swap path (profile
+  overrides are available through the API for S98+ gates). Logs profile id/schema and effective
+  `input.basic`/`input.touch` at init and includes `profile=` in the face-swap line. Host ctest
+  **21/21** pass; no new warnings.
+- **`playos-overlay` (refdistro)**: `poll_input` and `poll_volume_nodes` use
+  `playos_device_input_action()` (A/B/dpad/select/volume); ABS_HAT handling, virtual-gamepad
+  preference, dead-fd rescan and popup/quit flow are unchanged; logs profile id/schema at
+  startup. Cross-built in the Ally dev image (build EXIT=0).
+- **`playos-devd` / `playos-dev`**: new read-only `device_profile` devd op (id/name/schema/hash,
+  profile file, display defaults, 15 capabilities with supported/probed/effective and
+  `probe_without_profile`/`profile_without_probe` mismatches); `doctor` adds a `device_profile`
+  check that fails on generic fallback; CLI adds `device-profile` (human report or global
+  `--json`); docs updated in memorymap RECIPES/13. `python3 -m py_compile` and devd host test
+  **1/1** pass.
+
+### Evidence
+
+- **Host:** platform-api ctest 8/8 (`test_device` extended), shell ctest 21/21, compositor
+  ctest 2/2, devd host 1/1; host builds of all touched components clean of new warnings.
+- **QEMU (`generic-desktop`):** `make qemu-build` EXIT=0; profile artifact verified
+  `generic-desktop` sha256 `e29e132a…`; `qemu-boot-check.sh --timeout 90` rc=0 with
+  `[device] device profile id=generic-desktop schema_version=1 sha256=e29e132a…` and
+  `platform_profile=absent` (EPP path unchanged).
+- **Ally (`rog-ally`, local S88+S89+S96 image, slot b, kernel 7.4.0):**
+  - logs: init id/hash line; shell
+    `device profile rog-ally (schema 1) active (effective input.basic=1 touch=1)` and
+    `face-swap quirk ON ... profile=rog-ally`; compositor
+    `device profile 'rog-ally' (schema 1) reserved-button mapping active`; overlay
+    `device profile rog-ally (schema 1) active`.
+  - diagnostics: `playos-dev device-profile` prints the profile table (matching S88 hash and
+    supported/probed/effective values; mismatches listed for `/dev/input` keyboard/mouse/touchpad
+    and S96 `power.*` probes not declared by rog-ally); `doctor` `device_profile ok` detail
+    `id=rog-ally schema=1 sha256=1f11ba20…`.
+  - reserved-action injection (uinput keyboard, game `com.playos.sdk-reference` foreground):
+    `KEY_F17` (0xbb) logged `reserved button 0xbb action=1 (fg_state=2)` and toggled
+    `GAME_FOREGROUND → PLAYOS_UI_FOREGROUND_WITH_GAME_BACKGROUND`; a second press
+    (`fg_state=3`) returned to `GAME_FOREGROUND`; `KEY_F16` (0xba) logged `action=2` and was
+    consumed with no state change. Game launch/terminate and return to `SHELL_FOREGROUND`
+    worked; overlay screenshot `/tmp/s89-overlay.png`.
+- **Pins:** `PLAYOS_PLATFORM_API_COMMIT=66ff051`, `PLAYOS_COMPOSITOR_COMMIT=1d8ea05`,
+  `PLAYOS_SHELL_COMMIT=ef18772`; `playos-tools` and `playos-refdistro` commits above.
+
+### Parked
+
+- Physical Armoury Crate / Command Center button presses, hardware volume-rocker operation
+  through the shell's reserved-node path (a runtime uinput test device was classified as a
+  skipped gamepad by the shell, so volume-key injection was not captured), face-swap feel,
+  overlay quit-confirm human check, and emulator run remain human/device checks. The reserved
+  node discovery/volume path itself is unchanged; only the action mapping is routed through the
+  API.
+- Standard face buttons/d-pad in shell/overlay still resolve through the per-device
+  controller DB + Ally face-swap with API defaults; profile data does not replace those
+  mappings in this sprint (reserved/volume actions are profile-driven).
+- Dev image CI build (`dev-v0.3.29`) with this close-out is triggered by the tag; the Ally was
+  validated on the local S88+S89 build.

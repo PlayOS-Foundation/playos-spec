@@ -218,4 +218,7 @@ library/package version is `0.6.0` (SONAME `libplayos.so.0` unchanged). `playos-
 reads the same identity/hash with a minimal static parser, logs
 `[device] device profile id=... schema_version=1 sha256=...` and exposes
 `device_profile`, `device_profile_schema`, `device_profile_hash` in `QueryStatus`.
-Consumer migration (compositor/shell/overlay/evdev/diagnostics) remains Sprint 89.
+Sprint 89 consumers (compositor reserved/action intercept, shell reserved/volume mapping,
+overlay actions, libplayos evdev reserved buttons, devd/CLI read-only `device-profile`
+diagnostics + doctor check) resolve through this API with built-in Xbox/ASUS fallbacks;
+physical button/volume human checks remain parked.
