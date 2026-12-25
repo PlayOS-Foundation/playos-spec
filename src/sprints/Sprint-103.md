@@ -14,7 +14,7 @@ Foundation site/BFF, Keycloak (`/realms/playos/*`), `accountd` (`/api/*`) and `/
 LAN can register, sign in, and complete `/activate`. Existing realm users are preserved and
 backup/rollback is documented.
 
-**Status:** 🟢 In progress (2026-12-25) — T1–T5 and T8 done; VPS `2.31.11.15` live at `auth.playos.dev` with ACME TLS, registration/sign-in smoke+contract tests, admin rotation and Ally public config applied; T6/T7 remaining: Ally device-code link proof and close-out.
+**Status:** ✅ Done (2026-12-25) — T1–T8 complete; VPS `2.31.11.15` live at `auth.playos.dev` with ACME TLS, public registration/sign-in, device-code link on the Ally, admin rotation, backups, PlayOS Keycloak theme and themed `/activate` page. Optional SMTP/social-IdP follow-ups parked.
 
 **Sequencing:** After S26/S27/S25/S101/S102 (all done); independent of the SDK and ROG Ally
 hardware lanes, but needs the operator's Hetzner Cloud and DNS access. Touches `playos-cloud`
@@ -441,8 +441,8 @@ No C application, kernel, shell, compositor, or account-daemon binary changes ar
 | S103-T4 | VPS/DNS/TLS cutover: create Hetzner CAX11 with cloud-init, `auth.playos.dev` A record → VPS, `.env`, ACME cert; public smoke checks from outside the VPS | `playos-cloud` (scripts/docs) + operator | done (VPS 2.31.11.15 live, DNS/ACME TLS, public smoke OK) |
 | S103-T8 | VPS prep kit: cloud-init bootstrap (Docker/UFW/swap/repos), `backup-postgres.sh` (both DBs + retention), `docs/identity-vps-deploy.md` runbook | `playos-cloud` | done |
 | S103-T5 | GitHub Pages auth wiring: `assets/config.js`, `auth.js` + inline signup redirect, Sign Up/Sign In/Activate links and device note, static validation, deploy `playos.dev` | `playos-foundation` | done |
-| S103-T6 | Public E2E validation: registration/player role/callback/session, sign-in/logout, `/activate`, contract tests with admin seam, Ally public `universe-*` + linking, admin/ports/secrets hardening checks | `playos-cloud`, `playos-foundation`, operator | in progress: public registration (`nikmes`, player), contract tests 15/2 skipped, smoke, admin rotation (`playos-admin`, bootstrap disabled), Ally `universe-*` switched to `auth.playos.dev`; device-code link pending |
-| S103-T7 | Close-out: Result evidence (DNS/TLS/router outputs, public screenshots/curl logs, device evidence), pins/roadmap/STATUS/memorymap updates, parked items | `playos-spec`, `playos-memorymap`, `playos-cloud` | in progress (live evidence recorded; awaiting Ally device-link proof) |
+| S103-T6 | Public E2E validation: registration/player role/callback/session, sign-in/logout, `/activate`, contract tests with admin seam, Ally public `universe-*` + linking, admin/ports/secrets hardening checks | `playos-cloud`, `playos-foundation`, operator | done (public registration/player role/session, contract tests 15/2 skipped, smoke, admin rotation, Ally device-code link verified: `default` profile linked to `nikmes` `a6e97625…`, sealed token, public config) |
+| S103-T7 | Close-out: Result evidence (DNS/TLS/router outputs, public screenshots/curl logs, device evidence), pins/roadmap/STATUS/memorymap updates, parked items | `playos-spec`, `playos-memorymap`, `playos-cloud` | done |
 
 ---
 
@@ -525,13 +525,11 @@ No C application, kernel, shell, compositor, or account-daemon binary changes ar
 
 ## Result (in progress — 2026-12-25)
 
-**State:** implementation for T1–T5 and T8 is live; the home-router path was dropped
-(double NAT) in favour of a single Hetzner Cloud VPS. `auth.playos.dev` resolves to
-`2.31.11.15` (CAX11 Arm64) with a Let's Encrypt certificate and the full Compose stack
-running. Public registration/sign-in, contract tests, smoke, backups and admin rotation
-are verified. The Ally's `universe-*` config is switched to `https://auth.playos.dev`
-(LAN CA files backed up and removed); the remaining T6/T7 item is a device-code link proof
-on the Ally and final close-out.
+**Closed:** 2026-12-25 — public PlayOSUniverse identity is live at `https://auth.playos.dev/`
+on the Hetzner CAX11 VPS `2.31.11.15`. Public registration/sign-in, contract tests,
+admin rotation, backups, the PlayOS Keycloak login/registration theme and the Ally
+device-code link are verified; S103 is complete. Optional SMTP/email-verification,
+social-IdP and password-reset follow-ups remain parked (not exit criteria).
 
 ### Delivered (code/config/docs/tests)
 
@@ -638,10 +636,26 @@ on the Ally and final close-out.
   `/data/config/universe-lan-backup/`; account daemon restarted and listening on
   `https://auth.playos.dev/realms/playos`.
 
-### Remaining (T6/T7)
+### Device-code link and /activate (T6)
 
-- **Ally device-code link proof:** open System → Account on the Ally, start the device-code
-  flow, enter the code at `https://auth.playos.dev/activate` as `nikmes`, confirm a ticket
-  issuer `https://auth.playos.dev` and reboot persistence; record screenshot/log.
-- **Close-out T7:** final Result evidence (including the device proof), STATUS/pins
-  updates; optional SMTP/email-verification and social-IdP follow-ups remain parked.
+- Ally on `0.3.30` (shell `ef18772`): `/data/config/universe-url=https://auth.playos.dev`,
+  `universe-realm=playos`, `universe-tenant=playos`,
+  `universe-activate-url=https://auth.playos.dev/activate`; LAN CA files backed up under
+  `universe-lan-backup/` and removed; `playos-account` listening on
+  `https://auth.playos.dev/realms/playos`.
+- Device-code link completed on the Ally against the public activation page: `default`
+  profile `linked_account_id = a6e97625-124b-49bb-ab6a-7fe170c2512b` (`nikmes`),
+  `/data/profiles/default/auth/refresh_token` sealed (`PLSA1`, 0600), account daemon
+  configured with the public origin; no LAN CA required.
+- `/activate` page was rethemed to match the PlayOS Keycloak pages (PlayOS brand pill,
+  glass card, Space Grotesk/IBM Plex Sans, footer); the VPS `/opt/playos-foundation`
+  clone was updated so the BFF serves the rethemed `style.css`/`auth.css` (the stale clone
+  was the original reason `/activate` looked unthemed). Verified live `200` with
+  `auth.css?v=3`.
+
+### Parked follow-ups (not S103 blockers)
+
+- SMTP/email verification and password reset (needs SMTP provider credentials).
+- Google/GitHub social IdP live smoke (needs client IDs/secrets + public callback).
+- Fresh-device default URL (`auth.playos.dev` instead of the old placeholder) is committed
+  in `playos-cloud` `6df3813`; baking it into a new dev image is a separate build.
