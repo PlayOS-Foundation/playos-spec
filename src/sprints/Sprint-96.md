@@ -362,9 +362,13 @@ kernel `uname -r` = `7.4.0`).
 
 ### Parked / not claimed
 
-- `make ally-production-build` and a fresh QEMU boot/pivot check were not rerun locally for
-  this close-out; production/CI image builds cover them on the next tag (QEMU has no
-  platform_profile and keeps the EPP-only path).
+- `make ally-production-build` **EXIT=0** (2026-12-25, with S88 included): production
+  `rootfs.squashfs` 72,617,984 B and `bzImage` 95,598,080 B; `device-profile.json` verified
+  `rog-ally` (`1f11ba20…`) and debug artifacts (`busybox`, `sh`, `dropbear`, `sshd`) absent;
+  production `.config` confirms the four ASUS symbols `=y`.
+- QEMU boot check (image built with S96+S88) booted to shell with
+  `[thermal] initialized ... platform_profile=absent` (EPP-only path unchanged); a fresh
+  QEMU pivot/rollback check was not separately rerun for the S96 config.
 - Thermal/FPS/fan effect of the firmware profiles, fan noise and long-duration thermals need
   human/soak observation; panel overdrive is absent on this Ally firmware (S98 inventory).
 - MCU firmware version string is not printed by `hid-asus`; the existing threshold warning is
