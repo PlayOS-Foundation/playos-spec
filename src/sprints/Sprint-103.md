@@ -547,6 +547,10 @@ operator's router port-forward + DNS A record, and T7 close-out waits for that e
 
 ### Verification already run
 
+- **CI:** `playos-cloud` identity workflow run `51796204059` **success** (fresh apply,
+  drift checks, second tenant, contract tests including new hardening tests, public config
+  checks, secret scan); `playos-foundation` Pages deploy run `51796209718` **success**
+  (`playos.dev` now serves the `auth.playos.dev` auth wiring).
 - `test-public-config.sh`: passed (Caddy single-host/admin/master blocking, `.env.example`
   values, rendered public `playos-web` origin-only, hardening fields).
 - `public-preflight.sh` with explicit non-secret env: passed (host ports 8088/8443 mapping
