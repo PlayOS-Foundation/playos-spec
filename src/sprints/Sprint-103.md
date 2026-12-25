@@ -570,6 +570,10 @@ for that evidence.
     `docs/identity-vps-deploy.md` (Hetzner server creation, DNS, `.env` secrets, fresh
     deploy, admin hardening, backup/restore, Ally wiring, updates/rollback, troubleshooting).
     `AGENTS.md` and `identity-selfhost.md` link the VPS runbook as the primary path.
+- **Foundation website retheme (`playos-foundation` `bb296b6`):** `playos.dev` now uses the
+  OpenXMB palette (deep-blue `#06142e` background, cyan `#5cc8ff` accent), Space Grotesk
+  display + IBM Plex Sans/Mono fonts (bundled with licenses), glass cards/nav/terminal,
+  updated PlayOS brand mark/favicon/theme-color and matching auth pages/cards.
 - **`playos-foundation` GitHub Pages:**
   - New `site/assets/config.js` sets `window.PLAYOS_PUBLIC_ORIGIN = "https://auth.playos.dev"`.
   - `index.html`, `signup.html`, `signin.html`, `404.html` load config before the inline
