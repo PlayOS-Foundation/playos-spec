@@ -11,7 +11,7 @@ delivery pattern (database/role init, migrations, Compose/Caddy route convention
 coverage and self-host guide) that a new service can adopt in one sprint with no
 re-implementation of ticket validation, tenancy or deployment plumbing.
 
-**Status:** 🟡 Specified (2026-12-25) — implementation not started.
+**Status:** ✅ Done (2026-12-25) — implemented in `playos-cloud`; Go tests/vet, script checks and local DB integration verified.
 
 **Sequencing:** Requires the live P1 stack (S25, S101) and public identity deployment
 (S103) — all done. Gates S110 (leaderboards) and S111 (achievements); both can run in
@@ -209,13 +209,13 @@ No `playos-platform-api`, `playos-shell`, `playos-samples` or image/Buildroot ch
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S109-T1 | Add `internal/cloudsvc` config, ticket verifier + JWKS cache/refresh, tenant checks, JSON helpers, rate limiter, auth middleware; unit tests with `httptest` JWKS and negative tickets | `playos-cloud` | not started |
-| S109-T2 | Add migration runner with advisory lock + a probe service/handler proving auth/migrations; `go test`/`go vet`/Docker build | `playos-cloud` | not started |
-| S109-T3 | Add idempotent `init-cloud-db.sh` and fresh-volume hook pattern; update `backup-postgres.sh` to discover/dump `playos_*` DBs, test script with temp databases | `playos-cloud` | not started |
-| S109-T4 | Write `docs/cloud-services-selfhost.md` (pattern, config, DB, routes, backup/restore, test/CI); update `AGENTS.md`; add CI job | `playos-cloud` | not started |
-| S109-T5 | Prove the pattern against the real identity stack: mint a ticket with `accountd` (or mock JWKS), call the probe through loopback/Caddy path ordering; record evidence | `playos-cloud` | not started |
-| S109-T6 | Secret/pin/config scans; `bash -n` all scripts; `test-public-config.sh`; full `go test ./...`; no secrets committed | `playos-cloud` | not started |
-| S109-T7 | Close-out: Result write-up, pins, roadmap status, memory map notes | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S109-T1 | Add `internal/cloudsvc` config, ticket verifier + JWKS cache/refresh, tenant checks, JSON helpers, rate limiter, auth middleware; unit tests with `httptest` JWKS and negative tickets | `playos-cloud` | done |
+| S109-T2 | Add migration runner with advisory lock + a probe service/handler proving auth/migrations; `go test`/`go vet`/Docker build | `playos-cloud` | done |
+| S109-T3 | Add idempotent `init-cloud-db.sh` and fresh-volume hook pattern; update `backup-postgres.sh` to discover/dump `playos_*` DBs, test script with temp databases | `playos-cloud` | done |
+| S109-T4 | Write `docs/cloud-services-selfhost.md` (pattern, config, DB, routes, backup/restore, test/CI); update `AGENTS.md`; add CI job | `playos-cloud` | done |
+| S109-T5 | Prove the pattern against the real identity stack: mint a ticket with `accountd` (or mock JWKS), call the probe through loopback/Caddy path ordering; record evidence | `playos-cloud` | done |
+| S109-T6 | Secret/pin/config scans; `bash -n` all scripts; `test-public-config.sh`; full `go test ./...`; no secrets committed | `playos-cloud` | done |
+| S109-T7 | Close-out: Result write-up, pins, roadmap status, memory map notes | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -266,4 +266,27 @@ No `playos-platform-api`, `playos-shell`, `playos-samples` or image/Buildroot ch
 
 ## Result
 
-**Closed:** — (filled at close-out).
+**Closed:** 2026-12-25 on `playos-cloud` (S109 scaffold commit).
+
+- **`internal/cloudsvc`:** config loader/validation, Ed25519 ticket verifier with
+  account-JWKS cache (24 h, forced refresh on `kid` miss, single-flight), `ServiceAuth`
+  with claims context and path-title enforcement, JSON error envelope, per-minute rate
+  limiter (tenant/account keys, IP fallback, 429 + `Retry-After`), PostgreSQL open/migration
+  runner with advisory lock, health handler and a probe handler.
+- **Database pattern:** `identity/scripts/init-cloud-db.sh` (idempotent role/database
+  creation, least-privilege, PUBLIC connect revoked, no secret printing),
+  `identity/postgres/init/02-cloud-service-dbs.sh` fresh-volume hook and
+  `backup-postgres.sh` discovering/dumping every `playos_*` database.
+- **Tests/evidence:** `go test ./...` + `go vet ./...` green in Go 1.22 container;
+  `internal/cloudsvc` covers config validation, valid/expired/wrong-iss/aud/tenant/title/
+  subject/lifetime tickets, JWKS rotation refresh, middleware 401/403/health, rate limit
+  and migration-name ordering; migration runner integration passed against local
+  PostgreSQL (`PLAYOS_TEST_DATABASE_URL`); `init-cloud-db.sh` was run twice idempotently
+  and backup discovery dumped `keycloak`, `playos_account`, `playos_probe`; scripts pass
+  `bash -n`/`sh -n`; CI `account.yml` now runs `go vet`, script checks and includes the
+  new paths.
+- **Docs:** `docs/cloud-services-selfhost.md` documents config, DB/role, Compose/Caddy
+  ordering, backup/restore, tests and security; `AGENTS.md` points to the scaffold.
+- **Pins:** `playos-refdistro` and `playos-memorymap` updated.
+
+**S110/S111 are now unblocked** (both depend only on this scaffold).
