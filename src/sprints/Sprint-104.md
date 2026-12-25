@@ -365,9 +365,9 @@ Do not edit upstream buildroot/package/sdl3 or any non-x86_64 target.
 |---|---:|---:|---:|---|
 | Ally dev (squashfs) | 77,643,776 | 80,056,320 | +2,412,544 (2.30 MiB) | (a) SDL3+deps |
 | Ally production (squashfs) | 72,617,984 | 75,014,144 | +2,396,160 (2.29 MiB) | (a) SDL3+deps |
-| Intel (squashfs) | 74,633,216 | 78,929,920 | +4,296,704 (4.10 MiB) | (a) ≈2.3 MiB + (b) GL parity ≈1.8 MiB |
-| QEMU (cpio, uncompressed) | 84,547,072 | 96,164,864 | +11,617,792 | (a)+(b); gzip now 32,648,858 |
-| emulator (cpio, uncompressed) | 73,546,752 | 85,538,304 | +11,991,552 | (a)+(b); gzip now 27,457,336 |
+| Intel (squashfs) | 74,633,216 | 79,134,720 | +4,501,504 (4.29 MiB) | (a) ≈2.3 MiB + (b) GL parity ≈2.0 MiB |
+| QEMU (cpio, uncompressed) | 84,547,072 | 96,777,216 | +12,230,144 | (a)+(b); gzip now 32,648,858 |
+| emulator (cpio, uncompressed) | 73,546,752 | 86,151,168 | +12,604,416 | (a)+(b); gzip now 27,457,336 |
 
 (a) ≤ 3 MB compressed and total ≤ 6 MB compressed are verified on the compressed images (Ally dev/prod,
 Intel); QEMU/emulator artifacts are uncompressed cpio (no pre-change gzip baseline recorded).
@@ -389,3 +389,11 @@ Intel); QEMU/emulator artifacts are uncompressed cpio (no pre-change gzip baseli
 - SSH `reboot` did not restart the device; use the devd `reboot` request (init orderly reboot) instead.
 - Production/QEMU/Intel runtime behavior is covered by the assertions and QEMU boot only; SDL runtime behavior
   is S106.
+- **Post-close GLVND correction (2026-12-25, S106):** `mesa3d` in emulator/QEMU/Intel had been built before
+  `BR2_PACKAGE_LIBGLVND`/`MESA3D_OPENGL_GLX` were enabled, leaving Mesa non-GLVND and the emulator shell failing
+  `eglGetDisplay failed`. `mesa3d-dirclean` + rebuild produced `glvnd=enabled`/`glx=dri` with
+  `libEGL_mesa`/`libGLX_mesa` + `usr/share/glvnd/egl_vendor.d/50_mesa.json` on all three targets; sizes above
+  are the corrected artifacts (Intel 79,134,720; QEMU cpio 96,777,216; emulator cpio 86,151,168). The image
+  check (`scripts/check-sdl-framework.sh`, `d4bee26`) now asserts `libEGL_mesa`/`libGLX_mesa`, the GLVND EGL
+  vendor json and sysroot `GL/gl.h`; all five checks pass and `scripts/qemu-boot-check.sh` passes
+  (`playos-init` PID 1).

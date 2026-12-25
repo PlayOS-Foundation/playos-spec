@@ -12,7 +12,7 @@ controller input surfaced as SDL gamepad events with reserved buttons absent, li
 TERMINATE/BACKGROUND/SUSPEND/FOREGROUND/RESUME, per-profile storage paths are used, and no Landlock/seccomp
 denials occur; smoke/validation scripts and docs are updated.
 
-**Status:** 🟡 Specified (2026-12-25) — implementation not started.
+**Status:** ✅ Done (2026-12-25) — implemented in `playos-tools` `164cdfb` and `playos-refdistro` `2f8e499`; S107 follows.
 
 **Sequencing:** Phase 1 of Lane O, after [S104](Sprint-104.md) (image SDL3 options incl. virtual joystick) and
 [S105](Sprint-105.md) (framework export + Meson support). S106 gates [S107](Sprint-107.md) (the Taisei bundle
@@ -357,12 +357,12 @@ and deploy games with the rogallydeveloper SSH-tar recipe. Then implement S106-T
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S106-T1 | Implement `playos_sdl` bridge library + header + pure-logic host tests (virtual-gamepad descriptor via `SDL_INIT_INTERFACE`/`GAMEPAD` type, sequential indices, `SDL_OpenJoystick` handle, `SDL_SetJoystickVirtual*`; triggers 0..1 → −32768..32767, sticks −1..1 → −32768..32767; pre-init hints incl. `SDL_HINT_JOYSTICK_LINUX_CLASSIC=1`, `SDL_HINT_JOYSTICK_HIDAPI=0`, `SDL_HINT_HIDAPI_UDEV=0`, video/audio/app-id, XDG/storage env; document that the app must `SDL_Init` with `SDL_INIT_JOYSTICK`/`SDL_INIT_GAMEPAD`; lifecycle poll/SIGTERM state machine) and export (`lib/libplayos_sdl.a` static, header, `playos-sdl.pc` Requires sdl3 playos) built with `-fPIC` after the toolchain copy + SDL framework in `export-sdk.sh`; no `/usr` paths; idempotent | `playos-tools`, `playos-refdistro` | not started |
-| S106-T2 | Wire the bridge into `templates/sdl3-game` (pre-init hints, `SDL_Init(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK)`, gamepad mapping incl. trigger range, lifecycle events/SIGTERM, storage/XDG, fullscreen + explicit GL attributes, manifest id `com.example.template-sdl3-game` matches staged dir); extend `validate-templates.sh`/`smoke.sh` to build/assert the bridged starter (musl ABI, `playos_sdl_*` symbols present, NEEDED `libSDL3.so.0`/`libplayos.so.0`, no libplayos_sdl NEEDED, no raylib/X11/Pulse/PipeWire/libudev) | `playos-tools` | not started |
-| S106-T3 | Emulator validation with `scripts/emulator-run.sh` (headless default, `--game-dir`/`--game-id`, `--keep`): verify init autostart/spawn, Wayland fullscreen + first frame, which GL/GLES context was created, lifecycle/clean exit and storage from serial + kept data disk (`debugfs` on an e2fsck'd copy for `/log/compositor-stderr.log` and `/log/game-<id>-stderr.log`; the script extracts only the compositor log); record that devd/screenshots/audible audio/strace are unavailable in the emulator image; `--gamepad` only if a host evdev exists | `playos-tools` | not started |
-| S106-T4 | Ally validation on the S104 dev image already applied (slot b, 0.3.30): deploy the bundle via the `rogallydeveloper` SSH-tar recipe (`/data/games/<id>.new` → atomic swap, `chmod -R a+rX`); use `python3 playos-tools/tools/playos-dev/playos_dev.py --host <ally-ip>` `status`, `logs game:<id>`, `input` (attach/buttons/axes incl. `MODE` reserved check), `shot --out …`, `games list|launch|terminate`; verify fullscreen 1080p, ALSA open, SDL joystick enumeration only virtual pad, virtual-pad input incl. triggers/d-pad/sticks, reserved SYSTEM/QUICK_MENU absent, lifecycle transitions/timing, per-profile storage across two profiles switched via shell Users/trusted IPC, no Landlock/seccomp denials, fps/startup sanity; no strace on image (use enumeration/logs/`/proc/<pid>/fd` as needed) | `playos-tools` | not started |
-| S106-T5 | Update SDK docs (`sdk.md`, `graphics.md` bridge API, SDL virtual-joystick/classic-driver/sandbox gotchas, pure-logic host test note) and memorymap gotchas/recipe/STATUS; record validation evidence and exact commands | `playos-tools`, `playos-memorymap` | not started |
-| S106-T6 | Close-out: Result, command/evidence log, pins, roadmap/SUMMARY/memorymap updates | `playos-spec`, `playos-memorymap` | not started |
+| S106-T1 | Implement `playos_sdl` bridge library + header + pure-logic host tests (virtual-gamepad descriptor via `SDL_INIT_INTERFACE`/`GAMEPAD` type, sequential indices, `SDL_OpenJoystick` handle, `SDL_SetJoystickVirtual*`; triggers 0..1 → −32768..32767, sticks −1..1 → −32768..32767; pre-init hints incl. `SDL_HINT_JOYSTICK_LINUX_CLASSIC=1`, `SDL_HINT_JOYSTICK_HIDAPI=0`, `SDL_HINT_HIDAPI_UDEV=0`, video/audio/app-id, XDG/storage env; document that the app must `SDL_Init` with `SDL_INIT_JOYSTICK`/`SDL_INIT_GAMEPAD`; lifecycle poll/SIGTERM state machine) and export (`lib/libplayos_sdl.a` static, header, `playos-sdl.pc` Requires sdl3 playos) built with `-fPIC` after the toolchain copy + SDL framework in `export-sdk.sh`; no `/usr` paths; idempotent | `playos-tools`, `playos-refdistro` | done |
+| S106-T2 | Wire the bridge into `templates/sdl3-game` (pre-init hints, `SDL_Init(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK)`, gamepad mapping incl. trigger range, lifecycle events/SIGTERM, storage/XDG, fullscreen + explicit GL attributes, manifest id `com.example.template-sdl3-game` matches staged dir); extend `validate-templates.sh`/`smoke.sh` to build/assert the bridged starter (musl ABI, `playos_sdl_*` symbols present, NEEDED `libSDL3.so.0`/`libplayos.so.0`, no libplayos_sdl NEEDED, no raylib/X11/Pulse/PipeWire/libudev) | `playos-tools` | done |
+| S106-T3 | Emulator validation with `scripts/emulator-run.sh` (headless default, `--game-dir`/`--game-id`, `--keep`): verify init autostart/spawn, Wayland fullscreen + first frame, which GL/GLES context was created, lifecycle/clean exit and storage from serial + kept data disk (`debugfs` on an e2fsck'd copy for `/log/compositor-stderr.log` and `/log/game-<id>-stderr.log`; the script extracts only the compositor log); record that devd/screenshots/audible audio/strace are unavailable in the emulator image; `--gamepad` only if a host evdev exists | `playos-tools` | done |
+| S106-T4 | Ally validation on the S104 dev image already applied (slot b, 0.3.30): deploy the bundle via the `rogallydeveloper` SSH-tar recipe (`/data/games/<id>.new` → atomic swap, `chmod -R a+rX`); use `python3 playos-tools/tools/playos-dev/playos_dev.py --host <ally-ip>` `status`, `logs game:<id>`, `input` (attach/buttons/axes incl. `MODE` reserved check), `shot --out …`, `games list|launch|terminate`; verify fullscreen 1080p, ALSA open, SDL joystick enumeration only virtual pad, virtual-pad input incl. triggers/d-pad/sticks, reserved SYSTEM/QUICK_MENU absent, lifecycle transitions/timing, per-profile storage across two profiles switched via shell Users/trusted IPC, no Landlock/seccomp denials, fps/startup sanity; no strace on image (use enumeration/logs/`/proc/<pid>/fd` as needed) | `playos-tools` | done |
+| S106-T5 | Update SDK docs (`sdk.md`, `graphics.md` bridge API, SDL virtual-joystick/classic-driver/sandbox gotchas, pure-logic host test note) and memorymap gotchas/recipe/STATUS; record validation evidence and exact commands | `playos-tools`, `playos-memorymap` | done |
+| S106-T6 | Close-out: Result, command/evidence log, pins, roadmap/SUMMARY/memorymap updates | `playos-spec`, `playos-memorymap` | done |
 
 ---
 
@@ -451,7 +451,105 @@ and deploy games with the rogallydeveloper SSH-tar recipe. Then implement S106-T
 
 ## Result
 
-**Closed:** _pending_ — fill at close-out with bridge API summary, export/pkg-config evidence (static archive
-symbols, pc libs order), starter build, Ally (SSH-tar deploy, plays, shots/logs, lifecycle/timing, two-profile
-storage, perf) + emulator (kept-run debugfs logs, GL context, storage) validation matrix, no-event-scan evidence
-(enumeration/logs/kernel config/`/proc`/fd; strace absent), denied-path audit and parked human checks.
+**Closed:** 2026-12-25 (S106-T1..T6) — implementation `playos-tools` `164cdfb`, `playos-refdistro` `2f8e499`
+(plus S104 follow-up `d4bee26`); no image/Buildroot/Landlock change for S106 itself.
+
+### Implementation
+
+- **Bridge (`sdk/frameworks-src/playos-sdl/`):** C99 header `include/playos_sdl/playos_sdl.h` and implementation
+  (`src/playos_sdl.c`, SDL-free `src/playos_sdl_logic.c`). API: `playos_sdl_preinit(app_id)` (before `SDL_Init`:
+  Wayland/ALSA/app-id hints, `SDL_HINT_JOYSTICK_LINUX_CLASSIC=1`, HIDAPI/HIDAPI_UDEV off,
+  `SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS=1`, XDG/HOME from the per-profile paths, creates
+  `<XDG_CONFIG_HOME>/xkb`), `playos_sdl_init` (attaches the 14-button/6-axis `SDL_JOYSTICK_TYPE_GAMEPAD`
+  virtual pad, omits GUIDE/reserved, installs SIGTERM/SIGINT), `playos_sdl_update` (polls lifecycle, pushes
+  libplayos state, updates SDL joysticks), `playos_sdl_lifecycle_poll`, `playos_sdl_terminate_requested`,
+  `playos_sdl_is_backgrounded`, `playos_sdl_set_lifecycle_callback`, `playos_sdl_app_id`, `playos_sdl_shutdown`.
+  Sticks −1..1 and triggers 0..1 both map to −32768..32767 (rest `SDL_JOYSTICK_AXIS_MIN`; gamepad triggers report
+  0..32767); sequential indices derived from SDL's fixed virtual-mapping order; `SDL_EVENT_QUIT` pushed on
+  TERMINATE; missing lifecycle fd is a no-op.
+- **Host tests:** `sdk/scripts/test-playos-sdl.sh` + `tests/test_playos_sdl.c` compile the pure logic with host
+  `cc -std=c99 -Wall -Wextra -Werror` and no SDL3/libplayos link (axis/trigger ranges, sequential index with
+  GUIDE skipped, lifecycle state machine, XDG path planning).
+- **Export (`export-sdk.sh`):** builds the static `libplayos_sdl.a` (deterministic `ar rcsD`) with the SDK musl
+  compiler after the toolchain copy + SDL framework (`-fPIC -std=c99 -Wall -Wextra -Werror`), installs
+  `include/playos_sdl/playos_sdl.h`, writes `pkgconfig/playos-sdl.pc` (`prefix=${pcfiledir}/..`,
+  `Requires: sdl3 playos`, `Libs: -lplayos_sdl`), asserts isolated resolution, no `/usr`/build paths, and
+  `-lplayos_sdl -lSDL3 -lplayos` ordering; no `.so`.
+- **Starter (`templates/sdl3-game/`):** preinit before `SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)`,
+  `playos_sdl_init/update/shutdown`, lifecycle callback (audio pause/resume, quit), ALSA 48 kHz stream opened
+  (paused on BACKGROUND/SUSPEND, resumed on FOREGROUND/RESUME), real SDL GL 3.3 core context via
+  `SDL_GL_CreateContext` (no GL renderer window recreation), `SDL_Gamepad` open/event logging, A toggles accent,
+  B/TERMINATE/SIGTERM exit. Manifest keeps `com.example.template-sdl3-game`, `graphics: gl33`.
+- **Validation:** `validate-templates.sh` asserts bridge symbols (`playos_sdl_init/update` in the binary, no
+  `libplayos_sdl` NEEDED), `playos_sdl_preinit` and `SDL_INIT_GAMEPAD` in the starter; `smoke.sh` runs the host
+  tests and checks `playos-sdl.pc`, static archive/header, no `.so`, libs order.
+- **Docs:** `docs/sdk.md` (PlayOS-SDL3 bridge API/contract, XKB dir, hints, trigger range, SDL_INIT_GAMEPAD,
+  GL-context caveat), `docs/graphics.md` (SDL3 porting notes/starter row), template README; memorymap G-049,
+  Recipe 20, module/STATUS updates. `sdk/meson/playos-cross.ini.in` switched `pkgconfig` → `pkg-config` key
+  (Meson deprecation warning).
+
+### Evidence
+
+- **Host/SDK:** `sdk/scripts/test-playos-sdl.sh`: `playos_sdl tests: ok`; `smoke.sh`: rc=0 (`playos_sdl tests` +
+  SDL pc/compile smoke + 8 templates); `validate-templates.sh`: rc=0 (all 8 variants incl. `sdl3-game device
+  (Meson)`); starter NEEDED `libSDL3.so.0`, `libplayos.so.0`, `libc.so`, no `libplayos_sdl` NEEDED; export run
+  twice produces an identical `frameworks/sdl3` tree (snapshot `fb5f7bb3…`; `libplayos_sdl.a`
+  `a483224f…`, `playos-sdl.pc` `cdee40d4…`; 19,498 B archive).
+- **Emulator (final starter/bridge; kept `/tmp/playos-emulator.XnExHe`):** `build-emulator.sh ... --keep
+  --timeout 90` → `emulator run PASSED` (`init honoured playos.autostart`, `device artifact passed
+  manifest/exec/sandbox checks`, `compositor rendered the game (2 commits/s)`); kept game log shows
+  `preinit app_id=com.example.template-sdl3-game`, `virtual gamepad attached id=3 buttons=14 axes=6 SDL
+  joysticks=1`, `drivers video=wayland audio=alsa`, `window 1920x1080 gl=3.3 version=3.3 (Core Profile) Mesa
+  26.3.2 renderer=softpipe`, `joystick id=3 name=PlayOS Virtual Gamepad virtual=1 gamepad=1`, `virtual gamepad
+  opened via SDL_OpenGamepad`, `lifecycle event: FOREGROUND`; audio stream open fails there as expected (no ALSA
+  device) and the emulator image has no devd/SSH/screenshots/strace; `emulator-run.sh` extracts the compositor
+  log only, the game log was read via `debugfs -R "cat /log/game-...-stderr.log"` on an `e2fsck`'d copy.
+- **Ally (S104 dev image, slot b, bundle 0.3.30; deployed via the rogallydeveloper SSH-tar recipe):** game listed
+  by the shell; launch log: `[sdl] preinit ... xdg_data=/data/profiles/default/saves/com.example.template-sdl3-game`,
+  controller (`PlayOS Virtual Gamepad` when physical unbound; physical X-Box 360 pad otherwise), `[sdl] virtual
+  gamepad attached id=3 buttons=14 axes=6 SDL joysticks=1`, `[audio] stream open (48000 Hz, 2 ch, S16)`,
+  `[boot] drivers video=wayland audio=alsa`, `[boot] window 1920x1080 gl=3.3 version=4.6 (Core Profile) Mesa
+  26.3.2 renderer=AMD Radeon Graphics (radeonsi, phoenix, ACO, DRM 3.65, 7.4.0)`, `[input] joystick id=3
+  name=PlayOS Virtual Gamepad virtual=1 gamepad=1`, `virtual gamepad opened via SDL_OpenGamepad`, `[lifecycle]
+  event: FOREGROUND`; compositor `foreground GAME_STARTING -> GAME_FOREGROUND` and `fps ... game=120
+  (commits/s)` (PERF: fps_avg 119.78, p50 8 ms, p95 9 ms).
+- **Ally input (custom exact-layout uinput pad, physical controller temporarily unbound; libplayos → bridge →
+  SDL_Gamepad):** `gamepad button=0 down/up` (SOUTH; A toggled the accent — screenshot sha changed
+  `2e0d4a3d…` → `e6897af8…`), `gamepad button=11 down/up` (DPAD_UP via `ABS_HAT0Y`), `gamepad axis=0
+  value=32767/0` (LEFT_X), `gamepad axis=4 value=32767/0` (LEFT_TRIGGER), `gamepad axis=5 value=32767/0`
+  (RIGHT_TRIGGER), `gamepad button=1 down` (EAST) → clean exit after 1042 frames (init `exited: code=0
+  signal=0`).
+- **Reserved/lifecycle/terminate:** injecting `BTN_MODE` on the clean uinput pad produced no bridge `buttons=`
+  change and no SDL gamepad event (SYSTEM stripped; bridge omits GUIDE). Injecting `KEY_PROG1` from a uinput
+  keyboard toggled the overlay: compositor `reserved button 0x94 action=1` → `GAME_FOREGROUND ->
+  PLAYOS_UI_FOREGROUND_WITH_GAME_BACKGROUND`, game `[lifecycle] event: BACKGROUND`; second press → back to
+  `GAME_FOREGROUND`, game `event: FOREGROUND`; overlay screenshot sha `33e33239…`. `playos-dev games terminate`
+  → game `TERMINATE` then exit in ~150 ms, init `exited: code=0 signal=0`; manual run with SIGTERM (timeout)
+  handled by the bridge → `TERMINATE` + clean exit.
+- **Per-profile storage:** switching with trusted `SetActiveProfile` (`rc=0`, `ActiveProfileChanged`) to `u5`
+  and back to `default` created `/data/profiles/u5/{saves,cache}/com.example.template-sdl3-game` and
+  `/data/profiles/default/...`, each with `<save>/xkb`; game ran and exited code 0 under both (profile
+  `active profile: u5` / `default` in init log).
+- **No SDL event-device scan:** SDL joystick enumeration is only `id=3 PlayOS Virtual Gamepad virtual=1
+  gamepad=1` (`SDL joysticks=1`); build config has `SDL_JOYSTICK_LINUX 1`, `SDL_JOYSTICK_VIRTUAL 1`, no
+  `SDL_USE_LIBUDEV`; Ally/emulator built kernels have `CONFIG_INPUT_JOYDEV` unset and no `/dev/input/js*`;
+  `strace` is not installed on the dev image (kernel config + enumeration + `SDL_HINT_JOYSTICK_LINUX_CLASSIC=1`
+  used instead); no `/proc` reliance in the bridge; `/usr/share/libdrm/amdgpu.ids: Permission denied` is
+  non-fatal.
+- **S104 follow-up:** emulator/QEMU/Intel `mesa3d` clean (`mesa3d-dirclean`) rebuilt with `glvnd=enabled`/
+  `glx=dri`, restoring EGL (`libEGL_mesa`/`libGLX_mesa`/`50_mesa.json`); image checks pass on all five and
+  `qemu-boot-check.sh` passes; updated sizes: Intel squashfs 79,134,720, QEMU cpio 96,777,216, emulator cpio
+  86,151,168.
+
+### Parked / known gaps
+
+- **SUSPEND/RESUME** system suspend path not exercised on hardware (the callback/state machine handles
+  SUSPEND/RESUME and is covered by pure-logic tests); BACKGROUND/FOREGROUND was exercised via the overlay.
+- **Human checks:** audio/video feel, input latency, gameplay session (S108); production image run; long soak.
+- **`playos-dev input` gamepad DB-index quirk:** devd's uinput registers `BTN_TL2`/`BTN_TR2`, shifting SDL's
+  DB button indices so `MODE` becomes `R3`; reserved/DPAD tests used a clean Xbox-layout uinput device. Fixing
+  devd's uinput layout is a dev-tooling follow-up (image change), documented in G-049.
+- `/usr/share/libdrm/amdgpu.ids` Landlock denial is non-fatal and stays out of the allowlist.
+- Emulator has no devd/SSH/screenshots/ALSA/strace; its runtime evidence is the kept serial/compositor/game
+  logs (software GL, 2 commits/s). SDL keyboard text input is not exercised (no keyboard focus by design).
+- Starter debug logs include `[sdl] input ...` state changes at DEBUG (useful evidence; no UI impact).

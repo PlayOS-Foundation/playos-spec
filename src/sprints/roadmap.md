@@ -436,7 +436,7 @@ image/Buildroot/`versions.lock` change is needed in Phase 2. Governed by
 |---|---|---|---|
 | O1 | [104](Sprint-104.md) — SDL3 Framework Runtime in Buildroot and Target Images | **done** (2026-12-25) | —; Phase 1; touches `playos-refdistro` (br2-external package, five defconfigs, image checks) |
 | O2 | [105](Sprint-105.md) — SDK SDL3 Framework Export and Meson Cross-Build Support | **done** (2026-12-25) | **O1**; Phase 1; touches `playos-refdistro` (`export-sdk.sh`), `playos-tools` (SDK framework/Meson/templates/docs) |
-| O3 | [106](Sprint-106.md) — PlayOS–SDL3 Bridge and Framework End-to-End Validation | **specified** (2026-12-25) | **O1 + O2**; Phase 1; touches `playos-tools` (bridge/template/docs) |
+| O3 | [106](Sprint-106.md) — PlayOS–SDL3 Bridge and Framework End-to-End Validation | **done** (2026-12-25) | **O1 + O2**; Phase 1; touches `playos-tools` (bridge/template/docs) |
 | O4 | [107](Sprint-107.md) — Taisei SDK Build and PlayOS Game Bundle | **specified** (2026-12-25) | **O1–O3**; Phase 2; touches `playos-tools` (`ports/taisei`) |
 | O5 | [108](Sprint-108.md) — Taisei PlayOS Integration, Verification and SDL Porting Playbook | **specified** (2026-12-25) | **O4** (+ O3 bridge); Phase 2; touches `playos-tools`, close-out docs |
 
@@ -474,7 +474,7 @@ execution order for the remaining sprints. Independent work can run in parallel 
 | 24 | [20](Sprint-20.md) — Media/browser strategy assessment | — | **post-MVP assessment only**, unscheduled | No implementation work approved |
 | 25 | [104](Sprint-104.md) — SDL3 Framework Runtime in Buildroot and Target Images | O | **done** (2026-12-25); Phase 1 #1 | SDL3 + dep stack as shared PlayOS framework libs in all five images; image assertion + size budget; enables Phase 2 runtime |
 | 26 | [105](Sprint-105.md) — SDK SDL3 Framework Export and Meson Cross-Build Support | O | **done** (2026-12-25); Phase 1 #2 | `sdk/frameworks/sdl3` + Meson cross build + SDL3 starter; no image change |
-| 27 | [106](Sprint-106.md) — PlayOS–SDL3 Bridge and Framework End-to-End Validation | O | **specified** (2026-12-25); after S104+S105; Phase 1 #3 | `playos_sdl` bridge + sandboxed emulator/Ally validation; no image change |
+| 27 | [106](Sprint-106.md) — PlayOS–SDL3 Bridge and Framework End-to-End Validation | O | **done** (2026-12-25); Phase 1 #3 | `playos_sdl` bridge + sandboxed emulator/Ally validation; no image change |
 | 28 | [107](Sprint-107.md) — Taisei SDK Build and PlayOS Game Bundle | O | **specified** (2026-12-25); Phase 2 #1; after S104–S106 | SDK-only Taisei build/bundle; first frame/audio/storage on Ally; no distribution change |
 | 29 | [108](Sprint-108.md) — Taisei PlayOS Integration, Verification and SDL Porting Playbook | O | **specified** (2026-12-25); Phase 2 #2; after S107 | input/lifecycle/storage verification + SDL3 porting playbook; no image/allowlist change |
 
