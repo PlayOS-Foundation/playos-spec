@@ -156,7 +156,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [107](Sprint-107.md) | Taisei SDK Build and PlayOS Game Bundle | SDK-only musl build of upstream Taisei Project (`gl33`) packaged as a self-contained `/data/games/org.taisei-project.taisei` bundle; no distribution change — **Phase 2 (port)** |
 | [108](Sprint-108.md) | Taisei PlayOS Integration, Verification and SDL Porting Playbook | Controller-only input, lifecycle, fullscreen, per-profile storage and sandbox audit verified on Ally + emulator; reusable SDL3 porting playbook — **Phase 2 (port + SDK integration)** |
 | [109](Sprint-109.md) | PlayOSUniverse Cloud Service Scaffold and Postgres Service Pattern | Ticket-verifying Go service kit (JWKS/tenant/Postgres per-service DB/migrations/rate limit), backup discovery and self-host guide — **done 2026-12-25** |
-| [110](Sprint-110.md) | PlayOSUniverse P4 Leaderboards and High Scores | Tenant-scoped leaderboards service: signed board definitions, best-score API (top-N/around-me), Postgres storage, Compose/Caddy/VPS deployment |
+| [110](Sprint-110.md) | PlayOSUniverse P4 Leaderboards and High Scores | Tenant-scoped leaderboards service: signed board definitions, best-score API (top-N/around-me), Postgres storage, Compose/Caddy/VPS deployment — **done 2026-12-25** |
 | [111](Sprint-111.md) | PlayOSUniverse P5 Achievements and Trophies | Tenant-scoped achievements service: signed definitions, idempotent unlocks, monotonic progress/list API, Postgres storage, Compose/Caddy deployment |
 | [112](Sprint-112.md) | PlayOS SDK Cloud Services Integration (Leaderboards, Achievements, Offline Queue) | Additive `playos_cloud.h` libplayos API, daemon-supplied base URL/trusted shell tickets, local-first saves queue, manifest schema, sample and SDK docs |
 | [113](Sprint-113.md) | PlayOS Shell Cloud Services UI (Trophies and Leaderboards) | OpenXMB Trophies and Leaderboards screens, Game Detail summaries/entry points, offline/unlinked states and non-blocking refresh |
@@ -462,7 +462,7 @@ change (SDK export uses existing payload).
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
 | P1 | [109](Sprint-109.md) — PlayOSUniverse Cloud Service Scaffold and Postgres Service Pattern | **done** (2026-12-25) | S25/S101 + S103; unblocks P2/P3 |
-| P2 | [110](Sprint-110.md) — PlayOSUniverse P4 Leaderboards and High Scores | **specified** (2026-12-25) | P1; S25 tickets; S103 live stack |
+| P2 | [110](Sprint-110.md) — PlayOSUniverse P4 Leaderboards and High Scores | **done** (2026-12-25) | P1; S25 tickets; S103 live stack |
 | P3 | [111](Sprint-111.md) — PlayOSUniverse P5 Achievements and Trophies | **specified** (2026-12-25) | P1; S25 tickets; S103 live stack (parallel with P2) |
 | P4 | [112](Sprint-112.md) — PlayOS SDK Cloud Services Integration | **specified** (2026-12-25) | P2 + P3; S25/S102; gates P5 |
 | P5 | [113](Sprint-113.md) — PlayOS Shell Cloud Services UI | **specified** (2026-12-25) | P2 + P3 + P4; S78/S101 shell OpenXMB patterns |
@@ -478,8 +478,8 @@ lane alongside it, then complete the SDK/marketplace chain, with optional work l
 | Order | Sprint | Track | Status / gate | Notes |
 |---|---|---|---|---|
 | 1 | [109](Sprint-109.md) — PlayOSUniverse Cloud Service Scaffold and Postgres Service Pattern | P (primary) | **done** (2026-12-25) | ticket verifier/JWKS, tenant middleware, per-service DB/role/migrations, backup discovery, self-host guide; unblocks S110/S111 |
-| 2a | [110](Sprint-110.md) — PlayOSUniverse P4 Leaderboards and High Scores | P (primary) | **next** — S109 done; parallel with S111 | `leaderboardd`, signed board defs, best-score/top-N/around-me API, Compose/Caddy/VPS |
-| 2b | [111](Sprint-111.md) — PlayOSUniverse P5 Achievements and Trophies | P (primary) | **next** — S109 done; parallel with S110 | `achievementd`, signed definitions, idempotent unlock/progress/list API, Compose/Caddy/VPS |
+| 2a | [110](Sprint-110.md) — PlayOSUniverse P4 Leaderboards and High Scores | P (primary) | **done** (2026-12-25) | `leaderboardd`, signed board defs, best-score/top-N/around-me API, Compose/Caddy/VPS |
+| 2b | [111](Sprint-111.md) — PlayOSUniverse P5 Achievements and Trophies | P (primary) | **next** — S109 done (S110 done); parallel track complete | `achievementd`, signed definitions, idempotent unlock/progress/list API, Compose/Caddy/VPS |
 | 3 | [112](Sprint-112.md) — PlayOS SDK Cloud Services Integration | P (primary) | after S110 + S111 | `playos_cloud.h` libplayos API, daemon base URL/trusted shell ticket, local saves queue, manifest schema, sample/docs |
 | 4 | [113](Sprint-113.md) — PlayOS Shell Cloud Services UI | P (primary) | after S112 | OpenXMB Trophies/Leaderboards screens, Game Detail entries, offline/unlinked states, non-blocking refresh |
 | 5 | [97](Sprint-97.md) — ROG Ally Suspend/S0i3 and MCU Wake | N (parallel) | after S96; can start alongside S109 | PM/SUSPEND/RTC_CLASS/AMD_PMC + Ally MCU path; on-device sleep/wake/clock proof — highest-impact Ally hardware item |

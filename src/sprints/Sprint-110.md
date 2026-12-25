@@ -12,7 +12,7 @@ board with a `leaderboards` ticket and read the global top-N and personal rank a
 identity Compose stack, covered by tests, backed up daily, and rejects unknown boards,
 bad scores, foreign tenants and non-ticket callers.
 
-**Status:** 🟡 Specified (2026-12-25) — implementation not started.
+**Status:** ✅ Done (2026-12-25) — implemented and verified live on the VPS (`leaderboardd`, DB, Caddy route, real ticket flow, backup); tests green.
 
 **Sequencing:** Requires S109 (scaffold) and S25 (tickets/JWKS); depends on S103 live
 identity stack for deployment. Gates S112 (client/SDK calls) and S113 (shell leaderboard
@@ -197,14 +197,14 @@ No `playos-platform-api`, `playos-shell`, `playos-tools` or image changes (S112/
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S110-T1 | Add migrations + store + definition import CLI (order-aware best upsert, rank/around queries, validation); unit tests | `playos-cloud` | not started |
-| S110-T2 | Add `leaderboardd` HTTP API with `cloudsvc` auth middleware, handlers, JSON errors, rate limit; OpenAPI `api/leaderboards.yaml`; tests for higher/lower, ties, bounds, unknown board, tenant/title isolation | `playos-cloud` | not started |
-| S110-T3 | Add `Dockerfile.leaderboardd`, Compose service, Caddy route before `/api/*`, DB init script integration; update loops/docs | `playos-cloud` | not started |
-| S110-T4 | Add CI job (Go tests/vet/build) + deployment/self-host docs + backup verification; extend smoke checks for unauthenticated 401 | `playos-cloud` | not started |
-| S110-T5 | Deploy to the VPS stack (`/opt/playos-cloud`), create DB/role, import a test title/board, mint a real `leaderboards` ticket via `accountd`, submit/read scores, verify backup + Caddy/accountd routes unchanged | `playos-cloud` (VPS) | not started |
-| S110-T6 | Run full contract/identity tests, `check-drift.sh`, `check-secrets.sh`, `test-public-config.sh`, backup script; record evidence | `playos-cloud` | not started |
-| S110-T7 | Verify tenant isolation with a second realm/tenant fixture (ticket tenant) and no cross-tenant rows | `playos-cloud` | not started |
-| S110-T8 | Close-out: Result write-up, pins, roadmap status, memory map notes | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S110-T1 | Add migrations + store + definition import CLI (order-aware best upsert, rank/around queries, validation); unit tests | `playos-cloud` | done |
+| S110-T2 | Add `leaderboardd` HTTP API with `cloudsvc` auth middleware, handlers, JSON errors, rate limit; OpenAPI `api/leaderboards.yaml`; tests for higher/lower, ties, bounds, unknown board, tenant/title isolation | `playos-cloud` | done |
+| S110-T3 | Add `Dockerfile.leaderboardd`, Compose service, Caddy route before `/api/*`, DB init script integration; update loops/docs | `playos-cloud` | done |
+| S110-T4 | Add CI job (Go tests/vet/build) + deployment/self-host docs + backup verification; extend smoke checks for unauthenticated 401 | `playos-cloud` | done |
+| S110-T5 | Deploy to the VPS stack (`/opt/playos-cloud`), create DB/role, import a test title/board, mint a real `leaderboards` ticket via `accountd`, submit/read scores, verify backup + Caddy/accountd routes unchanged | `playos-cloud` (VPS) | done |
+| S110-T6 | Run full contract/identity tests, `check-drift.sh`, `check-secrets.sh`, `test-public-config.sh`, backup script; record evidence | `playos-cloud` | done |
+| S110-T7 | Verify tenant isolation with a second realm/tenant fixture (ticket tenant) and no cross-tenant rows | `playos-cloud` | done |
+| S110-T8 | Close-out: Result write-up, pins, roadmap status, memory map notes | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -260,4 +260,32 @@ No `playos-platform-api`, `playos-shell`, `playos-tools` or image changes (S112/
 
 ## Result
 
-**Closed:** — (filled at close-out).
+**Closed:** 2026-12-25 on `playos-cloud` `84ac790`.
+
+- **Service:** `cmd/leaderboardd` + `internal/leaderboards` (definitions/store/API/import),
+  migrations (`leaderboard_defs`, `leaderboard_entries`, order-aware rank indexes),
+  OpenAPI `api/leaderboards.yaml`, `Dockerfile.leaderboardd`.
+- **API:** `GET /api/v1/leaderboards/{title}`, `GET /api/v1/leaderboards/{title}/{board}`
+  (`limit` 1–100, `around=1`), `POST /api/v1/leaderboards/{title}/{board}/scores`;
+  ticket auth via `internal/cloudsvc` with `aud=leaderboards` and path-title enforcement;
+  best-only upsert for `higher`/`lower`; deterministic tiebreak
+  (`achieved_at ASC, account_id ASC`); JSON error envelope; per-account write rate limit.
+- **Deployment:** VPS `auth.playos.dev` Compose has `leaderboardd` healthy on the internal
+  network, Caddy routes `/api/v1/leaderboards/*` before `/api/*` (Caddy container was
+  recreated to remount the updated Caddyfile), `playos_leaderboards` DB/role created via
+  `init-cloud-db.sh leaderboards`, and `backup-postgres.sh` dumped
+  `playos_leaderboards-20261225T234229Z.sql`.
+- **Verification:** `go test ./...` + `go vet ./...` green; SQL store integration test
+  passed against local PostgreSQL (`PLAYOS_TEST_DATABASE_URL`) covering higher/lower best
+  semantics, ties, around-me, immutable definition conflict and tenant isolation;
+  `public-smoke.sh` (including 401 JSON for `/api/v1/leaderboards/*`), `check-drift.sh`,
+  `check-secrets.sh`, contract tests (15 passed / 2 skipped) and `test-public-config.sh`
+  all pass. Live VPS proof: imported test title/boards, created a temporary player user,
+  minted a real `leaderboards` ticket via `accountd`, submitted 123→100 (`improved:true`
+  then `false`), lower-board 900, read top/around/me, confirmed unknown board 404; temp
+  user/test rows cleaned up and DB confirmed empty; existing `/api/v1/account` route
+  still returns 401 JSON.
+- **CI/docs:** account workflow runs Go tests/vet, OpenAPI parse for both specs and
+  builds `Dockerfile.leaderboardd`; `docs/cloud-services-selfhost.md` documents DB/role,
+  import CLI, API and Caddy ordering; `public-smoke.sh`/`test-public-config.sh` extended.
+- **Pins:** `playos-refdistro` and `playos-memorymap` updated.
