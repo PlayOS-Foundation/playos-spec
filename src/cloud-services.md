@@ -241,8 +241,8 @@ is unlinked and are not deleted on unlink.
 
 ## 5. SDK and Platform API exposure (Sprint 112)
 
-`playos-platform-api` adds an additive header `playos_cloud.h` (implemented in a later
-sprint); exact symbol names are finalized there, but the required surface is:
+`playos-platform-api` adds the additive header `playos_cloud.h` (implemented in Sprint
+112, library 0.7.0, `PLAYOS_API_VERSION 1`); the exact surface is:
 
 - **Game-facing calls** (inside the game sandbox, using the inherited
   `PLAYOS_ACCOUNT_FD` ticket transport; the game title is derived by the daemon from the
@@ -254,7 +254,9 @@ sprint); exact symbol names are finalized there, but the required surface is:
   - `playos_achievement_progress(achievement_id, value)`
   - `playos_achievement_list(json_out, len)`
 - **Trusted shell calls** (over `/run/playos/account.sock`, peer-checked trusted gid):
-  obtain a service ticket for an explicit `(service, title)` plus cached list reads; the
+  `playos_cloud_service_ticket(profile_id, service, title, ticket_out, n)` and
+  `playos_cloud_shell_get(profile_id, service, title, path, &json, &len)` obtain a
+  service ticket for an explicit `(profile, service, title)` plus bounded GET reads; the
   shell never reads `/data/config` secrets or talks to Keycloak.
 - **Cloud base URL:** the game sandbox cannot read `/data/config/universe-url`; the
   account daemon supplies the trusted base URL (or a `playos_account_info`/ticket-reply

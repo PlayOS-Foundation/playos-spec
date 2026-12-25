@@ -442,21 +442,21 @@ Passwords are zeroed and never stored. Full signatures and semantics are in
 
 ---
 
-### 5.10 `playos_cloud.h` (Sprint 112, additive — specified)
+### 5.10 `playos_cloud.h` (Sprint 112, additive — implemented)
 
 PlayOSUniverse P4/P5 cloud services for games and the trusted shell, built on the
 P1 ticket transport. Games call the leaderboard/achievement functions over the
 inherited `PLAYOS_ACCOUNT_FD`; the game title is always derived by the account
 daemon from the game binding (never supplied by the game). The trusted shell uses
-`account.sock` to obtain a service ticket for an explicit `(service, title)` and
-read lists. The cloud base URL comes from the trusted daemon (not hardcoded and
-not read from `/data/config` by the sandboxed game).
-
-Indicative surface (final signatures and error codes are locked in
-[Sprint 112](sprints/Sprint-112.md); contract in
-[Part XV-A §5](cloud-services.md#5-sdk-and-platform-api-exposure-sprint-112)):
+`/run/playos/account.sock` (peer-checked) to obtain a service ticket for an
+explicit `(profile_id, service, title)` and to read lists. The cloud base URL
+comes from the trusted daemon (`base_url` on the ticket reply), never hardcoded
+and never read from `/data/config` by the sandboxed game.
 
 ```c
+#include <stddef.h>
+
+/** Returns 1 when a game/shell account transport is available, else 0. */
 int playos_cloud_supported(void);
 
 /* Game-facing: title derived from the game binding. */
@@ -469,17 +469,31 @@ int playos_achievement_progress(const char *achievement_id, double value);
 int playos_achievement_list(char **json_out, size_t *len);
 
 /* Trusted shell only (peer-checked account.sock). */
-int playos_cloud_service_ticket(const char *service, const char *title,
-                                char *ticket_out, size_t n);
+int playos_cloud_service_ticket(const char *profile_id, const char *service,
+                                const char *title, char *ticket_out, size_t n);
+int playos_cloud_shell_get(const char *profile_id, const char *service,
+                           const char *title, const char *path,
+                           char **json_out, size_t *len);
 ```
 
 - Local-first: `<saves_path>/.playos/cloud/{leaderboards,achievements}.json` are
   written atomically before any network call; offline/unlinked returns local
-  success with pending sync, never blocks launch.
+  success with `"offline":true` and pending sync flags, never blocks launch.
+  Local bests use the manifest `order` (higher/lower); achievements merge
+  monotonically. A successful sync clears the pending marker.
+- JSON out buffers are `malloc`'d and owned by the caller (`free()`); on error
+  they are left `NULL`.
+- Board/achievement slugs are `[a-z0-9._-]{1,64}`; non-finite scores, bad limits
+  and invalid IDs return `-EINVAL`.
 - All calls are bounded (ticket/write ≤ 2 s, read ≤ 5 s); failures return
-  negative errno values (`-ENOTCONN`, `-ETIMEDOUT`, `-ENOENT`, `-EINVAL`,
-  `-ENOTSUP` in stub).
-- `PLAYOS_API_VERSION` stays 1; the library version bumps in a minor release.
+  negative errno values (`-EACCES` 401/403, `-EAGAIN` 429, `-ENOENT` 404,
+  `-ENETUNREACH`/`-ETIMEDOUT`, `-EIO`, `-ENOTSUP` without transport or when an
+  old daemon omits `base_url`/`title`).
+- The account daemon's `TicketReply` and trusted-shell `ServiceTicketReply`
+  carry the additive `base_url` (and `title` for game tickets) fields; the
+  companion `ServiceTicket` request requires a trusted peer.
+- `PLAYOS_API_VERSION` stays 1; `PLAYOS_API_VERSION_MINOR` is 7 and the library
+  version is 0.7.0 (additive symbols, SONAME `libplayos.so.0` unchanged).
 
 ---
 

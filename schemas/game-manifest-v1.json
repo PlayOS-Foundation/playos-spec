@@ -58,6 +58,115 @@
     "icon": {
       "type": "string",
       "description": "Path to a PNG icon, relative to the game directory (e.g. assets/icon.png)."
+    },
+    "leaderboards": {
+      "type": "array",
+      "maxItems": 32,
+      "uniqueItems": true,
+      "description": "Optional cloud leaderboard definitions imported by leaderboardd (Sprint 110/112). IDs are unique slugs.",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "id",
+          "name",
+          "score_type",
+          "order"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9._-]{1,64}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 240
+          },
+          "score_type": {
+            "type": "string",
+            "enum": [
+              "integer",
+              "decimal",
+              "duration_ms"
+            ]
+          },
+          "order": {
+            "type": "string",
+            "enum": [
+              "higher",
+              "lower"
+            ]
+          },
+          "min": {
+            "type": "number"
+          },
+          "max": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 16
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "public",
+              "private"
+            ]
+          }
+        }
+      }
+    },
+    "achievements": {
+      "type": "array",
+      "maxItems": 128,
+      "uniqueItems": true,
+      "description": "Optional cloud achievement/trophy definitions imported by achievementd (Sprint 111/112). IDs are unique slugs.",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "id",
+          "name",
+          "description"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9._-]{1,64}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 240
+          },
+          "icon": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "hidden": {
+            "type": "boolean"
+          },
+          "points": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "target": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        }
+      }
     }
   }
 }
