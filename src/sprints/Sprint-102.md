@@ -14,7 +14,7 @@ first load; host fault-injection tests prove recovery for truncated writes, bad 
 missing backups, ENOSPC/rename failures and lock contention, and the Ally shows the
 migration and recovery working across reboot.
 
-**Status:** 🟡 Specified (2026-12-25) — implementation not started.
+**Status:** ✅ Done (2026-12-25) — implemented and verified on host + Ally hot-swap; full image/OTA parked.
 
 **Sequencing:** Follow-up to Sprint 101 (done) and the global Downloads queue
 persistence; independent of the device-profile and Ally hardware lanes. Touches
@@ -272,14 +272,14 @@ load:    main -> crc -> OK
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S102-T1 | Lock contract + ADR-0023: envelope, CRC slice rule, generation names, result codes, mode/path/lock semantics, legacy migration, adoption map | `playos-spec` | not started |
-| S102-T2 | Implement `libplayos-store` in `playos-runtime`: CRC32, bounded envelope parse/build, atomic save with `.tmp`/fsync/rename/dir-fsync, `.bak`/`.prev` rotation, `.bad` quarantine + recovery, advisory lock, path helpers, logging hook, fault-injection seam; CTest suite | `playos-runtime` | not started |
-| S102-T3 | Shell adoption: `settings.c` system/profile + `downloads.c` global through the store with legacy v1 migration and unchanged APIs/schemas; extend `test_settings`/`test_downloads`; CTest green; zero warnings | `playos-shell` | not started |
-| S102-T4 | Init `profiles.json` and account daemon sealed-token atomic writes through the shared helper; permissions and existing tests preserved; daemon CTest + mock integration green | `playos-init`, `playos-cloud` | not started |
-| S102-T5 | Diagnostics: structured recovery/quarantine/migration logs + `playos-devd` doctor/status report (`.bad` presence, last recovery); document paths; no secret content logged | `playos-cloud`, `playos-tools`/`playos-devd` | not started |
-| S102-T6 | Fault-injection + soak suite: torn/truncated store, bad CRC, missing/ corrupt backup, ENOSPC/partial write, rename failure, lock contention, migration round-trip, rapid save/load cycles; deterministic host tests | `playos-runtime`, `playos-shell` | not started |
-| S102-T7 | E2E + Ally: build image (or hot-swap) with new store; verify legacy settings/downloads migrate, corrupt store recovers from `.bak`/`.prev` on reboot, profile isolation and downloads global queue remain; screenshots/log evidence | `playos-refdistro`, `playos-memorymap` | not started |
-| S102-T8 | Close-out: Result, pins, roadmap/STATUS, park notes | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S102-T1 | Lock contract + ADR-0023: envelope, CRC slice rule, generation names, result codes, mode/path/lock semantics, legacy migration, adoption map | `playos-spec` | done |
+| S102-T2 | Implement `libplayos-store` in `playos-runtime`: CRC32, bounded envelope parse/build, atomic save with `.tmp`/fsync/rename/dir-fsync, `.bak`/`.prev` rotation, `.bad` quarantine + recovery, advisory lock, path helpers, logging hook, fault-injection seam; CTest suite | `playos-runtime` | done |
+| S102-T3 | Shell adoption: `settings.c` system/profile + `downloads.c` global through the store with legacy v1 migration and unchanged APIs/schemas; extend `test_settings`/`test_downloads`; CTest green; zero warnings | `playos-shell` | done |
+| S102-T4 | Init `profiles.json` and account daemon sealed-token atomic writes through the shared helper; permissions and existing tests preserved; daemon CTest + mock integration green | `playos-init`, `playos-cloud` | done |
+| S102-T5 | Diagnostics: structured recovery/quarantine/migration logs + `playos-devd` doctor/status report (`.bad` presence, last recovery); document paths; no secret content logged | `playos-cloud`, `playos-tools`/`playos-devd` | done |
+| S102-T6 | Fault-injection + soak suite: torn/truncated store, bad CRC, missing/ corrupt backup, ENOSPC/partial write, rename failure, lock contention, migration round-trip, rapid save/load cycles; deterministic host tests | `playos-runtime`, `playos-shell` | done |
+| S102-T7 | E2E + Ally: build image (or hot-swap) with new store; verify legacy settings/downloads migrate, corrupt store recovers from `.bak`/`.prev` on reboot, profile isolation and downloads global queue remain; screenshots/log evidence | `playos-refdistro`, `playos-memorymap` | done |
+| S102-T8 | Close-out: Result, pins, roadmap/STATUS, park notes | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -356,3 +356,35 @@ load:    main -> crc -> OK
 | Secret exposure | Explicit 0600 mode for sensitive stores, 0700 dirs, no secret content in logs/doctor; permissions tests |
 | Build coupling (init/shell/daemon sharing source) | Canonical source in playos-runtime with the same relative-path compile pattern as `playos-init/ipc`; Buildroot packaging/pin tests; no public SDK ABI change |
 | Performance/disk wear in shell | Writes stay debounced (~1 s) and atomic; only on dirty state; measure no regression in shell frame cadence |
+
+---
+
+## Result (2026-12-25)
+
+**Closed:** 2026-12-25 on `playos-runtime` `5172cb5`, `playos-init` `b58997f`,
+`playos-cloud` `b2c4adb`, `playos-shell` `35f9c49`, `playos-refdistro` `f5c1eef`
+(+ pins), `playos-spec` (ADR-0023 + this Result).
+
+### Delivered
+
+| Repo | Commit | Scope |
+|---|---|---|
+| `playos-runtime` | `5172cb5` | `libplayos-store` (`include/playos-runtime/store.h`, `src/store.c`): envelope `format/v/crc32/data` with IEEE CRC-32 over exact data bytes, bounded parse, atomic temp+fsync+backup rotation (`main → .bak → .prev`)+rename+dir-fsync, `.bad`/`.bad.1` quarantine + recovery order, advisory `flock` (`<path>.lock`) with timeout, explicit modes, safe global/profile path helpers, legacy plain-JSON accept + `.legacy` copy, typed results, logger hook, test fault injection; `test_store` covers CRC vector, round-trip, legacy, generations/quarantine, version rejection, too-large, all fault bits, lock contention, binary helper; `playos-runtime` CTest 3/3 |
+| `playos-init` | `b58997f` | `profiles.json` load/save through the shared store (schema unchanged, `.bak` compatible, 64 KiB bound); CTest 12/12 |
+| `playos-cloud` | `b2c4adb` | Account daemon `seal.c` uses `playos_store_write_atomic` for account key + sealed `PLSA1` tokens (0600, format unchanged); CTest 3/3 + daemon↔mock integration `OK` |
+| `playos-shell` | `35f9c49` | `settings.c` (system + profile) and `downloads.c` (global queue) load/save via store with legacy migration; removed duplicated atomic/backup code; `test_downloads` extended (legacy downloads.json → `.legacy` + envelope, recovery/backup, bad version `.bad`); shell 21/21 CTest, zero new warnings |
+| `playos-refdistro` | `f5c1eef` | Buildroot wiring (`playos-right` staging copies `store.h`/`libplayos-store.a`; init/account `PLAYOS_STORE_*` opts; package rebuilds green), `playos-devd doctor` `stores` check (presence + `.bad`/`.bad.1` count) |
+| `playos-spec` | ADR-0023 + Result | Shared durable store decision, shell spec note, roadmap/SUMMARY |
+
+### Evidence
+
+- `test_store`: 100% pass (including fault injection for ENOSPC/partial/fsync/rename/crash-after-tmp/crash-after-backup, lock contention, `.bak`→`.prev` recovery, `.bad`/`.bad.1` rotation, legacy, permissions 0600).
+- `playos-init` 12/12; `playos-account` 3/3 + mock integration OK; `playos-shell` 21/21 (settings + downloads legacy migration tests); zero shell source warnings.
+- Buildroot rebuild of `playos-runtime`, `playos-shell`, `playos-init`, `playos-account` succeeded; target binaries rebuilt; `playos-devd` host build green.
+- **Ally hot-swap (0.3.25):** seeded legacy `downloads.json` with completed + paused entries; new shell loaded them (`.legacy` copy created), X clear-completed wrote a `playos-store` envelope (CRC + data), then after corrupting the primary and restarting, shell quarantined it to `.bad` and recovered the queue from `.bak` (`store: quarantined` / `store: recovered` in log; Downloads screen showed the remaining paused item); legacy `settings.json` / profile settings were copied to `.legacy`. Device restored to picker/physical controller; test download files/debug route removed.
+
+### Parked
+
+- Full Buildroot image/OTA containing S102 components (init + shell + account + runtime) is parked on the dev image build; Ally verification used hot-swapped shell/daemon on 0.3.25 (init PID 1 cannot be hot-swapped).
+- `playos-devd doctor` `stores` check is host-build verified; on-device doctor output will be exercised with the next image.
+- Legacy settings files remain plain JSON until the next settings save rewrites them as envelopes (by design); `.legacy` copies are kept.

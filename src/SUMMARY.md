@@ -210,6 +210,7 @@
 - [ADR-0020 — Renderer-Agnostic SDK and Multi-API Graphics Stacks](adr/ADR-0020-renderer-agnostic-sdk.md)
 - [ADR-0021 — Shell Vector Rendering: SDF Primitives, Prerasterized SVG Assets, Deferred GPU Vector Layer](adr/ADR-0021-shell-vector-rendering.md)
 - [ADR-0022 — Shell Vector Renderer Evaluation: Defer NanoVG and nanovgXC (NO-GO Now)](adr/ADR-0022-shell-vector-renderer-evaluation.md)
+- [ADR-0023 — Shared Durable Store for Global and Per-Profile Persistence](adr/ADR-0023-shared-durable-store.md)
 
 ---
 
