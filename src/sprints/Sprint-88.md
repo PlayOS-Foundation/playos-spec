@@ -9,7 +9,7 @@ host tests.
 profile with a safe generic fallback; `playos-init` logs the active profile id/schema/hash at
 boot and exposes it in status; no compositor/shell behavior changes yet.
 
-**Status:** 🟡 Specified (2026-12-24) — implementation not started.
+**Status:** 🟢 Done (2026-12-25) — loader/public API, init status and QEMU/Ally validation complete; consumer migration remains Sprint 89.
 
 **Sequencing:** After [Sprint 87](Sprint-87.md) (installed artifact and selection); gates
 Sprint 89 consumer migration. Touches `playos-platform-api`, `playos-init` and `playos-spec`;
@@ -187,10 +187,10 @@ state; boot continues. Add host tests for the status extraction/fallback.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S88-T1 | Implement cached profile JSON loader with schema-version check, hash, fallback and parser tests | `playos-platform-api` | not started |
-| S88-T2 | Add `playos_device.h` public API and capability/probe/input/display resolution; bump API/ABI version; add host tests (including stub backend) | `playos-platform-api` | not started |
-| S88-T3 | Read/validate profile identity + hash in init boot, log it, add QueryStatus fields and host tests | `playos-init` | not started |
-| S88-T4 | Close-out: Result evidence, pins, roadmap/STATUS/feature-page updates | `playos-spec`, `playos-platform-api`, `playos-init`, `playos-memorymap` | not started |
+| S88-T1 | Implement cached profile JSON loader with schema-version check, hash, fallback and parser tests | `playos-platform-api` | done |
+| S88-T2 | Add `playos_device.h` public API and capability/probe/input/display resolution; bump API/ABI version; add host tests (including stub backend) | `playos-platform-api` | done |
+| S88-T3 | Read/validate profile identity + hash in init boot, log it, add QueryStatus fields and host tests | `playos-init` | done |
+| S88-T4 | Close-out: Result evidence, pins, roadmap/STATUS/feature-page updates | `playos-spec`, `playos-platform-api`, `playos-init`, `playos-memorymap` | done |
 
 ---
 
@@ -242,5 +242,88 @@ state; boot continues. Add host tests for the status extraction/fallback.
 
 ## Result
 
-**Closed:** _pending_ — fill at close-out with API/header symbols, test counts, QEMU/Ally
-evidence (profile id/hash/status lines), ABI/version changes and any parked checks.
+**Closed:** 2026-12-25 — `playos-platform-api` `a55670b` (loader + public API + tests,
+library 0.6.0), `playos-init` `3758054` (device profile identity/hash + status), refdistro
+pins `0f58c8d` / package version `d3d80c4`; spec `device-profiles.md` §10; Ally/QEMU evidence
+recorded below.
+
+### Public API and behaviour
+
+- New public header `include/playos/playos_device.h`, included by `playos.h`:
+  `playos_device_profile_id/_name/_schema_version/_hash`,
+  `playos_device_has_capability/_capability_supported/_capability_probed`,
+  `playos_device_input_action(uint32_t evdev_code)`, `playos_device_input_alias(action)`,
+  `playos_device_display_width/_height/_refresh_rate`, and `PlayOSDeviceInputAction`.
+- Additive change only: integer `PLAYOS_API_VERSION` stays `1` (precedent S25/S101;
+  manifests use it as the compatibility ceiling), header minor and library/package version
+  bump to **0.6.0** (`libplayos.so.0.6.0`, SONAME unchanged).
+- Loader (`src/playos_device.c`): stdlib-only parser, cached immutable static state loaded
+  once; requires `schema_version == 1`, valid `device.id`, display fields in range and
+  required capabilities, tolerates unknown future keys; computes SHA-256 of the exact file
+  bytes; missing/malformed/unsupported profile installs the built-in fallback
+  (`id=generic`, `name=Generic fallback`, schema 0, hash empty, 1920x1080@60, required
+  `input.basic`/`display.info` only) and logs one warning. Internal test seams:
+  `playos__device_reset`, `playos__device_load_path`, `playos__device_set_probe_hook`.
+- Capability merge: `supported` from the profile, `probed` from hardware probes (input
+  controller/evdev nodes, touch, EDID display info, backlight, battery, platform_profile,
+  Armoury `ppt_pl1_spl`/`panel_overdrive`, battery charge threshold, `/sys/class/bluetooth`,
+  s2idle, overlay binary); `effective = supported AND probed`; unknown ids return 0.
+- Input mapping: profile alias-to-evdev mapping first, then built-in Xbox/ASUS defaults
+  (`BTN_MODE`/`KEY_PROG1`/`TRIGGER_HAPPY1`→HOME, `KEY_PROG2`/`TRIGGER_HAPPY2`→QUICK_SETTINGS,
+  volume keys, d-pad/face/start/select/sticks/triggers), then UNKNOWN; profile aliases remain
+  available as strings via `playos_device_input_alias`.
+- Init (`src/device_profile.c/h`): static PID 1 reads the JSON with a minimal parser,
+  validates id/schema, computes SHA-256 via existing `sha256.c`, logs
+  `[device] device profile id=<id> schema_version=1 sha256=<hash>` (or `WARN: ... using
+  generic fallback`), and adds `device_profile`, `device_profile_schema`,
+  `device_profile_hash` to QueryStatus (`status_json` buffer enlarged to 2048).
+
+### Host evidence
+
+- `playos-platform-api` stub ctest **8/8** (new `test_device`: valid profile, hash
+  determinism, unknown-key tolerance, supported/probed/effective intersection, profile
+  mapping override + default fallback, alias lookup, missing/malformed/wrong-schema/invalid-id/
+  missing-required fallbacks); evdev backend build + tests **4/4** passed; zero warnings in new
+  files.
+- `playos-init` ctest **14/14** (new `device_profile` test: valid extraction + SHA-256 match,
+  missing/malformed/schema-2/bad-id/missing-device fallbacks; zero new warnings).
+
+### QEMU evidence (`generic-desktop`)
+
+- `make qemu-build` EXIT=0 (`output/qemu/images/bzImage` + `rootfs.cpio`); profile artifact
+  verified in target and rootfs.cpio: `id=generic-desktop`, sha256
+  `e29e132a443e573d730e2c04205ca685492ec01276495c3bfac0d4dd1aa52694`.
+- `scripts/qemu-boot-check.sh --timeout 90`: booted to shell (playos-init PID 1);
+  init log `[device] device profile id=generic-desktop schema_version=1 sha256=e29e132a…`
+  and `[thermal] initialized ... platform_profile=absent` (QEMU keeps the EPP-only path).
+  Full log: `/tmp/tmp.tJXhnazZPY` (session artifact).
+
+### Ally device evidence (`rog-ally`, map `rog-ally` matched S87 artifact)
+
+- Local S87+S88+S96 dev image applied as v3 `.playosb` (rootfs + `bzImage.install`,
+  `playos-dev update ... --version 0.3.29 --reboot`), kernel `7.4.0`, active slot a.
+- Init log: `[device] device profile id=rog-ally schema_version=1
+  sha256=1f11ba2056b949581dc445bb6ff221f82de89eda6b323402a26ee285e1a42c7c`
+  (matches `/usr/share/playos/device-profile.json` from S87).
+- QueryStatus (via `/tmp/s88-status-probe`): `"device_profile":"rog-ally",
+  "device_profile_schema":1,"device_profile_hash":"1f11ba20…"`.
+- API probe (`/tmp/s88-device-probe`, libplayos 0.6.0):
+  `id=rog-ally name=ASUS ROG Ally schema=1 hash=1f11ba20…`;
+  effective capabilities `input.basic=1, input.touch=1, display.info=1,
+  display.brightness=1, power.battery=1, system.overlay=1`; intersection proven by
+  `power.firmware_profile/battery_limit/tdp` and `input.keyboard/mouse/touchpad`
+  (`supported=0 probed=1 effective=0`) and `display.panel_overdrive` `0/0`;
+  display `1920x1080@120`; aliases `home=asus_armoury`, `quick=asus_command_center`,
+  `dpad_up=BTN_DPAD_UP`; actions `BTN_SOUTH=BUTTON_A(9)`, `BTN_DPAD_UP=DPAD_UP(5)`,
+  `KEY_PROG1=HOME(1)`, `ABS_Z=RIGHT_TRIGGER(18)` (profile override win).
+- S96 regression re-verified on the same boot: platform_profile present, init
+  `platform_profile=applied`; consumer behavior/UI unchanged (S89 owns migration).
+
+### Parked
+
+- Consumer migration, quirk cleanup and read-only profile/capability diagnostics are
+  Sprint 89 (compositor/shell/overlay/tools unchanged in this sprint).
+- QEMU pivot/rollback check was not rerun for this close-out (kernel config QEMU unchanged;
+  boot-only evidence recorded above); production Ally build (`make ally-production-build`)
+  is running/verified separately in the S96 follow-up.
+- Profile probe for `panel_overdrive` stays false on this Ally firmware (attribute absent).

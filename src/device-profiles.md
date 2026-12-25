@@ -194,3 +194,28 @@ exists. `scripts/check-device-profile.sh --profile-id <id> --target DIR
 [--squashfs FILE] [--cpio FILE]` regenerates the expected JSON/hash from the
 pinned source and asserts byte equality in built artifacts; image CI workflows
 run this check for every target.
+
+## 10. Runtime loader and device API (Sprint 88) {#runtime-api}
+
+`libplayos` loads `/usr/share/playos/device-profile.json` once per process into
+immutable static data and exposes `include/playos/playos_device.h`:
+
+- identity: `playos_device_profile_id()`, `_name()`, `_schema_version()`, `_hash()`
+  (SHA-256 of the exact installed file bytes);
+- capabilities: `playos_device_has_capability()` (effective = supported AND probed),
+  `playos_device_capability_supported()`, `playos_device_capability_probed()`;
+- input: `playos_device_input_action(evdev_code)` (profile alias mapping, then built-in
+  Xbox/ASUS defaults, then UNKNOWN) and `playos_device_input_alias(action)` (profile string
+  or NULL);
+- display defaults: `playos_device_display_width()`, `_height()`, `_refresh_rate()`.
+
+A missing, malformed or unsupported profile installs a built-in fallback (`id=generic`,
+name `Generic fallback`, schema 0, empty hash, 1920x1080@60, required `input.basic` and
+`display.info` only) and logs one warning; it never aborts. Unknown keys are tolerated at
+runtime; a profile can never make absent hardware effective because of the probe
+intersection. The public change is additive: integer `PLAYOS_API_VERSION` stays `1`,
+library/package version is `0.6.0` (SONAME `libplayos.so.0` unchanged). `playos-init`
+reads the same identity/hash with a minimal static parser, logs
+`[device] device profile id=... schema_version=1 sha256=...` and exposes
+`device_profile`, `device_profile_schema`, `device_profile_hash` in `QueryStatus`.
+Consumer migration (compositor/shell/overlay/evdev/diagnostics) remains Sprint 89.

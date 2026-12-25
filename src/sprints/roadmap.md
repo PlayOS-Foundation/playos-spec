@@ -134,7 +134,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [85](Sprint-85.md) | Agent Build, Validation and Release Skill | Author and dry-run verify a maintained `playos-build-release` skill for the distribution build/test/pin/tag-release loop |
 | [86](Sprint-86.md) | Device Profile Contract and Schema | Make per-device profiles a normative, versioned, machine-validated contract with capability/action ids, merge/fallback rules and CI validation — **done 2026-12-25** |
 | [87](Sprint-87.md) | Build-Time Profile Export and Image Selection | Validate/export the selected profile at build time, install it read-only in every target image and assert the installed profile in CI — **done 2026-12-25** |
-| [88](Sprint-88.md) | Runtime Device Profile Loader and Public Device API | Load the installed profile in `libplayos`, expose stable device/capability/input/display API, merge with probes and report identity in init status |
+| [88](Sprint-88.md) | Runtime Device Profile Loader and Public Device API | Load the installed profile in `libplayos`, expose stable device/capability/input/display API, merge with probes and report identity in init status — **done 2026-12-25** |
 | [89](Sprint-89.md) | Consumer Migration, Hardware Quirks and Profile Diagnostics | Migrate compositor/shell/overlay/libplayos input and quirks to the profile contract; add read-only diagnostics and QEMU/Ally validation |
 | [90](Sprint-90.md) | SDK Truth, Documentation and Agent Surface | Correct stale SDK docs/skills/templates, add generic SDK skill and lightweight SDK validation CI |
 | [91](Sprint-91.md) | Unified `playos` CLI and Project Scaffolding | Add stdlib `playos` CLI: templates/new/validate/build/run/test/doctor with JSON and exit-code contracts |
@@ -367,7 +367,7 @@ validated on the same 7.4 kernel.
 |---|---|---|---|
 | L1 | [86](Sprint-86.md) — Device Profile Contract and Schema | **done** (2026-12-25; spec + schema + validator + CI; profiles normalized) | — |
 | L2 | [87](Sprint-87.md) — Build-Time Profile Export and Image Selection | **done** (2026-12-25; exporter + Buildroot package + per-target selection + image/CI assertions) | **L1**; touches `playos-refdistro`, `playos-reference-devices` pin |
-| L3 | [88](Sprint-88.md) — Runtime Device Profile Loader and Public Device API | **specified** (2026-12-24) | **L2**; touches `playos-platform-api`, `playos-init` |
+| L3 | [88](Sprint-88.md) — Runtime Device Profile Loader and Public Device API | **done** (2026-12-25; loader/API + init status + QEMU/Ally validation) | **L2**; touches `playos-platform-api`, `playos-init` |
 | L4 | [89](Sprint-89.md) — Consumer Migration, Hardware Quirks and Profile Diagnostics | **specified** (2026-12-24) | **L3**; touches `playos-compositor`, `playos-shell`, `playos-overlay`, `playos-tools`, `playos-platform-api` |
 
 Lane L turns `playos-reference-devices` metadata into a real PlayOS contract: spec/schema,
@@ -427,7 +427,7 @@ execution order for the remaining sprints. Independent work can run in parallel 
 | 5 | [102](Sprint-102.md) — Shared Durable Store for Global and Per-Profile Persistence | C0 | **specified**; after S101 (done) | shared `libplayos-store` (CRC envelope, atomic generations, quarantine, lock, path helpers) + shell/init/account adoption + fault-injection tests |
 | 6 | [86](Sprint-86.md) — Device Profile Contract and Schema | L | **done** (2026-12-25) | contract + schema + validator/CI; profiles validate; gates S87–S89 |
 | 7 | [87](Sprint-87.md) — Build-Time Profile Export and Image Selection | L | **done** (2026-12-25) | `playos-refdistro` profile export/install, pin and image assertions; S88 next |
-| 8 | [88](Sprint-88.md) — Runtime Device Profile Loader and Public Device API | L | after S87 (L2) | `playos-platform-api` loader/API + init status |
+| 8 | [88](Sprint-88.md) — Runtime Device Profile Loader and Public Device API | L | **done** (2026-12-25) | `playos-platform-api` loader/API + init status; S89 next |
 | 9 | [89](Sprint-89.md) — Consumer Migration, Hardware Quirks and Profile Diagnostics | L | after S88 (L3) | compositor/shell/overlay/tools migration; S98/S99 capability gates use `playos_device_*` |
 | 10 | [96](Sprint-96.md) — ROG Ally ASUS WMI/Armoury Enablement and Firmware Power Profiles | N | **done** (2026-12-25; Ally kernel + profile mapping + device validation) | 7.4 ASUS WMI/Armoury config + platform_profile/EPP mapping; gates S97/S98 |
 | 11 | [97](Sprint-97.md) — ROG Ally Suspend/S0i3 and MCU Wake | N | after S96 (N1) | PM/SUSPEND/RTC_CLASS/AMD_PMC + Ally MCU path; on-device sleep/wake/clock proof |
