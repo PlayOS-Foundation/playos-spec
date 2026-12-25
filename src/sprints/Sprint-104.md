@@ -90,7 +90,8 @@ one existing `playos-refdistro/br2-external/package/playos-*/` package (for the 
   stamp caches (S67) help, but adding packages/GLVND triggers rebuilds in all five outputs — watch disk space.
 - **Buildroot packages to select:** `BR2_PACKAGE_FREETYPE`, `BR2_PACKAGE_LIBPNG`, `BR2_PACKAGE_WEBP`,
   `BR2_PACKAGE_ZSTD`, `BR2_PACKAGE_OPUS`, `BR2_PACKAGE_OPUSFILE`, `BR2_PACKAGE_LIBUNIBREAK`,
-  `BR2_PACKAGE_ALSA_LIB` (already), plus whatever their normal dependency closure pulls.
+  `BR2_PACKAGE_ALSA_LIB` (already), plus their normal closure (`libsharpyuv` from webp, `libogg` from
+  opusfile, `zlib` already present).
 - **Five defconfigs:** `playos_qemu_x86_64_defconfig`, `playos_emulator_defconfig`, `playos_intel_pc_defconfig`,
   `playos_ally_defconfig`, `playos_ally_production_defconfig` (all musl + `CXX`). Ally dev squashfs is ~77.6 MB,
   Ally production ~72.6 MB at S96/S104; record your own pre-change baseline first.
@@ -271,7 +272,7 @@ Do not edit upstream buildroot/package/sdl3 or any non-x86_64 target.
 1. `make ally-build`, `make ally-production-build`, `make qemu-build`, `make emulator-build` and
    `make intel-build` complete; each target's image artifact (`images/rootfs.squashfs` for Ally dev/prod and
    Intel, `images/rootfs.cpio` for QEMU/emulator) contains `libSDL3.so.0` plus the sonames of FreeType, libpng,
-   libwebp, zstd, opus, opusfile and libunibreak.
+   libwebp, zstd, opus, opusfile and libunibreak, and their closure (`libsharpyuv`, `libogg`, `libz`).
 2. Desktop-GL parity: all five targets have `GL/gl.h` in the sysroot and `libGL.so.1`/GLVND in the image (Ally
    already did; QEMU/emulator/Intel gain it), or a target is explicitly recorded as `SDL_OPENGL=OFF`/GLES-only
    with the impact noted. The generated `SDL_build_config.h` shows Wayland video, EGL, desktop GL (`SDL_VIDEO_OPENGL`)

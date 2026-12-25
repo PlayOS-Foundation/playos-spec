@@ -57,24 +57,51 @@ Then read, in this order: `playos-tools/AGENTS.md`, `playos-tools/docs/sdk.md`,
   variant. Optional — non-raylib projects never see it.
 - **Build scripts:** `sdk/scripts/build-device.sh <src> [build-dir] [cmake-args]` requires `PLAYOS_SDK`, isolates
   `PKG_CONFIG_LIBDIR=$SDK/pkgconfig` and puts `$SDK/frameworks/*/pkgconfig` on `PKG_CONFIG_PATH`, unsets
-  `PKG_CONFIG_SYSROOT_DIR`, passes `-DCMAKE_TOOLCHAIN_FILE=$SDK/cmake/playos-toolchain.cmake`,
-  `-DPLAYOS_PLATFORM_API_DIR=$SDK`, `-DWAYLAND_PROTOCOLS_DIR`, `-DRAYLIB_DIR`, and runs CMake only.
-  `build-emulator.sh` delegates to the device build and `scripts/emulator-run.sh`; `build-desktop.sh` uses the
-  host compiler + desktop shim. `smoke.sh` and `validate-templates.sh` assert musl ABI, NEEDED libs, template
-  builds, no unintended raylib links.
-- **Templates:** `playos-tools/templates/{gl-wsi,vulkan-wsi,raylib-game}/` — CMakeLists, `manifest.json`
-  (`com.example.*` placeholder), `assets/icon.png`, README.
-- **After S104:** images contain PlayOS-configured `libSDL3.so.0` + FreeType/libpng/libwebp/zstd/opus/opusfile/
-  libunibreak as shared libraries (Wayland + EGL desktop GL/GLES + ALSA; SDL's X11/GLX video drivers and
-  PulseAudio/PipeWire/libdecor/libudev disabled; GLVND + Mesa GLX + X11 client libraries present on all five for
-  desktop GL; virtual joystick on via `SDL_VIRTUAL_JOYSTICK=ON`; Vulkan off). The SDK toolchain sysroot (`sdk/toolchain/.../sysroot`) is copied
-  wholesale from the Buildroot output, so staging headers/libs/pkg-config for selected packages exist there.
-- **Host tools (current machine):** `meson` 1.3.2 is installed at `/usr/bin/meson` (too old for some games;
-  this sprint documents a newer Meson requirement path — `pipx`/venv or the Buildroot `host-meson` 1.12.1 in
-  `playos-refdistro/output/<target>/host/bin/`), `ninja`, `cmake`, `pkg-config`, `python3` 3.12, gettext tools,
-  `/usr/bin/wayland-scanner` (may be older than the SDK's wayland-protocols 1.50; the Buildroot host scanner is
-  `output/<target>/host/bin/wayland-scanner` 1.24.0). `libxkbcommon` is in the image/sysroot but not exported by
-  the Core SDK pkg-config.
+  `PKG_CONFIG_SYSROOT_DIR`, passes CMake-only flags (`-DCMAKE_TOOLCHAIN_FILE=…`,
+  `-DPLAYOS_PLATFORM_API_DIR=$SDK`, `-DWAYLAND_PROTOCOLS_DIR`, `-DRAYLIB_DIR`) and runs CMake only.
+  **`build-emulator.sh` does not call `build-device.sh`:** it repeats the CMake configure/build inline, stages
+  the payload and runs `scripts/emulator-run.sh`; both need the Meson branch (or should share a helper).
+  `build-desktop.sh` uses the host compiler + desktop shim (CMake only). `smoke.sh` checks isolated core and
+  raylib pkg-config, builds `sdk-reference` + raw WSI samples, then calls `validate-templates.sh`. The latter is
+  CMake-only: it requires a `CMakeLists.txt` and `src/main.c` in every template, runs an unconditional host
+  `glslangValidator` prerequisite check, and loops `gl-wsi`, `vulkan-wsi`, `raylib-game` with
+  `build-device.sh`/`build-desktop.sh` plus musl/NEEDED assertions.
+- **Templates:** `playos-tools/templates/{gl-wsi,vulkan-wsi,raylib-game}/` — `CMakeLists.txt`,
+  `src/main.c`, `manifest.json` (placeholder `com.example.*`; validated keys include `id`, `name`, `version`,
+  `executable: bin/game`, `api_version: 1`, `graphics`, `architecture`, `controllers`, `network`, `description`,
+  `icon`), `assets/icon.png`, README.
+- **After S104:** images and the Buildroot staging sysroot (`output/ally/host/x86_64-buildroot-linux-musl/sysroot`)
+  contain the SDL3 runtime closure as shared libraries: `libSDL3.so.0.4.20` (NEEDED `libc.so` only; Wayland/EGL/
+  GL/ALSA are dlopen'd), `libfreetype.so.6.20.6` (NEEDED `libpng16`, `libz`), `libpng16.so.16.59.0`,
+  `libwebp.so.7.2.0` (NEEDED `libsharpyuv.so.0`), `libsharpyuv.so.0.1.2`, `libzstd.so.1.6.0`,
+  `libopus.so.0.11.1`, `libopusfile.so.0.4.5` (NEEDED `libogg.so.0`, `libopus.so.0`), `libogg.so.0.8.6`,
+  `libunibreak.so.8.0.0` and `libz.so.1.4`. Their sysroot `.pc` files exist: `sdl3`, `freetype2`, `libpng16`/
+  `libpng`, `libwebp`, `libsharpyuv` (package name is `libsharpyuv`, not `sharpyuv`), `libzstd`, `opus`,
+  `opusfile`, `ogg`, `libunibreak`, `zlib`. `Requires.private`: `freetype2` → `zlib, libpng`;
+  `libpng16` → `zlib`; `libwebp` → `libsharpyuv`; `opusfile` → `ogg >= 1.3, opus >= 1.0.1`; `sdl3` empty.
+  Header layouts: `SDL3/`, `freetype2/freetype/` + `ft2build.h`, `libpng16/png*.h` plus top-level
+  `png.h`/`pngconf.h`/`pnglibconf.h` symlinks, `webp/` (+ `webp/sharpyuv/`), `opus/` (incl. `opusfile.h`),
+  `ogg/`, top-level `zstd*.h`, `zlib.h`/`zconf.h`, `unibreak*.h`. SDL3 is configured Wayland + EGL desktop
+  GL/GLES + ALSA, X11/KMSDRM/PulseAudio/PipeWire/libdecor/libudev disabled, virtual joystick on; GLVND + Mesa
+  GLX + X11 client libraries are present on all five targets for desktop GL; Vulkan off. The SDK toolchain
+  sysroot is copied wholesale from the Buildroot output, so all of the above exist there.
+- **Host tools (current machine):** `/usr/bin/meson` reports 1.3.2 (fine for the SDK Meson starter/cross file;
+  too old for Taisei, which needs ≥1.10). The Buildroot host-meson is 1.12.1 under
+  `output/<target>/host/lib/python3.15/site-packages`, but `output/<target>/host/bin/meson` has an
+  `#!/usr/bin/env python3` shebang: it only reports 1.12.1 when `output/<target>/host/bin` precedes `$PATH`
+  (otherwise it loads the system 1.3.2). `pipx` is installed for a newer Meson. Also present: `ninja`, `cmake`,
+  `pkg-config`, `python3` 3.12 (host) / 3.15 (Buildroot), gettext tools, `glslangValidator`, and
+  `wayland-scanner` (`/usr/bin` may predate wayland-protocols 1.50; Buildroot host scanner is
+  `output/<target>/host/bin/wayland-scanner` 1.24.0). The SDK toolchain provides `ar`, `ranlib`, `strip`,
+  `objcopy`. `libxkbcommon` is in the image/sysroot but not exported by Core SDK pkg-config.
+- **Framework `.pc` conventions:** Core `gen_pc` rewrites only `prefix=/usr` / `exec_prefix=/usr`, strips
+  `Requires.private`, and rejects any remaining `/usr` or Buildroot-output path. Several SDL-closure pcs have
+  literal paths (`freetype2`: `libdir=/usr/lib`, `includedir=/usr/include`; `libunibreak`: `includedir=/usr/include`
+  and a stray leading `libunibreak:` line) — the framework generator must normalize those too.
+- **Committed vs generated SDK paths:** `.gitignore` ignores `sdk/toolchain/`, `sdk/lib/`, `sdk/include/`,
+  `sdk/desktop/`, `sdk/frameworks/`, `sdk/share/`, `sdk/*.tar.gz` and the generated core pcs; committed
+  scaffolding (`sdk/cmake/`, `sdk/scripts/`, `sdk/pkgconfig/playos.pc`, `sdk/perf/`) survives export. New
+  committed directories such as `sdk/frameworks-src/` and `sdk/meson/` are not ignored.
 - **No dependency on S91–S95:** those sprints are specified only; do not introduce a CLI dependency. Keep the
   existing script interfaces working for a later CLI delegation.
 
@@ -84,11 +111,23 @@ Then read, in this order: `playos-tools/AGENTS.md`, `playos-tools/docs/sdk.md`,
   `sdk/include`, `sdk/desktop`, `sdk/share`, `sdk/toolchain`) on every run. Put new committed pieces under
   `sdk/frameworks-src/…`, `sdk/meson/…`, `sdk/templates/…` or `playos-tools/templates/` and have the export copy
   them into the generated framework dir.
-- **pkg-config closure:** SDL3's `.pc`/dependency `.pc` files can reference other packages through
-  `Requires`/`Requires.private` (e.g. FreeType → zlib/libpng/brotli/bzip2, libpng → zlib). Export every package
-  the link actually needs, or strip/adjust `Requires` the way Core does — whichever you choose, assert
-  `pkg-config --exists` + `pkg-config --cflags --libs` for `sdl3` and every exported dependency under the
-  **isolated** SDK environment, and assert no `/usr` or host paths remain in any `.pc`.
+- **pkg-config closure is larger than the headline list:** export and assert at least `sdl3`, `freetype2`,
+  `libpng16` (and `libpng`), `libwebp`, `libsharpyuv`, `libzstd`, `opus`, `opusfile`, `ogg`, `libunibreak` and
+  `zlib`. `libwebp` NEEDs `libsharpyuv`; `freetype2` NEEDs libpng+zlib; `opusfile` NEEDs libogg+libopus. Strip
+  `Requires.private` like Core (dynamic linking) or export the whole closure — either way assert
+  `pkg-config --exists` + `pkg-config --cflags --libs` for every exported package under the **isolated** SDK
+  environment, and assert no `/usr` or Buildroot-output path remains in any `.pc`.
+- **`gen_pc` does not handle literal `/usr` paths:** `freetype2.pc` has `libdir=/usr/lib` and
+  `includedir=/usr/include`; `libunibreak.pc` has `includedir=/usr/include`; the core `gen_pc` only rewrites
+  `prefix=/usr`/`exec_prefix=/usr` and then fails its `/usr` check. Add a framework-safe normalizer (rewrite
+  `=/usr/...` to `${prefix}/...` appropriately) rather than weakening the assertion. `libunibreak.pc` also has a
+  stray first line `libunibreak:`; pkg-config accepts it in the sysroot, but normalize or verify it after rewrite.
+- **Header layouts differ:** copy `SDL3/`, `freetype2/` (with `ft2build.h`), `libpng16/` **and** the top-level
+  `png.h`/`pngconf.h`/`pnglibconf.h` symlinks (copy them as files or preserve symlinks), `webp/` (its `sharpyuv/`
+  subdir), `opus/` (contains `opusfile.h`), `ogg/`, `zlib.h`+`zconf.h`, `zstd*.h` and the top-level
+  `unibreak*.h`; the pcs' `Cflags` point at `-I${includedir}/freetype2`, `.../libpng16`, `.../opus`, etc.
+  Verify with a tiny compile that includes `<SDL3/SDL.h>`, `<ft2build.h>`, `<png.h>`, `<webp/decode.h>`,
+  `<zstd.h>`, `<opusfile.h>`, `<linebreak.h>`, `<zlib.h>`, `<cglm/cglm.h>`.
 - **Same sonames as the image:** the framework libraries must be the image libraries (same `libSDL3.so.0`, same
   dependency sonames) and dynamic link targets; if you copy only `.a` or a differently named lib the runtime
   fails on device. No host `/usr/lib` paths in `.pc` files.
@@ -98,14 +137,29 @@ Then read, in this order: `playos-tools/AGENTS.md`, `playos-tools/docs/sdk.md`,
 - **Host scanner mismatch:** `wayland-scanner` from the host distro may not understand wayland-protocols 1.50
   XML; provide/use the matching 1.24.0 scanner (Buildroot host or built) and document the requirement. Do not
   reintroduce `wayland-scanner.pc` with a host path into the SDK.
-- **Meson cross semantics:** machine-file binaries must point at the SDK musl toolchain, `sys_root` must be the
-  SDK sysroot, host programs (`wayland-scanner`, codegen) must remain host binaries. `pkg-config` in the cross
-  file must use the same isolation as `build-device.sh`; unset `PKG_CONFIG_SYSROOT_DIR` if SDK `.pc` files are
-  already SDK-relative (mixed sysroot pc files from `sysroot/usr/lib/pkgconfig` may need a normalized local copy
-  in the project/build dir, not in the SDK core).
-- **cglm is header-only** and has no `.pc`/library; ship headers (+ license/version pin) in the framework include
-  tree and document how Meson finds them (`-I` or a generated `cglm.pc`-less `include` path). Do not add a
+- **Meson cross semantics:** machine-file binaries must point at the SDK musl toolchain (`c`, `cpp`, `ar`,
+  `strip`, `pkgconfig`), `sys_root` must be the SDK sysroot, host programs (`wayland-scanner`, codegen) must
+  remain host binaries. `pkg-config` in the cross file must use the same isolation as `build-device.sh`
+  (`PKG_CONFIG_LIBDIR=$SDK/pkgconfig`, `PKG_CONFIG_PATH=$SDK/frameworks/*/pkgconfig`, `PKG_CONFIG_SYSROOT_DIR`
+  unset). Do not pass `build-device.sh`'s CMake-only `-DWAYLAND_PROTOCOLS_DIR`/`-DRAYLIB_DIR` args into
+  `meson setup` (unknown Meson options error); pass user args through unchanged. The starter's top-level
+  `meson.build` produces `<build-dir>/game` (the scripts accept `<build>/bin/game` or `<build>/game`).
+- **Meson host version/PATH trap:** `/usr/bin/meson` is 1.3.2 and `output/<target>/host/bin/meson` only reports
+  1.12.1 when `output/<target>/host/bin` is first on `PATH` (its `env python3` shebang otherwise loads system
+  Python). Design the starter/cross-file for Meson ≥ 1.0 so the default host works; document Meson ≥ 1.10 +
+  `pipx install meson` / PATH override for Taisei (S107) and have scripts check `meson --version` with a clear
+  message rather than failing inside setup.
+- **cglm is header-only and Meson needs a `.pc`:** pin upstream cglm **v0.9.7** (MIT), commit its
+  `include/cglm/*.h` + `LICENSE` under `sdk/frameworks-src/cglm/`, export them to `frameworks/sdl3/include/cglm`
+  and emit a synthetic `cglm.pc` (`Version: 0.9.7`, `Cflags: -I${includedir}`, no `Libs`) so
+  `dependency('cglm', version: '>=0.7.8')` resolves to the SDK instead of building a wrap. Do not add a
   Buildroot package for it.
+- **`validate-templates.sh` is CMake-only:** its template loop asserts `CMakeLists.txt` exists for every
+  template and its `glslangValidator` check runs unconditionally. Add an explicit `sdl3-game` branch (check
+  `meson.build` + `src/main.c` + manifest + icon; build via the Meson device path; assert musl + NEEDED
+  `libSDL3.so.0`, no raylib) rather than forcing the CMake loop over it; keep the existing three templates'
+  checks intact. `smoke.sh` should also assert the new framework pcs (prefix resolves to the framework root,
+  `playos.pc` still pulls no SDL/raylib, SDL pcs are not in core `sdk/pkgconfig`).
 - **Vulkan/SDL-GPU stay off** in Phase 1: do not export SDL `Vulkan`/`SDL-GPU` dependencies or glslang/SPIRV-Cross.
 - **Existing Core/raylib behavior is a freeze:** `playos.pc` must not gain SDL; raylib paths/pcs unchanged;
   `smoke.sh` and `validate-templates.sh` must keep passing all three existing templates + `sdk-reference`.
@@ -133,10 +187,12 @@ scripts, templates, docs). Other repositories are read-only reference. Close-out
 coordinator-owned — do NOT do it.
 
 DELIVERABLE: an idempotent export that produces sdk/frameworks/sdl3/{include,lib,pkgconfig}
-(SDL3 + dependency closure + header-only cglm, SDK-relative pcs, no host paths), Meson cross-build
-support (cross file + build path preserving pkg-config isolation, existing CMake flow untouched),
-and a `templates/sdl3-game` starter that builds via the SDK to a musl bin/game; smoke/validate
-extended and green; docs updated. No image/runtime change, no dependency on S90–S95 CLI.
+(SDL3 + full closure freetype2/libpng16/libwebp/libsharpyuv/libzstd/opus/opusfile/ogg/libunibreak/zlib,
+cglm v0.9.7 headers + synthetic cglm.pc, SDK-relative pcs with literal-/usr normalization, no host paths),
+Meson cross-build support (cross file + build-device/build-emulator path preserving pkg-config
+isolation, existing CMake flow untouched), and a `templates/sdl3-game` Meson starter that builds via the
+SDK to a musl binary; smoke/validate extended and green; docs updated. No image/runtime change, no
+dependency on S90–S95 CLI.
 
 FIRST ACTIONS: cd /home/nikmes/playos && git -C playos-tools status -sb && git -C playos-tools log --oneline -3,
 run `PLAYOS_SDK=$PWD/playos-tools/sdk playos-refdistro/scripts/export-sdk.sh playos-refdistro/output/ally`
@@ -150,31 +206,40 @@ only after reading the script, then implement S105-T1..T4. Commit per task.
 1. **Framework layout:** `sdk/frameworks/sdl3/{include,lib,pkgconfig}` mirrors the raylib framework: SDL3
    headers/libraries plus the exported dependency closure headers/libraries/`.pc` files; projects that do not
    reference `sdl3` never see it. Core `sdk/{include,lib,pkgconfig}` and the raylib framework are unchanged.
-2. **Dependency closure is exported with the framework:** whatever SDL3's and the games' link line requires
-   after S104 — at minimum FreeType (`freetype2`), libpng (`libpng16`), libwebp, zstd, opus, opusfile,
-   libunibreak, plus whatever their link-time closure needs (e.g. zlib/brotli/bzip2 if FreeType links them) —
-   with SDK-relative pkg-config. Do not assume the Core SDK provides them.
-3. **cglm is header-only:** pin an upstream cglm release, commit the header tree (+ license/attribution) under
-   `sdk/frameworks-src/cglm/`, and export it under the SDL framework include tree (or a documented include path
-   in `playos-sdl`/framework pkg-config). No Buildroot/image package, no library file.
+2. **Dependency closure is exported with the framework:** export SDL3 plus the confirmed runtime/link closure —
+   `sdl3`, `freetype2`, `libpng16` (+ `libpng` alias), `libwebp`, `libsharpyuv`, `libzstd`, `opus`, `opusfile`,
+   `ogg`, `libunibreak`, `zlib` — with their shared libraries, headers and SDK-relative `.pc` files
+   (`libwebp` NEEDs `libsharpyuv`; `freetype2` NEEDs libpng+zlib; `opusfile` NEEDs libogg+libopus). Do not assume
+   the Core SDK provides them; no brotli/bzip2 are needed with the current Buildroot config.
+3. **cglm is header-only but needs a `.pc` for Meson:** pin upstream cglm **v0.9.7** (MIT); commit
+   `include/cglm/*.h` + `LICENSE` under `sdk/frameworks-src/cglm/`; export them under
+   `frameworks/sdl3/include/cglm` and emit a synthetic `cglm.pc` (`Version: 0.9.7`, `Cflags: -I${includedir}`,
+   no `Libs`) so `dependency('cglm')` resolves to the SDK instead of building a Meson wrap. No Buildroot/image
+   package, no library file.
 4. **Dynamic linking only (Phase 1):** export the shared SDL3 and dependency libraries whose sonames match the
-   image; do not export SDL static archives. Static/link-time copies of nothing new are introduced.
-5. **pkg-config generation:** reuse/extend the Core `gen_pc` normalization so every exported `.pc` uses
-   `prefix=${pcfiledir}/..`, contains no absolute build/host path, and resolves under the isolated environment
-   (`PKG_CONFIG_LIBDIR=$SDK/pkgconfig`, `PKG_CONFIG_PATH=$SDK/frameworks/*/pkgconfig`, `PKG_CONFIG_SYSROOT_DIR`
-   unset). A smoke assertion greps for `/usr` and the Buildroot output path.
-6. **Meson support is additive:** add `sdk/meson/playos-cross.ini` (and/or a generator script) plus a build entry
-   point — either auto-detect `meson.build` in `sdk/scripts/build-device.sh` (preferred if it stays transparent)
-   or add `sdk/scripts/build-meson.sh` invoked for Meson projects; `build-emulator.sh` delegates consistently;
-   `build-desktop.sh` is unchanged (host profile for Meson/SDL is documented as host-native, not part of this
-   sprint's automated matrix). Preserve `PKG_CONFIG_LIBDIR`/`PKG_CONFIG_PATH` isolation and host tools.
-7. **Host requirements are documented, not bundled:** Meson ≥ 1.10 (host `meson` may be older; install newer via
-   pipx/venv or use the Buildroot host-meson in `output/<target>/host/bin/`), matching `wayland-scanner` (1.24.0
-   host or from `output/<target>/host/bin/`), ninja/cmake/pkg-config/gettext. The docs/scripts check versions and
-   fail with a clear message. Python/`backports.zstd` is a Taisei (S107) need, not SDK core.
-8. **New starter template:** `playos-tools/templates/sdl3-game/` — minimal Meson SDL3 app (placeholder id
-   `com.example.sdl3-game`, manifest, icon, README) built and checked by `validate-templates.sh`/`smoke.sh` for
-   the device profile; existing templates untouched.
+   image; do not export SDL static archives (`libSDL3.a`). Static/link-time copies of nothing new are introduced.
+5. **pkg-config generation:** extend the Core `gen_pc` normalization for framework pcs so every exported `.pc`
+   uses `prefix=${pcfiledir}/..` (or the framework root), rewrites literal `/usr/lib`-style paths
+   (`freetype2`, `libunibreak`), tolerates/normalizes `libunibreak.pc`'s stray leading line, strips
+   `Requires.private` (dynamic linking), contains no absolute build/host path, and resolves under the isolated
+   environment (`PKG_CONFIG_LIBDIR=$SDK/pkgconfig`, `PKG_CONFIG_PATH=$SDK/frameworks/*/pkgconfig`,
+   `PKG_CONFIG_SYSROOT_DIR` unset). A smoke assertion greps for `/usr` and the Buildroot output path.
+6. **Meson support is additive:** add `sdk/meson/playos-cross.ini` plus a build entry point — prefer
+   auto-detecting `meson.build` in `sdk/scripts/build-device.sh` (keeping CMake behavior byte-for-byte) — and
+   give `build-emulator.sh` the same Meson path (it currently duplicates CMake configure inline; either add the
+   branch there or refactor both to share one helper). Do not pass CMake-only `-DWAYLAND_PROTOCOLS_DIR`/
+   `-DRAYLIB_DIR` args to `meson setup`; pass user args unchanged. `build-desktop.sh` stays CMake/host-native
+   (documented; not in this sprint's automated matrix). Preserve `PKG_CONFIG_LIBDIR`/`PKG_CONFIG_PATH` isolation.
+7. **Host requirements are documented, not bundled:** the starter/cross file targets Meson **≥ 1.0** so the
+   system `/usr/bin/meson` 1.3.2 works; real games (Taisei/S107) need Meson ≥ 1.10 — document `pipx install meson`
+   or the Buildroot host-meson 1.12.1 caveat (`PATH=output/<target>/host/bin:$PATH` is required because its
+   `env python3` shebang otherwise loads system Python 1.3.2). Matching `wayland-scanner` 1.24 for
+   wayland-protocols 1.50, `ninja`/`cmake`/`pkg-config`/gettext. Scripts check `meson` exists and print/check the
+   version with a clear message. Python/`backports.zstd` is a Taisei (S107) need, not SDK core.
+8. **New starter template:** `playos-tools/templates/sdl3-game/` — minimal Meson SDL3 app (`meson.build`,
+   `src/main.c`, `README.md`, `assets/icon.png`, complete manifest with placeholder id `com.example.sdl3-game`
+   and all keys `validate-templates.sh` requires), built and checked via the Meson device path by
+   `validate-templates.sh`/`smoke.sh`; existing templates untouched.
 9. **No CLI dependency:** no reliance on the specified S90–S95 `playos` CLI; keep standalone script interfaces so
    S91 can wrap them later. No dependency on S92 bundle format here.
 10. **No Vulkan/SDL-GPU, no SDL2, no shader translators** exported or enabled in this sprint.
@@ -185,8 +250,8 @@ only after reading the script, then implement S105-T1..T4. Commit per task.
 
 | Repo | Work |
 |---|---|
-| `playos-refdistro` | `scripts/export-sdk.sh`: idempotent SDL3 framework export (SDL3 + dependency closure, SDK-relative `.pc`, header-only cglm, `playos_sdl` location prepared for S106), absolute-path/isolation assertions, cleanup rules |
-| `playos-tools` | Committed scaffolding (`sdk/meson/…`, `sdk/frameworks-src/…`, `templates/sdl3-game/`), Meson-aware device/emulator build entry point, smoke/validate-template extensions, docs (`sdk.md`, `graphics.md`, README/AGENTS pointers if needed) |
+| `playos-refdistro` | `scripts/export-sdk.sh`: idempotent SDL3 framework export (SDL3 + confirmed dependency closure incl. sharpyuv/ogg/zlib, SDK-relative `.pc` with literal `/usr` normalization, cglm headers + synthetic `cglm.pc`, `playos_sdl` location prepared for S106), absolute-path/isolation assertions, cleanup rules, negative fixtures |
+| `playos-tools` | Committed scaffolding (`sdk/meson/playos-cross.ini`, `sdk/frameworks-src/cglm/…`, `templates/sdl3-game/`), Meson-aware device/emulator build path (fix `build-emulator.sh` duplication), smoke/validate-template extensions (CMake-only loop handled), docs (`sdk.md`, `graphics.md`, README/AGENTS pointers if needed) |
 | `playos-spec` | Sprint Result; roadmap/SUMMARY status |
 | `playos-memorymap` | SDK framework notes/gotchas/STATUS |
 
@@ -196,41 +261,47 @@ only after reading the script, then implement S105-T1..T4. Commit per task.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S105-T1 | Extend `export-sdk.sh` to export `frameworks/sdl3` (SDL3 headers/libs + dependency closure headers/libs/`.pc`, header-only cglm with pin/license) and `sdl3.pc`; assert SDK-relative/no-absolute paths and isolated pkg-config resolution; keep raylib/Core unchanged | `playos-refdistro`, `playos-tools` | not started |
-| S105-T2 | Add Meson cross-build support: `sdk/meson/playos-cross.ini` (or generator), Meson detection/entry point + emulator delegation, identical isolated `PKG_CONFIG_*` behavior, host-tool handling, version checks with clear errors | `playos-tools` | not started |
-| S105-T3 | Add `templates/sdl3-game` Meson starter (source, manifest, icon, README); extend `validate-templates.sh` and `smoke.sh` to build it for device, assert musl ABI, NEEDED allowlist (no X11/host libs) and pkg-config resolution | `playos-tools` | not started |
-| S105-T4 | Update docs: `docs/sdk.md` (framework list, `frameworks/sdl3` layout, Meson profile, host prerequisites), `docs/graphics.md` SDL porting section (SDL3 supported, SDL2/Vulkan off, bridge in S106); record export/smoke evidence | `playos-tools` | not started |
+| S105-T1 | Extend `export-sdk.sh` to export `frameworks/sdl3`: SDL3 + full closure (`freetype2`, `libpng16` + headers, `libwebp`, `libsharpyuv`, `libzstd`, `opus`, `opusfile`, `ogg`, `libunibreak`, `zlib`) with headers/libs/`.pc`; add cglm v0.9.7 headers+LICENSE and synthetic `cglm.pc`; extend `gen_pc` for literal `/usr` + libunibreak line; assert idempotency, no absolute paths, isolated pkg-config resolution; keep raylib/Core unchanged | `playos-refdistro`, `playos-tools` | not started |
+| S105-T2 | Add Meson cross-build support: `sdk/meson/playos-cross.ini` (SDK toolchain binaries + sys_root), auto-detect `meson.build` in `build-device.sh` while preserving CMake behavior, give `build-emulator.sh` the same Meson path (or refactor to one helper), identical isolated `PKG_CONFIG_*` behavior, no CMake-only flags passed to Meson, clear `meson` availability/version message | `playos-tools` | not started |
+| S105-T3 | Add `templates/sdl3-game` Meson starter (`meson.build`, `src/main.c`, complete manifest incl. icon/graphics, README, `assets/icon.png`); extend `validate-templates.sh` with an explicit SDL3 branch (not the CMake loop) and `smoke.sh` with SDL framework pkg-config checks + Meson device build, assert musl ABI and NEEDED allowlist (`libSDL3.so.0`, no raylib/X11/Pulse/PipeWire/libudev) | `playos-tools` | not started |
+| S105-T4 | Update docs: `docs/sdk.md` (framework list, `frameworks/sdl3` layout, Meson profile, host Meson/wayland-scanner prerequisites incl. Buildroot host-meson PATH caveat), `docs/graphics.md` SDL porting section (SDL3 supported, SDL2/Vulkan off, bridge in S106), template README; record export/smoke evidence | `playos-tools` | not started |
 | S105-T5 | Close-out: Result, export/closure table, command evidence, pins (cglm/versions), memorymap + roadmap/SUMMARY status | `playos-spec`, `playos-memorymap` | not started |
 
 ---
 
 ## Acceptance Criteria (exit)
 
-1. `export-sdk.sh` (rerun twice) produces `sdk/frameworks/sdl3/{include,lib,pkgconfig}` containing SDL3 headers,
-   `libSDL3.so*`, the dependency closure headers/libs, header-only cglm (+ license) and normalized `.pc` files;
-   no `/usr`/Buildroot-path strings remain; Core/raylib exports unchanged.
-2. Isolated `pkg-config --exists/--cflags/--libs sdl3` and every exported dependency package succeed; a
-   missing-`.pc`/absolute-path negative fixture fails the check as designed.
-3. A Meson SDL3 app (`templates/sdl3-game`) builds for the device profile through the SDK into a musl `bin/game`
-   (interpreter `ld-musl-x86_64.so.1`); NEEDED contains `libSDL3.so.0` + only allowed image/SDK libs (no host
-   paths, no second SDL3, no PulseAudio/PipeWire/libudev); `SDL_build_config.h` has Wayland/EGL/GL/GLES/ALSA and
-   `SDL_JOYSTICK_VIRTUAL`, no X11/KMSDRM video drivers; build log shows SDK toolchain and SDK framework
-   pkg-config resolution.
+1. `export-sdk.sh` (rerun twice) produces `sdk/frameworks/sdl3/{include,lib,pkgconfig}` containing SDL3 headers
+   (`SDL3/`), `libSDL3.so*` (not `.a`), the full closure libraries/headers/`.pc` (`freetype2`, `libpng16`/
+   `libpng`, `libwebp`, `libsharpyuv`, `libzstd`, `opus`, `opusfile`, `ogg`, `libunibreak`, `zlib`), cglm v0.9.7
+   headers + LICENSE + `cglm.pc`, and normalized pcs; no `/usr`/Buildroot-path strings remain; Core/raylib
+   exports unchanged.
+2. Isolated `pkg-config --exists/--cflags/--libs` succeeds for `sdl3`, every closure package and `cglm`; a
+   compile/link smoke including `<SDL3/SDL.h>`, `<ft2build.h>`, `<png.h>`, `<webp/decode.h>`, `<zstd.h>`,
+   `<opusfile.h>`, `<linebreak.h>`, `<zlib.h>`, `<cglm/cglm.h>` succeeds with the SDK compiler/pkg-config; the
+   `gen_pc` literal-`/usr` check, missing-lib and absolute-path negative fixtures fail as designed.
+3. A Meson SDL3 app (`templates/sdl3-game`) builds for the device profile through the SDK (Meson cross file,
+   auto-detected `meson.build`) into a musl binary (`ld-musl-x86_64.so.1`); NEEDED contains `libSDL3.so.0` +
+   only allowed image/SDK libs (no host paths, no second SDL3, no raylib/X11/PulseAudio/PipeWire/libudev); build
+   log shows SDK toolchain, SDK `sdl3` pkg-config resolution and the cross file; `build-emulator.sh` uses the
+   same Meson path.
 4. `smoke.sh` and `validate-templates.sh` pass for the existing three templates + `sdk-reference` and the new
-   SDL3 starter; `base_checks`/isolation assertions are extended and green.
-5. Docs updated (framework list, layout, Meson profile, host requirements, SDL porting notes); no host library
-   leakage; cglm/version/license recorded.
+   SDL3 starter; the SDL3 branch does not require a `CMakeLists.txt`; framework pkg-config/isolation checks are
+   extended and green.
+5. Docs updated (framework list, layout, Meson profile, host Meson/wayland-scanner requirements incl. the
+   host-meson PATH caveat, SDL porting notes); no host library leakage; cglm/version/license recorded.
 6. Result filled with commands, closure list, tool versions and known gaps; no image change in this sprint.
 
 ---
 
 ## Test Strategy
 
-- **Host:** script syntax checks, export idempotency, isolated `pkg-config` resolution, absolute-path grep,
-  negative fixtures (missing lib/pc/host path), `smoke.sh`/`validate-templates.sh`.
-- **SDK build matrix:** device build of the SDL3 starter + existing templates; check musl ABI and NEEDED
-  allowlist with `readelf`/`file`; optionally run the starter's `--version`/headless path if it exists (no
-  display required).
+- **Host:** script syntax checks, export idempotency, isolated `pkg-config` resolution for every closure package
+  + `cglm`, absolute-path grep, header include/link smoke with the SDK compiler, negative fixtures (missing
+  lib/pc, literal `/usr` in a pc, stray libunibreak line), `smoke.sh`/`validate-templates.sh`.
+- **SDK build matrix:** Meson device build of the SDL3 starter + existing CMake templates and `sdk-reference`;
+  check musl ABI and NEEDED allowlist with `readelf`/`file`; optionally run the starter's `--version`/headless
+  path if it exists (no display required).
 - **QEMU / emulator / Ally:** runtime validation is S106; no runtime claim here.
 - **Not claimed:** audio/input/lifecycle/fullscreen behavior, game runtime performance.
 
@@ -240,14 +311,19 @@ only after reading the script, then implement S105-T1..T4. Commit per task.
 
 | Risk | Mitigation |
 |---|---|
-| Dependency `.pc` closure incomplete or references unexported packages | Export the actual link closure; assert `pkg-config --exists/--cflags/--libs` for every package in isolation + link smoke; trim/adjust `Requires` deliberately |
+| Dependency `.pc` closure incomplete or references unexported packages (notably `libsharpyuv`, `ogg`, `zlib`) | Export the confirmed closure; assert `pkg-config --exists/--cflags/--libs` for every package in isolation + header/link smoke; strip `Requires.private` deliberately |
+| `gen_pc` rejects/normalizes wrong on literal `/usr` (`freetype2`, `libunibreak` stray line) | Add framework-aware literal-`/usr` rewriting (to `${prefix}`/`${exec_prefix}`) and strip the leading `libunibreak:` line; keep the no-`/usr` assertion; test each pc explicitly |
+| Wrong header layout or missing png symlinks | Copy the exact layouts listed in the handover (`freetype2/`, `libpng16/` + top-level `png*.h`, `webp/`+`webp/sharpyuv`, `opus/`, `ogg/`, top-level `z*.h`/`unibreak*.h`, `SDL3/`, `cglm/`) and compile a header smoke |
 | Absolute host/build paths leak into `.pc` or generated files | Normalize with `prefix=${pcfiledir}/..`; grep assertion; negative test; never export `wayland-scanner.pc` with a host path |
-| Committed source placed under deleted `sdk/frameworks/` | Keep sources under `sdk/frameworks-src/`/`sdk/meson/`/`templates/`; export copies them; note in docs |
+| Committed source placed under deleted `sdk/frameworks/` or ignored paths | Keep sources under `sdk/frameworks-src/`/`sdk/meson/`/`templates/` (not ignored by `.gitignore`); export copies them; note in docs |
 | `export-sdk.sh` cleanup removes/duplicates generated files on rerun | Clean generated framework dirs explicitly at start (like raylib/core); idempotency check in smoke |
-| Host Meson too old / scanner mismatch for real games | Documented prerequisite check with clear error; support Buildroot host-meson/scanner; Taisei-specific Python needs pushed to S107 |
-| Mixing sysroot `.pc` files (absolute `/usr`) with SDK-relative pcs | Keep framework pcs SDK-relative; for host-only/extra deps generate normalized local copies in the build dir, don't pollute SDK Core |
-| Meson host/target tool confusion in cross build | Proper cross file (`binaries`, `sys_root`, `pkg_config` properties); test a codegen/host-tool step; no `exe_wrapper` relying on target runtime |
-| New template breaks existing smoke assumptions | Extend checks explicitly for the SDL3 template; keep existing templates and manifests untouched |
+| Host Meson version/PATH trap (system 1.3.2 vs Buildroot 1.12.1 behind `env python3`) | Target starter/cross file at Meson ≥1.0; document `pipx install meson` / `PATH=output/<t>/host/bin:$PATH`; scripts check `meson --version` with a clear message; Taisei ≥1.10 is S107 |
+| `build-emulator.sh` drifts from `build-device.sh` Meson logic | Add the branch to both or refactor to one helper; validate a Meson build through `build-emulator.sh` (build only) |
+| Mixing sysroot `.pc` files (absolute `/usr`) with SDK-relative pcs | Keep framework pcs SDK-relative; don't leave any sysroot pc path in SDK; assert under isolated env |
+| Meson host/target tool confusion in cross build | Proper cross file (`binaries` incl. c/cpp/ar/strip/pkgconfig, `sys_root`, host_machine); don't pass CMake-only `-D` flags; test with a small Meson project |
+| `validate-templates.sh` CMake-only loop/glslang check breaks SDL template | Add explicit SDL3 branch; don't require CMakeLists; keep existing template checks; smoke checks SDL framework pcs separately |
+| cglm dependency falls back to a wrap / header missing | Export `cglm/cglm.h` tree + synthetic `cglm.pc` (Version 0.9.7, no Libs) so Meson resolves SDK; compile include smoke |
+| New template breaks existing smoke assumptions | Extend checks explicitly for the SDL3 template; keep existing templates/manifests untouched and manifest keys complete |
 | SDL3 option/ABI divergence vs S104 | Export the exact image sonames/libs; verify NEEDED allowlist; if S104 options are missing, raise it instead of working around locally |
 
 ---
