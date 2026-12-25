@@ -14,7 +14,7 @@ Foundation site/BFF, Keycloak (`/realms/playos/*`), `accountd` (`/api/*`) and `/
 LAN can register, sign in, and complete `/activate`. Existing realm users are preserved and
 backup/rollback is documented.
 
-**Status:** 🟢 In progress (2026-12-25) — T1–T3, T5 and T8 implemented (public Caddy/env/scripts, realm hardening + user-preserving update + test admin seam, GitHub Pages wiring, Hetzner VPS prep kit); T4/T6 VPS + DNS/ACME cutover and T7 close-out pending operator action.
+**Status:** 🟢 In progress (2026-12-25) — T1–T5 and T8 done; VPS `2.31.11.15` live at `auth.playos.dev` with ACME TLS, registration/sign-in smoke+contract tests, admin rotation and Ally public config applied; T6/T7 remaining: Ally device-code link proof and close-out.
 
 **Sequencing:** After S26/S27/S25/S101/S102 (all done); independent of the SDK and ROG Ally
 hardware lanes, but needs the operator's Hetzner Cloud and DNS access. Touches `playos-cloud`
@@ -438,11 +438,11 @@ No C application, kernel, shell, compositor, or account-daemon binary changes ar
 | S103-T1 | Preflight for confirmed `auth.playos.dev`: WAN IP/CGNAT, host ports 80/443, Docker bindings, PostgreSQL backup, rollback snapshot; write public preflight checklist/script | `playos-cloud` (docs/scripts) + operator | done (preflight script/docs; live operator backup pending) |
 | S103-T2 | Public Caddy/Compose/env hardening: single `{$PROXY_DOMAIN}` ACME Caddyfile, remove public `/admin/*`, loopback Keycloak, `auth.playos.dev` env defaults, `caddy validate` + config validation test | `playos-cloud` | done |
 | S103-T3 | Realm hardening + user-preserving public-origin update + contract-test `KEYCLOAK_ADMIN_BASE` seam (preserve users; template fields; admin bootstrap rotation; drift/tests) | `playos-cloud` | done |
-| S103-T4 | VPS/DNS/TLS cutover: create Hetzner CX22 with cloud-init, `auth.playos.dev` A record → VPS, `.env`, ACME cert; public smoke checks from outside the VPS | `playos-cloud` (scripts/docs) + operator | ready (VPS prep kit delivered; operator creates server + DNS) |
+| S103-T4 | VPS/DNS/TLS cutover: create Hetzner CAX11 with cloud-init, `auth.playos.dev` A record → VPS, `.env`, ACME cert; public smoke checks from outside the VPS | `playos-cloud` (scripts/docs) + operator | done (VPS 2.31.11.15 live, DNS/ACME TLS, public smoke OK) |
 | S103-T8 | VPS prep kit: cloud-init bootstrap (Docker/UFW/swap/repos), `backup-postgres.sh` (both DBs + retention), `docs/identity-vps-deploy.md` runbook | `playos-cloud` | done |
 | S103-T5 | GitHub Pages auth wiring: `assets/config.js`, `auth.js` + inline signup redirect, Sign Up/Sign In/Activate links and device note, static validation, deploy `playos.dev` | `playos-foundation` | done |
-| S103-T6 | Public E2E validation: registration/player role/callback/session, sign-in/logout, `/activate`, contract tests with admin seam, Ally public `universe-*` + linking, admin/ports/secrets hardening checks | `playos-cloud`, `playos-foundation`, operator | parked (needs T4 VPS + DNS cutover) |
-| S103-T7 | Close-out: Result evidence (DNS/TLS/router outputs, public screenshots/curl logs, device evidence), pins/roadmap/STATUS/memorymap updates, parked items | `playos-spec`, `playos-memorymap`, `playos-cloud` | not started |
+| S103-T6 | Public E2E validation: registration/player role/callback/session, sign-in/logout, `/activate`, contract tests with admin seam, Ally public `universe-*` + linking, admin/ports/secrets hardening checks | `playos-cloud`, `playos-foundation`, operator | in progress: public registration (`nikmes`, player), contract tests 15/2 skipped, smoke, admin rotation (`playos-admin`, bootstrap disabled), Ally `universe-*` switched to `auth.playos.dev`; device-code link pending |
+| S103-T7 | Close-out: Result evidence (DNS/TLS/router outputs, public screenshots/curl logs, device evidence), pins/roadmap/STATUS/memorymap updates, parked items | `playos-spec`, `playos-memorymap`, `playos-cloud` | in progress (live evidence recorded; awaiting Ally device-link proof) |
 
 ---
 
@@ -525,10 +525,13 @@ No C application, kernel, shell, compositor, or account-daemon binary changes ar
 
 ## Result (in progress — 2026-12-25)
 
-**State:** implementation for T1–T3, T5 and T8 landed; the home-router path was dropped
-(double NAT) in favour of a single Hetzner Cloud VPS. Live T4/T6 cutover is parked on the
-operator creating the VPS and repointing the `auth.playos.dev` A record; T7 close-out waits
-for that evidence.
+**State:** implementation for T1–T5 and T8 is live; the home-router path was dropped
+(double NAT) in favour of a single Hetzner Cloud VPS. `auth.playos.dev` resolves to
+`2.31.11.15` (CAX11 Arm64) with a Let's Encrypt certificate and the full Compose stack
+running. Public registration/sign-in, contract tests, smoke, backups and admin rotation
+are verified. The Ally's `universe-*` config is switched to `https://auth.playos.dev`
+(LAN CA files backed up and removed); the remaining T6/T7 item is a device-code link proof
+on the Ally and final close-out.
 
 ### Delivered (code/config/docs/tests)
 
@@ -610,25 +613,35 @@ for that evidence.
   configuration**; `playos-foundation/tools/check-public-auth.sh`: passed (including
   `node --check` syntax).
 
-### Parked (operator cutover — T4/T6)
+### Live VPS cutover evidence (2026-12-25)
 
-- **Home-router path abandoned:** the inner router WAN is `192.168.10.40` (double NAT;
-  public IP `31.153.7.38`), so WAN 80/443 forwarding never reaches the host; nginx also
-  owns host :80 there. Do not spend more time on router/DNS/STUN workarounds.
-- **Create the Hetzner VPS:** CAX11 Ubuntu 24.04 (Arm64; all pinned images publish
-  `linux/arm64` manifests) with the cloud-init from
-  `playos-cloud/identity/deploy/hetzner-cloud-init.yaml`, public IPv4, firewall 22/80/443;
-  then repoint the GoDaddy `auth.playos.dev` A record from the home IP to the VPS IPv4
-  (leave the `playos.dev` apex/Pages records untouched).
-- **Configure and start on the VPS:** follow `playos-cloud/docs/identity-vps-deploy.md` —
-  `cp .env.example .env` + secrets (`KC_DB_PASSWORD`, `ACCOUNT_DB_PASSWORD`,
-  `ACCOUNTD_CLIENT_SECRET`, `PLAYOS_WEB_SESSION_KEY`, `PLAYOS_TICKET_KEYS`,
-  `KC_BOOTSTRAP_ADMIN_*`, real `ACME_EMAIL`), `PROXY_HTTP_PORT=80`/`PROXY_HTTPS_PORT=443`,
-  `PLAYOS_FOUNDATION_SITE_DIR=/opt/playos-foundation/site`; `./scripts/public-preflight.sh`,
-  `caddy validate`, `./scripts/apply-realm.sh` (fresh DB), `docker compose ... up -d --build`,
-  `check-drift.sh`, `check-secrets.sh`.
-- **Verify and harden:** `public-smoke.sh https://auth.playos.dev` from outside the VPS,
-  browser Sign Up/Sign In/`/activate`, configurable admin rotation (`KC_ADMIN_*`, disable
-  bootstrap admin), daily `backup-postgres.sh` cron + Hetzner backups, Ally
-  `/data/config/universe-*` pointing at `https://auth.playos.dev` (drop LAN CA files);
-  then fill T7 close-out evidence and update STATUS/pins.
+- **Server:** Hetzner CAX11 `2.31.11.15` (hostname `playos-auth-01`), Ubuntu 26.04.1,
+  2 GB swap, UFW 22/80/443, fail2ban; Docker stack healthy (`postgres`, `keycloak`,
+  `accountd`, `web`, `caddy`); `auth.playos.dev` A → `2.31.11.15`.
+- **TLS/ACME:** Let's Encrypt certificate issued for `auth.playos.dev` (valid 2026-12-25 →
+  2027-03-25); `public-smoke.sh` **all OK** (issuer, discovery, `/admin` + `/realms/master`
+  404, `/auth/session`, site 200, TLS, HTTP→HTTPS 308).
+- **Realm/apply:** fresh realm imported, `check-drift.sh` clean, `check-secrets.sh` clean;
+  public origin/hardening fields applied; contract tests **15 passed, 2 skipped**
+  (second tenant + broker fixture).
+- **Registration:** `nikmes` (`nikmes@gmail.com`) registered with the public page, enabled,
+  effective `player` role, 1 active session; `s27-*` test users cleaned from the live realm.
+- **Admin rotation:** dedicated master admin `playos-admin` created, password stored only
+  in the VPS `.env` (`KC_ADMIN_*`, mode 600), bootstrap `admin` disabled; scripts
+  (`check-drift`, `check-secrets`, `update-public-origin` DRY_RUN) verified with the new
+  admin.
+- **Backups:** `backup-postgres.sh` dumps both databases and is scheduled daily at 03:00
+  UTC; first dump verified (keycloak + playos_account).
+- **Ally config:** `/data/config/universe-url=https://auth.playos.dev`,
+  `universe-realm=playos`, `universe-tenant=playos`,
+  `universe-activate-url=https://auth.playos.dev/activate`; LAN CA bundle/cert moved to
+  `/data/config/universe-lan-backup/`; account daemon restarted and listening on
+  `https://auth.playos.dev/realms/playos`.
+
+### Remaining (T6/T7)
+
+- **Ally device-code link proof:** open System → Account on the Ally, start the device-code
+  flow, enter the code at `https://auth.playos.dev/activate` as `nikmes`, confirm a ticket
+  issuer `https://auth.playos.dev` and reboot persistence; record screenshot/log.
+- **Close-out T7:** final Result evidence (including the device proof), STATUS/pins
+  updates; optional SMTP/email-verification and social-IdP follow-ups remain parked.
