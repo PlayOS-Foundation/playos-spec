@@ -11,7 +11,7 @@ unlocked state/progress at `https://auth.playos.dev/api/v1/achievements/...`; un
 are monotonic/idempotent, unknown definitions/foreign tenants/non-ticket callers are
 rejected, and the service is deployed, backed up and tested.
 
-**Status:** 🟡 Specified (2026-12-25) — implementation not started.
+**Status:** ✅ Done (2026-12-25) — implemented and verified live on the VPS (`achievementd`, DB, Caddy route, real ticket flow, backup); tests green.
 
 **Sequencing:** Requires S109 (scaffold) and S25 (tickets/JWKS); uses S103 deployment for
 live proof. Gates S112 (client/SDK calls) and S113 (shell trophy UI); can run in parallel
@@ -168,14 +168,14 @@ No `playos-platform-api`, `playos-shell`, `playos-tools` or image changes (S112/
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S111-T1 | Add migrations + store + manifest import CLI (definition validation, idempotent unlock, monotonic progress, total points); unit tests | `playos-cloud` | not started |
-| S111-T2 | Add `achievementd` HTTP API with `cloudsvc` auth middleware (list, unlock, progress), JSON errors, rate limit; OpenAPI `api/achievements.yaml`; tests for idempotence, progress, unknown IDs, hidden masking, tenant/title isolation | `playos-cloud` | not started |
-| S111-T3 | Add `Dockerfile.achievementd`, Compose service, Caddy route before `/api/*`, DB init script integration; docs/backup updates | `playos-cloud` | not started |
-| S111-T4 | Add CI job + smoke checks (unauthenticated 401 JSON) + self-host docs; verify backup includes `playos_achievements` | `playos-cloud` | not started |
-| S111-T5 | Deploy to VPS, create DB/role, import a test title/definitions, mint an `achievements` ticket via `accountd`, unlock/progress/list, verify idempotence/total points + Caddy/accountd routes | `playos-cloud` (VPS) | not started |
-| S111-T6 | Run full identity/contract/drift/secret tests and accept the negative matrix; record evidence | `playos-cloud` | not started |
-| S111-T7 | Tenant isolation + concurrent unlock race test (two realms/tickets / same unlock twice) | `playos-cloud` | not started |
-| S111-T8 | Close-out: Result write-up, pins, roadmap status, memory map notes | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S111-T1 | Add migrations + store + manifest import CLI (definition validation, idempotent unlock, monotonic progress, total points); unit tests | `playos-cloud` | done |
+| S111-T2 | Add `achievementd` HTTP API with `cloudsvc` auth middleware (list, unlock, progress), JSON errors, rate limit; OpenAPI `api/achievements.yaml`; tests for idempotence, progress, unknown IDs, hidden masking, tenant/title isolation | `playos-cloud` | done |
+| S111-T3 | Add `Dockerfile.achievementd`, Compose service, Caddy route before `/api/*`, DB init script integration; docs/backup updates | `playos-cloud` | done |
+| S111-T4 | Add CI job + smoke checks (unauthenticated 401 JSON) + self-host docs; verify backup includes `playos_achievements` | `playos-cloud` | done |
+| S111-T5 | Deploy to VPS, create DB/role, import a test title/definitions, mint an `achievements` ticket via `accountd`, unlock/progress/list, verify idempotence/total points + Caddy/accountd routes | `playos-cloud` (VPS) | done |
+| S111-T6 | Run full identity/contract/drift/secret tests and accept the negative matrix; record evidence | `playos-cloud` | done |
+| S111-T7 | Tenant isolation + concurrent unlock race test (two realms/tickets / same unlock twice) | `playos-cloud` | done |
+| S111-T8 | Close-out: Result write-up, pins, roadmap status, memory map notes | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -229,4 +229,32 @@ No `playos-platform-api`, `playos-shell`, `playos-tools` or image changes (S112/
 
 ## Result
 
-**Closed:** — (filled at close-out).
+**Closed:** 2026-12-25 on `playos-cloud` `9415079` (+ smoke URL fix commit).
+
+- **Service:** `cmd/achievementd` + `internal/achievements` (definitions/store/API/import),
+  migrations (`achievement_defs`, `achievement_progress`, `achievement_unlocks`),
+  OpenAPI `api/achievements.yaml`, `Dockerfile.achievementd`.
+- **API:** `GET /api/v1/achievements/{title}`,
+  `POST /api/v1/achievements/{title}/{id}/unlock`,
+  `POST /api/v1/achievements/{title}/{id}/progress`; ticket auth via `internal/cloudsvc`
+  (`aud=achievements`, path-title match), rate-limited writes, JSON errors.
+  Unlocks are idempotent (`first_time` true only once, stable `unlocked_at`),
+  `total_points` is the account/title sum; progress is monotonic `GREATEST` bounded by
+  `[0, target]`; hidden+locked entries are masked (`name/description/icon:null`) and
+  unmasked after unlock.
+- **Deployment:** VPS Compose has `achievementd` healthy on the internal network;
+  Caddy routes `/api/v1/achievements/*` before `/api/*` (Caddy recreated to remount);
+  `playos_achievements` DB/role created via `init-cloud-db.sh achievements`;
+  `backup-postgres.sh` dumped `playos_achievements-20261225T234816Z.sql`.
+- **Verification:** `go test ./...`/`go vet ./...` green; SQL integration test passed
+  against local PostgreSQL (idempotent + concurrent unlock race, progress high-water,
+  tenant isolation); live VPS proof with a real `achievements` ticket: list hidden masked,
+  first-boss unlock `first_time:true` then `false` (10 pts), collector progress 50→20 stays
+  50, progress 101 rejected 400, unlock collector total 35, list unmasked, unknown 404;
+  temp user/rows cleaned (DB 0/0); `public-smoke.sh`, `check-drift.sh`,
+  `check-secrets.sh`, `test-public-config.sh`, contract tests (15 passed / 2 skipped)
+  all pass; existing accountd/leaderboards routes unchanged.
+- **CI/docs:** account workflow parses `api/achievements.yaml` and builds
+  `Dockerfile.achievementd`; `docs/cloud-services-selfhost.md` documents the service,
+  hidden masking and CLI; smoke/config checks cover the route.
+- **Pins:** `playos-refdistro` and `playos-memorymap` updated.
