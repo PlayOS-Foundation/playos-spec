@@ -181,6 +181,7 @@
 - [Sprint 100 — ROG Ally DRM Panic Diagnostics](sprints/Sprint-100.md)
 - [Sprint 101 — PlayOSUniverse On-Device Registration and Dedicated Account Screen](sprints/Sprint-101.md)
 - [Sprint 102 — Shared Durable Store for Global and Per-Profile Persistence](sprints/Sprint-102.md)
+- [Sprint 103 — Public PlayOSUniverse Identity Exposure and Web Registration](sprints/Sprint-103.md)
 - [Post-MVP Features](post-mvp.md)
 - [Networking Options — Wi-Fi & Bluetooth](sprints/network-options.md)
 - [ROG Ally Input Handling](sprints/input-handling.md)

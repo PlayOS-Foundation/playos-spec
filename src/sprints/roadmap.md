@@ -149,6 +149,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [100](Sprint-100.md) | ROG Ally DRM Panic Diagnostics | Enable AMDGPU DRM panic screen on the Ally panel with visual proof and no production debug triggers |
 | [101](Sprint-101.md) | PlayOSUniverse On-Device Registration and Dedicated Account Screen | Create player-only accounts on the Ally (accountd + Keycloak service account + daemon/libplayos + OSK wizard) and redesign Account as a dedicated OpenXMB screen with visible inline button labels |
 | [102](Sprint-102.md) | Shared Durable Store for Global and Per-Profile Persistence | Harden global/profile persistence with one shared C99 store: checksummed envelope, atomic generations, quarantine/recovery, locking, modes, migration and fault-injection tests |
+| [103](Sprint-103.md) | Public PlayOSUniverse Identity Exposure and Web Registration | Expose the identity stack (Keycloak + BFF + accountd) on a public HTTPS origin via router/DNS/ACME, wire GitHub Pages Sign Up/Sign In/Activate to it, and complete public registration safely |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -189,7 +190,8 @@ for 13 / 13.6 / 13.7 / 14.5 / 9.5 and the parked checks — see Housekeeping.
 | B1 | [27](Sprint-27.md) — Identity Backbone (Keycloak) | **done** (2026-12-24; host + LAN HTTPS rehearsal) | — |
 | B2 | [25](Sprint-25.md) — PlayOSUniverse P1 (device linking) | **done** (2026-12-24; host + real-stack E2E + Ally LAN device E2E on `0.3.24`; OSK/Landlock/offline residuals parked) | **B1** (done) + S21 + S23 |
 | B3 | [26](Sprint-26.md) — Website rewrite + SignUp/SignIn | **done** (frontend 2026-09-27; verified 2026-12-24; backend wiring + `/activate` BFF verified on LAN 2026-12-24; live social smoke pending) | B1 (done) / S25 (done) |
-| B4 | [101](Sprint-101.md) — PlayOSUniverse On-Device Registration and Dedicated Account Screen | **specified** (2026-12-25) | B2 (done) + B1 (done); extends S25 with account creation + OpenXMB Account redesign |
+| B4 | [101](Sprint-101.md) — PlayOSUniverse On-Device Registration and Dedicated Account Screen | **done** (2026-12-25; accountd create + daemon/libplayos + OpenXMB wizard) | B2 (done) + B1 (done); extends S25 with account creation + OpenXMB Account redesign |
+| B5 | [103](Sprint-103.md) — Public PlayOSUniverse Identity Exposure and Web Registration | **specified** (2026-12-25) | B3 (done) + B1/B2 (done) + S101/S102 (done); router/DNS/ACME + GitHub Pages auth links |
 
 ### Lane C — Content & delivery (parallel to Lane B)
 
@@ -213,7 +215,7 @@ user-facing feature of their own, so they are easy to defer and expensive to def
 | C0 | [47](Sprint-47.md) — System Time and a Trustworthy Clock | **done** (2026-12-06; suspend wake parked) | S23, S24, S25 (all need a plausible clock for TLS) |
 | C0b | [48](Sprint-48.md) — Wi-Fi Profiles That Survive | **done** (2026-12-06; device-verified) | nothing; removes the password prompt and the unreachable-after-boot loop from every later sprint |
 | C0c | [49](Sprint-49.md) — Time Zone Selection with Real DST | **done** (2026-12-06; owner-verified on device) | S47; replaces the fixed display offset |
-| C0d | [102](Sprint-102.md) — Shared Durable Store for Global and Per-Profile Persistence | **specified** (2026-12-25) | after S101; settings/downloads/profiles/account stores; independent of product lanes |
+| C0d | [102](Sprint-102.md) — Shared Durable Store for Global and Per-Profile Persistence | **done** (2026-12-25) | after S101; settings/downloads/profiles/account stores; independent of product lanes |
 
 ### Dependency diagram
 
@@ -423,8 +425,9 @@ execution order for the remaining sprints. Independent work can run in parallel 
 | 1 | [27](Sprint-27.md) — Identity Backbone (Keycloak) | B | **done** (2026-12-24) | `playos-cloud` `identity/` + `tests/identity/`; guide `docs/identity-selfhost.md`; live social smoke via tunnel pending |
 | 2 | [25](Sprint-25.md) — PlayOSUniverse P1 (device linking) | B | **done** (2026-12-24; host + real-stack E2E + Ally LAN device E2E; libplayos UAF fix `a1f2c11` in `dev-v0.3.25`) | S27 done; residual OSK/Landlock/offline device checks parked |
 | 3 | [26](Sprint-26.md) — Website rewrite + SignUp/SignIn | B | **done** — frontend in `playos-foundation`; BFF + `/activate` in `playos-cloud` `f20bcb9`, wired frontend `1c7bedc`, verified on LAN | Live social login needs an internet-visible HTTPS callback |
-| 4 | [101](Sprint-101.md) — PlayOSUniverse On-Device Registration and Dedicated Account Screen | B | **specified**; after S25/S27/S26 (done) | accountd create + Keycloak service account; daemon `AccountRegister` + libplayos; OpenXMB Account screen + registration wizard |
-| 5 | [102](Sprint-102.md) — Shared Durable Store for Global and Per-Profile Persistence | C0 | **specified**; after S101 (done) | shared `libplayos-store` (CRC envelope, atomic generations, quarantine, lock, path helpers) + shell/init/account adoption + fault-injection tests |
+| 4 | [101](Sprint-101.md) — PlayOSUniverse On-Device Registration and Dedicated Account Screen | B | **done** (2026-12-25) | accountd create + Keycloak service account; daemon `AccountRegister` + libplayos; OpenXMB Account screen + registration wizard |
+| 5 | [102](Sprint-102.md) — Shared Durable Store for Global and Per-Profile Persistence | C0 | **done** (2026-12-25) | shared `libplayos-store` (CRC envelope, atomic generations, quarantine, lock, path helpers) + shell/init/account adoption + fault-injection tests |
+| 5a | [103](Sprint-103.md) — Public PlayOSUniverse Identity Exposure and Web Registration | B | **specified**; after S26/S27/S101/S102 (done) | public HTTPS identity origin (router/DNS/ACME) + GitHub Pages Sign Up/Sign In/Activate links |
 | 6 | [86](Sprint-86.md) — Device Profile Contract and Schema | L | **done** (2026-12-25) | contract + schema + validator/CI; profiles validate; gates S87–S89 |
 | 7 | [87](Sprint-87.md) — Build-Time Profile Export and Image Selection | L | **done** (2026-12-25) | `playos-refdistro` profile export/install, pin and image assertions; S88 next |
 | 8 | [88](Sprint-88.md) — Runtime Device Profile Loader and Public Device API | L | **done** (2026-12-25) | `playos-platform-api` loader/API + init status; S89 next |
@@ -446,7 +449,8 @@ execution order for the remaining sprints. Independent work can run in parallel 
 | 24 | [20](Sprint-20.md) — Media/browser strategy assessment | — | **post-MVP assessment only**, unscheduled | No implementation work approved |
 
 **Sequential default (product lane):** S27 (done) → S25 → S26 → S101 (on-device registration + Account
-screen) → S102 (shared durable store); S24 P2 follows S93 (its packaging/store tooling was specified in S93, so S24 no longer
+screen) → S102 (shared durable store) → S103 (public identity exposure via router/DNS/ACME + GitHub Pages
+links; independent of the hardware/SDK lanes); S24 P2 follows S93 (its packaging/store tooling was specified in S93, so S24 no longer
 reimplements P1).
 **Device-profile lane:** S86 → S87 → S88 → S89, independent and parallel-safe; it precedes
 the ROG Ally hardware lane so the new capability gates have one contract/API; it does not
