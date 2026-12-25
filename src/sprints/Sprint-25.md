@@ -477,8 +477,10 @@ mounted as `/data/config/universe-ca.crt`, `universe-url`/`realm`/`tenant`/
 
 ### Parked / not run
 
-- On-device residual checks: masked OSK email/password link, game Landlock
-  denial probe for `/data/profiles/<id>/auth` and `/data/system/account`,
-  offline `revoke_pending` retry, and two-tenant/relink on device.
+- On-device residual checks (2026-12-25: masked-OSK email/password link verified
+  on 0.3.25 + LAN stack → Linked `nikmes`, sealed token, `linked_account_id`
+  and ticket confirmed): game Landlock denial probe for
+  `/data/profiles/<id>/auth` and `/data/system/account`, offline
+  `revoke_pending` retry, and two-tenant/relink on device.
 - Device social live smoke remains pending from S27 (needs internet-visible
   HTTPS callback/tunnel).
