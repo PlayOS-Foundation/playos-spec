@@ -467,78 +467,51 @@ change (SDK export uses existing payload).
 | P4 | [112](Sprint-112.md) — PlayOS SDK Cloud Services Integration | **specified** (2026-12-25) | P2 + P3; S25/S102; gates P5 |
 | P5 | [113](Sprint-113.md) — PlayOS Shell Cloud Services UI | **specified** (2026-12-25) | P2 + P3 + P4; S78/S101 shell OpenXMB patterns |
 
-### Remaining implementation order (tracked, 2026-12-25)
+### Remaining implementation order (revised 2026-12-25)
 
-The lane tables above remain the dependency contract; this queue is the current tracked
-execution order for the remaining sprints. Independent work can run in parallel as noted.
+The lane tables above remain the dependency contract. This is the recommended execution
+order for the remaining backlog, chosen by dependency fan-out, user value and risk: start
+with the smallest unblocked foundation, finish the identity-adjacent cloud services
+(S103 is closed and the ticket/JWKS stack is live), run the independent ROG Ally hardware
+lane alongside it, then complete the SDK/marketplace chain, with optional work last.
 
-| Order | Sprint | Lane | Status / gate | Notes |
+| Order | Sprint | Track | Status / gate | Notes |
 |---|---|---|---|---|
-| 1 | [27](Sprint-27.md) — Identity Backbone (Keycloak) | B | **done** (2026-12-24) | `playos-cloud` `identity/` + `tests/identity/`; guide `docs/identity-selfhost.md`; live social smoke via tunnel pending |
-| 2 | [25](Sprint-25.md) — PlayOSUniverse P1 (device linking) | B | **done** (2026-12-24; host + real-stack E2E + Ally LAN device E2E; libplayos UAF fix `a1f2c11` in `dev-v0.3.25`) | S27 done; residual OSK/Landlock/offline device checks parked |
-| 3 | [26](Sprint-26.md) — Website rewrite + SignUp/SignIn | B | **done** — frontend in `playos-foundation`; BFF + `/activate` in `playos-cloud` `f20bcb9`, wired frontend `1c7bedc`, verified on LAN | Live social login needs an internet-visible HTTPS callback |
-| 4 | [101](Sprint-101.md) — PlayOSUniverse On-Device Registration and Dedicated Account Screen | B | **done** (2026-12-25) | accountd create + Keycloak service account; daemon `AccountRegister` + libplayos; OpenXMB Account screen + registration wizard |
-| 5 | [102](Sprint-102.md) — Shared Durable Store for Global and Per-Profile Persistence | C0 | **done** (2026-12-25) | shared `libplayos-store` (CRC envelope, atomic generations, quarantine, lock, path helpers) + shell/init/account adoption + fault-injection tests |
-| 5a | [103](Sprint-103.md) — Public PlayOSUniverse Identity Exposure and Web Registration | B | **done** (2026-12-25) | live public HTTPS identity on a Hetzner VPS + GitHub Pages auth links + Ally device-code link |
-| 6 | [86](Sprint-86.md) — Device Profile Contract and Schema | L | **done** (2026-12-25) | contract + schema + validator/CI; profiles validate; gates S87–S89 |
-| 7 | [87](Sprint-87.md) — Build-Time Profile Export and Image Selection | L | **done** (2026-12-25) | `playos-refdistro` profile export/install, pin and image assertions; S88 next |
-| 8 | [88](Sprint-88.md) — Runtime Device Profile Loader and Public Device API | L | **done** (2026-12-25) | `playos-platform-api` loader/API + init status; S89 next |
-| 9 | [89](Sprint-89.md) — Consumer Migration, Hardware Quirks and Profile Diagnostics | L | **done** (2026-12-25) | compositor/shell/overlay/tools migration; S98/S99 capability gates use `playos_device_*`; Lane L complete |
-| 10 | [96](Sprint-96.md) — ROG Ally ASUS WMI/Armoury Enablement and Firmware Power Profiles | N | **done** (2026-12-25; Ally kernel + profile mapping + device validation) | 7.4 ASUS WMI/Armoury config + platform_profile/EPP mapping; gates S97/S98 |
-| 11 | [97](Sprint-97.md) — ROG Ally Suspend/S0i3 and MCU Wake | N | after S96 (N1) | PM/SUSPEND/RTC_CLASS/AMD_PMC + Ally MCU path; on-device sleep/wake/clock proof |
-| 12 | [98](Sprint-98.md) — ROG Ally Battery Care, TDP and Display Controls | N | after S96 (N1) + S89 capability API | battery charge limit, PPT/TDP presets, panel overdrive; init IPC + shell UI |
-| 13 | [99](Sprint-99.md) — ROG Ally Bluetooth (MT7922) Radio and Controller Support | N | after S96 (shared Ally kernel config) + S89 capability API | private trusted D-Bus + minimal BlueZ/`playos-bt` + controller pairing UI; ADR |
-| 14 | [100](Sprint-100.md) — ROG Ally DRM Panic Diagnostics | N | after S96 (shared Ally kernel config; coordinate) | DRM_PANIC/FONT_TER16x32 + scratch panic proof; no runtime change |
-| 15 | [90](Sprint-90.md) — SDK Truth, Documentation and Agent Surface | M | **specified**; independent | docs/skills/CI truth baseline; starts the SDK chain that delivers S24's P1 |
-| 16 | [91](Sprint-91.md) — Unified `playos` CLI and Project Scaffolding | M | after S90 (M1) | `playos` CLI + scaffolding/validation |
-| 17 | [93](Sprint-93.md) — Deterministic `.gpk` Packaging, Signing and Store Tooling | M | after S91 (M2) | canonical P1 packaging/store tooling for S24; gates S24 P2 + S94; S92 can overlap |
-| 18 | [24](Sprint-24.md) — Marketplace v1 (P2 store client, official store, E2E) | C | **after S93** + S27 roles | P1 CLI from S93; S24-T2 C verify lib remains for the device worker; S28 done |
-| 19 | [92](Sprint-92.md) — Reproducible Standalone SDK Distribution and Versioning | M | after S91 (M2) | standalone versioned SDK bundle; may overlap S93 |
-| 20 | [94](Sprint-94.md) — SDK Device Deploy, Run and Log Loop | M | after S91 + S93 (M2 + M4) | dev image atomic deploy/run/log |
-| 21 | [95](Sprint-95.md) — SDK Developer Content, API Cookbook and Agent Integration | M | after S90/S91; final after S92–S94 | starters/API/CI/agent integration |
-| 22 | [65](Sprint-65.md) — Opt-in profiling image and deep diagnostics | D | **optional**; independent | Can run in parallel with any lane; separate defconfig only |
-| 23 | [66](Sprint-66.md) — Optional on-device performance HUD | D | **optional**; after S62–S64 soak | Independent of S65; dev-marker-gated |
-| 24 | [20](Sprint-20.md) — Media/browser strategy assessment | — | **post-MVP assessment only**, unscheduled | No implementation work approved |
-| 25 | [104](Sprint-104.md) — SDL3 Framework Runtime in Buildroot and Target Images | O | **done** (2026-12-25); Phase 1 #1 | SDL3 + dep stack as shared PlayOS framework libs in all five images; image assertion + size budget; enables Phase 2 runtime |
-| 26 | [105](Sprint-105.md) — SDK SDL3 Framework Export and Meson Cross-Build Support | O | **done** (2026-12-25); Phase 1 #2 | `sdk/frameworks/sdl3` + Meson cross build + SDL3 starter; no image change |
-| 27 | [106](Sprint-106.md) — PlayOS–SDL3 Bridge and Framework End-to-End Validation | O | **done** (2026-12-25); Phase 1 #3 | `playos_sdl` bridge + sandboxed emulator/Ally validation; no image change |
-| 28 | [107](Sprint-107.md) — Taisei SDK Build and PlayOS Game Bundle | O | **done** (2026-12-25); Phase 2 #1 | SDK-only Taisei build/bundle (`playos-tools` `58ce602`); 1080p title frame/audio/storage on Ally; no distribution change |
-| 29 | [108](Sprint-108.md) — Taisei PlayOS Integration, Verification and SDL Porting Playbook | O | **done** (2026-12-25); Phase 2 #2; Lane O complete | controller-only input, lifecycle/audio suspend, two-profile storage, perf, SDL3 porting playbook (`playos-tools` `4d6c49b`); no image/allowlist change |
-| 30 | [109](Sprint-109.md) — PlayOSUniverse Cloud Service Scaffold and Postgres Service Pattern | P | **specified** (2026-12-25); first cloud-services sprint | ticket verifier/JWKS, tenant middleware, per-service DB/role/migrations, backup discovery, self-host guide |
-| 31 | [110](Sprint-110.md) — PlayOSUniverse P4 Leaderboards and High Scores | P | **specified**; after S109 (P1) | `leaderboardd`, signed board defs, best-score/top-N/around-me API, Compose/Caddy/VPS deploy |
-| 32 | [111](Sprint-111.md) — PlayOSUniverse P5 Achievements and Trophies | P | **specified**; after S109 (P1); parallel with S110 | `achievementd`, signed definitions, idempotent unlock/progress/list API, Compose/Caddy/VPS deploy |
-| 33 | [112](Sprint-112.md) — PlayOS SDK Cloud Services Integration | P | **specified**; after S110 + S111 | `playos_cloud.h` libplayos API, daemon base URL/trusted shell ticket, local saves queue, manifest schema, sample/docs |
-| 34 | [113](Sprint-113.md) — PlayOS Shell Cloud Services UI | P | **specified**; after S112 (and S110/S111) | OpenXMB Trophies/Leaderboards screens, Game Detail entries, offline/unlinked states, non-blocking refresh |
+| 1 | [109](Sprint-109.md) — PlayOSUniverse Cloud Service Scaffold and Postgres Service Pattern | P (primary) | **next — specified** (2026-12-25) | ticket verifier/JWKS, tenant middleware, per-service DB/role/migrations, backup discovery, self-host guide; gates S110/S111 |
+| 2a | [110](Sprint-110.md) — PlayOSUniverse P4 Leaderboards and High Scores | P (primary) | after S109; parallel with S111 | `leaderboardd`, signed board defs, best-score/top-N/around-me API, Compose/Caddy/VPS |
+| 2b | [111](Sprint-111.md) — PlayOSUniverse P5 Achievements and Trophies | P (primary) | after S109; parallel with S110 | `achievementd`, signed definitions, idempotent unlock/progress/list API, Compose/Caddy/VPS |
+| 3 | [112](Sprint-112.md) — PlayOS SDK Cloud Services Integration | P (primary) | after S110 + S111 | `playos_cloud.h` libplayos API, daemon base URL/trusted shell ticket, local saves queue, manifest schema, sample/docs |
+| 4 | [113](Sprint-113.md) — PlayOS Shell Cloud Services UI | P (primary) | after S112 | OpenXMB Trophies/Leaderboards screens, Game Detail entries, offline/unlinked states, non-blocking refresh |
+| 5 | [97](Sprint-97.md) — ROG Ally Suspend/S0i3 and MCU Wake | N (parallel) | after S96; can start alongside S109 | PM/SUSPEND/RTC_CLASS/AMD_PMC + Ally MCU path; on-device sleep/wake/clock proof — highest-impact Ally hardware item |
+| 6 | [98](Sprint-98.md) — ROG Ally Battery Care, TDP and Display Controls | N (parallel) | after S97 (shared kernel config) + S89 | battery charge limit, PPT/TDP presets, panel overdrive; init IPC + shell UI |
+| 7 | [99](Sprint-99.md) — ROG Ally Bluetooth (MT7922) Radio and Controller Support | N (parallel) | after S98 (shared kernel config) + S89 | private trusted D-Bus + minimal BlueZ/`playos-bt` + controller pairing UI; ADR |
+| 8 | [100](Sprint-100.md) — ROG Ally DRM Panic Diagnostics | N (parallel) | after S99 (shared kernel config) | DRM_PANIC/FONT_TER16x32 + scratch panic proof; no runtime change |
+| 9 | [90](Sprint-90.md) — SDK Truth, Documentation and Agent Surface | M (parallel) | independent | docs/skills/CI truth baseline; starts the SDK chain |
+| 10 | [91](Sprint-91.md) — Unified `playos` CLI and Project Scaffolding | M (parallel) | after S90 | `playos` CLI + scaffolding/validation |
+| 11 | [93](Sprint-93.md) — Deterministic `.gpk` Packaging, Signing and Store Tooling | M (parallel) | after S91 | canonical packaging/store tooling; gates S24 + S94 |
+| 12 | [92](Sprint-92.md) — Reproducible Standalone SDK Distribution and Versioning | M (parallel) | after S91; may overlap S93 | standalone versioned SDK bundle |
+| 13 | [94](Sprint-94.md) — SDK Device Deploy, Run and Log Loop | M (parallel) | after S91 + S93 | dev image atomic deploy/run/log |
+| 14 | [24](Sprint-24.md) — Marketplace v1 (P2 store client, official store, E2E) | C (after M) | after S93 + S27 roles | P1 tooling from S93; can run before or after S94 |
+| 15 | [95](Sprint-95.md) — SDK Developer Content, API Cookbook and Agent Integration | M (parallel) | after S90/S91; final after S92–S94 | starters/API/CI/agent integration |
+| 16 | [65](Sprint-65.md) — Opt-in profiling image and deep diagnostics | D (optional) | optional; independent | separate defconfig only |
+| 17 | [66](Sprint-66.md) — Optional on-device performance HUD | D (optional) | optional; after S62–S64 soak | dev-marker-gated; after S65 |
+| — | [20](Sprint-20.md) — Native media/browser client strategy | — | post-MVP assessment only, unscheduled | no implementation work approved |
 
-**Sequential default (product lane):** S27 (done) → S25 → S26 → S101 (on-device registration + Account
-screen) → S102 (shared durable store) → S103 (public identity exposure on a Hetzner VPS + GitHub Pages
-links; independent of the hardware/SDK lanes); S24 P2 follows S93 (its packaging/store tooling was specified in S93, so S24 no longer
-reimplements P1).
-**Device-profile lane:** S86 → S87 → S88 → S89, independent and parallel-safe; it precedes
-the ROG Ally hardware lane so the new capability gates have one contract/API; it does not
-gate Lane B, and Lane B does not gate it.
-**ROG Ally hardware lane:** S96 → S97 → S98 → S99 → S100, sequential on the shared Ally
-kernel config (S97/S98 depend on S96; S99/S100 rebase after prior config edits); S98/S99
-consume S89's `playos_device_*` capability API; S96/S97/S100 are kernel/init-heavy and may
-run in parallel with S86–S89 if rebases are coordinated.
-**SDK maturity lane:** S90 → S91 → S93/S92 → S94 → S95, independent and parallel-safe;
-S93 is the canonical packaging/store tooling and gates S24 P2 and S94; S92 can overlap S93
-and S95 content work can begin after S90/S91.
-**Cloud services lane (Lane P, new 2026-12-25):** S109 (scaffold) → S110 (leaderboards) and
-S111 (achievements) in parallel → S112 (SDK/libplayos + offline queue) → S113 (shell
-Trophies/Leaderboards UI). Contracts in [Part XV-A — Cloud Services](../cloud-services.md);
-needs the public identity stack (S103) for live verification; no image/Buildroot change.
-**SDL3 framework / Taisei lane (Lane O, new 2026-12-25):** Phase 1 = S104 → S105 → S106
-(framework: image runtime, SDK framework + Meson, bridge + validation); Phase 2 = S107 → S108
-(Taisei build/bundle, integration + playbook). Phase 2 adds no Buildroot/image/`versions.lock`
-change; S107/S108 runtime checks need the S104 dev image. Independent and parallel-safe with
-the product, SDK-maturity and hardware lanes; ADR-0024 governs it.
-**Optional / assessment (after the lanes, or filling gaps):** S65 → S66; S20 is assessment
-only and unscheduled.
-**Parallel opportunities:** S27 (`playos-cloud`) and S26 (`playos-foundation`) can overlap;
-S65 can fill any gap; Lanes L, M, N, O and P can run alongside any of them; S24 P2 can
-overlap Lane L once S93 lands; S96/S97/S100 can overlap the device-profile lane; S110
-and S111 can run in parallel after S109 if Compose/Caddy edits are coordinated.
+**Recommended execution notes:**
+
+- **Primary product track (P):** S109 → S110/S111 (parallel) → S112 → S113. S103 is closed
+  and the live identity stack is ready; S109 is small and reusable, S110/S111 are the first
+  user-visible cloud services, and S112/S113 complete the game + shell loop.
+- **ROG Ally hardware track (N):** S97 → S98 → S99 → S100 can run in parallel with P, but
+  is sequential within itself because the four sprints share the Ally kernel config and
+  device-profile gates. Start S97 (suspend/S0i3) first — highest user impact.
+- **SDK/marketplace track (M/C):** S90 → S91 → S93 → (S92 parallel) → S94 → S24 → S95;
+  independent of P/N and safe to run concurrently if owners are available. S93 must precede
+  both S24 and S94; S92 may overlap S93.
+- **Optional/assessment:** S65 → S66, then S20 assessment only; do these only after the
+  tracks above or to fill a gap.
+- **Done and not in the queue:** S0–S103 (except parked checks), Lane L (S86–S89), Lane O
+  (S104–S108 completed 2026-12-25), S96.
 
 **Reverted 2026-12-23:** [S81](Sprint-81.md) and [S82](Sprint-82.md) (screen transitions)
 were implemented and then reverted after UX feedback — the shell uses instant screen cuts.
