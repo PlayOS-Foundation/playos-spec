@@ -287,7 +287,12 @@ verified and closed out in this pass.
 - `playos-foundation` `1c7bedc`: `assets/auth.js` detects a live BFF via
   `/auth/session` and redirects valid sign-in/sign-up/social actions to
   `/auth/login`, `/auth/register`, `/auth/social/<provider>`; the static GitHub
-  Pages deployment keeps the honest not-live state.
+  Pages deployment keeps the honest not-live state. Follow-up: when the BFF is
+  live the sign-up page hides the local email/password/confirm fields and shows
+  a single "Continue to PlayOSUniverse" action (Keycloak's hosted registration
+  collects the credentials once); sign-in keeps the email field as `login_hint`
+  and hides the local password field (Keycloak's hosted login asks for the
+  password once).
 - Live LAN verification (2026-12-24): `https://playos.lan:8443` served the site
   and BFF; `/auth/login` → Keycloak login (`allytest`) → callback/ID-token
   verification → session; `/activate?user_code=<code>` redirected through
