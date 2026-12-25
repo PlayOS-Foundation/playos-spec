@@ -255,6 +255,18 @@ br2-external/configs/playos_intel_pc_defconfig        Intel (Sprint 13)
 
 Each defconfig sets `BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE` to point to a kernel config fragment in `board/playos/<target>/linux.config`.
 
+Current 7.4 layout (Sprint 83/84): the configs are
+`playos-refdistro/br2-external/board/{ally,qemu,intel,emulator}/linux.config`
+selected by `br2-external/configs/playos_*_defconfig`.
+
+**Ally ASUS WMI/Armoury (Sprint 96):** `board/ally/linux.config` enables
+`CONFIG_HOTPLUG_PCI=y`, `CONFIG_ASUS_WMI=y`, `CONFIG_ASUS_NB_WMI=y` and
+`CONFIG_ASUS_ARMOURY=y` (all built-in; `CONFIG_MODULES` is off).
+`CONFIG_ASUS_WMI_DEPRECATED_ATTRS` is explicitly off (Kconfig defaults it to
+`y`; Armoury exposes the same attributes with better features) and
+`CONFIG_SENSORS_ASUS_EC` stays off (desktop motherboard driver). QEMU,
+emulator and Intel configs do not enable these symbols.
+
 ---
 
 ## Kernel Config Workflow

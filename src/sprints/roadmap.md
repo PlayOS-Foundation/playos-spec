@@ -401,7 +401,7 @@ keep other target configs unchanged.
 
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
-| N1 | [96](Sprint-96.md) — ROG Ally ASUS WMI/Armoury Enablement and Firmware Power Profiles | **specified** (2026-12-24) | —; enables the ASUS WMI/Armoury attributes used by N2/N3 and the Ally MCU path for N2 |
+| N1 | [96](Sprint-96.md) — ROG Ally ASUS WMI/Armoury Enablement and Firmware Power Profiles | **done** (2026-12-25; kernel + platform_profile/EPP mapping + Ally validation) | —; enables the ASUS WMI/Armoury attributes used by N2/N3 and the Ally MCU path for N2 |
 | N2 | [97](Sprint-97.md) — ROG Ally Suspend/S0i3 and MCU Wake | **specified** (2026-12-24) | **N1** (ASUS WMI/MCU); adds PM/SUSPEND/RTC_CLASS/AMD_PMC kernel config + init suspend/log/clock validation |
 | N3 | [98](Sprint-98.md) — ROG Ally Battery Care, TDP and Display Controls | **specified** (2026-12-24) | **N1** (Armoury/battery sysfs) + **S89** capability API; init IPC/sysfs policy + runtime wrappers + shell Settings rows |
 | N4 | [99](Sprint-99.md) — ROG Ally Bluetooth (MT7922) Radio and Controller Support | **specified** (2026-12-24) | **N1** (shared Ally kernel config) + **S89** capability API; kernel BT/firmware, private trusted D-Bus + minimal BlueZ/`playos-bt`, shell pairing UI; ADR for private bus |
@@ -429,7 +429,7 @@ execution order for the remaining sprints. Independent work can run in parallel 
 | 7 | [87](Sprint-87.md) — Build-Time Profile Export and Image Selection | L | **done** (2026-12-25) | `playos-refdistro` profile export/install, pin and image assertions; S88 next |
 | 8 | [88](Sprint-88.md) — Runtime Device Profile Loader and Public Device API | L | after S87 (L2) | `playos-platform-api` loader/API + init status |
 | 9 | [89](Sprint-89.md) — Consumer Migration, Hardware Quirks and Profile Diagnostics | L | after S88 (L3) | compositor/shell/overlay/tools migration; S98/S99 capability gates use `playos_device_*` |
-| 10 | [96](Sprint-96.md) — ROG Ally ASUS WMI/Armoury Enablement and Firmware Power Profiles | N | **specified**; independent (after S89 in this queue) | 7.4 ASUS WMI/Armoury config + platform_profile/EPP mapping; gates S97/S98 |
+| 10 | [96](Sprint-96.md) — ROG Ally ASUS WMI/Armoury Enablement and Firmware Power Profiles | N | **done** (2026-12-25; Ally kernel + profile mapping + device validation) | 7.4 ASUS WMI/Armoury config + platform_profile/EPP mapping; gates S97/S98 |
 | 11 | [97](Sprint-97.md) — ROG Ally Suspend/S0i3 and MCU Wake | N | after S96 (N1) | PM/SUSPEND/RTC_CLASS/AMD_PMC + Ally MCU path; on-device sleep/wake/clock proof |
 | 12 | [98](Sprint-98.md) — ROG Ally Battery Care, TDP and Display Controls | N | after S96 (N1) + S89 capability API | battery charge limit, PPT/TDP presets, panel overdrive; init IPC + shell UI |
 | 13 | [99](Sprint-99.md) — ROG Ally Bluetooth (MT7922) Radio and Controller Support | N | after S96 (shared Ally kernel config) + S89 capability API | private trusted D-Bus + minimal BlueZ/`playos-bt` + controller pairing UI; ADR |

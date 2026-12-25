@@ -13,7 +13,7 @@ Performance in Settings writes both `energy_performance_preference` and
 `platform_profile`; absent hardware falls back to EPP-only with a logged warning and
 QEMU/emulator/Intel behaviour is unchanged.
 
-**Status:** 🟡 Specified (2026-12-24) — implementation not started.
+**Status:** 🟢 Done (2026-12-25) — Ally kernel/config, init/platform-api profile mapping and Ally device validation complete; S97/S98 follow-ups parked.
 
 **Sequencing:** First sprint of the ROG Ally 7.4 hardware lane (S96–S100); independent of the
 product, SDK and device-profile lanes. Touches `playos-refdistro` (Ally kernel config),
@@ -225,11 +225,11 @@ already y); no unrelated drops. Record the diff in the Result.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S96-T1 | Enable `HOTPLUG_PCI` + `ASUS_WMI` + `ASUS_NB_WMI` + `ASUS_ARMOURY` in Ally kernel config; audit olddefconfig delta; verify QEMU/emulator/Intel configs unchanged; build Ally dev/prod rootfs | `playos-refdistro` | not started |
-| S96-T2 | Implement profile → (EPP, platform_profile) mapping/writers and active-profile read with fallback in init and platform-api | `playos-init`, `playos-platform-api` | not started |
-| S96-T3 | Add/extend host tests for mapping and fallback; run init/platform-api/compositor host ctests | `playos-init`, `playos-platform-api` | not started |
-| S96-T4 | Boot Ally dev image: capture dmesg (asus-wmi/armoury, MCU version), platform_profile choices, Armoury/battery sysfs inventory; switch Power Save/Balanced/Performance and capture sysfs/screenshots; QEMU boot check | `playos-refdistro`, `playos-spec`, `playos-memorymap` | not started |
-| S96-T5 | Close-out: Result write-up, sysfs contract notes, spec/refdistro/memorymap pins and roadmap/STATUS update | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S96-T1 | Enable `HOTPLUG_PCI` + `ASUS_WMI` + `ASUS_NB_WMI` + `ASUS_ARMOURY` in Ally kernel config; audit olddefconfig delta; verify QEMU/emulator/Intel configs unchanged; build Ally dev/prod rootfs | `playos-refdistro` | done (Ally dev built; prod build via next image/CI) |
+| S96-T2 | Implement profile → (EPP, platform_profile) mapping/writers and active-profile read with fallback in init and platform-api | `playos-init`, `playos-platform-api` | done |
+| S96-T3 | Add/extend host tests for mapping and fallback; run init/platform-api/compositor host ctests | `playos-init`, `playos-platform-api` | done |
+| S96-T4 | Boot Ally dev image: capture dmesg (asus-wmi/armoury, MCU version), platform_profile choices, Armoury/battery sysfs inventory; switch Power Save/Balanced/Performance and capture sysfs/screenshots; QEMU boot check | `playos-refdistro`, `playos-spec`, `playos-memorymap` | done (Ally; QEMU boot recheck pending next QEMU image) |
+| S96-T5 | Close-out: Result write-up, sysfs contract notes, spec/refdistro/memorymap pins and roadmap/STATUS update | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -286,5 +286,86 @@ already y); no unrelated drops. Record the diff in the Result.
 
 ## Result
 
-**Closed:** _pending_ — fill at close-out with config delta, host ctest output, Ally sysfs/dmesg
-evidence, profile-switch screenshots/logs, image sizes/boot time and parked human checks.
+**Closed:** 2026-12-25 — `playos-refdistro` `fc1f097` (Ally kernel config + pins),
+`playos-init` `7e870014` (`perf_profile.c/h`, `thermal.c`), `playos-platform-api`
+`b2171d5` (`playos_power.c` read preference), `playos-reference-devices` `0e59221` (Ally sysfs
+contract notes), spec `kernel-config.md` + this Result.
+
+### Kernel config
+
+- `br2-external/board/ally/linux.config` adds:
+  `CONFIG_HOTPLUG_PCI=y`, `CONFIG_ASUS_WMI=y`, `CONFIG_ASUS_NB_WMI=y`,
+  `CONFIG_ASUS_ARMOURY=y` and explicitly `# CONFIG_ASUS_WMI_DEPRECATED_ATTRS is not set`
+  (Kconfig defaults it to `y`; Armoury covers the same attributes). `SENSORS_ASUS_EC` stays
+  off. QEMU/emulator/Intel configs are untouched.
+- Scratch 7.4 `olddefconfig` delta from the pre-S96 built config (excluding host-compiler
+  detection noise): `ASUS_ARMOURY=y`, `ASUS_NB_WMI=y`, `ASUS_WMI=y`, `HOTPLUG_PCI=y`,
+  selected `INPUT_SPARSEKMAP=y` / `FW_ATTR_CLASS=y`, deprecated attrs explicitly off, and
+  only disabled new sub-options (`EEEPC_*`, `HOTPLUG_PCI_{ACPI,CPCI,PCIE,SHPC,OCTEONEP}` not
+  set). No unrelated symbol losses.
+- `make ally-build` **EXIT=0** (kernel rebuilt with the config; `bzImage` 100,488,704 B;
+  `rootfs.squashfs` 77,582,336 B; `rootfs.cpio` rebuilt 11:13 UTC). Built `.config` confirms
+  the four symbols `=y`, deprecated attrs `not set`, `SENSORS_ASUS_EC` `not set`;
+  `scripts/build-install-kernel.sh ally` regenerated `bzImage.install`
+  (100,488,704 B, `playos.installed=1`; live `bzImage` restored `playos.live=1`).
+
+### PlayOS implementation
+
+- **`playos-init`** — new pure `perf_profile.c/h` maps
+  `POWER_SAVE → (power, quiet)`, `BALANCED → (balance_performance, balanced)`,
+  `PERFORMANCE → (performance, performance)` and parses platform_profile values.
+  `playos_thermal_init()` writes platform_profile best-effort + EPP (Balanced default) and
+  logs `platform_profile=applied|absent|write_failed`; `playos_thermal_request_profile()`
+  writes platform_profile first then EPP, keeps `PLAYOS_THERMAL_REQ_EPP_FAIL` as the existing
+  failure condition, and logs `active performance profile -> N (platform_profile=...)`.
+- **`playos-platform-api`** — `read_epp_profile()` now reads
+  `/sys/firmware/acpi/platform_profile` first (`quiet|balanced|performance`), falling back to
+  `energy_performance_preference` on missing/unknown values; `playos__perf_profile_from_platform`
+  unit-tested. No public API/ABI change.
+- **Host tests** — `playos-init` ctest **13/13** (new `perf_profile` test; zero new warnings),
+  `playos-platform-api` stub ctest **7/7** (extended `test_power`), zero warnings.
+
+### Ally device evidence (local S87+S96 dev image, kernel 7.4.0)
+
+Applied the locally built `rootfs.squashfs` + `bzImage.install` as a v3 `.playosb` bundle
+via `playos-dev update --from-squashfs ... --boot ... --reboot` (slot b, booted, health good;
+kernel `uname -r` = `7.4.0`).
+
+- **dmesg:** `asus_wmi: Initialization: 0x1`, `BIOS WMI version: 9.0`, `SFUN value: 0x21`;
+  `asus-nb-wmi: Detected ATK, not ASUSWMI, use DSTS`;
+  `asus-nb-wmi: Using throttle_thermal_policy for platform_profile support`;
+  `input: Asus WMI hotkeys`; `fan_curve_get_factory_default (0x00110032) failed: -19`
+  (non-fatal); `hid-asus` still prints the pre-existing MCU threshold notice
+  (`The MCU firmware version must be 319 or greater to avoid issues with suspend.`).
+- **sysfs:** `/sys/firmware/acpi/platform_profile_choices` = `quiet balanced performance`;
+  `/sys/firmware/acpi/platform_profile` present (`-r--r--r--`); Armoury attributes:
+  `apu_mem`, `boot_sound`, `charge_mode` (cur 102), `dgpu_disable` (cur 1),
+  `dgpu_power_state` (37), `egpu_connected` (0), `egpu_enable` (0), `mcu_powersave` (cur 1,
+  enabled by hid-asus), `pending_reboot`, `ppt_pl1_spl` (cur 30, min 7, max 30),
+  `ppt_pl2_sppt` (cur 43, min 15, max 43), `ppt_pl3_fppt` (cur 53, min 15, max 53).
+  `panel_overdrive` is **not** exposed by this RC71L firmware; battery charge limit path
+  `/sys/class/power_supply/BAT0/charge_control_end_threshold` exists. Inventory recorded for
+  S98; no UI controls added.
+- **Profile switching (Settings → Power, Power screen via debug route; SOUTH/right cycle):**
+  - Balanced → Performance: `/sys/firmware/acpi/platform_profile` = `performance`,
+    CPU0 EPP = `performance`; init log
+    `active performance profile -> 2 (platform_profile=applied)`.
+  - Performance → Power Save: `platform_profile=quiet`, EPP=`power`; log
+    `active performance profile -> 1 (platform_profile=applied)`.
+  - Power Save → Balanced: `platform_profile=balanced`, EPP=`balance_performance`; log
+    `active performance profile -> 0 (platform_profile=applied)`.
+  - Shell UI displayed the matching label each time; screenshots captured
+    (`/tmp/s96-power.png` Balanced, `/tmp/s96-balanced.png` Balanced,
+    `/tmp/s96-power-save.png` Power Save).
+- Local image build-info version was `dev` (no `PLAYOS_RELEASE_VERSION`); the tagged CI image
+  for this lane ships with S88 in the next `dev-v0.3.*` tag.
+
+### Parked / not claimed
+
+- `make ally-production-build` and a fresh QEMU boot/pivot check were not rerun locally for
+  this close-out; production/CI image builds cover them on the next tag (QEMU has no
+  platform_profile and keeps the EPP-only path).
+- Thermal/FPS/fan effect of the firmware profiles, fan noise and long-duration thermals need
+  human/soak observation; panel overdrive is absent on this Ally firmware (S98 inventory).
+- MCU firmware version string is not printed by `hid-asus`; the existing threshold warning is
+  unchanged (S97 will handle suspend/MCU).
