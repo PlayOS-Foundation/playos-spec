@@ -10,7 +10,7 @@ display-default precedence, profile/probe merge semantics and failure/fallback r
 `asus-ultrabook` profiles carry `schema_version = 1` and validate with the reference-devices
 validation tool; the "schema pending" notes are removed.
 
-**Status:** 🟡 Specified (2026-12-24) — implementation not started.
+**Status:** ✅ Done (2026-12-25) — contract, schema, validated profiles and CI shipped.
 
 **Sequencing:** First sprint in the device-profile lane; gates Sprints 87–89. Touches
 `playos-spec`, `playos-reference-devices` and `playos-memorymap` (close-out only). No runtime,
@@ -162,10 +162,10 @@ wire it into that repo's CI; document it in README/AGENTS/gen-context/ROADMAP.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S86-T1 | Write normative `src/device-profiles.md` and `schemas/device-profile-v1.json`; register doc in `SUMMARY.md`; define capability/action ids, merge and fallback rules | `playos-spec` | not started |
-| S86-T2 | Normalize the three `device-profile.toml` files to `schema_version = 1` and schema-aligned input/display/capability fields | `playos-reference-devices` | not started |
-| S86-T3 | Add profile validation tool + valid/invalid fixtures + CI wiring; update reference-devices README/AGENTS/gen-context/ROADMAP | `playos-reference-devices` | not started |
-| S86-T4 | Close-out: sprint Result, roadmap status, STATUS/feature page pointers, spec pin and verification evidence | `playos-spec`, `playos-memorymap` | not started |
+| S86-T1 | Write normative `src/device-profiles.md` and `schemas/device-profile-v1.json`; register doc in `SUMMARY.md`; define capability/action ids, merge and fallback rules | `playos-spec` | done |
+| S86-T2 | Normalize the three `device-profile.toml` files to `schema_version = 1` and schema-aligned input/display/capability fields | `playos-reference-devices` | done |
+| S86-T3 | Add profile validation tool + valid/invalid fixtures + CI wiring; update reference-devices README/AGENTS/gen-context/ROADMAP | `playos-reference-devices` | done |
+| S86-T4 | Close-out: sprint Result, roadmap status, STATUS/feature page pointers, spec pin and verification evidence | `playos-spec`, `playos-memorymap` | done |
 
 ---
 
@@ -203,7 +203,12 @@ wire it into that repo's CI; document it in README/AGENTS/gen-context/ROADMAP.
 
 ---
 
-## Result
+## Result (2026-12-25)
 
-**Closed:** _pending_ — fill at close-out with commits, validation command/evidence and any
-schema decisions that change Sprint 87–89.
+**Closed:** 2026-12-25 on `playos-spec` (this commit, `src/device-profiles.md` + `schemas/device-profile-v1.json`), `playos-reference-devices` (profiles normalized, validator + fixtures + CI, docs).
+
+- Contract: `playos-spec/src/device-profiles.md` defines artifact identity/schema version, logical input aliases, display-default/EDID precedence, capability ids (including ROG Ally 7.4 ids for S96–S100), effective-capability/fallback rules and the strict v1 compatibility rules; registered in `SUMMARY.md`.
+- Schema: `playos-spec/schemas/device-profile-v1.json` (draft-07, `additionalProperties: false`, capability enum properties, input alias pattern, display bounds, targetType enum).
+- Reference profiles: all three TOMLs carry `schema_version = 1`; pending-schema wording removed from README/AGENTS/gen-context/ROADMAP/rog-ally README; runtime/build wiring explicitly marked S87–S89.
+- Validation: `python3 tools/validate-device-profiles.py` → 3/3 profiles valid; `--self-test` → 2 valid fixtures accepted, 6 invalid fixtures rejected; workflow `.github/workflows/device-profiles.yml` checks out playos-spec for the schema and runs both commands.
+- Decisions carried to S87–S89: strict v1 rejects unknown keys at build time; runtime tolerance/fallback (missing/invalid profile → generic profile + warning) is implemented in S88; profile-supported AND probe-present for effective capabilities; profile does not claim unimplemented ROG Ally 7.4 capabilities yet (S96–S100 declare them).

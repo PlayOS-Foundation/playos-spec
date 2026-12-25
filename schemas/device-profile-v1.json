@@ -1,0 +1,94 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://playos.foundation/schemas/device-profile-v1.json",
+  "title": "PlayOS Device Profile v1",
+  "description": "Normalized JSON shape of a device-profile.toml (Sprint 86 / RFC-0006). TOML profiles are converted with tomllib and validated against this schema before export.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "device", "input", "display", "capabilities"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "device": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "targetType"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,31}$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "targetType": {
+          "type": "string",
+          "enum": ["runtime-device", "desktop-vm", "sdk-emulator"]
+        }
+      }
+    },
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "built_in_controls": { "$ref": "#/definitions/alias" },
+        "home_button": { "$ref": "#/definitions/alias" },
+        "quick_settings_button": { "$ref": "#/definitions/alias" },
+        "volume_up": { "$ref": "#/definitions/alias" },
+        "volume_down": { "$ref": "#/definitions/alias" },
+        "keyboard": { "$ref": "#/definitions/alias" },
+        "mouse": { "$ref": "#/definitions/alias" },
+        "touchpad": { "$ref": "#/definitions/alias" },
+        "touchscreen": { "$ref": "#/definitions/alias" },
+        "dpad_up": { "$ref": "#/definitions/alias" },
+        "dpad_down": { "$ref": "#/definitions/alias" },
+        "dpad_left": { "$ref": "#/definitions/alias" },
+        "dpad_right": { "$ref": "#/definitions/alias" },
+        "button_a": { "$ref": "#/definitions/alias" },
+        "button_b": { "$ref": "#/definitions/alias" },
+        "button_x": { "$ref": "#/definitions/alias" },
+        "button_y": { "$ref": "#/definitions/alias" },
+        "left_stick_x": { "$ref": "#/definitions/alias" },
+        "left_stick_y": { "$ref": "#/definitions/alias" },
+        "right_stick_x": { "$ref": "#/definitions/alias" },
+        "right_stick_y": { "$ref": "#/definitions/alias" },
+        "left_trigger": { "$ref": "#/definitions/alias" },
+        "right_trigger": { "$ref": "#/definitions/alias" },
+        "start": { "$ref": "#/definitions/alias" },
+        "select": { "$ref": "#/definitions/alias" }
+      }
+    },
+    "display": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["default_width", "default_height", "refresh_rate"],
+      "properties": {
+        "default_width": { "type": "integer", "minimum": 320, "maximum": 7680 },
+        "default_height": { "type": "integer", "minimum": 240, "maximum": 4320 },
+        "refresh_rate": { "type": "integer", "minimum": 24, "maximum": 240 }
+      }
+    },
+    "capabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input.basic", "display.info"],
+      "properties": {
+        "input.basic": { "type": "boolean" },
+        "input.touch": { "type": "boolean" },
+        "input.keyboard": { "type": "boolean" },
+        "input.touchpad": { "type": "boolean" },
+        "input.mouse": { "type": "boolean" },
+        "display.info": { "type": "boolean" },
+        "display.brightness": { "type": "boolean" },
+        "display.panel_overdrive": { "type": "boolean" },
+        "power.battery": { "type": "boolean" },
+        "power.firmware_profile": { "type": "boolean" },
+        "power.suspend_s0i3": { "type": "boolean" },
+        "power.battery_limit": { "type": "boolean" },
+        "power.tdp": { "type": "boolean" },
+        "wireless.bluetooth": { "type": "boolean" },
+        "system.overlay": { "type": "boolean" }
+      }
+    }
+  },
+  "definitions": {
+    "alias": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$"
+    }
+  }
+}

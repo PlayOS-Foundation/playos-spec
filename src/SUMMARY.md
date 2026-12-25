@@ -13,6 +13,7 @@
 - [Game Window Contract](game-window-contract.md)
 - [Security Model](security-model.md)
 - [Supported Hardware Matrix](hardware-matrix.md)
+- [Device Profiles](device-profiles.md)
 - [Backend Portability](backend-portability.md)
 
 ---
