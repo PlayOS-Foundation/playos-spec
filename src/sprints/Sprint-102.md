@@ -373,7 +373,7 @@ load:    main -> crc -> OK
 | `playos-init` | `b58997f` | `profiles.json` load/save through the shared store (schema unchanged, `.bak` compatible, 64 KiB bound); CTest 12/12 |
 | `playos-cloud` | `b2c4adb` | Account daemon `seal.c` uses `playos_store_write_atomic` for account key + sealed `PLSA1` tokens (0600, format unchanged); CTest 3/3 + daemon↔mock integration `OK` |
 | `playos-shell` | `35f9c49` | `settings.c` (system + profile) and `downloads.c` (global queue) load/save via store with legacy migration; removed duplicated atomic/backup code; `test_downloads` extended (legacy downloads.json → `.legacy` + envelope, recovery/backup, bad version `.bad`); shell 21/21 CTest, zero new warnings |
-| `playos-refdistro` | `f5c1eef` | Buildroot wiring (`playos-right` staging copies `store.h`/`libplayos-store.a`; init/account `PLAYOS_STORE_*` opts; package rebuilds green), `playos-devd doctor` `stores` check (presence + `.bad`/`.bad.1` count) |
+| `playos-refdistro` | `f5c1eef` | Buildroot wiring (`playos-runtime` package staging copies `store.h`/`libplayos-store.a`; init/account `PLAYOS_STORE_*` opts; package rebuilds green), `playos-devd doctor` `stores` check (presence + `.bad`/`.bad.1` count) |
 | `playos-spec` | ADR-0023 + Result | Shared durable store decision, shell spec note, roadmap/SUMMARY |
 
 ### Evidence
