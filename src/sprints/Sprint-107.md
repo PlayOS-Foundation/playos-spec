@@ -404,7 +404,8 @@ Buildroot or `versions.lock` change.
   1.8.1 and the SDK musl GCC 15.3.0 toolchain; `--wrap-mode=nofallback`; resolved SDK deps `sdl3 3.4.20` (framework
   `libSDL3.so`), `cglm 0.9.7`, `opusfile 0.12`, `freetype2 26.6.20`, `libpng 1.6.59`, `libwebp 1.6.0`, `zlib 1.4`,
   `libzstd 1.6.0`, `libunibreak 8.0`; no vorbis, mimalloc or downloaded wrap subprojects. Build choices:
-  `-Dallocator=libc` (the mimalloc wrap fails cross-configure), `-Db_lto=false` (SDK `ar` lacks the LTO plugin),
+  `-Dallocator=libc` (the mimalloc wrap fails cross-configure), LTO enabled (Taisei's default; the SDK `ar`
+  LTO plugin is linked into `toolchain/lib/bfd-plugins` by `export-sdk.sh` and asserted by `smoke.sh`),
   `-Ddefault_library=shared -Dkoishi:default_library=static` (otherwise `default_library=static` resolves the
   sysroot `libSDL3.a`; Taisei's own libraries are explicit `static_library()`), `gl33` only, relocatable,
   `package_data`, release/strip. The generated cross file uses the absolute host `pkg-config` (Buildroot's
@@ -439,7 +440,7 @@ Buildroot or `versions.lock` change.
   .../sdk/frameworks/sdl3/.../libSDL3.so`; `Project version: 1.4.6`; `manifest ok: org.taisei-project.taisei
   1.4.6 (gl33)`. Bundle files: `COPYING.txt` 2,478 B; `assets/icon.png` 36,724 B; `bin/game` 14,224 B;
   `data/00-taisei.zip` 206,463,634 B; `data/10-l10n.zip` 245,789 B; `data/gamecontrollerdb.txt` 594,729 B;
-  `manifest.json` 358 B; `taisei` 3,212,880 B. NEEDED `taisei`: `libSDL3.so.0`, `libc.so`, `libfreetype.so.6`,
+  `manifest.json` 358 B; `taisei` 3,290,400 B (LTO build). NEEDED `taisei`: `libSDL3.so.0`, `libc.so`, `libfreetype.so.6`,
   `libgcc_s.so.1`, `libopusfile.so.0`, `libpng16.so.16`, `libstdc++.so.6`, `libunibreak.so.8`, `libwebp.so.7`,
   `libz.so.1`, `libzstd.so.1`; `bin/game`: `libc.so`. Two clean builds' file lists and NEEDED sets compared
   identical (`diff` of the build-info files empty).
@@ -449,8 +450,8 @@ Buildroot or `versions.lock` change.
   list` shows `org.taisei-project.taisei` "Taisei Project" 1.4.6. Launch: init
   `spawning game: org.taisei-project.taisei`, `game spawned ... PID 1708`, `GameSurfaceReady`,
   `CompositorStateChanged state=GAME_FOREGROUND`; compositor `fps ... game=60`. Screenshot
-  `/tmp/taisei-shot-3.png` (1920x1080, sha256 `3614adb1…`, identical to the prior patched run) shows the 1080p
-  title/main menu with "Taisei Project" and version 1.4.6. Game log: `Taisei v1.4.6 release`, `Using SDL 3.4.20`,
+  `/tmp/taisei-lto-shot.png` (1920x1080, sha256 `5823234…`) shows the 1080p title/main menu with "Taisei Project"
+  and version 1.4.6. Game log: `Taisei v1.4.6 release`, `Using SDL 3.4.20`,
   `Using driver 'wayland'`, `Created a new window: 1920x1080 (fullscreen)`, `OpenGL version: 4.6 (Core Profile)
   Mesa 26.3.2`, `AMD Radeon Graphics (radeonsi, phoenix, ACO, DRM 3.65, 7.4.0)`, `Renderer backend gl33
   initialized`, `Available audio drivers: alsa disk dummy`, `Using driver 'alsa'`, `Audio subsystem initialized
@@ -471,6 +472,10 @@ Buildroot or `versions.lock` change.
   (optional postprocess pipeline) and no `res/config.default` (optional customization hook), so those VFS messages
   are expected; one first-run menu-commit `Rename failed` was logged before config/progress existed, while the
   shutdown saves and subsequent restarts are clean.
+- **LTO follow-up:** `export-sdk.sh` now links `toolchain/lib/bfd-plugins/liblto_plugin.so` and
+  `smoke.sh` asserts an LTO compile/archive/link; Taisei was rebuilt without `-Db_lto=false` (`b_lto=true`),
+  two clean builds again compared identical, and the Ally launch/title frame/ALSA/clean-terminate run was repeated
+  (screenshot sha `5823234…`).
 - **Emulator (optional):** `playos-refdistro/scripts/emulator-run.sh --game-dir
   playos-tools/ports/taisei/out/org.taisei-project.taisei --game-id org.taisei-project.taisei --keep` →
   `emulator run PASSED` (`init honoured playos.autostart=org.taisei-project.taisei`, `device artifact passed
