@@ -273,8 +273,7 @@ verified and closed out in this pass.
 
 - `playos-cloud` `f20bcb9`: Go website BFF (`cmd/web`, `internal/web`) for the
   public `playos-web` client — `/auth/login` (authorization code + PKCE S256),
-  `/auth/register` (`prompt=create`), `/auth/social/{google|github}`
-  (`kc_idp_hint`), `/auth/callback` (server-side code exchange, RS256 ID-token
+  `/auth/register` (`prompt=create`), `/auth/callback` (server-side code exchange, RS256 ID-token
   verification against realm JWKS with `iss`/`aud`/`nonce`/`exp`, in-memory
   session + HttpOnly cookie), `/auth/session`, `/auth/logout`, `/activate`
   (requires a BFF session, validates `user_code`, redirects to Keycloak's
@@ -285,14 +284,15 @@ verified and closed out in this pass.
   `/activate` auth + code validation, open-redirect rejection and static
   serving; `go test ./...` green.
 - `playos-foundation` `1c7bedc`: `assets/auth.js` detects a live BFF via
-  `/auth/session` and redirects valid sign-in/sign-up/social actions to
-  `/auth/login`, `/auth/register`, `/auth/social/<provider>`; the static GitHub
-  Pages deployment keeps the honest not-live state. Follow-up: when the BFF is
-  live the sign-up page hides the local email/password/confirm fields and shows
-  a single "Continue to PlayOSUniverse" action (Keycloak's hosted registration
-  collects the credentials once); sign-in keeps the email field as `login_hint`
-  and hides the local password field (Keycloak's hosted login asks for the
-  password once).
+  `/auth/session` and redirects valid sign-in/sign-up actions to
+  `/auth/login` and `/auth/register`; the static GitHub Pages deployment keeps
+  the honest not-live state. Social login buttons (Google/GitHub/Discord/
+  Facebook) were removed until the providers are actually implemented
+  (`playos-foundation` `ce315f7`; BFF route removed in `playos-cloud`
+  `14d9f2c`). When the BFF is live, sign-up links and `signup.html` go
+  straight to Keycloak's hosted registration (`/auth/register`) with no
+  intermediary page; sign-in keeps the email field as `login_hint` and hides
+  the local password field (Keycloak asks for the password once).
 - Live LAN verification (2026-12-24): `https://playos.lan:8443` served the site
   and BFF; `/auth/login` → Keycloak login (`allytest`) → callback/ID-token
   verification → session; `/activate?user_code=<code>` redirected through
