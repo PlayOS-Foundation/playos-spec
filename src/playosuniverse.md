@@ -28,7 +28,7 @@ Two paths; **device-code is primary**.
 ### 2.1 Device-code flow (primary)
 
 1. Shell → "Link account" → the on-device account daemon requests a device code from the identity backbone's Keycloak device endpoint (`playos-device`).
-2. Device displays `ABCD-EFGH` and `playosuniverse.com/activate`.
+2. Device displays `ABCD-EFGH` and the deployment activation URL (`auth.playos.dev/activate` on the public PlayOS deployment).
 3. The user registers or signs in on any phone/PC browser.
 4. The device polls the auth endpoint; on completion it receives a
    **refresh token**, stores it per-profile, and marks the link active.
