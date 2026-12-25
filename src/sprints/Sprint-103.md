@@ -6,7 +6,7 @@ the GitHub Pages site at `https://playos.dev/` can send visitors to the public r
 and sign-in flow and users can create accounts, sign in, and complete device activation over
 the internet.
 
-**Primary outcome:** a public HTTPS origin (default `https://auth.playos.dev/`) serves the
+**Primary outcome:** the public HTTPS origin **`https://auth.playos.dev/`** serves the
 Foundation site/BFF, Keycloak (`/realms/playos/*`), `accountd` (`/api/*`) and `/activate`;
 `https://playos.dev/signup.html` lands directly on the public Keycloak registration flow;
 `/admin/*` and direct Keycloak/PostgreSQL ports are not publicly reachable; a user outside the
@@ -49,22 +49,29 @@ Then read, in this order: `playos-cloud/AGENTS.md`,
 
 - **GitHub Pages:** `https://playos.dev/` is live from `playos-foundation/site` via
   `.github/workflows/deploy.yml`. The apex `playos.dev` DNS points at GitHub Pages IPs
-  (`185.199.108-111.153`). Pages is static: it cannot proxy `/realms/*` or `/auth/*`, and
-  `assets/auth.js` detects a live BFF via same-origin `/auth/session`; on static Pages it
-  shows the honest "not live yet" state. Sign Up/Sign In links currently go to
-  `signup.html`/`signin.html`.
+  (`185.199.108-111.153`). Pages is static: it cannot proxy `/realms/*` or `/auth/*`.
+  Today `assets/auth.js` probes same-origin `/auth/session` and keeps the honest "not live"
+  state on Pages; `signup.html` also has an inline `<script>` that redirects to
+  `/auth/register` only when that probe succeeds; `index.html`, `signup.html`,
+  `signin.html` and `404.html` hardcode `signup.html`/`signin.html` links, and the device
+  note hardcodes `playosuniverse.com/activate`. All of these must be updated for
+  `auth.playos.dev`.
 - **Current LAN deployment:** the identity Compose project runs on this Linux Docker host
   (`playos-cloud/identity`): PostgreSQL + Keycloak 26.1 + `accountd` + `web` BFF + Caddy.
   The LAN rehearsal uses `proxy/Caddyfile.lan` (internal CA), `auth.playos.lan` /
   `playos.lan` on port `8443`, `KEYCLOAK_BIND=127.0.0.1`. `PROXY_DOMAIN`,
   `PLAYOS_WEB_DOMAIN`, `PLAYOS_WEB_ORIGIN`, `KC_HOSTNAME`, `CADDYFILE`, `ACME_EMAIL`,
   `PROXY_*_PORT`, `PLAYOS_TICKET_ISSUER`, `PLAYOS_TENANTS` and `PLAYOS_WEB_SESSION_KEY`
-  are in `identity/.env` (never committed; `.env.example` documents them).
+  are in `identity/.env` (never committed; `.env.example` documents them). The public
+  single-host target for this sprint is `auth.playos.dev`; `playos.dev` is the GitHub Pages
+  marketing site.
 - **Public scaffolding already exists:** `identity/proxy/Caddyfile` is the ACME/public
   template (routes `/realms/*`, `/resources/*`, `/admin/*` → Keycloak; `/api/*`, `/healthz`
-  → accountd; `/auth/*`, `/activate*` and static site → web). `.env.example` already
-  defaults to `PROXY_DOMAIN=playosuniverse.com` / `PLAYOS_WEB_ORIGIN=https://playosuniverse.com`.
-  Keycloak runs `KC_HOSTNAME_STRICT=true` and `KC_PROXY_HEADERS=xforwarded`.
+  → accountd; `/auth/*`, `/activate*` and static site → web). It currently has a two-host
+  site address `{$PROXY_DOMAIN}, {$PLAYOS_WEB_DOMAIN}` and proxies `/admin/*`; both must be
+  fixed for the single public hostname (see T2). `.env.example` defaults are reference
+  values (`playosuniverse.com`) and must be updated to `auth.playos.dev`. Keycloak runs
+  `KC_HOSTNAME_STRICT=true` and `KC_PROXY_HEADERS=xforwarded`.
 - **Realm facts (`realm/playos-realm.json`):** `registrationAllowed=true`,
   `verifyEmail=false`, `smtpServer={}`, `resetPasswordAllowed=false`,
   `bruteForceProtected=false`, `passwordPolicy` unset, `sslRequired=external`.
@@ -75,17 +82,23 @@ Then read, in this order: `playos-cloud/AGENTS.md`,
   `/auth/login`, `/auth/register`, `/auth/callback`, `/auth/logout`, `/auth/session`,
   `/activate`; sessions are in-memory and need `PLAYOS_WEB_SESSION_KEY` to survive restarts.
 - **Account/device contract:** `account-selfhost.md` assumes the same HTTPS origin for
-  Keycloak, accountd and web (e.g. `https://playosuniverse.com`): `/realms/*` + `/api/*` +
-  `/auth/*`. The device's `/data/config/universe-url` is the base for issuer
+  Keycloak, accountd and web (`https://auth.playos.dev` for this sprint): `/realms/*` +
+  `/api/*` + `/auth/*`. The device's `/data/config/universe-url` is the base for issuer
   (`<url>/realms/<realm>`) and API (`<url>/api/v1`), `universe-activate-url` is the
   friendly `/activate` URL, and `PLAYOS_TICKET_ISSUER` must equal `universe-url`.
   The Ally currently uses the LAN universe config (`https://auth.playos.lan:8443` plus a
   LAN CA), which must be replaced for public testing.
+- **Contract tests today:** `tests/identity/test_contract.py` uses one `KEYCLOAK_BASE` for
+  discovery/OIDC and `/admin/realms/*` admin calls, and `run-tests.sh` defaults to
+  `http://localhost:${KEYCLOAK_PORT}`. Once `/admin/*` is removed from public Caddy, the
+  suite needs a separate host-local admin base (or public Host-header loopback proxy) while
+  keeping discovery/browser flows on `https://auth.playos.dev`; see T3.
 - **Operator environment:** host LAN IP `192.168.0.147`; the operator has router admin
-  access. `auth.playos.dev` has no DNS record yet; `playosuniverse.com` currently has no
-  public A record. Router WAN IP/public reachability and host ports 80/443 availability
-  must be checked in T1/T4. `KEYCLOAK_BIND=127.0.0.1` and Docker port publishing must be
-  audited so only Caddy's 80/443 are reachable from WAN.
+  access. The public hostname is **confirmed: `auth.playos.dev`** (the operator owns
+  `playos.dev`; apex stays GitHub Pages). `auth.playos.dev` has no DNS A record yet.
+  Router WAN IP/public reachability and host ports 80/443 availability must be checked in
+  T1/T4. `KEYCLOAK_BIND=127.0.0.1` and Docker port publishing must be audited so only
+  Caddy's 80/443 are reachable from WAN.
 
 ### Gotchas that will cost hours
 
@@ -95,7 +108,10 @@ Then read, in this order: `playos-cloud/AGENTS.md`,
   DNS records.
 - **`/admin/*` is currently proxied by `identity/proxy/Caddyfile`.** Remove/deny it for
   the public hostname; verify from off-LAN that admin is unreachable. Keep Keycloak bound
-  to `127.0.0.1`; only Caddy should bind WAN-facing ports.
+  to `127.0.0.1`; only Caddy should bind WAN-facing ports. Do not re-expose admin just to
+  make contract tests pass — add a host-local admin base/test seam instead (T3).
+  Browser admin is not public: use `kcadm.sh` inside the container or a loopback request
+  with the public Host header (see Design).
 - **`apply-realm.sh` is destructive on an existing realm** (`FORCE_REALM_IMPORT=1` removes
   users, sessions and signing keys). Back up PostgreSQL and use a user-preserving
   Admin-API/realm update for the existing deployment; `apply-realm.sh` is for fresh DBs/CI.
@@ -110,18 +126,27 @@ Then read, in this order: `playos-cloud/AGENTS.md`,
   and a real `ACME_EMAIL`. `KC_HOSTNAME_STRICT=true` means every public URL must use the
   final public hostname; a stale `playos.lan` issuer or redirect causes login/callback
   failures. Caddy's `{$PROXY_DOMAIN}, {$PLAYOS_WEB_DOMAIN}` block may duplicate a single
-  hostname when both are equal — validate with `caddy validate` and make the public
-  single-host case clean.
+  hostname when both are equal; the public `proxy/Caddyfile` must be changed to a single
+  `{$PROXY_DOMAIN}` site address (keep `Caddyfile.lan` unchanged for the two-host LAN
+  rehearsal), validated with `caddy validate`.
 - **Device/origin alignment:** `PLAYOS_TICKET_ISSUER`, `PLAYOS_TENANTS`,
   `KC_HOSTNAME`, `PLAYOS_WEB_ORIGIN`, `PLAYOS_WEB_REDIRECT_URL`, and the device's
   `universe-url`/`universe-activate-url` must all name the public origin. A mismatch shows
   up as `invalid_redirect`, issuer rejection, or ticket `iss` failure.
 - **Session key / secrets:** set a persistent `PLAYOS_WEB_SESSION_KEY` in `.env` (unset =
   ephemeral key, sessions reset on every web restart); never print or commit secrets,
-  rendered realms or exports. Run `identity/scripts/check-secrets.sh`.
+  rendered realms or exports. Run `identity/scripts/check-secrets.sh`. Rotate the
+  bootstrap admin / use dedicated `KC_ADMIN_*` before public exposure; the bootstrap env
+  vars do not rotate an existing admin.
+- **GitHub Pages is a separate origin:** the static `signup.html` inline script and
+  `auth.js` must not rely on same-origin `/auth/session`; load a small config before
+  `auth.js` and redirect Sign Up/Sign In/Activate to `https://auth.playos.dev/...`.
+  Remove/update the hardcoded `playosuniverse.com/activate` note. After OIDC registration
+  the browser lands on `https://auth.playos.dev/` (the BFF also serves the site); the
+  Pages origin does not receive a cross-origin session cookie.
 - **Dynamic WAN IP / ports:** reserve the host's LAN IP in the router (DHCP reservation);
   if the WAN IP is dynamic, add DDNS or update the A record. Keep `playos.dev` Pages DNS
-  untouched; only add the chosen identity origin A record. If IPv6 is added, forward
+  untouched; only add the `auth.playos.dev` A record. If IPv6 is added, forward
   IPv6 ports too or omit AAAA.
 - **ACME rate limits while iterating:** use a real email, avoid repeated forced cert
   issuance, and use Caddy's staging ACME CA during bring-up if needed; switch back to
@@ -141,27 +166,27 @@ playos-foundation/site/assets/auth.js and the public site HTML, and playos-cloud
 playos-foundation/AGENTS.md. The operator has router admin access and the Docker stack runs on
 this host (LAN IP 192.168.0.147); public GitHub Pages is https://playos.dev/.
 
-DELIVERABLE: a single public HTTPS identity origin (default https://auth.playos.dev, or the
-chosen Foundation-owned hostname) with public DNS + ACME TLS + router 80/443 forwarding,
-serving Keycloak (/realms/*), accountd (/api/*), the web BFF (/auth/*, /activate) and the
-Foundation site; GitHub Pages Sign Up/Sign In/Activate links wired to that origin; public
-Caddy hardening (no /admin/*, loopback Keycloak, no DB/private port exposure); realm
-hardening + user-preserving origin update; public E2E registration/login/activation evidence;
-and updated docs/tests. Do not commit secrets or break the LAN rollback path. Close-out task
-S103-T7 is coordinator-owned.
+DELIVERABLE: the public HTTPS origin https://auth.playos.dev with public DNS + ACME TLS +
+router 80/443 forwarding, serving Keycloak (/realms/*), accountd (/api/*), the web BFF
+(/auth/*, /activate) and the Foundation site; GitHub Pages https://playos.dev Sign
+Up/Sign In/Activate links wired to that origin (including the inline signup script and
+hardcoded activate note); public Caddy hardening (single-host Caddyfile, no /admin/*,
+loopback Keycloak, no DB/private port exposure); realm hardening + user-preserving origin
+update + public contract-test admin-base seam; public E2E registration/login/activation
+evidence; and updated docs/tests. Do not commit secrets or break the LAN rollback path.
+Close-out task S103-T7 is coordinator-owned.
 ```
 
 ---
 
 ## Decisions locked
 
-1. **Separate public identity origin; GitHub Pages stays static.** Use one public HTTPS
-   hostname for the identity stack, distinct from the GitHub Pages hostname `playos.dev`.
-   Default in this sprint: `https://auth.playos.dev/` (single-origin: Keycloak + accountd +
-   web BFF + site). If the operator prefers a Foundation-owned identity domain (e.g.
-   `playosuniverse.com`), substitute it consistently in DNS, `.env`, realm render, docs and
-   tests. `https://playos.dev/` continues to be the GitHub Pages marketing site and links
-   visitors to the public origin.
+1. **Public identity origin is `https://auth.playos.dev/`; GitHub Pages stays static.**
+   `auth.playos.dev` is the single public hostname for Keycloak + accountd + web BFF + site
+   (confirmed by the operator). `https://playos.dev/` continues to be the GitHub Pages
+   marketing site and links visitors to `https://auth.playos.dev/`; it must not carry its
+   own BFF/session. Any later hostname change is a coordinated DNS/env/realm/device change,
+   not an implementation option in this sprint.
 2. **Same-origin stack on one hostname.** Public Caddy serves `/realms/*`, `/resources/*` →
    Keycloak; `/api/*`, `/healthz` → accountd; `/auth/*`, `/activate*` and `/` → web BFF
    (which serves the static site); ACME TLS on ports 80/443. `KC_HOSTNAME`,
@@ -173,25 +198,34 @@ S103-T7 is coordinator-owned.
    (e.g. Cloudflare Tunnel) to Caddy as the documented fallback; do not weaken security to
    work around CGNAT.
 4. **Admin and data ports are never public.** Remove `/admin/*` from the public Caddy
-   routes (return 404/403 externally); admin console access is host-local only (loopback or
-   SSH tunnel). Do not publish PostgreSQL, Keycloak's HTTP port, or raw accountd ports on
-   WAN; the public attack surface is Caddy 80/443 only.
+   routes (return 404/403 externally); admin operations use `kcadm.sh` inside the Keycloak
+   container or a loopback request carrying the public Host header. Do not publish
+   PostgreSQL, Keycloak's HTTP port, or raw accountd ports on WAN; the public attack surface
+   is Caddy 80/443 only. Contract tests gain a separate host-local admin base rather than a
+   public admin route.
 5. **Preserve existing users.** Back up PostgreSQL before realm/config changes. Update the
    live realm's `playos-web` redirect URIs/web origins to the public origin with a
    user-preserving Admin API/kcadm script (and update the committed template for future
    fresh imports); do not use `FORCE_REALM_IMPORT=1` on the existing deployment unless the
    operator explicitly accepts a user reset.
 6. **Public baseline hardening.** Realm template gets `bruteForceProtected=true` with
-   explicit failure/wait settings and a password policy matching the website minimum
-   (length ≥ 10), while keeping `sslRequired=external`. Keep `verifyEmail=false` and
-   `resetPasswordAllowed=false` for the first cutover because no SMTP is configured; record
-   this decision and add SMTP/email verification as a documented follow-up, not a silent
-   assumption. Set a persistent `PLAYOS_WEB_SESSION_KEY` in `.env`.
-7. **GitHub Pages wiring is static config + redirects.** Add a configurable public BFF/
-   identity origin to `playos-foundation/site` (e.g. a small `assets/config.js` or meta tag)
-   and make `auth.js` send Sign Up to `<origin>/auth/register`, Sign In to
-   `<origin>/auth/login` and the device note to `<origin>/activate`; when the origin is
-   empty, keep the current honest "not live" behavior. No server-side Pages code.
+   explicit `failureFactor: 10`, `waitIncrementSeconds: 60`, `quickLoginCheckMilliSeconds:
+   1000`, `maxFailureWaitSeconds: 900`, `maxDeltaTimeSeconds: 43200`, and password policy
+   `length(10)` (matching the website minimum), while keeping `sslRequired=external`.
+   Keep `verifyEmail=false` and `resetPasswordAllowed=false` for the first cutover because
+   no SMTP is configured; record this decision and add SMTP/email verification as a
+   documented follow-up, not a silent assumption. Set a persistent
+   `PLAYOS_WEB_SESSION_KEY` in `.env`; rotate/disable the bootstrap admin before public
+   exposure and use dedicated `KC_ADMIN_*`.
+7. **GitHub Pages wiring is static config + redirects.** Add `assets/config.js`
+   (`window.PLAYOS_PUBLIC_ORIGIN = "https://auth.playos.dev"`) loaded before `auth.js` in
+   `index.html`, `signup.html`, `signin.html` and `404.html`; make `auth.js` and the inline
+   `signup.html` head redirect send Sign Up to `https://auth.playos.dev/auth/register`,
+   Sign In to `https://auth.playos.dev/auth/login` and the device note to
+   `https://auth.playos.dev/activate`; rewrite the hardcoded `playosuniverse.com/activate`
+   note. When the origin is empty, keep the current honest "not live" behavior. After
+   registration/sign-in the browser stays on `https://auth.playos.dev/` (the BFF serves the
+   same site); no cross-origin Pages session is expected. No server-side Pages code.
 8. **Rollback is explicit.** Keep a copy of the previous LAN `.env`/Caddyfile and a
    PostgreSQL dump before cutover; document how to revert env/Caddy, router port-forward,
    DNS and device `/data/config/universe-*`.
@@ -210,28 +244,33 @@ Internet browser
         ├─ /api/*, /healthz         → accountd:8080
         ├─ /auth/*, /activate*      → web:8080 (BFF + site)
         └─ /                        → web:8080 static site
-  (admin console is host-local only: http://127.0.0.1:8080/admin via SSH/local)
+  (admin console/admin API is host-local only; no public /admin/* route)
 ```
 
 ### Router and DNS checklist (operator)
 
 1. Reserve `192.168.0.147` (host MAC) as a static DHCP lease in the router.
-2. Check WAN address vs external IP (detect CGNAT). Record both.
-3. Add IPv4 DNS A record `auth.playos.dev` → home public IPv4 (only the chosen identity
-   hostname; do not change `playos.dev` apex GitHub Pages records). If WAN IP is dynamic,
-   configure DDNS/update the A record; omit AAAA unless IPv6 forwarding is configured.
+2. Check WAN address vs external IP (detect CGNAT; e.g. `curl -s https://api.ipify.org`
+   vs the router WAN status page). Record both.
+3. Add IPv4 DNS A record `auth.playos.dev` → home public IPv4. Do not change the
+   `playos.dev` apex GitHub Pages records; no `playosuniverse.com` record is needed. If
+   WAN IP is dynamic, configure DDNS/update the A record; omit AAAA unless IPv6 forwarding
+   is configured. Set a modest TTL (e.g. 300s) while validating.
 4. Port forwarding: TCP 80 → `192.168.0.147:80`; TCP 443 → `192.168.0.147:443`
    (optional UDP 443 for HTTP/3). Disable UPnP/DMZ; no forwarding for 8080/8443/5432.
-5. Host: free ports 80/443 (`ss -lntp`), stop/retire the LAN 8443 Caddy mapping, ensure
-   `KEYCLOAK_BIND=127.0.0.1`, `PROXY_BIND=0.0.0.0`, `PROXY_HTTP_PORT=80`,
-   `PROXY_HTTPS_PORT=443`, firewall permits 80/443 only.
+5. Host preflight: `ss -lntp '( sport = :80 or sport = :443 or sport = :8443 )'`; free
+   ports 80/443, stop/retire the LAN 8443 Caddy mapping, ensure `KEYCLOAK_BIND=127.0.0.1`,
+   `PROXY_BIND=0.0.0.0`, `PROXY_HTTP_PORT=80`, `PROXY_HTTPS_PORT=443`; only Caddy publishes
+   WAN-facing ports. Note router NAT hairpin may make `auth.playos.dev` resolve differently
+   from the host; use a temporary `127.0.0.1 auth.playos.dev` hosts entry for host-side
+   tests (Caddy serves the public cert; TLS validates) and always validate with an off-LAN
+   client (phone hotspot/Windows PC).
 
 ### Public `.env` diff (secrets redacted)
 
 ```sh
 # playos-cloud/identity/.env (mode 0600; never commit)
 PROXY_DOMAIN=auth.playos.dev
-PLAYOS_WEB_DOMAIN=auth.playos.dev     # single-origin; Caddyfile must dedupe/serve once
 PLAYOS_WEB_ORIGIN=https://auth.playos.dev
 KC_HOSTNAME=https://auth.playos.dev
 CADDYFILE=./proxy/Caddyfile
@@ -239,11 +278,17 @@ ACME_EMAIL=<real ACME account email>
 PLAYOS_TICKET_ISSUER=https://auth.playos.dev
 PLAYOS_TENANTS="playos=https://auth.playos.dev/realms/playos|http://keycloak:8080/realms/playos/protocol/openid-connect/certs"
 PLAYOS_WEB_SESSION_KEY=<persistent random key>
+PLAYOS_REGISTER_RATE_LIMIT=20
 KEYCLOAK_BIND=127.0.0.1
 PROXY_BIND=0.0.0.0
 PROXY_HTTP_PORT=80
 PROXY_HTTPS_PORT=443
 ```
+
+`PLAYOS_WEB_DOMAIN` is not needed by the single-host public Caddyfile (leave it equal to
+`auth.playos.dev` or remove it from the public `.env`); `Caddyfile.lan` keeps its two-host
+form for the LAN rehearsal. Add `PLAYOS_WEB_REDIRECT_URL` only if you override the derived
+`${PLAYOS_WEB_ORIGIN}/auth/callback`.
 
 The web service derives `PLAYOS_WEB_REDIRECT_URL=${PLAYOS_WEB_ORIGIN}/auth/callback` and
 `PLAYOS_WEB_ISSUER=${KC_HOSTNAME}/realms/${REALM_NAME}` from Compose; keep them aligned if
@@ -253,25 +298,54 @@ overriding individual variables. `PLAYOS_WEB_DEVICE_VERIFY_URL` must be the publ
 ### Realm template and live update
 
 - Update the committed template (`realm/playos-realm.json`) for fresh imports/CI:
-  `bruteForceProtected=true` with explicit `failureFactor`/wait settings, password policy
-  `length(10)` (match the website validation), and document `verifyEmail=false` /
-  `resetPasswordAllowed=false` until SMTP exists.
+  `bruteForceProtected=true`, `failureFactor: 10`, `waitIncrementSeconds: 60`,
+  `quickLoginCheckMilliSeconds: 1000`, `maxFailureWaitSeconds: 900`,
+  `maxDeltaTimeSeconds: 43200`, password policy `length(10)` (match the website
+  validation), and document `verifyEmail=false` / `resetPasswordAllowed=false` until SMTP
+  exists. Keep `registrationAllowed=true`, `loginWithEmailAllowed=true`,
+  `sslRequired=external`.
 - For the live realm, add a user-preserving update path (`scripts/update-public-origin.sh`
-  using the Admin REST API/`kcadm`, or equivalent) that updates `playos-web` redirect URIs
-  and web origins (and checks discovery issuer) without deleting users; run
-  `check-drift.sh` / `run-tests.sh` after updating the template/scripts consistently.
-- Back up first (`pg_dump ... > keycloak-backup-<date>.sql`), keep the dump out of git.
+  using the existing `kc_probe`/`admin_token` Admin REST helpers or `kcadm`, or equivalent)
+  that updates `playos-web` redirect URIs/web origins, realm brute-force/password-policy
+  settings, and checks discovery issuer without deleting users; update the committed
+  template to match and run `check-drift.sh` / `run-tests.sh` consistently.
+- **Contract-test admin seam:** update `tests/identity/test_contract.py` and
+  `run-tests.sh` so public-mode tests use `KEYCLOAK_BASE=https://auth.playos.dev` for
+  discovery/browser/device/token flows while admin API calls use a host-local
+  `KEYCLOAK_ADMIN_BASE` (e.g. `http://127.0.0.1:${KEYCLOAK_PORT}`) with the public Host
+  header (add `KEYCLOAK_ADMIN_HOST=auth.playos.dev`/`X-Forwarded-*` support), or an
+  equivalent loopback helper. Default behavior stays compatible with localhost/CI. Add
+  tests/assertions for the hardened realm fields and public `playos-web` redirect/web
+  origin. Do not route `/admin/*` through public Caddy.
+- Admin access procedure (no public browser admin): use
+  `docker compose ... exec keycloak /opt/keycloak/bin/kcadm.sh ...` or loopback
+  `curl -H 'Host: auth.playos.dev' -H 'X-Forwarded-Proto: https' http://127.0.0.1:8080/admin/...`;
+  create dedicated `KC_ADMIN_*`, then disable/remove the temporary bootstrap admin in the
+  master realm (env change alone does not rotate an existing admin).
+- Back up first (`pg_dump ... > keycloak-backup-<date>.sql`), keep the dump out of git,
+  and verify a restore before cutover.
 
 ### GitHub Pages wiring
 
-- `playos-foundation/site`: add a small configurable origin (e.g. `assets/config.js` with
-  `window.PLAYOS_PUBLIC_ORIGIN = "https://auth.playos.dev"`) and use it in `auth.js` for
-  `/auth/register`, `/auth/login` and `/activate` links; when empty keep the static
-  not-live behavior. Sign Up must go directly to `<origin>/auth/register` (no intermediary
-  form); Sign In to `<origin>/auth/login` (retain `login_hint`); `/activate` links go to
-  `<origin>/activate`.
-- GitHub Pages stays at `https://playos.dev/`; the BFF also serves the same static site on
-  the public origin so post-callback landings work without cross-origin cookies.
+- `playos-foundation/site`: add `assets/config.js` with
+  `window.PLAYOS_PUBLIC_ORIGIN = "https://auth.playos.dev"` and load it in `<head>` before
+  the inline auth script on `signup.html` and before `auth.js` on all four pages
+  (`index.html`, `signup.html`, `signin.html`, `404.html`). Update `auth.js`:
+  - when the origin is set, Sign Up goes directly to
+    `https://auth.playos.dev/auth/register` (no intermediary form/email-password page),
+    Sign In to `https://auth.playos.dev/auth/login` (retain `login_hint` when present),
+    and nav/CTA `signup.html`/`signin.html` links are rewritten to the public paths;
+  - skip the same-origin `/auth/session` probe/redirect when the origin is set (remove or
+    update the inline `<script>` in `signup.html` so it redirects directly to the public
+    origin instead of fetching `/auth/session`; the inline script runs in `<head>`, so
+    `config.js` must load before it);
+  - update the device note on `signup.html` and `signin.html` from
+    `playosuniverse.com/activate` to `https://auth.playos.dev/activate`;
+  - when the origin is empty, keep the current honest not-live behavior.
+- Keep `canonical`/OG URLs at `https://playos.dev/`; GitHub Pages stays the static
+  marketing site. After OIDC registration/sign-in the browser lands on
+  `https://auth.playos.dev/` (the BFF serves the same Foundation site on that origin);
+  cross-origin cookie sharing with `playos.dev` is not expected or required.
 
 ### Verification commands (run from off-LAN where possible)
 
@@ -282,7 +356,26 @@ curl -sSI https://auth.playos.dev/admin/ | head -1   # expect 404/403, not Keycl
 curl -fsS https://auth.playos.dev/auth/session        # {"enabled":true}
 openssl s_client -connect auth.playos.dev:443 -servername auth.playos.dev </dev/null 2>/dev/null \
   | openssl x509 -noout -issuer -subject -dates         # valid public CA cert
+
+# Caddy validation in the container (public single-host config)
+docker compose -f playos-cloud/identity/docker-compose.yml \
+  --env-file playos-cloud/identity/versions.lock \
+  --env-file playos-cloud/identity/.env \
+  run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile
+
+# Contract tests: public discovery flows + host-local admin API
+cd playos-cloud/identity
+KEYCLOAK_BASE=https://auth.playos.dev \
+KEYCLOAK_ADMIN_BASE=http://127.0.0.1:8080 \
+KEYCLOAK_ADMIN_HOST=auth.playos.dev \
+  ./scripts/run-tests.sh
+./scripts/check-drift.sh
+./scripts/check-secrets.sh
 ```
+
+If the host cannot hairpin to its own public IP for `KEYCLOAK_BASE`, add a temporary
+`127.0.0.1 auth.playos.dev` entry on the host for tests only (the public CA cert still
+validates) and repeat the checks from an off-LAN client.
 
 Also verify from a phone hotspot / non-LAN machine: `https://playos.dev/` → Sign Up →
 Keycloak registration → account created with `player` role → callback/session → sign-in;
@@ -290,10 +383,13 @@ and `/activate?user_code=…` public flow.
 
 ### Device/account alignment
 
-For public device linking, update the Ally's `/data/config/universe-url` to the public
-origin, `universe-activate-url` to `<origin>/activate`, and use the system CA bundle (remove
-the LAN CA override); `PLAYOS_TICKET_ISSUER` must match `universe-url`. Keep the LAN config
-snapshot for rollback.
+For public device linking, update the Ally's `/data/config/universe-url` to
+`https://auth.playos.dev`, `universe-activate-url` to `https://auth.playos.dev/activate`,
+keep `universe-realm=playos` and `universe-tenant=playos`, and remove or rename the LAN
+overrides `universe-ca-bundle` / `universe-ca.crt` so the daemon uses the system CA bundle
+(`/etc/ssl/certs/ca-certificates.crt`). Restart `playos-account` (or reboot) after the
+change; `PLAYOS_TICKET_ISSUER` must match `universe-url`. Keep the LAN config snapshot for
+rollback.
 
 ---
 
@@ -301,8 +397,8 @@ snapshot for rollback.
 
 | Repo | Work |
 |---|---|
-| `playos-cloud` | Harden/single-host `identity/proxy/Caddyfile` (remove `/admin/*`, ACME, single-host dedupe); public `.env.example` values; user-preserving public-origin realm update + realm hardening; public preflight/smoke scripts and tests; update `docs/identity-selfhost.md` and `docs/account-selfhost.md` |
-| `playos-foundation` | Configurable public identity origin; `assets/auth.js` Sign Up/Sign In/Activate redirects; HTML/config + verification; keep `playos.dev` Pages static |
+| `playos-cloud` | Harden/single-host `identity/proxy/Caddyfile` (remove `/admin/*`, ACME, single `{$PROXY_DOMAIN}` host); public `.env.example` values; user-preserving public-origin realm update + realm hardening; contract-test admin-base seam; public preflight/smoke scripts and tests; update `docs/identity-selfhost.md` and `docs/account-selfhost.md` (public section, admin access, rollback) |
+| `playos-foundation` | `assets/config.js` public origin (loaded in `<head>` before the inline signup redirect and `auth.js`); `assets/auth.js` + inline signup redirect; Sign Up/Sign In/Activate links and device note; update `index.html`/`signup.html`/`signin.html`/`404.html`; static verification; keep `playos.dev` Pages static |
 | `playos-spec` | This sprint, close-out Result, and any Part XV/XVI deployment notes discovered during cutover |
 | `playos-memorymap` | Close-out: STATUS/recipe/device note updates (public URL, evidence, rollback) |
 | Operator (router/DNS/device) | DHCP reservation, port forwarding 80/443, DNS A record, ACME/SMTP checks, Ally `universe-*` update |
@@ -315,30 +411,35 @@ No C application, kernel, shell, compositor, or account-daemon binary changes ar
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S103-T1 | Preflight: confirm public hostname/domain, WAN IP/CGNAT, host ports 80/443, Docker bindings, PostgreSQL backup; record rollback snapshot | `playos-cloud` (docs/scripts) + operator | not started |
-| S103-T2 | Public Caddy/Compose/env hardening: single-host ACME config, remove public `/admin/*`, loopback Keycloak, public env defaults, config validation script/test | `playos-cloud` | not started |
-| S103-T3 | Realm hardening + user-preserving public-origin realm update (preserve existing users; template updates; update `check-drift`/contract tests) | `playos-cloud` | not started |
-| S103-T4 | Router/DNS/TLS cutover: DHCP reservation, 80/443 port forwarding, DNS A record, public ACME certificate; public smoke checks from off-LAN | `playos-cloud` (scripts/docs) + operator | not started |
-| S103-T5 | GitHub Pages auth wiring: public origin config, Sign Up/Sign In/Activate redirects, static validation, deploy `playos.dev` | `playos-foundation` | not started |
-| S103-T6 | Public E2E validation: registration/player role/callback/session, sign-in/logout, `/activate`, optional Ally universe config + linking, admin/ports/secrets hardening checks | `playos-cloud`, `playos-foundation`, operator | not started |
+| S103-T1 | Preflight for confirmed `auth.playos.dev`: WAN IP/CGNAT, host ports 80/443, Docker bindings, PostgreSQL backup, rollback snapshot; write public preflight checklist/script | `playos-cloud` (docs/scripts) + operator | not started |
+| S103-T2 | Public Caddy/Compose/env hardening: single `{$PROXY_DOMAIN}` ACME Caddyfile, remove public `/admin/*`, loopback Keycloak, `auth.playos.dev` env defaults, `caddy validate` + config validation test | `playos-cloud` | not started |
+| S103-T3 | Realm hardening + user-preserving public-origin update + contract-test `KEYCLOAK_ADMIN_BASE` seam (preserve users; template fields; admin bootstrap rotation; drift/tests) | `playos-cloud` | not started |
+| S103-T4 | Router/DNS/TLS cutover: DHCP reservation for `192.168.0.147`, 80/443 port forwarding, `auth.playos.dev` A record, ACME cert; public smoke checks from off-LAN | `playos-cloud` (scripts/docs) + operator | not started |
+| S103-T5 | GitHub Pages auth wiring: `assets/config.js`, `auth.js` + inline signup redirect, Sign Up/Sign In/Activate links and device note, static validation, deploy `playos.dev` | `playos-foundation` | not started |
+| S103-T6 | Public E2E validation: registration/player role/callback/session, sign-in/logout, `/activate`, contract tests with admin seam, Ally public `universe-*` + linking, admin/ports/secrets hardening checks | `playos-cloud`, `playos-foundation`, operator | not started |
 | S103-T7 | Close-out: Result evidence (DNS/TLS/router outputs, public screenshots/curl logs, device evidence), pins/roadmap/STATUS/memorymap updates, parked items | `playos-spec`, `playos-memorymap`, `playos-cloud` | not started |
 
 ---
 
 ## Acceptance Criteria (exit)
 
-1. Public DNS resolves the chosen identity origin (default `auth.playos.dev`) to the home
-   WAN IP; `https://auth.playos.dev/` serves a valid public-CA certificate (ACME) and
-   redirects HTTP→HTTPS; `https://playos.dev/` GitHub Pages remains unchanged and working.
+1. Public DNS resolves `auth.playos.dev` to the home WAN IP; `https://auth.playos.dev/`
+   serves a valid public-CA certificate (ACME) and redirects HTTP→HTTPS;
+   `https://playos.dev/` GitHub Pages remains unchanged and working. Only
+   `auth.playos.dev` is added; apex `playos.dev` Pages DNS is untouched.
 2. Router forwards only WAN TCP 80/443 to `192.168.0.147`; external scans show no
    Keycloak/PostgreSQL/accountd direct ports; Keycloak remains bound to `127.0.0.1`;
    `/admin/*` returns 403/404 from the public internet; host-only admin access is documented.
 3. Public `/.well-known/openid-configuration` reports the public issuer; `playos-web` has
    the public redirect URI/web origin; existing realm users are preserved (or a documented
-   explicit reset decision with backup evidence); `check-drift.sh` and `run-tests.sh` pass.
-4. `https://playos.dev/signup.html` Sign Up goes directly to the public `/auth/register`
-   flow with no intermediary form; Sign In goes to `/auth/login`; device link note points
-   to the public `/activate`; empty-origin fallback remains not-live.
+   explicit reset decision with backup evidence); `check-drift.sh` and `run-tests.sh` pass
+   (public `KEYCLOAK_BASE` + host-local `KEYCLOAK_ADMIN_BASE` seam); template and live realm
+   match for the hardened fields.
+4. `https://playos.dev/signup.html` Sign Up (including its inline redirect and nav CTA)
+   goes directly to `https://auth.playos.dev/auth/register` with no intermediary form;
+   Sign In goes to `https://auth.playos.dev/auth/login`; the device link note on both
+   auth pages points to `https://auth.playos.dev/activate`; empty-origin fallback remains
+   not-live. Post-registration/sign-in lands on `https://auth.playos.dev/`.
 5. From a non-LAN browser: registration creates a `player`-role account, returns through
    `/auth/callback` with an enabled session (`/auth/session`), sign-in/out works, and
    duplicate-email/weak-password handling is verified.
@@ -356,9 +457,11 @@ No C application, kernel, shell, compositor, or account-daemon binary changes ar
 
 ## Test Strategy
 
-- **Host/config:** `identity` contract tests (`run-tests.sh`), `check-drift.sh`, render/realm
-  unit checks, `caddy validate`, new public-config/preflight/smoke script tests, and
-  `playos-cloud` Go tests; `playos-foundation` static checks (JS syntax/config links).
+- **Host/config:** `identity` contract tests (`run-tests.sh` with public base + host-local
+  admin base seam), `check-drift.sh`, render/realm unit checks, `caddy validate` in the
+  Caddy container, new public-config/preflight/smoke script tests, and `playos-cloud` Go
+  tests; `playos-foundation` static checks (config present, no same-origin `/auth/session`
+  redirect when public origin is set, links point to `auth.playos.dev`, JS syntax).
 - **Fresh install CI:** existing `.github/workflows/identity.yml` applies the realm on a
   fresh DB and checks drift/tests; extend for hardened realm fields and public origin
   rendering without breaking CI.
@@ -380,7 +483,7 @@ No C application, kernel, shell, compositor, or account-daemon binary changes ar
 
 | Risk | Mitigation |
 |---|---|
-| Router/ISP CGNAT or no inbound 80/443 | Detect in T1; fall back to a documented Cloudflare Tunnel to Caddy; do not expose admin/DB; record the choice in Result |
+| Router/ISP CGNAT or no inbound 80/443 | Detect in T1; fall back to a documented Cloudflare Tunnel to Caddy (origin must still serve the public Host/TLS correctly); do not expose admin/DB; record the choice in Result |
 | Public `/admin/*` or DB/accountd port exposed | Remove admin route from public Caddyfile; bind Keycloak 127.0.0.1; publish only Caddy 80/443; verify from off-LAN with curl/port checks |
 | Existing realm wiped by forced import | Backup PostgreSQL; use user-preserving Admin API/kcadm update; never set `FORCE_REALM_IMPORT=1` without explicit operator approval |
 | Wrong issuer/redirect on device or web | Centralize the public origin in `.env`/render and update realm, BFF, ticket issuer, device `universe-*` together; test discovery/callback/link |
