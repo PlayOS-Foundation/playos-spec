@@ -349,12 +349,12 @@ artifact in S87.
 
 ### Parked
 
-- Physical Armoury Crate / Command Center button presses, hardware volume-rocker operation
-  through the shell's reserved-node path (a runtime uinput test device was classified as a
-  skipped gamepad by the shell, so volume-key injection was not captured), face-swap feel,
-  overlay quit-confirm human check, and emulator run remain human/device checks. The reserved
-  node discovery/volume path itself is unchanged; only the action mapping is routed through the
-  API.
+- **Owner-confirmed on `dev-v0.3.29` (2026-12-25):** Armoury Crate / Command Center buttons and
+  the hardware volume buttons work exactly as before after the internet OTA. This closes the
+  physical Armoury/volume checks that were parked at close-out; the reserved-node
+  discovery/volume path itself was unchanged, only the action mapping moved to the API.
+- Face-swap feel, overlay quit-confirm human check, and an emulator run remain human/device
+  checks.
 - Standard face buttons/d-pad in shell/overlay still resolve through the per-device
   controller DB + Ally face-swap with API defaults; profile data does not replace those
   mappings in this sprint (reserved/volume actions are profile-driven).
