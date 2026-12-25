@@ -147,6 +147,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [98](Sprint-98.md) | ROG Ally Battery Care, TDP and Display Controls | Battery charge limit, PPT/TDP presets and panel overdrive via Armoury sysfs, init IPC and Settings UI |
 | [99](Sprint-99.md) | ROG Ally Bluetooth (MT7922) Radio and Controller Support | Enable MT7922 Bluetooth, private trusted D-Bus + minimal BlueZ/playos-bt and controller pairing UI |
 | [100](Sprint-100.md) | ROG Ally DRM Panic Diagnostics | Enable AMDGPU DRM panic screen on the Ally panel with visual proof and no production debug triggers |
+| [101](Sprint-101.md) | PlayOSUniverse On-Device Registration and Dedicated Account Screen | Create player-only accounts on the Ally (accountd + Keycloak service account + daemon/libplayos + OSK wizard) and redesign Account as a dedicated OpenXMB screen with visible inline button labels |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -187,6 +188,7 @@ for 13 / 13.6 / 13.7 / 14.5 / 9.5 and the parked checks — see Housekeeping.
 | B1 | [27](Sprint-27.md) — Identity Backbone (Keycloak) | **done** (2026-12-24; host + LAN HTTPS rehearsal) | — |
 | B2 | [25](Sprint-25.md) — PlayOSUniverse P1 (device linking) | **done** (2026-12-24; host + real-stack E2E + Ally LAN device E2E on `0.3.24`; OSK/Landlock/offline residuals parked) | **B1** (done) + S21 + S23 |
 | B3 | [26](Sprint-26.md) — Website rewrite + SignUp/SignIn | **done** (frontend 2026-09-27; verified 2026-12-24; backend wiring + `/activate` BFF verified on LAN 2026-12-24; live social smoke pending) | B1 (done) / S25 (done) |
+| B4 | [101](Sprint-101.md) — PlayOSUniverse On-Device Registration and Dedicated Account Screen | **specified** (2026-12-25) | B2 (done) + B1 (done); extends S25 with account creation + OpenXMB Account redesign |
 
 ### Lane C — Content & delivery (parallel to Lane B)
 
@@ -221,7 +223,7 @@ Lane C   S21 local profiles ─────────┤
          S23 internet updates ───────┼──▶ S25 PlayOSUniverse P1 (device)
 Lane B   S27 identity backbone ──────┤          ▲
              │                        └──────────┘
-             └──▶ S26 website backend (social login via playos-web)
+             └──▶ S26 website/LAN BFF ──▶ S101 on-device registration + dedicated Account screen
          S24 marketplace v1 ──▶ entitlements P2 later (consumes S27 roles)
 Lane E   S55 graphics stack (GL4.6/ES3.2/VK1.3) ──┬──▶ S56 WSI contract + raw clients
                                                   ├──▶ S57 renderer-agnostic SDK core
@@ -418,28 +420,30 @@ execution order for the remaining sprints. Independent work can run in parallel 
 | 1 | [27](Sprint-27.md) — Identity Backbone (Keycloak) | B | **done** (2026-12-24) | `playos-cloud` `identity/` + `tests/identity/`; guide `docs/identity-selfhost.md`; live social smoke via tunnel pending |
 | 2 | [25](Sprint-25.md) — PlayOSUniverse P1 (device linking) | B | **done** (2026-12-24; host + real-stack E2E + Ally LAN device E2E; libplayos UAF fix `a1f2c11` in `dev-v0.3.25`) | S27 done; residual OSK/Landlock/offline device checks parked |
 | 3 | [26](Sprint-26.md) — Website rewrite + SignUp/SignIn | B | **done** — frontend in `playos-foundation`; BFF + `/activate` in `playos-cloud` `f20bcb9`, wired frontend `1c7bedc`, verified on LAN | Live social login needs an internet-visible HTTPS callback |
-| 4 | [86](Sprint-86.md) — Device Profile Contract and Schema | L | **specified**; independent | profile contract/schema; include the S96–S100 capability ids; precedes the Ally lane |
-| 5 | [87](Sprint-87.md) — Build-Time Profile Export and Image Selection | L | after S86 (L1) | `playos-refdistro` profile export/install, pin and image assertions |
-| 6 | [88](Sprint-88.md) — Runtime Device Profile Loader and Public Device API | L | after S87 (L2) | `playos-platform-api` loader/API + init status |
-| 7 | [89](Sprint-89.md) — Consumer Migration, Hardware Quirks and Profile Diagnostics | L | after S88 (L3) | compositor/shell/overlay/tools migration; S98/S99 capability gates use `playos_device_*` |
-| 8 | [96](Sprint-96.md) — ROG Ally ASUS WMI/Armoury Enablement and Firmware Power Profiles | N | **specified**; independent (after S89 in this queue) | 7.4 ASUS WMI/Armoury config + platform_profile/EPP mapping; gates S97/S98 |
-| 9 | [97](Sprint-97.md) — ROG Ally Suspend/S0i3 and MCU Wake | N | after S96 (N1) | PM/SUSPEND/RTC_CLASS/AMD_PMC + Ally MCU path; on-device sleep/wake/clock proof |
-| 10 | [98](Sprint-98.md) — ROG Ally Battery Care, TDP and Display Controls | N | after S96 (N1) + S89 capability API | battery charge limit, PPT/TDP presets, panel overdrive; init IPC + shell UI |
-| 11 | [99](Sprint-99.md) — ROG Ally Bluetooth (MT7922) Radio and Controller Support | N | after S96 (shared Ally kernel config) + S89 capability API | private trusted D-Bus + minimal BlueZ/`playos-bt` + controller pairing UI; ADR |
-| 12 | [100](Sprint-100.md) — ROG Ally DRM Panic Diagnostics | N | after S96 (shared Ally kernel config; coordinate) | DRM_PANIC/FONT_TER16x32 + scratch panic proof; no runtime change |
-| 13 | [90](Sprint-90.md) — SDK Truth, Documentation and Agent Surface | M | **specified**; independent | docs/skills/CI truth baseline; starts the SDK chain that delivers S24's P1 |
-| 14 | [91](Sprint-91.md) — Unified `playos` CLI and Project Scaffolding | M | after S90 (M1) | `playos` CLI + scaffolding/validation |
-| 15 | [93](Sprint-93.md) — Deterministic `.gpk` Packaging, Signing and Store Tooling | M | after S91 (M2) | canonical P1 packaging/store tooling for S24; gates S24 P2 + S94; S92 can overlap |
-| 16 | [24](Sprint-24.md) — Marketplace v1 (P2 store client, official store, E2E) | C | **after S93** + S27 roles | P1 CLI from S93; S24-T2 C verify lib remains for the device worker; S28 done |
-| 17 | [92](Sprint-92.md) — Reproducible Standalone SDK Distribution and Versioning | M | after S91 (M2) | standalone versioned SDK bundle; may overlap S93 |
-| 18 | [94](Sprint-94.md) — SDK Device Deploy, Run and Log Loop | M | after S91 + S93 (M2 + M4) | dev image atomic deploy/run/log |
-| 19 | [95](Sprint-95.md) — SDK Developer Content, API Cookbook and Agent Integration | M | after S90/S91; final after S92–S94 | starters/API/CI/agent integration |
-| 20 | [65](Sprint-65.md) — Opt-in profiling image and deep diagnostics | D | **optional**; independent | Can run in parallel with any lane; separate defconfig only |
-| 21 | [66](Sprint-66.md) — Optional on-device performance HUD | D | **optional**; after S62–S64 soak | Independent of S65; dev-marker-gated |
-| 22 | [20](Sprint-20.md) — Media/browser strategy assessment | — | **post-MVP assessment only**, unscheduled | No implementation work approved |
+| 4 | [101](Sprint-101.md) — PlayOSUniverse On-Device Registration and Dedicated Account Screen | B | **specified**; after S25/S27/S26 (done) | accountd create + Keycloak service account; daemon `AccountRegister` + libplayos; OpenXMB Account screen + registration wizard |
+| 5 | [86](Sprint-86.md) — Device Profile Contract and Schema | L | **specified**; independent | profile contract/schema; include the S96–S100 capability ids; precedes the Ally lane |
+| 6 | [87](Sprint-87.md) — Build-Time Profile Export and Image Selection | L | after S86 (L1) | `playos-refdistro` profile export/install, pin and image assertions |
+| 7 | [88](Sprint-88.md) — Runtime Device Profile Loader and Public Device API | L | after S87 (L2) | `playos-platform-api` loader/API + init status |
+| 8 | [89](Sprint-89.md) — Consumer Migration, Hardware Quirks and Profile Diagnostics | L | after S88 (L3) | compositor/shell/overlay/tools migration; S98/S99 capability gates use `playos_device_*` |
+| 9 | [96](Sprint-96.md) — ROG Ally ASUS WMI/Armoury Enablement and Firmware Power Profiles | N | **specified**; independent (after S89 in this queue) | 7.4 ASUS WMI/Armoury config + platform_profile/EPP mapping; gates S97/S98 |
+| 10 | [97](Sprint-97.md) — ROG Ally Suspend/S0i3 and MCU Wake | N | after S96 (N1) | PM/SUSPEND/RTC_CLASS/AMD_PMC + Ally MCU path; on-device sleep/wake/clock proof |
+| 11 | [98](Sprint-98.md) — ROG Ally Battery Care, TDP and Display Controls | N | after S96 (N1) + S89 capability API | battery charge limit, PPT/TDP presets, panel overdrive; init IPC + shell UI |
+| 12 | [99](Sprint-99.md) — ROG Ally Bluetooth (MT7922) Radio and Controller Support | N | after S96 (shared Ally kernel config) + S89 capability API | private trusted D-Bus + minimal BlueZ/`playos-bt` + controller pairing UI; ADR |
+| 13 | [100](Sprint-100.md) — ROG Ally DRM Panic Diagnostics | N | after S96 (shared Ally kernel config; coordinate) | DRM_PANIC/FONT_TER16x32 + scratch panic proof; no runtime change |
+| 14 | [90](Sprint-90.md) — SDK Truth, Documentation and Agent Surface | M | **specified**; independent | docs/skills/CI truth baseline; starts the SDK chain that delivers S24's P1 |
+| 15 | [91](Sprint-91.md) — Unified `playos` CLI and Project Scaffolding | M | after S90 (M1) | `playos` CLI + scaffolding/validation |
+| 16 | [93](Sprint-93.md) — Deterministic `.gpk` Packaging, Signing and Store Tooling | M | after S91 (M2) | canonical P1 packaging/store tooling for S24; gates S24 P2 + S94; S92 can overlap |
+| 17 | [24](Sprint-24.md) — Marketplace v1 (P2 store client, official store, E2E) | C | **after S93** + S27 roles | P1 CLI from S93; S24-T2 C verify lib remains for the device worker; S28 done |
+| 18 | [92](Sprint-92.md) — Reproducible Standalone SDK Distribution and Versioning | M | after S91 (M2) | standalone versioned SDK bundle; may overlap S93 |
+| 19 | [94](Sprint-94.md) — SDK Device Deploy, Run and Log Loop | M | after S91 + S93 (M2 + M4) | dev image atomic deploy/run/log |
+| 20 | [95](Sprint-95.md) — SDK Developer Content, API Cookbook and Agent Integration | M | after S90/S91; final after S92–S94 | starters/API/CI/agent integration |
+| 21 | [65](Sprint-65.md) — Opt-in profiling image and deep diagnostics | D | **optional**; independent | Can run in parallel with any lane; separate defconfig only |
+| 22 | [66](Sprint-66.md) — Optional on-device performance HUD | D | **optional**; after S62–S64 soak | Independent of S65; dev-marker-gated |
+| 23 | [20](Sprint-20.md) — Media/browser strategy assessment | — | **post-MVP assessment only**, unscheduled | No implementation work approved |
 
-**Sequential default (product lane):** S27 (done) → S25 → S26; S24 P2 follows S93 (its packaging/
-store tooling was specified in S93, so S24 no longer reimplements P1).
+**Sequential default (product lane):** S27 (done) → S25 → S26 → S101 (on-device registration + Account
+screen); S24 P2 follows S93 (its packaging/store tooling was specified in S93, so S24 no longer
+reimplements P1).
 **Device-profile lane:** S86 → S87 → S88 → S89, independent and parallel-safe; it precedes
 the ROG Ally hardware lane so the new capability gates have one contract/API; it does not
 gate Lane B, and Lane B does not gate it.

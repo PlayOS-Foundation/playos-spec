@@ -178,6 +178,7 @@
 - [Sprint 98 — ROG Ally Battery Care, TDP and Display Controls](sprints/Sprint-98.md)
 - [Sprint 99 — ROG Ally Bluetooth (MT7922) Radio and Controller Support](sprints/Sprint-99.md)
 - [Sprint 100 — ROG Ally DRM Panic Diagnostics](sprints/Sprint-100.md)
+- [Sprint 101 — PlayOSUniverse On-Device Registration and Dedicated Account Screen](sprints/Sprint-101.md)
 - [Post-MVP Features](post-mvp.md)
 - [Networking Options — Wi-Fi & Bluetooth](sprints/network-options.md)
 - [ROG Ally Input Handling](sprints/input-handling.md)
