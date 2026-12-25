@@ -412,16 +412,31 @@ Log output is written to `/data/log/<game-id>/session-<timestamp>.log` and to th
 
 ---
 
-### 5.9 `playos_account.h` (Sprint 25)
+### 5.9 `playos_account.h` (Sprint 25, Sprint 101)
 
-PlayOSUniverse account linking (trusted/shell surface) and scoped game tickets.
-Games call only `playos_account_supported()` and `playos_account_ticket()`
-over the inherited `PLAYOS_ACCOUNT_FD`; link management uses the canonical
+PlayOSUniverse account linking and on-device registration (trusted/shell
+surface) plus scoped game tickets. Games call only
+`playos_account_supported()` and `playos_account_ticket()` over the inherited
+`PLAYOS_ACCOUNT_FD`; link/registration management uses the canonical
 `account.sock` client and is unavailable to games. Returns `0` on success and
 negative-errno style values on failure; `playos_account_link_poll()` returns
-`0` pending / `1` linked / `-1` error. Full signatures and semantics are in
-[Sprint 25](sprints/Sprint-25.md) and `include/playos/playos_account.h`;
-`PLAYOS_API_VERSION` stays 1 and the library version is 0.4.0 (additive).
+`0` pending / `1` linked / `-1` error.
+
+Sprint 101 adds the additive registration call:
+
+```c
+/* Create a player-only PlayOSUniverse account and link this profile. */
+int playos_account_register(const char *profile_id, const char *email,
+                            const char *username, const char *password);
+```
+
+It returns `0` after creating the account and linking the profile, or a
+negative errno (`-EINVAL` invalid input, `-EEXIST` email/username in use,
+`-EAGAIN` rate limited, `-EACCES` denied, `-ENETUNREACH`/`-ETIMEDOUT`
+offline/timeout, `-ENOTSUP` backend unsupported, `-EIO` other/link failure).
+Passwords are zeroed and never stored. Full signatures and semantics are in
+[Sprint 25](sprints/Sprint-25.md) and [Sprint 101](sprints/Sprint-101.md);
+`PLAYOS_API_VERSION` stays 1 and the library version is 0.5.0 (additive).
 
 ---
 

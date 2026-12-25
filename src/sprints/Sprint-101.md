@@ -14,7 +14,7 @@ token, `linked_account_id` in `profiles.json`, and a working account ticket — 
 existing device-code, on-device password, re-auth and unlink flows remain available and
 visibly labelled with their buttons.
 
-**Status:** 🟡 Specified (2026-12-25) — implementation not started.
+**Status:** ✅ Done (2026-12-25) — implemented and verified on host, real Keycloak stack and ROG Ally hot-swap; full image/OTA update parked.
 
 **Sequencing:** Continues Lane B after S27 (identity), S25 (linking/tickets) and S26
 (website BFF), all done. Touches `playos-cloud` (Go `accountd` + C daemon +
@@ -213,9 +213,10 @@ container if no host Go), daemon CTest + mock integration, platform-api CTest, s
    - `409`: `{"error":"email_in_use"|"username_in_use","message":"…"}`
    - `429`: `{"error":"rate_limited","message":"…"}`
    - `503`: `{"error":"unsupported"|"offline"|"timeout","message":"…"}`
-   - `display_name` optional; maps to Keycloak `firstName`/`lastName` (set both when
-     provided, empty otherwise; implementation task verifies Keycloak 26.1.5 user-profile
-     requirements and updates the realm user profile if last name is required).
+   - `display_name` optional (defaults to `username`); maps to Keycloak `firstName` with
+     `lastName` set to `Player` for the required user-profile fields (Keycloak 26.1.5
+     rejects password grants as `Account is not fully set up` when `lastName` is
+     missing).
    - Passwords are never echoed in responses or logs; request body is zeroed after use.
 10. **Daemon `account.sock` contract (canonical PLOS frame, per Sprint-25 transport):**
 
@@ -237,8 +238,8 @@ container if no host Go), daemon CTest + mock integration, platform-api CTest, s
 
     ```c
     /* Create a PlayOSUniverse account and link this profile on success. */
-    int playos_account_register(const char *email, const char *username,
-                                const char *password);
+    int playos_account_register(const char *profile_id, const char *email,
+                                const char *username, const char *password);
     ```
 
     Returns `0` on success; negative errno mapping — `-EINVAL` invalid input,
@@ -345,14 +346,14 @@ container if no host Go), daemon CTest + mock integration, platform-api CTest, s
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S101-T1 | Contract lock: wire types/codes in Part XV/Part XVI/Sprint-25 pointer, `platform-api.md` `playos_account_register` signature and 0.5.0 bump, acceptance fixtures | `playos-spec` | not started |
-| S101-T2 | `accountd` `POST /api/v1/accounts`: Keycloak Admin client (`client_credentials`), tenant→realm resolution, validation, duplicate checks, `player` role, rate limiter, OpenAPI + Go tests against a mock Admin API | `playos-cloud` | not started |
-| S101-T3 | Identity stack: `playos-accountd` service-account client + least-privilege roles in realm template, `ACCOUNTD_CLIENT_SECRET` in render/apply-secrets/compose/.env.example, drift/contract tests, self-host docs | `playos-cloud` | not started |
-| S101-T4 | Daemon `AccountRegister`: account.sock handler, accountd HTTP client, create-then-password-grant link, token sealing + `AccountLinkChanged`, typed errors, zeroing, CTest + mock integration | `playos-cloud` | not started |
-| S101-T5 | `libplayos` `playos_account_register()` + stub + `test_account` errno mapping; library version 0.5.0 | `playos-platform-api` | not started |
-| S101-T6 | Shell Account screen redesign (OpenXMB full screen, identity card + focused action list, inline A/Y/X/B keycaps, code/password/linked/reauth/unlink-confirm/error states) + contract rows + wiring/tests | `playos-shell` | not started |
-| S101-T7 | Shell `SCREEN_ACCOUNT_REGISTER` wizard (OSK steps, validation, review/terms, busy/result/error states, debug route, PERF scene, state reset) + wiring/tests | `playos-shell` | not started |
-| S101-T8 | E2E + docs + close-out: real-stack LAN registration/link E2E (player-only, duplicate/weak/offline errors), Ally OSK walkthrough + screenshots, pins/image update, Result write-up, roadmap/STATUS | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S101-T1 | Contract lock: wire types/codes in Part XV/Part XVI/Sprint-25 pointer, `platform-api.md` `playos_account_register` signature and 0.5.0 bump, acceptance fixtures | `playos-spec` | done |
+| S101-T2 | `accountd` `POST /api/v1/accounts`: Keycloak Admin client (`client_credentials`), tenant→realm resolution, validation, duplicate checks, `player` role, rate limiter, OpenAPI + Go tests against a mock Admin API | `playos-cloud` | done |
+| S101-T3 | Identity stack: `playos-accountd` service-account client + least-privilege roles in realm template, `ACCOUNTD_CLIENT_SECRET` in render/apply-secrets/compose/.env.example, drift/contract tests, self-host docs | `playos-cloud` | done |
+| S101-T4 | Daemon `AccountRegister`: account.sock handler, accountd HTTP client, create-then-password-grant link, token sealing + `AccountLinkChanged`, typed errors, zeroing, CTest + mock integration | `playos-cloud` | done |
+| S101-T5 | `libplayos` `playos_account_register()` + stub + `test_account` errno mapping; library version 0.5.0 | `playos-platform-api` | done |
+| S101-T6 | Shell Account screen redesign (OpenXMB full screen, identity card + focused action list, inline A/Y/X/B keycaps, code/password/linked/reauth/unlink-confirm/error states) + contract rows + wiring/tests | `playos-shell` | done |
+| S101-T7 | Shell `SCREEN_ACCOUNT_REGISTER` wizard (OSK steps, validation, review/terms, busy/result/error states, debug route, PERF scene, state reset) + wiring/tests | `playos-shell` | done |
+| S101-T8 | E2E + docs + close-out: real-stack LAN registration/link E2E (player-only, duplicate/weak/offline errors), Ally OSK walkthrough + screenshots, pins/image update, Result write-up, roadmap/STATUS | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -442,3 +443,34 @@ container if no host Go), daemon CTest + mock integration, platform-api CTest, s
 | Blocking daemon call while drawing | Busy state shown before bounded (15 s) call; no draw-path I/O; input ignored until result; timeout mapped to retryable error |
 | Keycloak 26.1.5 user-profile requirements (`firstName`/`lastName`) break create | T2 verifies against the real realm; update realm user profile/template if needed; `display_name` mapped consistently; drift tests |
 | Scope creep into roles/social/cloud services | Registration is player-only; social buttons remain removed; no cloud saves/entitlements in this sprint |
+
+---
+
+## Result (2026-12-25)
+
+**Closed:** 2026-12-25 on `playos-cloud` `834f69e`, `playos-platform-api` `b6e2ee7`,
+`playos-shell` `606bca8`, `playos-spec` (this commit), `playos-refdistro` pins.
+
+### Delivered
+
+| Repo | Commit | Scope |
+|---|---|---|
+| `playos-cloud` | `834f69e` | `internal/registration` Keycloak Admin client + validation (email/username/password policy, duplicate checks, `player` verification, body zeroing); `POST /api/v1/accounts` on `accountd` with per-client rate limiting and `PLAYOS_DEFAULT_TENANT`/`KEYCLOAK_ADMIN_*` config; `playos-accountd` service-account client in the realm template + `ACCOUNTD_CLIENT_SECRET` in `apply-secrets.sh` (secret + `manage-users` + `view-users` roles) + compose/CI/docs; C daemon `AccountRegister` (create via accountd then password-grant link, typed errors, password zeroing, `link_failed`) |
+| `playos-platform-api` | `b6e2ee7` | `playos_account_register(profile_id, email, username, password)` with errno mapping, zeroing, version 0.5.0 (SONAME 0); `test_account` register cases |
+| `playos-shell` | `606bca8` | Dedicated OpenXMB Account screen (`SCREEN_ACCOUNT`): backdrop/topbar, identity card, focusable action rows with visible inline A/Y/X/B labels, code view with large code/URL/countdown, password step view, linked/re-auth states, unlink confirm; new `SCREEN_ACCOUNT_REGISTER` wizard (`screen_account_register.c`, debug `account-register`, PERF `account_register`, state reset): email → username (suggested from email, Y to change) → password → confirm → review rows (edit email/username/password, terms toggle, create) → submitting/result; host build zero warnings, 21/21 CTest, wiring checker 17 screens, contract/gap-register rows |
+| `playos-refdistro` | pin commit | `versions.lock` pins for cloud/platform-api/shell/spec; platform-api package version 0.5.0; components cross-built and hot-swapped on the Ally |
+
+### Evidence
+
+- `go test ./...` green (registration validation/keycloak mock/duplicate/role cleanup/transport; httpapi handler/rate limit; existing suites); OpenAPI parses.
+- Daemon: host CTest 3/3, daemon↔mock integration `OK`; cross-built musl `playos-account`.
+- `playos-platform-api`: 7/7 CTest including `test_account` register success/error mapping.
+- Shell: zero-warning build, 21/21 CTest including `screen_wiring`, `tools/check-screen-wiring.sh` 17 screens.
+- Real Keycloak 26.1.5 stack (`auth.playos.lan:8443`): `POST /api/v1/accounts` 201 with `account_id`; duplicate email 409 `email_in_use`; weak password 400; created user carries `default-roles-playos` + `player`; service account token works with only `manage-users`/`view-users`.
+- ROG Ally (0.3.25 + bind-mounted S101 libplayos/daemon/shell): Account screen screenshots for Linked, unlink confirmation, Not linked (inline A/Y/X rows and B Back); registration wizard Email step and OSK overlay prompt; daemon `AccountRegister` on profile `u5` returned `{"ok":true,"state":"linked","account_name":"s101dev2"}` with sealed token `PLSA1` (0600/0700) and `linked_account_id`; test account/user removed and profile unlinked afterwards; device restored to the picker with the physical controller.
+
+### Deviations / parked
+
+- Keycloak 26.1.5 requires non-empty `lastName` for the password grant (`Account is not fully set up` when empty), so `accountd` sets `firstName=display_name` and `lastName="Player"`; the effective `player` role is verified through `role-mappings/realm/composite` (avoids granting `view-realm` just to read `/roles/player`).
+- Full automated typing through the OSK is not available via devd input; the wizard was verified visually step-by-step and the daemon registration/link path was exercised end-to-end on device via `account.sock`. A human OSK typing walkthrough of every wizard step remains a parked manual check.
+- Full Buildroot image/OTA update containing S101 (libplayos 0.5.0, new daemon/shell) is parked on the dev image build; the Ally verification above used bind-mounted hot-swap components on 0.3.25.

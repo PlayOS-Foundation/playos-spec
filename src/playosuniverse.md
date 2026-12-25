@@ -40,7 +40,18 @@ Two paths; **device-code is primary**.
   it — it is exchanged for the same refresh-token pair as §2.1.
 - `playos-cloud` enforces the same rate limits/2FA as the web flow.
 
-### 2.3 Link state
+### 2.3 On-device registration (Sprint 101)
+
+A new account can be created from the device without a browser: the shell's
+registration wizard collects email, username and a confirmed password on the
+OSK; the account daemon calls `accountd` `POST /api/v1/accounts`, which creates
+a Keycloak user through a least-privilege service account and assigns the
+`player` role only (never admin/publisher). On success the daemon immediately
+links the profile with the `playos-device` password grant (same sealed token
+path as §2.2). Web registration through the `playos-web` hosted flow remains
+available and creates the same player-only account.
+
+### 2.4 Link state
 
 - `profiles.json` gains `linked_account_id` (nullable) — reserved in Sprint 21,
   written here.
