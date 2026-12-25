@@ -182,6 +182,11 @@
 - [Sprint 101 — PlayOSUniverse On-Device Registration and Dedicated Account Screen](sprints/Sprint-101.md)
 - [Sprint 102 — Shared Durable Store for Global and Per-Profile Persistence](sprints/Sprint-102.md)
 - [Sprint 103 — Public PlayOSUniverse Identity Exposure and Web Registration](sprints/Sprint-103.md)
+- [Sprint 104 — SDL3 Framework Runtime in Buildroot and Target Images](sprints/Sprint-104.md)
+- [Sprint 105 — SDK SDL3 Framework Export and Meson Cross-Build Support](sprints/Sprint-105.md)
+- [Sprint 106 — PlayOS–SDL3 Bridge and Framework End-to-End Validation](sprints/Sprint-106.md)
+- [Sprint 107 — Taisei SDK Build and PlayOS Game Bundle](sprints/Sprint-107.md)
+- [Sprint 108 — Taisei PlayOS Integration, Verification and SDL Porting Playbook](sprints/Sprint-108.md)
 - [Post-MVP Features](post-mvp.md)
 - [Networking Options — Wi-Fi & Bluetooth](sprints/network-options.md)
 - [ROG Ally Input Handling](sprints/input-handling.md)
@@ -213,6 +218,7 @@
 - [ADR-0021 — Shell Vector Rendering: SDF Primitives, Prerasterized SVG Assets, Deferred GPU Vector Layer](adr/ADR-0021-shell-vector-rendering.md)
 - [ADR-0022 — Shell Vector Renderer Evaluation: Defer NanoVG and nanovgXC (NO-GO Now)](adr/ADR-0022-shell-vector-renderer-evaluation.md)
 - [ADR-0023 — Shared Durable Store for Global and Per-Profile Persistence](adr/ADR-0023-shared-durable-store.md)
+- [ADR-0024 — SDL3 as a First-Class Framework (Runtime + SDK) and Third-Party SDL Ports](adr/ADR-0024-sdl3-framework.md)
 
 ---
 

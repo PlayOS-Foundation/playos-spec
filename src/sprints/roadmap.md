@@ -150,6 +150,11 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [101](Sprint-101.md) | PlayOSUniverse On-Device Registration and Dedicated Account Screen | Create player-only accounts on the Ally (accountd + Keycloak service account + daemon/libplayos + OSK wizard) and redesign Account as a dedicated OpenXMB screen with visible inline button labels |
 | [102](Sprint-102.md) | Shared Durable Store for Global and Per-Profile Persistence | Harden global/profile persistence with one shared C99 store: checksummed envelope, atomic generations, quarantine/recovery, locking, modes, migration and fault-injection tests |
 | [103](Sprint-103.md) | Public PlayOSUniverse Identity Exposure and Web Registration | Expose the identity stack (Keycloak + BFF + accountd) on a public HTTPS origin via router/DNS/ACME, wire GitHub Pages Sign Up/Sign In/Activate to it, and complete public registration safely |
+| [104](Sprint-104.md) | SDL3 Framework Runtime in Buildroot and Target Images | Ship SDL3 3.4.20 + FreeType/libpng/libwebp/zstd/opus/opusfile/libunibreak as shared, PlayOS-configured framework libraries in all five x86_64 images, size-bounded and image-asserted — **Phase 1 (framework)** |
+| [105](Sprint-105.md) | SDK SDL3 Framework Export and Meson Cross-Build Support | Export SDL3 + dependency closure as `sdk/frameworks/sdl3` (SDK-relative pkg-config, header-only cglm), add Meson cross-build support and an SDL3 starter template — **Phase 1 (framework)** |
+| [106](Sprint-106.md) | PlayOS–SDL3 Bridge and Framework End-to-End Validation | Reusable `playos_sdl` bridge (libplayos input → SDL virtual gamepad, lifecycle, fullscreen/storage defaults) + sandboxed SDL3 validation on emulator and Ally — **Phase 1 (framework)** |
+| [107](Sprint-107.md) | Taisei SDK Build and PlayOS Game Bundle | SDK-only musl build of upstream Taisei Project (`gl33`) packaged as a self-contained `/data/games/org.taisei-project.taisei` bundle; no distribution change — **Phase 2 (port)** |
+| [108](Sprint-108.md) | Taisei PlayOS Integration, Verification and SDL Porting Playbook | Controller-only input, lifecycle, fullscreen, per-profile storage and sandbox audit verified on Ally + emulator; reusable SDL3 porting playbook — **Phase 2 (port + SDK integration)** |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -249,7 +254,9 @@ Lane D   S62 metrics contract ──▶ S63 devd tune/profile/baseline ──┬
                   │                                               └──▶ S66 on-device HUD (optional, after soak)
                   └──────────────────────────────────────────────────▶ (all depend on S62 records)
          S85 agent build/validation/release skill (operational playbook; no product dependency)
+Lane O   [Phase 1 — framework: S104 SDL3 runtime ─▶ S105 SDK SDL3 framework + Meson ─▶ S106 PlayOS-SDL bridge + smoke] ─▶ [Phase 2 — port: S107 Taisei build/bundle ─▶ S108 Taisei integration + playbook] (new 2026-12-25; independent of product lanes; Phase 2 adds no image change)
 ```
+
 [ADR-0020](adr/ADR-0020-renderer-agnostic-sdk.md) governs Lane E.
 
 ### Lane D — Developer velocity (parallel)
@@ -415,7 +422,25 @@ overdrive (S98), MT7922 Bluetooth (S99) and the DRM panic screen (S100). `CONFIG
 `AMD_HFI`, `AMD_PMF`, `DRM_AMDGPU_USERPTR`/`HSA_AMD` and the nouveau/handheld-EC drivers were
 reviewed and are not Ally wins. Bluetooth audio remains deferred (ADR-0007).
 
-### Remaining implementation order (tracked, 2026-12-24)
+### Lane O — SDL3 framework and first third-party SDL port (Phase 1: S104–S106; Phase 2: S107–S108)
+
+Two phases, five sprints. **Phase 1** is framework work only — SDL3 3.4.20 becomes a shared, PlayOS-configured
+runtime library in Buildroot/images (S104), the SDK exports it as `frameworks/sdl3` with Meson cross-build
+support (S105), and a reusable `playos_sdl` bridge plus sandboxed end-to-end validation proves the framework
+(S106). **Phase 2** is the port: Taisei Project is built with the SDK alone and shipped as a `/data/games` bundle
+(S107), then fully integrated and verified on the Ally/emulator with a reusable SDL3 porting playbook (S108). No
+image/Buildroot/`versions.lock` change is needed in Phase 2. Governed by
+[ADR-0024](../adr/ADR-0024-sdl3-framework.md); independent of the product and hardware lanes.
+
+| Order | Sprint | Status | Depends on |
+|---|---|---|---|
+| O1 | [104](Sprint-104.md) — SDL3 Framework Runtime in Buildroot and Target Images | **specified** (2026-12-25) | —; Phase 1; touches `playos-refdistro` (br2-external package, five defconfigs, image checks) |
+| O2 | [105](Sprint-105.md) — SDK SDL3 Framework Export and Meson Cross-Build Support | **specified** (2026-12-25) | **O1**; Phase 1; touches `playos-refdistro` (`export-sdk.sh`), `playos-tools` (SDK framework/Meson/templates/docs) |
+| O3 | [106](Sprint-106.md) — PlayOS–SDL3 Bridge and Framework End-to-End Validation | **specified** (2026-12-25) | **O1 + O2**; Phase 1; touches `playos-tools` (bridge/template/docs) |
+| O4 | [107](Sprint-107.md) — Taisei SDK Build and PlayOS Game Bundle | **specified** (2026-12-25) | **O1–O3**; Phase 2; touches `playos-tools` (`ports/taisei`) |
+| O5 | [108](Sprint-108.md) — Taisei PlayOS Integration, Verification and SDL Porting Playbook | **specified** (2026-12-25) | **O4** (+ O3 bridge); Phase 2; touches `playos-tools`, close-out docs |
+
+### Remaining implementation order (tracked, 2026-12-25)
 
 The lane tables above remain the dependency contract; this queue is the current tracked
 execution order for the remaining sprints. Independent work can run in parallel as noted.
@@ -447,6 +472,11 @@ execution order for the remaining sprints. Independent work can run in parallel 
 | 22 | [65](Sprint-65.md) — Opt-in profiling image and deep diagnostics | D | **optional**; independent | Can run in parallel with any lane; separate defconfig only |
 | 23 | [66](Sprint-66.md) — Optional on-device performance HUD | D | **optional**; after S62–S64 soak | Independent of S65; dev-marker-gated |
 | 24 | [20](Sprint-20.md) — Media/browser strategy assessment | — | **post-MVP assessment only**, unscheduled | No implementation work approved |
+| 25 | [104](Sprint-104.md) — SDL3 Framework Runtime in Buildroot and Target Images | O | **specified** (2026-12-25); Phase 1 #1 | SDL3 + dep stack as shared PlayOS framework libs in all five images; image assertion + size budget; enables Phase 2 runtime |
+| 26 | [105](Sprint-105.md) — SDK SDL3 Framework Export and Meson Cross-Build Support | O | **specified** (2026-12-25); after S104; Phase 1 #2 | `sdk/frameworks/sdl3` + Meson cross build + SDL3 starter; no image change |
+| 27 | [106](Sprint-106.md) — PlayOS–SDL3 Bridge and Framework End-to-End Validation | O | **specified** (2026-12-25); after S104+S105; Phase 1 #3 | `playos_sdl` bridge + sandboxed emulator/Ally validation; no image change |
+| 28 | [107](Sprint-107.md) — Taisei SDK Build and PlayOS Game Bundle | O | **specified** (2026-12-25); Phase 2 #1; after S104–S106 | SDK-only Taisei build/bundle; first frame/audio/storage on Ally; no distribution change |
+| 29 | [108](Sprint-108.md) — Taisei PlayOS Integration, Verification and SDL Porting Playbook | O | **specified** (2026-12-25); Phase 2 #2; after S107 | input/lifecycle/storage verification + SDL3 porting playbook; no image/allowlist change |
 
 **Sequential default (product lane):** S27 (done) → S25 → S26 → S101 (on-device registration + Account
 screen) → S102 (shared durable store) → S103 (public identity exposure via router/DNS/ACME + GitHub Pages
@@ -462,10 +492,15 @@ run in parallel with S86–S89 if rebases are coordinated.
 **SDK maturity lane:** S90 → S91 → S93/S92 → S94 → S95, independent and parallel-safe;
 S93 is the canonical packaging/store tooling and gates S24 P2 and S94; S92 can overlap S93
 and S95 content work can begin after S90/S91.
+**SDL3 framework / Taisei lane (Lane O, new 2026-12-25):** Phase 1 = S104 → S105 → S106
+(framework: image runtime, SDK framework + Meson, bridge + validation); Phase 2 = S107 → S108
+(Taisei build/bundle, integration + playbook). Phase 2 adds no Buildroot/image/`versions.lock`
+change; S107/S108 runtime checks need the S104 dev image. Independent and parallel-safe with
+the product, SDK-maturity and hardware lanes; ADR-0024 governs it.
 **Optional / assessment (after the lanes, or filling gaps):** S65 → S66; S20 is assessment
 only and unscheduled.
 **Parallel opportunities:** S27 (`playos-cloud`) and S26 (`playos-foundation`) can overlap;
-S65 can fill any gap; Lanes L, M and N can run alongside any of them; S24 P2 can overlap
+S65 can fill any gap; Lanes L, M, N and O can run alongside any of them; S24 P2 can overlap
 Lane L once S93 lands; S96/S97/S100 can overlap the device-profile lane.
 
 **Reverted 2026-12-23:** [S81](Sprint-81.md) and [S82](Sprint-82.md) (screen transitions)
