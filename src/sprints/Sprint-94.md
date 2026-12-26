@@ -9,7 +9,7 @@ verified `.gpk` to `/data/games/<id>/` on a dev device, validate manifest/id/ass
 it, and tail its log; the device deployment portion of `playos-raylib`/`rogallydeveloper`
 skills uses this command (no manual SSH tar/rename snippet).
 
-**Status:** 🟡 Specified (2026-12-24) — implementation-readiness review 2026-12-26; implementation not started.
+**Status:** 🟢 Done (2026-12-26) — dev-only atomic game deploy/run/log loop implemented and verified on host/fake devd; real-device capability path checked on the Ally, full on-device deploy parked until a dev image carries the new devd (see Result).
 
 **Sequencing:** After [Sprint 93](Sprint-93.md) and [Sprint 91](Sprint-91.md) (both done
 2026-12-26); [Sprint 92](Sprint-92.md) done (bundle ships `sdk/` only — see Decision 8).
@@ -485,10 +485,10 @@ playos [deploy|run --profile device] <project|file.gpk> --host <ally>
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S94-T1 | Devd: `game_tar` upload kind + tar mode/path hardening + tightened id validation; manifest/path/arch/api validation; `games_deploy` with running policy, atomic `.new`/`.old` swap/rollback, status arch/api, capability; C host tests | `playos-refdistro` | not started |
-| S94-T2 | SDK CLI: `playos_cli/device.py` transport, `package.extract_package`, `deploy.py`, `playos deploy`, `playos logs --profile device`; fake-devd tests | `playos-tools` | not started |
-| S94-T3 | `playos-dev games deploy` + MCP `dev_games` deploy; `playos run --profile device` (build/deploy/launch/tail); tests | `playos-tools` | not started |
-| S94-T4 | Protocol/package docs, skills (replace manual tar/SSH), docs/checker/CI updates, device/emulator validation, close-out Result/pins/roadmap/STATUS/feature-page | `playos-refdistro`, `playos-tools`, `playos-spec`, `playos-memorymap` | not started |
+| S94-T1 | Devd: `game_tar` upload kind + tar mode/path hardening + tightened id validation; manifest/path/arch/api validation; `games_deploy` with running policy, atomic `.new`/`.old` swap/rollback, status arch/api, capability; C host tests | `playos-refdistro` | done |
+| S94-T2 | SDK CLI: `playos_cli/device.py` transport, `package.extract_package`, `deploy.py`, `playos deploy`, `playos logs --profile device`; fake-devd tests | `playos-tools` | done |
+| S94-T3 | `playos-dev games deploy` + MCP `dev_games` deploy; `playos run --profile device` (build/deploy/launch/tail); tests | `playos-tools` | done |
+| S94-T4 | Protocol/package docs, skills (replace manual tar/SSH), docs/checker/CI updates, device/emulator validation, close-out Result/pins/roadmap/STATUS/feature-page | `playos-refdistro`, `playos-tools`, `playos-spec`, `playos-memorymap` | done |
 
 ---
 
@@ -557,5 +557,75 @@ playos [deploy|run --profile device] <project|file.gpk> --host <ally>
 
 ## Result
 
-**Closed:** _pending_ — fill at close-out with devd/CLI changes, test counts, device/emulator
-deploy/run/log evidence, skill/docs updates, pins and parked checks.
+**Closed:** 2026-12-26 — dev-only atomic game deploy/run/log loop implemented and verified
+on host/fake devd; real-device capability path checked on the Ally (old devd), full
+on-device deploy parked until a dev image carries the new devd.
+
+**Commits:** `playos-refdistro` `c898d19` (devd `game_tar` upload kind + tar/id/manifest
+validation + `games_deploy` atomic install + tests; skills), `playos-tools` `05cd3c0`
+(SDK CLI `deploy`/`run --profile device`/`logs --profile device`,
+`playos_cli/{device,deploy}.py`, `package.extract_package`, `playos-dev games deploy` +
+MCP, docs/checker/CI), `playos-spec` (this close-out + protocol/package docs); pins updated
+in `playos-refdistro/versions.lock`.
+
+**What changed**
+
+- `playos-devd` (`src/playos-devd/main.c`, `devd.h`, `tests/test_devd.c`): upload kind
+  `game_tar` (`.tar`, 256 MiB, extracted to `staging/<upload-id>/game`); strict ustar
+  extraction preserving `0755`/`0644` and rejecting `.`/`./`/trailing-slash-on-file
+  segments and nested paths without dir entries; tightened `devd_game_id_valid` (first
+  char alphanumeric, no `..`); `devd_rel_path_valid`, `devd_manifest_validate` (required
+  fields, id/`id_mismatch`, safe executable/icon, arch, api) and `devd_game_swap`
+  (`.new`/`.old` atomic swap with rollback, stale cleanup, never touches saves/cache),
+  `devd_remove_tree`; `games_deploy` op (running-game policy `game_running` or
+  `replace_running` + TerminateGame wait ≤ 5 s, file/byte count, `0755` executable, audit
+  log, staging cleanup); `hello` capability `games_deploy`; `status.device.architecture`
+  and `status.device.api_version`; push `-4` message neutralized; host tests green.
+- `playos` CLI (`sdk/py/playos_cli/{device,deploy}.py`, `cli.py`, `package.py`, `run.py`,
+  `__init__.py` 0.2.0): stdlib devd client (SSH tunnel + per-boot token or `--direct`;
+  select-based line reader; capability check; base64 push; logs tail/follow with duration);
+  `package.extract_package` (verify then re-hash while writing; executable `0755`, other
+  files `0644`); deterministic `make_ustar` (sorted ustar, `0644`/`0755`, symlink and
+  long-path rejection); `playos deploy <project|.gpk>` (project staging at
+  `manifest.executable`, `.gpk` verify+extract; stable JSON/exit codes),
+  `playos run --profile device` (build/deploy/launch/follow `--timeout`),
+  `playos logs <id> --profile device` (tail/`--follow`); `run.stage_payload` places the
+  artifact at `manifest.executable`.
+- `playos-dev` (`tools/playos-dev/playos_dev.py`, `playos_dev_mcp.py`):
+  `games deploy <payload-dir|payload.tar>` (`--path`, `--game-id`, `--replace-running`)
+  and MCP `dev_games` action `deploy`; existing `deploy` (shell hot-swap) unchanged.
+- Docs/skills: `dev-companion-protocol.md` (§2 capabilities, §4 error codes, §5.2 status
+  fields, §5.3 `game_tar`, new §5.32 `games_deploy`, §7 limits, §8 writes allowlist, §9
+  versioning) and `package-format.md` §6 extraction modes updated;
+  `playos-tools/docs/{sdk,quickstart,packaging}.md`, `README.md`, `AGENTS.md`,
+  `.github/copilot-instructions.md`, `tools/check-sdk-docs.sh` (315 checks, 0 failures),
+  `sdk-verify.yml` (adds `tools/playos-dev` tests); `playos-raylib`, `rogallydeveloper`
+  and `playos-sdk` skills use `playos deploy`/`run --profile device`/`logs`/`games deploy`
+  instead of manual tar/SSH (manual fallback kept for dev images without devd).
+
+**Verification**
+
+- `test_devd`: `devd host tests: ok` (new: `game_tar` kind/name/limit, tar modes and
+  `.`/`./` rejections, tightened id rule, rel-path rule, manifest validation, temp-root
+  swap/replace/stale cleanup/missing-stage leaves install intact/saves untouched).
+- SDK CLI: `python3 -m unittest discover -s sdk/tests` → 87 tests OK (16 new in
+  `test_playos_device.py` against an in-process fake devd: project deploy + tar modes,
+  `.gpk` verify+extract deploy, tampered `.gpk` rejected before push, `game_running` ±
+  `--replace-running`, `not_a_dev_device`, `arch_mismatch` pre-check, `device_unreachable`,
+  `run --profile device` timeout 0/follow, `logs` tail JSON/text + direct follow, usage
+  errors, `extract_package` tamper, `make_ustar`).
+- `playos-dev`: `python3 -m unittest discover -s tests` → 45 tests OK (8 new in
+  `test_deploy.py`: dir/tar deploy, `--game-id` override, `--replace-running`, missing
+  payload/manifest, MCP `dev_games` deploy dispatch).
+- Checker: `tools/check-sdk-docs.sh` → 315 checks, 0 failures; `check-sprints.sh` 130
+  docs, 0 failures; `mdbook build` OK.
+- Real device (Ally `192.168.0.115`, dev image `0.3.49`, kernel 7.4, old `playos-devd`
+  without S94): `playos-dev status` OK; `playos deploy /tmp/probe --no-build --host
+  192.168.0.115 --json` exited 1 with `{"error":{"code":"not_a_dev_device","message":
+  "device devd does not support games_deploy (too old?)","hint":"update the dev image so
+  playos-devd advertises games_deploy"}}` — SSH tunnel, token, `hello` and capability
+  gating verified end-to-end on hardware.
+- **Parked:** full on-device project/`.gpk` deploy, `run --profile device` log follow,
+  `logs`, running-game terminate policy, swap/rollback and installed-tree checks require a
+  dev image containing the new `playos-devd` (next `dev-v*` image build); emulator devd
+  path not exercised. Not a production `.gpk` installer (S24+).

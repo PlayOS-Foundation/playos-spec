@@ -165,7 +165,10 @@ Paths: `/data/downloads/<app-id>-<version>.gpk` (staging),
 3. **Extract** — create `<app-id>.new/`, write every `files[]` blob, `fsync`.
    Path traversal is rejected at parse time. The format stores no file modes;
    the extractor must mark `manifest.executable` executable (and may apply
-   fixed permissions to the installed tree).
+   fixed permissions to the installed tree). The S94 host extractor
+   (`playos_cli.package.extract_package`) verifies first, re-hashes each blob
+   while writing, sets the manifest executable `0755`, other files `0644` and
+   directories `0755`.
 4. **Swap** — rename `<app-id>/` → `<app-id>.old/` (if present, delete the
    previous `.old`), then `<app-id>.new/` → `<app-id>/`. On any failure,
    restore the previous directory.

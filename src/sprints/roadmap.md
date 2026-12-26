@@ -403,7 +403,7 @@ are metadata until S89 closes the consumer migration.
 | M2 | [91](Sprint-91.md) — Unified `playos` CLI and Project Scaffolding | **done** (2026-12-26) | **M1**; touches `playos-tools` SDK CLI/templates |
 | M3 | [92](Sprint-92.md) — Reproducible Standalone SDK Distribution and Versioning | **done** (2026-12-26) | **M2**; may overlap M4; touches `playos-refdistro`, `playos-tools` |
 | M4 | [93](Sprint-93.md) — Deterministic `.gpk` Packaging, Signing and Store Tooling | **done** (2026-12-26) | **M2**; may overlap M3; canonical P1 for S24 and gates S24 P2 + S94; touches `playos-tools`, spec package/store docs |
-| M5 | [94](Sprint-94.md) — SDK Device Deploy, Run and Log Loop | **specified** (2026-12-24; readiness-reviewed 2026-12-26) | **M4** (done); touches `playos-tools`, `playos-devd` in `playos-refdistro`, spec protocol doc |
+| M5 | [94](Sprint-94.md) — SDK Device Deploy, Run and Log Loop | **done** (2026-12-26) | **M4**; touches `playos-tools`, `playos-devd` in `playos-refdistro`, spec protocol doc |
 | M6 | [95](Sprint-95.md) — SDK Developer Content, API Cookbook and Agent Integration | **specified** (2026-12-24) | **M2** docs can start early; final after M1–M5; touches SDK docs/templates/samples/skills |
 
 Lane M turns the layered SDK build toolchain into a mature developer product: truthful docs
@@ -493,7 +493,7 @@ lane alongside it, then complete the SDK/marketplace chain, with optional work l
 | 10 | [91](Sprint-91.md) — Unified `playos` CLI and Project Scaffolding | M (parallel) | after S90 | `playos` CLI + scaffolding/validation |
 | 11 | [93](Sprint-93.md) — Deterministic `.gpk` Packaging, Signing and Store Tooling | M (parallel) | after S91 | canonical packaging/store tooling; gates S24 + S94 |
 | 12 | [92](Sprint-92.md) — Reproducible Standalone SDK Distribution and Versioning | M (parallel) | after S91; may overlap S93 | standalone versioned SDK bundle — **done** |
-| 13 | [94](Sprint-94.md) — SDK Device Deploy, Run and Log Loop | M (parallel) | after S91 + S93 (both done); next | dev image atomic deploy/run/log; readiness-reviewed 2026-12-26 |
+| 13 | [94](Sprint-94.md) — SDK Device Deploy, Run and Log Loop | M (parallel) | **done** (2026-12-26) | dev image atomic deploy/run/log (`game_tar` + `games_deploy`); Ally capability path verified, full device deploy parked for next dev image |
 | 14 | [24](Sprint-24.md) — Marketplace v1 (P2 store client, official store, E2E) | C (after M) | after S93 + S27 roles | P1 tooling from S93; can run before or after S94 |
 | 15 | [95](Sprint-95.md) — SDK Developer Content, API Cookbook and Agent Integration | M (parallel) | after S90/S91; final after S92–S94 | starters/API/CI/agent integration |
 | 16 | [65](Sprint-65.md) — Opt-in profiling image and deep diagnostics | D (optional) | optional; independent | separate defconfig only |
@@ -508,20 +508,21 @@ lane alongside it, then complete the SDK/marketplace chain, with optional work l
 - **Primary product track (P):** S109 → S110/S111 (parallel, both done) → S112 (done) → S113 (done).
   The PlayOSUniverse game + shell cloud loop is implemented; next work is the ROG Ally
   hardware lane and the SDK/marketplace chain.
-- **ROG Ally hardware track (N):** S96–S100 complete (S97/S98/S99/S100 done 2026-12-26); next work is the SDK/marketplace chain (S90 → S91 → S93 → S92/S94 → S24 → S95) and the optional lanes, but
+- **ROG Ally hardware track (N):** S96–S100 complete (S97/S98/S99/S100 done 2026-12-26);
+  next work is the SDK/marketplace chain (S24 → S95; S90–S94 done) and the optional lanes, but
   is sequential within itself because the four sprints share the Ally kernel config and
   device-profile gates.
 - **SDK/marketplace track (M/C):** S90 → S91 → S93 → (S92 parallel) → S94 → S24 → S95;
-  independent of P/N and safe to run concurrently if owners are available. S93 must precede
-  both S24 and S94; S92 may overlap S93.
+  S90–S94 are done (2026-12-26); next are S24 (Marketplace v1) and S95 (SDK content/API/
+  agent). Independent of P/N and safe to run concurrently if owners are available.
 - **Shell UX follow-up:** [S115](Sprint-115.md) (dedicated Bluetooth Settings area + scrollable
   9-card Settings hub) was delivered 2026-12-26 (`playos-shell` `65a8e2f`, Ally 0.3.45); it is
   independent of the SDK/marketplace chain. Next work remains the SDK/marketplace chain
-  (S90 → S91 → S93 → S92/S94 → S24 → S95) and the optional lanes.
+  (S24 → S95; S90–S94 done) and the optional lanes.
 - **Optional/assessment:** S65 → S66, then S20 assessment only; do these only after the
   tracks above or to fill a gap.
 - **Done and not in the queue:** S0–S103 (except parked checks), Lane L (S86–S89), Lane O
-  (S104–S108 completed 2026-12-25), S96–S100, S115 and S116 (2026-12-26).
+  (S104–S108 completed 2026-12-25), S96–S100, S115, S116 and S90–S94 (2026-12-26).
 
 **Reverted 2026-12-23:** [S81](Sprint-81.md) and [S82](Sprint-82.md) (screen transitions)
 were implemented and then reverted after UX feedback — the shell uses instant screen cuts.

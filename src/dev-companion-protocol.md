@@ -1,7 +1,7 @@
 # Dev Companion Protocol (v1)
 
 > **scope** wire protocol between `playos-dev` hosts tooling and `playos-devd` in development images ·
-> **status** implemented (Sprint 30; extended by Sprints 31, 41–48) ·
+> **status** implemented (Sprint 30; extended by Sprints 31, 41–48, 94) ·
 > **source of truth** this page for the wire format; [ADR-0015](adr/ADR-0015-dev-companion.md) for the decision and boundaries; [Sprint 30](sprints/Sprint-30.md) for the implementation plan
 
 This protocol is **dev-image only**. It is not the product control plane and must never be
@@ -44,7 +44,7 @@ Success:
 {"v":1,"id":1,"ok":true,"result":{
   "server":"playos-devd/0.1",
   "protocol":1,
-  "capabilities":["doctor","status","push","hotswap","rollback","screenshot","download","logs","restart","bench","update","reboot","display","display_set","config","config_set","games","games_launch","games_terminate","slots","slots_rollback","input_attach","input_destroy","input","input_seq","crashes","perf","screen_stream","time","time_sync","time_set","wifi"]
+  "capabilities":["doctor","status","push","hotswap","rollback","screenshot","download","logs","restart","bench","update","reboot","display","display_set","config","config_set","games","games_launch","games_terminate","games_deploy","slots","slots_rollback","input_attach","input_destroy","input","input_seq","crashes","perf","profile","device_profile","screen_stream","time","time_sync","time_set","wifi"]
 }}
 ```
 
@@ -115,6 +115,14 @@ Error codes:
 | `too_large` | Frame, upload, or requested read exceeds a limit |
 | `denied` | Path outside the allowlist or a symlink escape |
 | `verify_failed` | Size or SHA-256 mismatch |
+| `invalid_manifest` | Game manifest missing/unreadable/invalid for deploy |
+| `id_mismatch` | Manifest id differs from the requested game id |
+| `missing_executable` | Manifest executable absent from the staged payload |
+| `unsafe_path` | Deploy path/executable/icon outside safe relative rules |
+| `arch_mismatch` | Manifest architecture differs from the device |
+| `api_too_new` | Manifest `api_version` newer than the device `PLAYOS_API_VERSION` |
+| `game_running` | Same-id game is running (deploy/launch conflict) |
+| `io_error` | Filesystem failure during deploy swap |
 | `internal` | Unexpected service failure |
 
 ---
@@ -155,7 +163,8 @@ Result shape:
 
 ```json
 {"v":1,"id":3,"ok":true,"result":{
-  "device":{"model":"ROG Ally RC71L","kernel":"6.12.103","os_version":"0.3.0"},
+  "device":{"model":"ROG Ally RC71L","kernel":"6.12.103","os_version":"0.3.0",
+            "architecture":"x86_64","api_version":1},
   "boot_id":"2026-12-04T19:00:00Z-4f2a",
   "uptime_s":61,
   "shell_sha256":"e1043d3d…",
@@ -168,8 +177,10 @@ Result shape:
 }}
 ```
 
-`status` and `doctor` also carry the stable device `id` and a `caps` object (`input`, `drm`,
-`audio`, `network`) matching the discovery beacon. `build_info` is `null` when
+`device.architecture` and `device.api_version` (Sprint 94, additive) report the devd compile
+architecture and `PLAYOS_API_VERSION` used for deploy pre-checks. `status` and `doctor` also
+carry the stable device `id` and a `caps` object (`input`, `drm`, `audio`, `network`) matching
+the discovery beacon. `build_info` is `null` when
 `/etc/playos/build-info` is absent. `profile` is the active
 local profile from `/data/config/profiles.json` (`default` = **Player 1** on a fresh install;
 `guest:true` when active is the implicit Guest session). PIDs are read from `/proc` and
@@ -188,9 +199,10 @@ commands.
 
 Result: `{"upload_id":"u-7","max_chunk":65536}`.
 
-`kind` is `binary`, `assets_tar` or `update_bundle`. `mode` applies to binaries only.
+`kind` is `binary`, `assets_tar`, `game_tar` or `update_bundle`. `mode` applies to binaries only.
 `update_bundle` requires a name ending in `.playosb` and is finalised at
-`/data/updates/<name>`; its upload cap is 256 MiB (see §7).
+`/data/updates/<name>`; its upload cap is 256 MiB (see §7). `game_tar` (Sprint 94) requires a
+name ending in `.tar` and a 256 MiB cap; it is the dev game-deploy archive (see below).
 
 `push_chunk`:
 
@@ -210,14 +222,18 @@ Result: `{"upload_id":"u-7","max_chunk":65536}`.
 ```
 
 - Verifies total size and SHA-256. Mismatch returns `verify_failed` and removes the staging file.
-- `assets_tar` must be an uncompressed **ustar** archive. The service parses headers itself and
-  accepts only regular files and directories; absolute paths, `..`, symlinks, hardlinks, devices,
-  FIFOs and sparse entries are rejected (`denied`) before any file is written. Modes are masked to
-  `0644`/`0755`; ownership is ignored. The extracted tree is re-walked to reject a symlink that
-  appeared during extraction.
+- `assets_tar` and `game_tar` must be uncompressed **ustar** archives. The service parses
+  headers itself and accepts only regular files and directories; absolute paths, `..`, `.` and
+  leading `./` segments, trailing slashes on files, symlinks, hardlinks, devices, FIFOs and
+  sparse entries are rejected (`denied`) before any file is written. Modes are masked to
+  `0644`/`0755` (an executable bit in the header yields `0755`); ownership is ignored. The
+  extracted tree is re-walked to reject a symlink that appeared during extraction. `assets_tar`
+  extracts to `staging/<upload-id>/assets`; `game_tar` extracts to `staging/<upload-id>/game`
+  (the value accepted by `games_deploy`).
 - Result: `{"path":"staging/u-7/playos-shell","kind":"binary","sha256":"..."}`.
-  For `binary`/`assets_tar` the path is relative to `/data/devd/` and is the value
-  accepted by `hotswap`. For `update_bundle` the result path is absolute:
+  For `binary` the path is relative to `/data/devd/` and is the value accepted by `hotswap`;
+  for `game_tar` the kind is `"game"` and the path is `staging/<upload-id>/game`. For
+  `update_bundle` the result path is absolute:
   `{"path":"/data/updates/playos-0.3.0.playosb","kind":"update_bundle",...}` and is the
   value accepted by `update`. An existing file is accepted only if its SHA-256 matches;
   otherwise the upload is rejected.
@@ -669,6 +685,51 @@ Result: `{"report_id":"p-1710000000-1","path":"reports/p-1710000000-1.json",
 "csv_path":"reports/p-1710000000-1.csv","duration_ms":10000,"summary":{…}}`. Download the
 files with `download` using `reports/<name>`. Report IDs are `p-<epoch>-<seq>`.
 
+### 5.32 `games_deploy` (Sprint 94)
+
+Dev-image game install from a staged `game_tar` payload (not the production `.gpk`
+installer).
+
+```json
+{"v":1,"id":33,"op":"games_deploy","args":{
+  "id":"com.example.game","path":"staging/u-12/game","replace_running":false}}
+```
+
+`path` must be a directory under `/data/devd/staging/` (resolved and confined;
+otherwise `denied`/`not_found`). `replace_running` is optional (default `false`).
+The service:
+
+1. Validates `id` with the manifest id rule (`[A-Za-z0-9][A-Za-z0-9._-]{0,127}`, no
+   `..`) → `bad_request`.
+2. Reads `<payload>/manifest.json` (≤ 256 KiB), requires non-empty string `id`, `name`,
+   `version`, `executable`, `architecture` and integer `api_version >= 1`
+   (`invalid_manifest`); manifest `id` must equal the requested id (`id_mismatch`);
+   `executable` and optional `icon` must be safe relative paths resolving to regular files
+   inside the payload (`unsafe_path`/`missing_executable`); `architecture` must equal the
+   device architecture (`arch_mismatch`); `api_version <= PLAYOS_API_VERSION`
+   (`api_too_new`).
+3. Rejects any non-regular file in the payload tree (`denied`).
+4. If the same-id game is running (`/data/games/<id>/` process), refuses with
+   `game_running` unless `replace_running` is true; then sends `TerminateGame` and waits
+   up to 5 s for the process to exit, else `game_running`.
+5. Marks the manifest `executable` `0755` and installs atomically under `/data/games`:
+   `<id>.new` (stale removed) ← stage, `<id>` → `<id>.old` (if present), `<id>.new` → `<id>`,
+   then removes `<id>.old`; on failure restores `<id>.old` → `<id>`, removes `<id>.new` and
+   returns `io_error`. The staging upload directory is removed afterwards. `/data/saves/<id>`,
+   `/data/cache/<id>` and other profiles are never touched.
+6. Logs a `games_deploy id=… version=… replaced=… files=… bytes=…` audit line.
+
+Result:
+
+```json
+{"id":"com.example.game","name":"Example","version":"1.0.0",
+ "path":"/data/games/com.example.game","replaced":true,
+ "previous_version":"0.9.0","files":12,"bytes":3481234}
+```
+
+`previous_version` is `null` when there was no previous install; `replaced` is true when a
+previous directory was swapped out.
+
 ### 5.22 Discovery beacon (UDP, unsolicited)
 
 Every 2 s devd sends one UDP datagram to port **7789** on each non-loopback IPv4 interface's
@@ -717,7 +778,10 @@ overrides; `--host last` uses the newest entry.
 | Control frame | 1 MiB |
 | Upload chunk (raw) | 64 KiB |
 | Upload total (`binary`/`assets_tar`) | 64 MiB |
-| Upload total (`update_bundle`) | 256 MiB |
+| Upload total (`game_tar`/`update_bundle`) | 256 MiB |
+| Single archive file inside `game_tar`/`assets_tar` | 64 MiB |
+| Stored ustar path | 255 bytes (300 with 155-byte prefix) |
+| Deploy terminate wait (`replace_running`) | 5 s |
 | Download chunk | 64 KiB |
 | Concurrent clients | 2 |
 | Concurrent uploads | 1 |
@@ -741,7 +805,7 @@ overrides; `--host last` uses the newest entry.
    canonicalisation.
 4. Paths are relative to allowlisted roots:
    - reads: `/data/profiles/*/screenshots/` (and legacy `/data/screenshots/`), `/data/log/`, `/data/devd/staging/`, `/data/devd/reports/`
-   - writes: `/data/devd/staging/`, `/data/devd/reports/`, `/data/shell-hotswap/`, `/data/updates/`
+   - writes: `/data/devd/staging/`, `/data/devd/reports/`, `/data/shell-hotswap/`, `/data/updates/`, `/data/games/` (`games_deploy` only, via validated staging and `.new`/`.old` swap)
    Reject `..`, absolute paths, and symlinks whose resolved target leaves the root (`denied`).
    `update` accepts only a `/data/updates/<name>.playosb` path and never writes the A/B slots
    itself; init remains the only writer.
@@ -761,6 +825,8 @@ overrides; `--host last` uses the newest entry.
 - `v` is the envelope version; `args.protocol` is the handshake version. Both are `1`.
 - Additive fields are allowed. New operations require a capability entry and a protocol minor note
   in this document; removals or semantic changes require a new ADR.
+- Sprint 94 added the `game_tar` upload kind, the `games_deploy` operation/capability and
+  `status.device.{architecture,api_version}`; all additive, `v` stays 1.
 - Clients must tolerate unknown result fields and unknown capabilities.
 - A future v2 must be negotiated in `hello`; v1 clients are never silently upgraded.
 
