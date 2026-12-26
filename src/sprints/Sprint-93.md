@@ -11,10 +11,9 @@ inputs produce byte-identical `.gpk`; invalid/tampered packages are rejected wit
 canonical error names; a static store built by the tools verifies (`store verify` and
 `pkg verify`) in CI.
 
-**Status:** 🟡 Specified (2026-12-24; revised 2026-12-26 after S91: vendored Ed25519/streaming
-decision, key format/default resolution, canonical JSON/manifest blob, catalog schema
-alignment, error-name/exit-code table, publish/store scope, spec clarifications and
-checker/CI updates) — implementation not started.
+**Status:** 🟢 Done (2026-12-26) — deterministic `.gpk` packaging/signing/verification,
+static store v1 tooling, tests, docs, spec clarifications and checker/CI updates
+implemented; see Result.
 
 **Sequencing:** After [Sprint 91](Sprint-91.md) (done 2026-12-26: CLI/manifest validation);
 can overlap [Sprint 92](Sprint-92.md). Touches `playos-tools` (CLI package/store modules,
@@ -384,10 +383,10 @@ quickstart workflow, dev-key security note, CI snippets, error-name/exit-code ta
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S93-T1 | Implement canonical JSON, deterministic file collection/`.pkgignore`/path-safety/symlink rules, streaming SHA-256/Merkle + golden vector, GPK1 header/writer and `pkg inspect` with `--files`/`--json` | `playos-tools` | not started |
-| S93-T2 | Implement vendored stdlib RFC 8032 Ed25519 (RFC vectors + optional cryptography parity) with streaming sign/verify, `pkg package`/`pkg verify`, dev-key formats/defaults/dev-key compat, full tamper/error-name/exit-code matrix and determinism tests | `playos-tools` | not started |
-| S93-T3 | Implement static store v1 (`keygen/init/add/sign-catalog/verify/serve`) + `publish --store` (local dir only; v2/token/URL errors) with catalog-schema/signature/refuse-unverified tests and HTTP serve test | `playos-tools` | not started |
-| S93-T4 | Docs/packaging guide/checker/CI/.gitignore updates; spec clarifications/status (`package-format`, `store-tooling`, `marketplace`, `store-client`); sample store CI/evidence; close-out Result, pins, roadmap/STATUS/feature-page updates | `playos-tools`, `playos-spec`, `playos-memorymap` | not started |
+| S93-T1 | Implement canonical JSON, deterministic file collection/`.pkgignore`/path-safety/symlink rules, streaming SHA-256/Merkle + golden vector, GPK1 header/writer and `pkg inspect` with `--files`/`--json` | `playos-tools` | done |
+| S93-T2 | Implement vendored stdlib RFC 8032 Ed25519 (RFC vectors + optional cryptography parity) with streaming sign/verify, `pkg package`/`pkg verify`, dev-key formats/defaults/dev-key compat, full tamper/error-name/exit-code matrix and determinism tests | `playos-tools` | done |
+| S93-T3 | Implement static store v1 (`keygen/init/add/sign-catalog/verify/serve`) + `publish --store` (local dir only; v2/token/URL errors) with catalog-schema/signature/refuse-unverified tests and HTTP serve test | `playos-tools` | done |
+| S93-T4 | Docs/packaging guide/checker/CI/.gitignore updates; spec clarifications/status (`package-format`, `store-tooling`, `marketplace`, `store-client`); sample store CI/evidence; close-out Result, pins, roadmap/STATUS/feature-page updates | `playos-tools`, `playos-spec`, `playos-memorymap` | done |
 
 ---
 
@@ -463,6 +462,102 @@ quickstart workflow, dev-key security note, CI snippets, error-name/exit-code ta
 
 ## Result
 
-**Closed:** _pending_ — fill at close-out with package fixture/determinism hashes, golden
-vector, tamper matrix results, store verification output, spec/doc updates, CI run, test
-counts and parked checks.
+**Closed:** 2026-12-26 — deterministic `.gpk` packaging/signing/verification and static
+store v1 tooling implemented in `playos-tools`; spec contracts clarified, dev-key pointer
+added and pins/memory-map closed out. No device runtime/`playos-init` changes; on-device
+`.gpk` install remains future work.
+
+### Changes
+
+- **`playos-tools` `f93721a`**
+  - `sdk/py/playos_cli/ed25519.py` — stdlib-only RFC 8032 Ed25519 (pure Python, streaming
+    `sign_stream`/`verify_stream`); tested against RFC 8032 §7.1 vectors and optional
+    `cryptography` parity; dev key derivation matches bundled/embedded key.
+  - `sdk/py/playos_cli/package.py` — canonical JSON; deterministic file collection
+    (`*.gpk`/dotfile segments/`.pkgignore` via `fnmatchcase` with trailing-`/` subtree;
+    symlink/non-regular/unsafe-path rejection; output-inside-project exclusion);
+    streaming SHA-256/Merkle (`SHA256(path || 0x00 || blob)`, odd promotion); canonical
+    header with `installed_manifest` and canonical `manifest.json` blob; GPK1 writer
+    (atomic temp+replace, signed range streaming) and verifier (structure/bounds → header
+    schema/sorted files → compatibility → signature → per-file size/SHA-256 → Merkle →
+    manifest/executable/icon consistency) with the canonical error-name table and
+    `inspect`; key loading (hex/raw secret, raw/hex/base64 public; default
+    `~/.playos/dev-key.sec` created `0700`/`0600` with sibling `.pub`; bundled dev public
+    key; `PLAYOS_DEV_KEY`/`--key` overrides; no secret logging).
+  - `sdk/py/playos_cli/store.py` — catalog schema validation (`catalog-v1`), canonical
+    catalog signing (base64 Ed25519 over canonical JSON with `signature` omitted),
+    `keygen`/`init`/`add`/`sign-catalog`/`verify`/`serve` and `publish` v1 (local store
+    dir only; `unsupported_store_url`/`publish_hosted_unsupported`); deterministic
+    `--generated-at`/`SOURCE_DATE_EPOCH`; canonical `<app_id>-<version>.gpk` staging;
+    item `min_api`, URL/base-URL inference, replace-by-app_id, sorted items; loopback
+    testable HTTP serve with `--json` startup object.
+  - `sdk/py/playos_cli/schemas/{gpk-header-v1,catalog-v1}.json` bundled with pinned
+    SHA-256 (`692ff3fe…`, `27bc34fe…`) and sibling-equality tests.
+  - `sdk/py/playos_cli/cli.py` — added `playos pkg package|verify|inspect`,
+    `playos store keygen|init|add|sign-catalog|verify|serve`, `playos publish` with the
+    existing JSON envelope; command-specific exit codes (pkg package 0/2/3/4, verify
+    0/1/2, store 0/1/2, publish 0/1/2).
+  - `sdk/tests/test_playos_pkg.py` — 24 new stdlib tests: RFC 8032 vectors + streaming +
+    optional parity; golden package vector; determinism across paths/mtimes; manifest
+    canonicalization; output exclusion; symlink/missing-executable/invalid-manifest/key
+    exit codes; default dev-key creation/permissions/no-leak; repo dev-key compat;
+    container/header/path/manifest/hash/size/Merkle/signature tamper matrix with exact
+    error codes; schema pins/catalog validation; keygen/init/sign-catalog/verify/add/
+    replace/refuse-unverified/tamper/publish errors; loopback `store serve` HTTP fetch.
+  - `.gitignore` adds `*.gpk`, `store.key.sec`, `store.key.pub`; `docs/packaging.md` added;
+    `README.md`/`AGENTS.md`/`.github/copilot-instructions.md`/`docs/sdk.md` updated
+    (implemented S93 vs planned S92/(S94–S95)); `tools/check-sdk-docs.sh` extended (new
+    required files, coverage tokens, `.gitignore`/workflow tokens; 265 local checks);
+    `.github/workflows/sdk-verify.yml` adds a temp-key package/store round-trip smoke.
+- **`playos-spec` (this change set)**
+  - `package-format.md`: status v1 host-implemented; canonical JSON/manifest-blob/files/
+    collection/hash rules; file-mode/executable note; tooling status; canonical error-name
+    table + Part XII mapping. `store-tooling.md`: status, `store verify`, key formats/
+    defaults, catalog rules (`min_api`/`store_id`/`generated_at`/base64 signature/canonical
+    JSON), publish v1 local-only, acceptance status. `marketplace.md`: catalog canonical
+    JSON/signature encoding + schema requirements. `store-client.md` §6: host error-name
+    mapping. Roadmap Lane M S93/M4 done; sprint Result/status.
+- **`playos-refdistro`**: `keys/dev/README.md` notes `.gpk` dev-key usage and separate
+  store keys; `versions.lock` pins the spec commit.
+- **`playos-memorymap`**: STATUS/MODULES SDK/pins/next-step updates.
+
+### Verification
+
+- `python3 -m unittest discover -s sdk/tests`: **61 tests OK** (37 S91 + 24 S93);
+  repo-only CI-like copy: **61 tests OK (1 skipped: repo dev-key compat without sibling)**.
+- Golden fixture vector: `files=4`, `header_len=1188`, `size=1735`,
+  `merkle_root=d957e4fd75c88a194cc3fe7794c534c2ed351b552681f82d79e8c2ef16727695`,
+  header SHA-256 `7b02237d7316a77e059a07e1df03b8d7aa80b0bc58c5f0fe57645c8ab72b2132`,
+  package SHA-256 `4223df38da7b8b3ad101ce0d442d7afe3a7cc5576d4d3f91f9d2d1d9e9f38c7f`;
+  identical across two directories/mtimes; manifest pretty vs compact identical.
+- Tamper matrix verified with exact codes: `unsupported_format`, `invalid_structure`,
+  `invalid_header`, `invalid_manifest`, `manifest_missing`, `manifest_mismatch`,
+  `unsafe_path`, `duplicate_path`, `unsupported_type`, `api_too_new`, `arch_mismatch`,
+  `invalid_signature`, `size_mismatch`, `hash_mismatch`, `bad_merkle`; signature-first
+  ordering proven (blob tamper → `invalid_signature`; compat before signature).
+- Store v1: keygen/init/sign-catalog deterministic bytes, catalog `catalog-v1` valid,
+  signature verifies with store key; `store add` verifies/refuses tampered packages,
+  stages `com.example.golden-1.2.0.gpk`, item `min_api=1`, replaces same app_id, `store
+  verify` passes with 1 item checked (HTTP serve round-trip served catalog + package over
+  loopback; publish local works; `--token`/URL rejected; missing local package skipped).
+- Real CLI smoke on the exported SDK: `pkg package`/`verify` with the repo dev key
+  (`signature OK (dev key)`, 7 files, musl? n/a) and `store init/add/verify`/`publish`
+  rc 0; `playos --json` failure envelopes valid.
+- `bash tools/check-sdk-docs.sh`: **265 checks, 0 failures** local; repo-only copy
+  **235 checks, 0 failures**; workflow YAML parses; GitHub Actions `sdk-verify` run
+  `52000486244` **success**
+  (https://github.com/PlayOS-Foundation/playos-tools/actions/runs/52000486244).
+- `playos-spec/tools/check-sprints.sh` (130 docs) and `mdbook build` pass at spec
+  close-out; existing S91 tests, `validate-templates.sh`/`smoke.sh` behavior unchanged.
+
+### Parked
+
+- On-device `.gpk` install/update client, worker, shell store UI and device-side LAN
+  install (S24+/P2); `store serve` is host dev-only (HTTP, no auth/TLS).
+- Hosted store API (`publish --token`, v2) and automatic git commit/push (operator/CI
+  clones a store checkout and publishes into it).
+- File modes/executable bit are not stored in GPK1; the future installer must mark
+  `manifest.executable` executable (documented in `package-format.md` §6).
+- `type: "theme"` (reserved) is rejected by v1 tooling; delta downloads stay future.
+- Full exported-SDK smoke/build matrix remains manual/self-hosted in CI; package/store
+  smoke and unit tests run in the lightweight `sdk-verify` workflow.

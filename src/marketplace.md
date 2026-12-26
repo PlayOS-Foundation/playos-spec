@@ -1,6 +1,8 @@
 # Part XI — Cloud and Marketplace
 
-> **Status:** v1 draft — spec-first. This chapter specifies the marketplace
+> **Status:** v1 — host store tooling (package/store/publish) implemented in
+> Sprint 93 (`playos pkg`, `playos store`, `playos publish`); the device client
+> and hosted service remain future work. This chapter specifies the marketplace
 > *contracts* (catalog, multi-store, entitlements, publishing). Implementation
 > belongs to `playos-marketplace` and the client surface in
 > [`store-client.md`](store-client.md). **v1 scope: free content only — no
@@ -86,13 +88,27 @@ Each store serves one signed catalog document:
 
 Rules:
 
-- `signature` is computed over the canonical form (sorted keys) with the
-  `signature` field omitted; a client verifies it with the source's
-  `public_key` before showing anything.
+- The document must satisfy `schemas/catalog-v1.json` (`additionalProperties:
+  false`; required `catalog_version`, `store_id`, `generated_at`, `items`,
+  `signature`; each item requires `app_id`, `type`, `version`, `size`, `sha256`,
+  `url`, **`min_api`**, with optional `name`, `description`, `icon_url`). Items
+  are sorted by `(app_id, version)`; `generated_at` is UTC
+  `YYYY-MM-DDTHH:MM:SSZ` (`SOURCE_DATE_EPOCH`/`--generated-at` may pin it for
+  reproducible CI catalogs).
+- `signature` is the standard base64 encoding of the raw 64-byte Ed25519
+  signature over the **canonical JSON** of the catalog with the `signature`
+  field omitted: sorted keys (recursively), compact separators `,`/`:` no
+  whitespace, UTF-8 (`ensure_ascii=False`), no trailing newline. A client
+  verifies it with the source's `public_key` before showing anything. An
+  initialized but unsigned store uses `signature: ""` (never accepted as valid).
 - `sha256` is the hash of the **`.gpk` file**; the client re-verifies it after
   download regardless of TLS (trust = signature + hashes, not transport).
+  `min_api` is the package header `api_version` the client must support.
 - Catalog updates are whole-document; `catalog_version`/`generated_at` are for
   ordering and freshness display.
+- Store tooling (`playos store add/sign-catalog/verify`, Sprint 93) writes and
+  validates this exact document; see `store-tooling.md` and
+  `playos-tools/docs/packaging.md`.
 
 ## 5. Discovery flow
 

@@ -130,14 +130,21 @@ install intact:
 |---|---|
 | `catalog_fetch_failed` | Store unreachable or TLS failed |
 | `catalog_signature_invalid` | Store key did not verify |
-| `package_unsupported_format` | Not `gpk-1` |
-| `package_signature_invalid` | Platform key did not verify |
-| `package_hash_mismatch` | File/Merkle mismatch |
-| `api_too_new` | Package needs a newer PlayOS |
-| `arch_mismatch` | Package not for this architecture |
+| `package_unsupported_format` | Not `gpk-1` (host code `unsupported_format`) |
+| `package_signature_invalid` | Platform key did not verify (host `invalid_signature`) |
+| `package_hash_mismatch` | File/Merkle mismatch (host `size_mismatch`/`hash_mismatch`/`bad_merkle`) |
+| `api_too_new` | Package needs a newer PlayOS (`api_too_new`) |
+| `arch_mismatch` | Package not for this architecture (`arch_mismatch`) |
 | `insufficient_space` | Not enough `/data` space |
 | `not_entitled` | Entitlement missing/revoked |
 | `install_failed` | Extract/swap failure; previous version restored |
+
+Host tooling (`playos pkg verify`) reports the canonical `package-format.md`
+§10 host error names (`unsupported_format`, `invalid_structure`, `invalid_header`,
+`invalid_manifest`, `manifest_missing`, `manifest_mismatch`, `unsafe_path`,
+`duplicate_path`, `unsupported_type`, `api_too_new`, `arch_mismatch`,
+`invalid_signature`, `size_mismatch`, `hash_mismatch`, `bad_merkle`); the worker
+maps them to the `package_*` client names above.
 
 ## 7. Security invariants
 

@@ -1,8 +1,10 @@
 # Part X — Package Format (`.gpk`)
 
-> **Status:** v1 draft — spec-first. No `.gpk` implementation exists yet; this
-> chapter is the contract that `playos-tools`, `playos-sdk`, `playos-marketplace`
-> and the on-device client implement against.
+> **Status:** v1 — host tooling implemented in Sprint 93 (`playos pkg
+> package|verify|inspect` in `playos-tools/sdk`); the on-device install client is
+> not implemented yet (S24+/future). This chapter is the contract that
+> `playos-tools`, `playos-sdk`, `playos-marketplace` and the on-device client
+> implement against.
 >
 > **Canonical extension:** `.gpk` (games, themes and developer content).
 > The historical `.play` references in `roadmap.md`, `post-mvp.md` and `ideas.md`
@@ -94,11 +96,34 @@ Field contract:
 Package rules:
 
 - `files` paths use `/` separators, are relative, and must not contain `..` or
-  start with `/`.
-- Exactly one `files` entry must be `manifest.json`; it must equal the
-  serialised `installed_manifest` (canonical JSON, sorted keys).
+  start with `/`. Entries are sorted byte-wise by UTF-8 path, have no duplicates,
+  and contain only `path`, `size` and `sha256` (lowercase 64-hex). Verifiers
+  reject unsorted, duplicate or unsafe paths.
+- Exactly one `files` entry must be `manifest.json`; its blob bytes must equal
+  the canonical JSON of `installed_manifest` (see below). `installed_manifest.id`
+  must equal `app_id`; `installed_manifest.executable` (and declared `icon`) must
+  exist in `files`.
 - The concatenated blobs appear **in the order listed in `files`**.
-- Total size is the sum of `files[].size`; a verifier must reject any mismatch.
+- Total size is the sum of `files[].size`; a verifier must reject any mismatch
+  with the actual payload (`size_mismatch`).
+- **Canonical JSON** (header, `installed_manifest` and the `manifest.json` blob):
+  sorted keys (recursively), compact separators `,` and `:`, UTF-8
+  (`ensure_ascii=False`), no trailing newline. The header is serialized
+  canonically; the project's `manifest.json` file may be pretty-printed/newline
+  terminated, but the packaged `manifest.json` blob is always the canonical JSON
+  of the parsed `installed_manifest`.
+- Header optional fields: `name` and `graphics` are included when present in the
+  manifest; `data_version` defaults to 1. `type` is `"game"` in v1 (`"theme"` is
+  rejected with `unsupported_type` by v1 tooling).
+- **File collection** (for the builder): every regular file under the project
+  directory except `*.gpk`, any path with a segment starting with `.`
+  (`.git/`, `.pkgignore`, `.DS_Store`, ...), and `.pkgignore` patterns. `.pkgignore`
+  is a newline list of glob patterns (`#` comments/blank lines ignored), matched
+  against the POSIX relative path with `fnmatchcase`; a trailing `/` excludes a
+  directory subtree; no negation. Symlinks, non-regular files, unsafe paths,
+  duplicate paths and missing `manifest.executable`/`icon` are rejected. No
+  timestamps, file modes or compression are stored, so identical inputs produce
+  byte-identical packages.
 
 ## 4. Content hash tree (Merkle)
 
@@ -108,9 +133,12 @@ The tree makes partial verification and future delta updates possible.
   `path_bytes` is the UTF-8 `files[].path`.
 - Pairs are concatenated and hashed (`SHA256(left || right)`); the final odd
   node is promoted unchanged at each level.
-- `merkle_root` is the hex SHA-256 of the root node.
+- `merkle_root` is the lowercase hex SHA-256 of the root node. Leaves are taken
+  in the sorted `files` order; implementations may stream blob bytes through the
+  hashes (no whole-blob buffering required).
 - v1 installs verify every leaf hash and recompute the root; delta updates are
-  future work but must not change the tree construction.
+  future work but must not change the tree construction. The host tooling locks
+  the construction with a golden fixture in `playos-tools/sdk/tests/test_playos_pkg.py`.
 
 ## 5. Signature
 
@@ -135,7 +163,9 @@ Paths: `/data/downloads/<app-id>-<version>.gpk` (staging),
 2. **Verify** — signature, per-file hashes, Merkle root (§5). Any failure
    deletes the staged file and aborts.
 3. **Extract** — create `<app-id>.new/`, write every `files[]` blob, `fsync`.
-   Path traversal is rejected at parse time.
+   Path traversal is rejected at parse time. The format stores no file modes;
+   the extractor must mark `manifest.executable` executable (and may apply
+   fixed permissions to the installed tree).
 4. **Swap** — rename `<app-id>/` → `<app-id>.old/` (if present, delete the
    previous `.old`), then `<app-id>.new/` → `<app-id>/`. On any failure,
    restore the previous directory.
@@ -161,16 +191,20 @@ future hook for block-level deltas (unchanged assets are re-downloaded today).
 - Versioned migrations (ideas.md §14.2) are future work; the field reserves the
   contract now.
 
-## 9. Tooling (to be implemented)
+## 9. Tooling (implemented host-side in Sprint 93)
 
 | Tool | Where | Purpose |
 |---|---|---|
-| `playos pkg package` | `playos-sdk` | Build a `.gpk` from a project directory on any machine (SDK-first, no device) |
-| `playos pkg verify` | `playos-tools` | Verify signature + hashes + Merkle root; used by CI and stores |
-| `playos pkg inspect` | `playos-tools` | Print the header + file list without extracting |
+| `playos pkg package` | `playos-tools/sdk` | Build a `.gpk` from a project directory on any machine (SDK-first, no device) |
+| `playos pkg verify` | `playos-tools/sdk` | Verify signature + hashes + Merkle root; used by CI and stores |
+| `playos pkg inspect` | `playos-tools/sdk` | Print the header + file list without extracting |
 
 The package builder must be deterministic: canonical JSON (sorted keys), stable
-blob order (files sorted by path), fixed mtimes, no compression.
+blob order (files sorted by path), fixed mtimes, no compression. The host
+implementation is stdlib-only (vendored RFC 8032 Ed25519, streaming hashes) and
+uses the dev key by default (`~/.playos/dev-key.sec` for signing, the embedded
+dev public key for verification; `--key` overrides). The device install client
+remains future work.
 
 ## 10. Compatibility rules
 
@@ -178,3 +212,33 @@ blob order (files sorted by path), fixed mtimes, no compression.
 - `api_version >` running `PLAYOS_API_VERSION` → reject with `api_too_new`.
 - `architecture !=` running architecture → reject with `arch_mismatch`.
 - Any structural violation → reject **before** any write outside `/data/downloads/`.
+
+### Host verification error names (canonical)
+
+`playos pkg verify` reports one of these `code` values (exit 1) after the check
+order **structure/bounds → header schema → compatibility → signature → per-file
+size/SHA-256 → Merkle → manifest consistency**:
+
+| Code | Meaning |
+|---|---|
+| `unsupported_format` | Bad magic or `format != "gpk-1"` |
+| `invalid_structure` | Truncated/oversized header, `sig_len != 64`, truncated/trailing bytes |
+| `invalid_header` | Header JSON/schema/type/sort violation |
+| `invalid_manifest` | `installed_manifest` fails manifest validation or references a missing executable/icon |
+| `manifest_missing` | No `manifest.json` file entry |
+| `manifest_mismatch` | `manifest.json` blob ≠ canonical `installed_manifest`, or `installed_manifest.id != app_id` |
+| `unsafe_path` | Absolute/`..`/backslash/empty/control path |
+| `duplicate_path` | Duplicate `files[].path` |
+| `unsupported_type` | `type != "game"` in v1 |
+| `api_too_new` | `api_version` above supported `PLAYOS_API_VERSION` |
+| `arch_mismatch` | `architecture` mismatch |
+| `invalid_signature` | Signature verification failed |
+| `size_mismatch` | Declared file sizes ≠ payload bytes |
+| `hash_mismatch` | Per-file SHA-256 mismatch |
+| `bad_merkle` | Recomputed Merkle root ≠ `merkle_root` |
+
+Part XII §6 client error names map to these: `package_unsupported_format` ←
+`unsupported_format`; `package_signature_invalid` ← `invalid_signature`;
+`package_hash_mismatch` ← `size_mismatch`/`hash_mismatch`/`bad_merkle`;
+`api_too_new` and `arch_mismatch` are unchanged. The store catalog errors use
+`invalid_catalog`, `invalid_catalog_signature`.

@@ -139,7 +139,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [90](Sprint-90.md) | SDK Truth, Documentation and Agent Surface | Correct stale SDK docs/skills/templates, add generic SDK skill and lightweight SDK validation CI — **done 2026-12-26** |
 | [91](Sprint-91.md) | Unified `playos` CLI and Project Scaffolding | Add stdlib `playos` CLI: templates/new/validate/build/run/test/doctor with JSON and exit-code contracts — **done 2026-12-26** |
 | [92](Sprint-92.md) | Reproducible Standalone SDK Distribution and Versioning | Build/extract/verify a versioned standalone SDK bundle with manifest, checksums and release publication |
-| [93](Sprint-93.md) | Deterministic `.gpk` Packaging, Signing and Store Tooling | Implement spec `.gpk` package/verify/inspect, static store tools and publish v1 |
+| [93](Sprint-93.md) | Deterministic `.gpk` Packaging, Signing and Store Tooling | Implement spec `.gpk` package/verify/inspect, static store tools and publish v1 — **done 2026-12-26** |
 | [94](Sprint-94.md) | SDK Device Deploy, Run and Log Loop | Add dev-only atomic game deploy/run/log integration to devd/playos-dev and SDK CLI; retire manual tar/SSH |
 | [95](Sprint-95.md) | SDK Developer Content, API Cookbook and Agent Integration | Richer starters, API/task docs, C++/FFI guidance, CI/engine guides, updated skills/MCP and agent-path validation |
 | [96](Sprint-96.md) | ROG Ally ASUS WMI/Armoury Enablement and Firmware Power Profiles | Enable 7.4 ASUS WMI/Armoury drivers and map PlayOS power profiles to platform_profile + EPP |
@@ -402,7 +402,7 @@ are metadata until S89 closes the consumer migration.
 | M1 | [90](Sprint-90.md) — SDK Truth, Documentation and Agent Surface | **done** (2026-12-26) | —; touches `playos-tools`, `playos-refdistro` skills |
 | M2 | [91](Sprint-91.md) — Unified `playos` CLI and Project Scaffolding | **done** (2026-12-26) | **M1**; touches `playos-tools` SDK CLI/templates |
 | M3 | [92](Sprint-92.md) — Reproducible Standalone SDK Distribution and Versioning | **specified** (2026-12-24) | **M2**; may overlap M4; touches `playos-refdistro`, `playos-tools` |
-| M4 | [93](Sprint-93.md) — Deterministic `.gpk` Packaging, Signing and Store Tooling | **specified** (2026-12-24) | **M2**; may overlap M3; canonical P1 for S24 and gates S24 P2 + S94; touches `playos-tools`, spec package/store docs |
+| M4 | [93](Sprint-93.md) — Deterministic `.gpk` Packaging, Signing and Store Tooling | **done** (2026-12-26) | **M2**; may overlap M3; canonical P1 for S24 and gates S24 P2 + S94; touches `playos-tools`, spec package/store docs |
 | M5 | [94](Sprint-94.md) — SDK Device Deploy, Run and Log Loop | **specified** (2026-12-24) | **M4**; touches `playos-tools`, `playos-devd` in `playos-refdistro` |
 | M6 | [95](Sprint-95.md) — SDK Developer Content, API Cookbook and Agent Integration | **specified** (2026-12-24) | **M2** docs can start early; final after M1–M5; touches SDK docs/templates/samples/skills |
 
