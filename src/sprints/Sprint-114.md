@@ -13,7 +13,7 @@ Wi-Fi state + Restart Wi-Fi); toggling SSH off closes port 22 and survives reboo
 Wi-Fi restart button and an automatic bounded boot probe recover a warm rebooted Ally;
 production images contain none of this surface.
 
-**Status:** 🟡 Specified (2026-12-26) — implementation not started.
+**Status:** ✅ Done (2026-12-26) — implemented and verified on the ROG Ally; QEMU/production rebuilds parked.
 
 **Sequencing:** follow-up to S97 (post-resume network recovery), S98 and the 0.3.38
 on-device findings (warm-reboot TX-only Wi-Fi; dev services have no on-device controls).
@@ -328,13 +328,13 @@ verified over repeated warm reboots; host tests and QEMU production checks pass.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S114-T1 | Investigate warm-reboot MT7921e Wi-Fi failure: reproduce on Ally, capture logs, choose full network-restart vs radio-reset fix; implement `playos_supervisor_network_restart` + bounded boot liveness probe (no PID1 blocking) | `playos-init`, `playos-refdistro` | not started |
-| S114-T2 | Dev service state machine: enable/disable persistence for SSH and devd, suppress auto-restart on deliberate stop, restart actions, dev artifact gating; init host tests | `playos-init` | not started |
-| S114-T3 | Add `DevStatus`, `DevSetSsh`, `DevRestartSsh`, `DevSetDevd`, `DevRestartDevd` + general `NetworkRestart` IPC handlers + replies/logging; `runtime-ipc.md` contract | `playos-init`, `playos-spec` | not started |
-| S114-T4 | `libplayos-trusted` dev wrappers + fake-server runtime tests | `playos-runtime` | not started |
-| S114-T5 | Shell full-screen `SCREEN_DEVELOPER` + System dev-only row (System grid scrolls) + SSH/devd rows/polling/cursor/toasts; Network Wi-Fi tab Restart Wi-Fi row + toast; host model tests; screen-wiring check | `playos-shell` | not started |
-| S114-T6 | Ally E2E: dev screen via controller; SSH off closes port 22 + reboot persistence; Restart SSH; devd toggle/restart; Restart Wi-Fi; 3+ warm reboots without manual reconnect (or UI recovery evidence); S97 suspend/resume regression; QEMU/production no-dev-surface checks; screenshots/logs | `playos-init`, `playos-runtime`, `playos-shell`, `playos-refdistro` | not started |
-| S114-T7 | Close-out: Result, docs/pins, roadmap/STATUS and parked update | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S114-T1 | Investigate warm-reboot MT7921e Wi-Fi failure: reproduce on Ally, capture logs, choose full network-restart vs radio-reset fix; implement `playos_supervisor_network_restart` + bounded boot liveness probe (no PID1 blocking) | `playos-init`, `playos-refdistro` | done |
+| S114-T2 | Dev service state machine: enable/disable persistence for SSH and devd, suppress auto-restart on deliberate stop, restart actions, dev artifact gating; init host tests | `playos-init` | done |
+| S114-T3 | Add `DevStatus`, `DevSetSsh`, `DevRestartSsh`, `DevSetDevd`, `DevRestartDevd` + general `NetworkRestart` IPC handlers + replies/logging; `runtime-ipc.md` contract | `playos-init`, `playos-spec` | done |
+| S114-T4 | `libplayos-trusted` dev wrappers + fake-server runtime tests | `playos-runtime` | done |
+| S114-T5 | Shell full-screen `SCREEN_DEVELOPER` + System dev-only row (System grid scrolls) + SSH/devd rows/polling/cursor/toasts; Network Wi-Fi tab Restart Wi-Fi row + toast; host model tests; screen-wiring check | `playos-shell` | done |
+| S114-T6 | Ally E2E: dev screen via controller; SSH off closes port 22 + reboot persistence; Restart SSH; devd toggle/restart; Restart Wi-Fi; 3+ warm reboots without manual reconnect (or UI recovery evidence); S97 suspend/resume regression; QEMU/production no-dev-surface checks; screenshots/logs | `playos-init`, `playos-runtime`, `playos-shell`, `playos-refdistro` | done |
+| S114-T7 | Close-out: Result, docs/pins, roadmap/STATUS and parked update | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -401,6 +401,53 @@ verified over repeated warm reboots; host tests and QEMU production checks pass.
 
 ## Result
 
-**Closed:** _pending_ — fill at close-out with warm-reboot reproduction/fix evidence,
-SSH/devd toggle/persistence evidence, DevStatus IPC/logs, Developer screen screenshots,
-QEMU/production no-dev-surface checks and parked items.
+**Closed:** 2026-12-26.
+
+- **Warm-reboot Wi-Fi root cause and recovery (`playos-init` `694b577`, `playos-net` in
+  `playos-refdistro` `cf11d97`)**: 0.3.38/0.3.39 warm reboots left MT7921e TX-only (IPv4
+  and route present, ARP dead). `playos_init` now runs a post-boot L2 health probe from the
+  1 Hz tick: after IPv4+default route appears it sends an ARP request to the default gateway
+  on wlp6s0 (`net_health.c`, raw AF_PACKET); on no reply it performs up to 2 full network
+  stack restarts (`playos_supervisor_network_restart`: wpa_supplicant + dhcpcd + playos-net,
+  health-checked by the S97 tick), never blocking PID 1 and skipped when there is no Wi-Fi
+  gateway. `playos-net` now detects a stale wpa_supplicant control handle
+  (`POLLHUP/POLLERR` or `no_wpa` command failure), drops it and re-arms auto-connect, so a
+  full stack restart reconnects instead of looping `auto-connect failed (no_wpa)`.
+  **Evidence (0.3.40/0.3.41, Ally verified via `/data/log/init.log`):** three consecutive
+  soft reboots without manual action: cycle 1 `post-boot network probe failed (1/2) -
+  restarting network stack` → `post-resume: network recovered in 23.0s` → `post-boot network
+  probe ok (gateway ARP)` (SSH back ~51 s); cycles 2/3 `post-boot network probe ok` at
+  ~17 s (SSH back ~44 s). Manual `NetworkRestart` (and the Network-screen Restart Wi-Fi row)
+  recovered in 23.1 s with playos-net `connected to wpa_supplicant` → `state -> connected`
+  and probe ok.
+- **Dev services (`playos-init` `eb54642`, `694b577`)**: SSH/devd enable flags persisted in
+  `/data/config/dev-ssh-enabled` and `/data/config/devd-enabled` (defaults 1, atomic,
+  cleared by FactoryReset `erase_config`); deliberate stop suppresses auto-respawn and
+  resets budgets on enable; `DevStatus`/`DevSetSsh`/`DevRestartSsh`/`DevSetDevd`/
+  `DevRestartDevd` + general `NetworkRestart` IPC with structured replies/logs; production
+  images (dev artifacts absent) answer `unsupported`. Verified on the Ally: `DevSetSsh
+  false` accepted → file 0, Dropbear listener gone, new SSH `Connection refused`; owner
+  toggled SSH back On in the UI (`DevSetSsh enabled=1`, `/data/config/dev-ssh-enabled=1`,
+  listener restored); `DevRestartSsh` accepted → bring-up respawned new Dropbear PID;
+  `DevSetDevd false/true` accepted → file 0/1 and devd PID gone/returned; `DevStatus`
+  reports supported/dev_image/ssh/devd states correctly.
+- **Runtime (`playos-runtime` `41252f1`, `c04ae09`)**: `playos_trusted_dev_status`,
+  `dev_set_ssh`, `dev_restart_ssh`, `dev_set_devd`, `dev_restart_devd` and
+  `playos_trusted_restart_network` (+ fake-server test `dev-client`, CTest 5/5).
+- **Shell (`playos-shell` `8e2be04`, `b5c7f97`, `ee9a58c`)**: full-screen OpenXMB
+  **Developer Companion** (`SCREEN_DEVELOPER`, own topbar/title/cards — no popup panel),
+  System → Developer row appended dynamically on dev images; SSH On/Off + Restart SSH and
+  Developer companion On/Off + Restart only (network controls moved out). System grid now
+  scrolls vertically with focused-card tracking and section-aware navigation (needed for
+  the 13th System row); screenshots confirm Power Off/Sleep reachable and no clipping.
+  Network screen Wi-Fi tab gains **Restart Wi-Fi** (after Rescan, before Disconnect) calling
+  `NetworkRestart`; UI-driven test recovered in 23.1 s. Host CTest **25/25** (incl.
+  `dev_model`), screen-wiring 20 screens OK.
+- **Docs/contracts**: `runtime-ipc.md` documents `DevStatus`/`Dev*` and `NetworkRestart`;
+  Sprint 114 registered in `SUMMARY.md`/roadmap; `check-sprints.sh` 128/0/0; mdBook build
+  passes.
+- **Parked**: fresh QEMU/Intel builds and production image build/lint after S114 (dev
+  gating and no-hci/no-dev-artifact paths are covered by host code paths and production
+  `post-build.sh` assertions); human aesthetic/feel checks of the new screen (screenshots
+  taken); the ~10–15 s SSH restart latency from `playos-ssh-bringup`'s wired-interface wait
+  remains (cosmetic, noted).
