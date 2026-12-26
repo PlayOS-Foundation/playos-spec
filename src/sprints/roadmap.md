@@ -161,6 +161,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [112](Sprint-112.md) | PlayOS SDK Cloud Services Integration (Leaderboards, Achievements, Offline Queue) | Additive `playos_cloud.h` libplayos API, daemon-supplied base URL/trusted shell tickets, local-first saves queue, manifest schema, sample and SDK docs |
 | [113](Sprint-113.md) | PlayOS Shell Cloud Services UI (Trophies and Leaderboards) | OpenXMB Trophies and Leaderboards screens, Game Detail summaries/entry points, offline/unlinked states and non-blocking refresh |
 | [114](Sprint-114.md) | Developer Companion Screen and Warm-Reboot Network Recovery | Dev-only Developer Companion screen (SSH/devd enable/disable/restart, Restart Wi-Fi) and MT7921e warm-reboot network recovery |
+| [115](Sprint-115.md) | Dedicated Bluetooth Settings Area and Scrollable Settings Hub | Move Bluetooth out of Controller & Input into a dedicated Settings tab; turn the 8-card Settings hub into a scrollable grid with a Bluetooth card |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -497,6 +498,7 @@ lane alongside it, then complete the SDK/marketplace chain, with optional work l
 | 16 | [65](Sprint-65.md) — Opt-in profiling image and deep diagnostics | D (optional) | optional; independent | separate defconfig only |
 | 17 | [66](Sprint-66.md) — Optional on-device performance HUD | D (optional) | optional; after S62–S64 soak | dev-marker-gated; after S65 |
 | 18 | [114](Sprint-114.md) — Developer Companion Screen and Warm-Reboot Network Recovery | Follow-up (dev tooling + S97/S98) | **done** (2026-12-26) | dev-only SSH/devd controls + full-screen Developer Companion + System scroll; Network screen Restart Wi-Fi; ARP boot probe + stack restart + playos-net reconnect fix verified over 3 warm reboots |
+| 19 | [115](Sprint-115.md) — Dedicated Bluetooth Settings Area and Scrollable Settings Hub | Follow-up (shell UX, after S99/S114) | **next** | dedicated Bluetooth Settings tab (toggle, Pair device, paired list, pairing view, unavailable state), Controller & Input back to diagnostics; 9-card Settings hub with 4-col vertical scroll, scissor clipping, scroll indicator, fixed preview strip; shell-only, no IPC/kernel change |
 | — | [20](Sprint-20.md) — Native media/browser client strategy | — | post-MVP assessment only, unscheduled | no implementation work approved |
 
 **Recommended execution notes:**
@@ -510,6 +512,9 @@ lane alongside it, then complete the SDK/marketplace chain, with optional work l
 - **SDK/marketplace track (M/C):** S90 → S91 → S93 → (S92 parallel) → S94 → S24 → S95;
   independent of P/N and safe to run concurrently if owners are available. S93 must precede
   both S24 and S94; S92 may overlap S93.
+- **Shell UX follow-up:** [S115](Sprint-115.md) (dedicated Bluetooth Settings area + scrollable
+  9-card Settings hub) is specified 2026-12-26 and is the recommended next shell change; it is
+  independent of the SDK/marketplace chain and touches only `playos-shell` (plus pins/image).
 - **Optional/assessment:** S65 → S66, then S20 assessment only; do these only after the
   tracks above or to fill a gap.
 - **Done and not in the queue:** S0–S103 (except parked checks), Lane L (S86–S89), Lane O
