@@ -162,6 +162,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [113](Sprint-113.md) | PlayOS Shell Cloud Services UI (Trophies and Leaderboards) | OpenXMB Trophies and Leaderboards screens, Game Detail summaries/entry points, offline/unlinked states and non-blocking refresh |
 | [114](Sprint-114.md) | Developer Companion Screen and Warm-Reboot Network Recovery | Dev-only Developer Companion screen (SSH/devd enable/disable/restart, Restart Wi-Fi) and MT7921e warm-reboot network recovery |
 | [115](Sprint-115.md) | Dedicated Bluetooth Settings Area and Scrollable Settings Hub | Move Bluetooth out of Controller & Input into a dedicated Settings tab; turn the 8-card Settings hub into a scrollable grid with a Bluetooth card — **done 2026-12-26** |
+| [116](Sprint-116.md) | Lucide Icon Pack and Appearance Icon-Pack Switch | Vendor a pinned Lucide Icons subset for Settings categories and shell icons; add an Appearance Icon pack row switching Lucide/PlayOS per profile — **done 2026-12-26** |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -499,6 +500,7 @@ lane alongside it, then complete the SDK/marketplace chain, with optional work l
 | 17 | [66](Sprint-66.md) — Optional on-device performance HUD | D (optional) | optional; after S62–S64 soak | dev-marker-gated; after S65 |
 | 18 | [114](Sprint-114.md) — Developer Companion Screen and Warm-Reboot Network Recovery | Follow-up (dev tooling + S97/S98) | **done** (2026-12-26) | dev-only SSH/devd controls + full-screen Developer Companion + System scroll; Network screen Restart Wi-Fi; ARP boot probe + stack restart + playos-net reconnect fix verified over 3 warm reboots |
 | 19 | [115](Sprint-115.md) — Dedicated Bluetooth Settings Area and Scrollable Settings Hub | Follow-up (shell UX, after S99/S114) | **done** (2026-12-26) | dedicated Bluetooth Settings tab (On/Off/Blocked, Pair device, paired list, 25 s pairing view, unavailable states), Controller & Input back to diagnostics; 9-card Settings hub with 4-col vertical scroll, scissor clipping, scroll dots, fixed preview strip; shell-only (`playos-shell` `8592b0a` incl. row-snapped scroll, unclipped borders, larger centred icons and partial-row vertical nav); Ally 0.3.47 verified; real-controller rows/headset audio parked |
+| 20 | [116](Sprint-116.md) — Lucide Icon Pack and Appearance Icon-Pack Switch | Follow-up (shell UX, after S60/S76/S115) | **done** (2026-12-26) | 21 pinned Lucide SVGs + LICENSE under assets/xmb/icons/lucide (#ffffff-normalised), icon_registry pack state/mappings (default Lucide), pack-aware shell_icons caches/fallback, Settings category Lucide rendering, Appearance row 13 Icon pack (Left PlayOS/Right Lucide/A toggle) persisted as icon_pack; shell-only (`playos-shell` `25568bf`); Ally 0.3.48 verified; production/QEMU/per-screen review parked |
 | — | [20](Sprint-20.md) — Native media/browser client strategy | — | post-MVP assessment only, unscheduled | no implementation work approved |
 
 **Recommended execution notes:**
@@ -519,7 +521,7 @@ lane alongside it, then complete the SDK/marketplace chain, with optional work l
 - **Optional/assessment:** S65 → S66, then S20 assessment only; do these only after the
   tracks above or to fill a gap.
 - **Done and not in the queue:** S0–S103 (except parked checks), Lane L (S86–S89), Lane O
-  (S104–S108 completed 2026-12-25), S96–S100 and S115 (2026-12-26).
+  (S104–S108 completed 2026-12-25), S96–S100, S115 and S116 (2026-12-26).
 
 **Reverted 2026-12-23:** [S81](Sprint-81.md) and [S82](Sprint-82.md) (screen transitions)
 were implemented and then reverted after UX feedback — the shell uses instant screen cuts.
