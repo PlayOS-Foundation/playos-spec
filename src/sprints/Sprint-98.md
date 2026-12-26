@@ -11,7 +11,7 @@ kernel's `min`/`default`/`max`, applied by init through sysfs, persisted across 
 rows are hidden on hardware that does not expose the attribute; QEMU/Intel/emulator stay
 unchanged.
 
-**Status:** ✅ Done (2026-12-26) — implemented and validated on the ROG Ally; AC/DC unplug check and production/QEMU builds parked.
+**Status:** ✅ Done (2026-12-26) — implemented and validated on the ROG Ally (incl. AC/DC charger transition); production/QEMU builds parked.
 
 **Sequencing:** Third sprint of the ROG Ally 7.4 hardware lane (S96–S100); depends on
 [Sprint 96](Sprint-96.md) (ASUS WMI/Armoury attributes present on the Ally) and on
@@ -268,7 +268,7 @@ always read the live `_min`/`_max`; the RC71 AC table has no explicit `_def`, so
 | S98-T2 | Add init hardware-policy module + additive `SetHardwarePolicy` IPC (one field per message), validation/clamping, restore-on-failure, boot apply, AC/DC tick re-apply, thermal guard, logging, host tests | `playos-init` | done |
 | S98-T3 | Add `libplayos-trusted` wrapper/header + runtime tests for the new control message | `playos-runtime` | done |
 | S98-T4 | Add Settings → Performance & Power Battery limit / TDP preset and Display Panel overdrive rows with capability gating, dynamic cursors, persistence files, IPC calls | `playos-shell` | done |
-| S98-T5 | Host tests (mapping/validation/persistence/cursor/probe) + Ally E2E: set controls, sysfs readback, reboot persistence, AC/DC re-apply (owner-assisted unplug), panel hidden on this firmware, QEMU/no-attr hiding; capture logs/screenshots | `playos-init`, `playos-runtime`, `playos-shell`, `playos-platform-api`, `playos-refdistro` | done (Ally UI/IPC/boot-persist; AC/DC unplug + QEMU build parked) |
+| S98-T5 | Host tests (mapping/validation/persistence/cursor/probe) + Ally E2E: set controls, sysfs readback, reboot persistence, AC/DC re-apply (owner-assisted unplug), panel hidden on this firmware, QEMU/no-attr hiding; capture logs/screenshots | `playos-init`, `playos-runtime`, `playos-shell`, `playos-platform-api`, `playos-refdistro` | done (Ally UI/IPC/boot-persist + AC/DC charger transition; QEMU build parked) |
 | S98-T6 | Close-out: Result write-up, `runtime-ipc.md` contract, docs, spec/refdistro/memorymap pins and roadmap/STATUS update | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
@@ -376,12 +376,21 @@ always read the live `_min`/`_max`; the RC71 AC table has no explicit `_def`, so
   `panel-overdrive=1`, rebooted; boot log applied `80` and `low` (`7/15/15` sysfs) and
   logged `panel-overdrive=1 failed (unsupported)`; files then restored to `100`/`auto` and
   the unsupported overdrive file removed.
+- **AC/DC tick re-apply (verified on the Ally, 0.3.38, owner-assisted)**: cold boot on
+  battery applied DC Performance at boot (`hwpolicy: tdp-preset=performance applied`,
+  `boot apply done (power source=DC)`; sysfs DC `25/30/35`). Plugging a Dell USB-C PD
+  charger into the running Ally flipped `AC0/online` to `1` (`BAT0 = Charging`); init logged
+  `hwpolicy: power source DC -> AC` → `tdp-preset=performance applied` and sysfs returned to
+  AC `30/43/53`. Unplugging logged `power source AC -> DC` → `tdp-preset=performance
+  applied` with sysfs back to `25/30/35`. Restored `tdp-preset=auto` (DC firmware default
+  `15/20/25`) and battery limit `100`. **Note:** a Nintendo Switch USB-C charger charges the
+  battery but the Ally EC does not assert ACPI `AC0/online` (and keeps `BAT0` Discharging),
+  so the kernel and PlayOS stay on the DC table — a charger/firmware quirk, not a tick bug;
+  use a standard USB-C PD charger.
 - **Device restore**: physical X-Box controller rebound (`xpad` bind) and shell reattached
-  `event6` via inotify after the virtual pad was destroyed; no test files left in
-  `/data/config`.
-- **Parked**: owner-assisted AC/DC charger unplug/replug check of the tick re-apply
-  (helper logic and power-source scan are host-tested; the workspace cannot toggle
-  `AC0/online`), fresh QEMU/Intel image build + boot/pivot (capability probing on absent
+  `event6` via inotify after the virtual pad was destroyed; test helper removed and
+  `/data/config` restored to `battery-limit=100`, `tdp-preset=auto`.
+- **Parked**: fresh QEMU/Intel image build + boot/pivot (capability probing on absent
   attrs is covered by fake-fixture tests), Ally production image rebuild, thermal/FPS
   effect of TDP presets (human), panel-overdrive ghosting (attribute absent on this
   firmware).
