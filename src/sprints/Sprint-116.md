@@ -9,7 +9,7 @@ glyphs, and expose the choice in Settings → Appearance as a persisted per-prof
 icon assets intact, and Settings → Appearance has an **Icon pack** row that switches
 between `Lucide` and `PlayOS` and survives a shell/profile reload.
 
-**Status:** ✅ Done (2026-12-26) — implemented and verified on the ROG Ally (dev image `0.3.48`).
+**Status:** ✅ Done (2026-12-26) — implemented and verified on the ROG Ally (dev image `0.3.49`).
 
 **Sequencing:** Follow-up to [Sprint 60](Sprint-60.md)/[Sprint 76](Sprint-76.md) (icon
 registry + SVG rasterizer) and [Sprint 115](Sprint-115.md) (Settings hub card icons). Touches
@@ -249,15 +249,17 @@ category cards + shell/media icons rendering from the selected pack, host tests
 
 ## Result
 
-**Closed:** 2026-12-26 — implemented in `playos-shell` `25568bf` and verified on the ROG Ally
-dev image `0.3.48` (active slot a).
+**Closed:** 2026-12-26 — implemented in `playos-shell` `25568bf` + `929f0f4` and verified on the
+ROG Ally dev image `0.3.49` (active slot a).
 
-- **Assets:** 21 pinned Lucide SVGs at commit `2f44fd7ca3943a86f73de4416ab316c8261eb232`
+- **Assets:** 33 pinned Lucide SVGs at commit `2f44fd7ca3943a86f73de4416ab316c8261eb232`
   under `assets/xmb/icons/lucide/` (monitor, palette, volume-2, gamepad-2, bluetooth, zap,
   wifi, hard-drive, settings, layout-grid, user, user-round, user-plus, moon, rotate-cw,
-  power, search, arrow-down-up, play, heart, camera) with `currentColor` normalised to
-  `#ffffff` so the shell's texture tinting works, plus `LICENSE` (ISC + Feather MIT).
-  Existing PlayOS SVGs/PNGs and `assets/media_bar/icons` are untouched.
+  power, search, arrow-down-up, play, heart, camera, server, monitor-play, audio-lines, tv,
+  film, circle-play, list-video, headphones, download, cloud, cast, store) with
+  `currentColor` normalised to `#ffffff` so the shell's texture tinting works, plus
+  `LICENSE` (ISC + Feather MIT). Existing PlayOS SVGs/PNGs and `assets/media_bar/icons`
+  are untouched.
 - **Registry/loader:** `icon_registry` owns the pure pack state (default `Lucide`), the 16
   shell-icon Lucide mappings and the 9 Settings-area mappings, plus safe Lucide path
   building; `shell_icons` keeps separate PlayOS/Lucide texture caches, a named Lucide cache,
@@ -265,21 +267,34 @@ dev image `0.3.48` (active slot a).
   (Lucide → PlayOS SVG → PNG → legacy → procedural). Media-bar/shell icons follow the pack.
 - **Settings category icons:** `settings_draw_area_icon()` renders the mapped Lucide SVG at
   `size * 1.15` (centred 48u card layout from S115 preserved) with procedural fallback.
+- **All-screen extension (`929f0f4`):** media tiles (`media_draw_icon_shape`: All Media →
+  layout-grid, Plex → server, YouTube → monitor-play, Spotify → audio-lines, Twitch → tv,
+  Jellyfin → film, Captures → camera) and subcards (Resume → circle-play, Watchlist →
+  list-video, Audio & HDR → headphones); network cards (`network_draw_card_icon`: Downloads →
+  download, Cloud Saves → cloud, Remote Play → cast); library sidebar/search/download
+  (`library_draw_download_icon` → download, `library_draw_drive_icon` → hard-drive,
+  `library_draw_search_icon` → search); home tiles (`home_draw_apps_icon` → layout-grid,
+  `home_draw_store_icon` → store) all follow the icon pack with the existing procedural
+  fallback when Lucide rasterisation fails. The level-fill battery glyph stays procedural
+  because it encodes charge percent; navigation chevrons stay line art.
 - **Appearance option:** new row 13 **Icon pack** (`Lucide` / `PlayOS`); Left selects
   PlayOS, Right selects Lucide, A toggles; cursor bound updated to 13; persisted per
   profile as `"icon_pack":"lucide"|"playos"` in the profile settings store (default
   `lucide`, invalid falls back to default) and applied via `icon_registry_set_pack()` on
   load through `settings_apply()`.
-- **Host tests:** shell CTest **27/27** — `test_icons` (Lucide mappings/21 assets/license/
-  bad-name rejection/pack clamp), `test_svg` (all 21 Lucide SVGs rasterize visible and
-  white), `test_settings` (default Lucide applied; PlayOS persisted per profile and restored
-  on load), screen-wiring green, zero new warnings.
+- **Host tests:** shell CTest **27/27** — `test_icons` (Lucide mappings/21 base assets/
+  license/bad-name rejection/pack clamp), `test_svg` (all 33 Lucide SVGs rasterize visible
+  and white), `test_settings` (default Lucide applied; PlayOS persisted per profile and
+  restored on load), screen-wiring green, zero new warnings.
 - **Ally evidence:** hot-swapped target shell + assets on 0.3.47: Settings hub rendered
   Lucide icons (monitor/palette/volume-2/gamepad-2/bluetooth/zap/wifi/hard-drive; topbar
   Lucide guest/settings); Appearance showed **Icon pack Lucide**; toggling to **PlayOS**
   persisted `"icon_pack":"playos"` and the hub returned to the original procedural icons;
-  toggling back persisted `lucide` and Lucide returned. Final `0.3.48` boots normal
-  (slot a, shell SHA `f76c83f4…` matching target, 22 Lucide files installed under
+  toggling back persisted `lucide` and Lucide returned. All-screen extension hot-swap
+  screenshots: Media (Lucide layout-grid/server/monitor-play/audio-lines/tv/film/camera and
+  circle-play/list-video/headphones subcards), Network (wifi/download/cloud/cast), Library
+  (search + download + sidebar), Home (store/layout-grid). Final `0.3.49` boots normal
+  (slot a, shell SHA matching target, 34 Lucide files installed under
   `/usr/share/playos-shell/assets/xmb/icons/lucide`, profile `icon_pack=lucide`, no bind
   mount, no debug override, scene `users`, physical controller, BT stack 3 daemons, power 1).
 - **Parked:** production image rebuild/lint; QEMU boot check (shell-only, kernel/runtime
