@@ -277,13 +277,22 @@ leave QEMU/emulator/Intel configs untouched.
   stay off. Scratch `olddefconfig` audit confirms `CONFIG_PM_SLEEP=y`,
   `CONFIG_SUSPEND_FREEZER=y`, `CONFIG_ACPI_SLEEP=y`, `CONFIG_AMD_PMC=y`,
   `CONFIG_RTC_DRV_CMOS=y`; QEMU/emulator/Intel configs unchanged.
-- **Init (`playos-init` `74d9ea5`, `5d0d2d3`)**: `playos_suspend()` writes `mem` with an
-  unbuffered `write()`, logs the actual `/sys/power/mem_sleep` state and open/write errors
-  (no misleading S3 wording), still sends `RESUME` on failure, and runs the S47 clock
-  post-resume check. After a successful s2idle resume it restarts supervised `dhcpcd`
-  (`playos_supervisor_network_resume`) because the Wi-Fi link reassociates but the old
-  daemon stayed stuck without an IPv4 address/route. New `suspend_util` helper + host
-  test (`suspend_util`): init CTest **15/15**.
+- **Init (`playos-init` `74d9ea5`, `5d0d2d3`, `a2420c9`)**: `playos_suspend()` writes `mem`
+  with an unbuffered `write()`, logs the actual `/sys/power/mem_sleep` state and
+  open/write errors (no misleading S3 wording), still sends `RESUME` on failure, and runs
+  the S47 clock post-resume check. After a successful s2idle resume it restarts the
+  supervised network stack (`playos_supervisor_network_resume`: wpa_supplicant, dhcpcd
+  and playos-net, without consuming crash-restart budgets) because MT7921e can resume
+  half-working (TX works, RX/ARP fails) and the old dhcpcd stayed stuck without an IPv4
+  address/route; a fresh supplicant+DHCP+bridge start mirrors a cold boot and clears both.
+  New `suspend_util` helper + host test (`suspend_util`): init CTest **15/15**.
+- **Input re-open after resume (`playos-shell` `562e47d`, `playos-platform-api` `4d14d43`)**:
+  s2idle resets the internal USB X-Box controller and udev recreates `/dev/input/event6`;
+  the shell and libplayos held the old deleted fd (ENODEV), so virtual devd input worked
+  while the physical controller was dead. Both now detect `ENODEV`/dead device, close it
+  and re-open the new event node (shell inotify/retry, libplayos release+`open_controller`).
+  Verified on the Ally: shell log `gamepad appeared (inotify) fd=42` with fd pointing to
+  the live `event6`; physical controls confirmed working by the owner.
 - **On-device evidence (Ally, local dev image built from the pins above, slot B)**:
   - `/proc/config.gz` unavailable; kernel boot/build logs and `.config` confirm the symbols;
     `/sys/power/state` = `freeze mem`, `/sys/power/mem_sleep` = `[s2idle]`,
@@ -291,6 +300,9 @@ leave QEMU/emulator/Intel configs untouched.
     registered with alarm/wake support. ASUS MCU firmware is below the kernel threshold
     (`MCU firmware version must be 319 or greater`), so the kernel's Ally MCU hack remains
     active (recorded).
+  - **0.3.35 image** verified the complete auto-recovery: after s2idle, init restarted the
+    network stack, wpa_supplicant re-associated, DHCP restored `192.168.0.115/24`, and SSH
+    was reachable again with **no manual Wi-Fi reconnect** (~25 s after wake).
   - Four suspend/resume cycles via `PM: suspend entry (s2idle)` / `PM: suspend exit`:
     1) shell idle (helper IPC) — DHCP route recovered after init restarted `dhcpcd`
        (~16 s); 2) **in-game overlay Sleep** with `com.playos.sample-bunnymark` running —
