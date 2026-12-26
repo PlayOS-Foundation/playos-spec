@@ -208,11 +208,11 @@ leave QEMU/emulator/Intel configs untouched.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S97-T1 | Add `CONFIG_PM`, `CONFIG_SUSPEND`, `CONFIG_RTC_CLASS`, `CONFIG_AMD_PMC` to Ally kernel config (after S96 ASUS block); audit scratch `olddefconfig`; verify QEMU/emulator/Intel unchanged; build Ally dev/prod rootfs | `playos-refdistro` | not started |
-| S97-T2 | Update `playos-init` suspend path/logging/error handling; confirm S47 `playos_time_after_resume` and clock contract; keep game SUSPEND/RESUME flow | `playos-init` | not started |
-| S97-T3 | Hold/verify the S96 ASUS MCU path on the Ally (`hid-asus` MCU version, `set_ally_mcu_hack`/`mcu_powersave`, dmesg); verify `/sys/power/state`/`mem_sleep` shows the s2idle path | `playos-refdistro`, `playos-init`, `playos-spec`, `playos-memorymap` | not started |
-| S97-T4 | On-Ally E2E matrix: shell Sleep, overlay/in-game Sleep (game SUSPEND/RESUME), power-button wake, 3 cycles, clock status, dmesg PMC/S0i3, no hang/panic; QEMU boot/pivot regression; capture evidence | `playos-refdistro`, `playos-spec`, `playos-memorymap` | not started |
-| S97-T5 | Close-out: Result write-up, S47 parked-check update, docs, spec/refdistro/memorymap pins and roadmap/STATUS update | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S97-T1 | Add `CONFIG_PM`, `CONFIG_SUSPEND`, `CONFIG_RTC_CLASS`, `CONFIG_AMD_PMC` to Ally kernel config (after S96 ASUS block); audit scratch `olddefconfig`; verify QEMU/emulator/Intel unchanged; build Ally dev/prod rootfs | `playos-refdistro` | done (Ally dev built; prod build parked) |
+| S97-T2 | Update `playos-init` suspend path/logging/error handling; confirm S47 `playos_time_after_resume` and clock contract; keep game SUSPEND/RESUME flow | `playos-init` | done (including `3e43a6e` health-driven resume recovery) |
+| S97-T3 | Hold/verify the S96 ASUS MCU path on the Ally (`hid-asus` MCU version, `set_ally_mcu_hack`/`mcu_powersave`, dmesg); verify `/sys/power/state`/`mem_sleep` shows the s2idle path | `playos-refdistro`, `playos-init`, `playos-spec`, `playos-memorymap` | done (MCU FW <319 hack path recorded) |
+| S97-T4 | On-Ally E2E matrix: shell Sleep, overlay/in-game Sleep (game SUSPEND/RESUME), power-button wake, 3 cycles, clock status, dmesg PMC/S0i3, no hang/panic; QEMU boot/pivot regression; capture evidence | `playos-refdistro`, `playos-spec`, `playos-memorymap` | done (0.3.35 + 0.3.37 cycles; QEMU pivot parked) |
+| S97-T5 | Close-out: Result write-up, S47 parked-check update, docs, spec/refdistro/memorymap pins and roadmap/STATUS update | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -277,15 +277,25 @@ leave QEMU/emulator/Intel configs untouched.
   stay off. Scratch `olddefconfig` audit confirms `CONFIG_PM_SLEEP=y`,
   `CONFIG_SUSPEND_FREEZER=y`, `CONFIG_ACPI_SLEEP=y`, `CONFIG_AMD_PMC=y`,
   `CONFIG_RTC_DRV_CMOS=y`; QEMU/emulator/Intel configs unchanged.
-- **Init (`playos-init` `74d9ea5`, `5d0d2d3`, `a2420c9`)**: `playos_suspend()` writes `mem`
-  with an unbuffered `write()`, logs the actual `/sys/power/mem_sleep` state and
-  open/write errors (no misleading S3 wording), still sends `RESUME` on failure, and runs
-  the S47 clock post-resume check. After a successful s2idle resume it restarts the
-  supervised network stack (`playos_supervisor_network_resume`: wpa_supplicant, dhcpcd
-  and playos-net, without consuming crash-restart budgets) because MT7921e can resume
-  half-working (TX works, RX/ARP fails) and the old dhcpcd stayed stuck without an IPv4
-  address/route; a fresh supplicant+DHCP+bridge start mirrors a cold boot and clears both.
-  New `suspend_util` helper + host test (`suspend_util`): init CTest **15/15**.
+- **Init (`playos-init` `74d9ea5`, `3e43a6e`)**: `playos_suspend()` writes `mem` with an
+  unbuffered `write()`, logs the actual `/sys/power/mem_sleep` state and open/write errors
+  (no misleading S3 wording), still sends `RESUME` on failure, and runs the S47 clock
+  post-resume check. Post-resume network recovery is health-driven:
+  `playos_supervisor_network_resume` clears the stale IPv4 address and terminates only
+  dhcpcd (wpa_supplicant and playos-net keep running), while the 1 Hz
+  `playos_supervisor_network_tick` waits for the station's carrier, starts a fresh dhcpcd,
+  verifies IPv4 + default route through the new `net_health` module, and retries dhcpcd
+  up to 5 times (12 s stall threshold); if the carrier never returns it restarts
+  wpa_supplicant (max 2). The earlier one-shot full-stack restart (`a2420c9`) was replaced
+  after the 0.3.36 wake log showed it racing the link: dhcpcd came back ~40 s before
+  wpa_supplicant associated and never leased, while a fresh dhcpcd after carrier returned
+  recovers in ~10 s. New `suspend_util` and `net_health` helpers + host tests: init CTest
+  **16/16**.
+- **Shell audio across resume (`playos-shell` `f469c26`)**: `shell_audio_resume_check()`
+  compares `CLOCK_BOOTTIME` with `CLOCK_MONOTONIC`; a >1 s jump means the system suspended,
+  so the shell tears down and reopens its ALSA device and rebuilds the UI tones. Wake logs
+  on 0.3.36/0.3.37 show `system resumed after ... suspend - reinitializing audio` followed
+  by `audio device ready — UI sounds enabled` on every resume.
 - **Input re-open after resume (`playos-shell` `562e47d`, `playos-platform-api` `4d14d43`)**:
   s2idle resets the internal USB X-Box controller and udev recreates `/dev/input/event6`;
   the shell and libplayos held the old deleted fd (ENODEV), so virtual devd input worked
@@ -300,28 +310,32 @@ leave QEMU/emulator/Intel configs untouched.
     registered with alarm/wake support. ASUS MCU firmware is below the kernel threshold
     (`MCU firmware version must be 319 or greater`), so the kernel's Ally MCU hack remains
     active (recorded).
-  - **0.3.35 image** verified the complete auto-recovery: after s2idle, init restarted the
-    network stack, wpa_supplicant re-associated, DHCP restored `192.168.0.115/24`, and SSH
-    was reachable again with **no manual Wi-Fi reconnect** (~25 s after wake).
-  - Four suspend/resume cycles via `PM: suspend entry (s2idle)` / `PM: suspend exit`:
-    1) shell idle (helper IPC) — DHCP route recovered after init restarted `dhcpcd`
-       (~16 s); 2) **in-game overlay Sleep** with `com.playos.sample-bunnymark` running —
-       game log `lifecycle: suspend` → `resume` → `foreground`, game remained running at
-       ~114 fps; 3) **System → Sleep** from the shell (controller-driven) — shell returned
-       to the same System screen with Sleep focused; 4) System → Sleep woken by the
-       **physical power button** (65 s, before the 120 s RTC safety alarm), shell input
-       verified afterwards (focus moved Sleep → Power Off).
-  - Each cycle: `post-resume: restarting dhcpcd on wlp6s0 for DHCP rebind`, IPv4
-    `192.168.0.115/24` + default route restored, `/run/playos/time/status`
-    `{"synced":true,"source":"ntp"}`, no hang/panic; RTC wake was used as the remote safety
-    net for cycles 1–3, power button for cycle 4. Wireless AP band/re-association can make
-    the device reachable/unreachable from the host for several seconds during resume; the
-    device-side network recovered each time.
+  - **0.3.35 image** verified initial auto-recovery across four suspend/resume cycles:
+    1) shell idle (helper IPC); 2) **in-game overlay Sleep** with
+    `com.playos.sample-bunnymark` running — game log `lifecycle: suspend` → `resume` →
+    `foreground`, game remained running at ~114 fps; 3) **System → Sleep** from the shell
+    (controller-driven) — shell returned to the same System screen with Sleep focused;
+    4) System → Sleep woken by the **physical power button** (65 s, before the 120 s RTC
+    safety alarm), shell input verified afterwards (focus moved Sleep → Power Off). Each
+    cycle restored IPv4 `192.168.0.115/24` + default route and
+    `/run/playos/time/status` `{"synced":true,"source":"ntp"}` with no hang/panic.
+  - **0.3.36 wake diagnosis and fix**: on the 0.3.36 image the full-stack restart launched
+    dhcpcd at resume+0.2 s; wpa_supplicant only associated at resume+~40 s, so no lease or
+    default route appeared until a manual Wi-Fi reconnect (kernel showed association
+    remained up). 0.3.37 (`playos-init` `3e43a6e`) replaced that with carrier-gated DHCP.
+    Five consecutive s2idle wakes on 0.3.37 — three ~22 s wakes, one 72 s wake, and one
+    in-game wake with `bunnymark` running — each logged
+    `post-resume: carrier up - starting dhcpcd (attempt 1)` and
+    `post-resume: network recovered in 10.0–12.1s (dhcpcd attempts=1)`; SSH was reachable
+    after wake every time with **no manual Wi-Fi reconnect**, `bunnymark` logged
+    `lifecycle: suspend` → `resume` and stayed alive, and the shell logged audio
+    reinitialization on every wake. Gateway ping after the long wake passed. Subsequent
+    manual user-input checks are not part of this automated run.
 - **Regression**: QEMU boot check passed on the unchanged QEMU config/kernel (init PID 1);
   `qemu-pivot-check.sh` failed in the synthetic-disk step (`FAT-fs: bogus number of reserved
   sectors`) before S97 validation, parked for a fresh QEMU build.
 - **Parked**: Ally production image rebuild (`make ally-production-build`), fresh QEMU
-  pivot/rollback rerun, exact standby power draw/seconds-to-suspend, human audio/fan checks,
-  and a future Armoury-button 3 s chord reboot rescue (requested by owner; separate
-  follow-up).
+  pivot/rollback rerun, exact standby power draw/seconds-to-suspend, human audio/fan checks
+  (audible beep after resume still warrants a listener check), and a future Armoury-button
+  3 s chord reboot rescue (requested by owner; separate follow-up).
 
