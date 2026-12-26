@@ -137,7 +137,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [88](Sprint-88.md) | Runtime Device Profile Loader and Public Device API | Load the installed profile in `libplayos`, expose stable device/capability/input/display API, merge with probes and report identity in init status — **done 2026-12-25** |
 | [89](Sprint-89.md) | Consumer Migration, Hardware Quirks and Profile Diagnostics | Migrate compositor/shell/overlay/libplayos input and quirks to the profile contract; add read-only diagnostics and QEMU/Ally validation — **done 2026-12-25** |
 | [90](Sprint-90.md) | SDK Truth, Documentation and Agent Surface | Correct stale SDK docs/skills/templates, add generic SDK skill and lightweight SDK validation CI — **done 2026-12-26** |
-| [91](Sprint-91.md) | Unified `playos` CLI and Project Scaffolding | Add stdlib `playos` CLI: templates/new/validate/build/run/test/doctor with JSON and exit-code contracts |
+| [91](Sprint-91.md) | Unified `playos` CLI and Project Scaffolding | Add stdlib `playos` CLI: templates/new/validate/build/run/test/doctor with JSON and exit-code contracts — **done 2026-12-26** |
 | [92](Sprint-92.md) | Reproducible Standalone SDK Distribution and Versioning | Build/extract/verify a versioned standalone SDK bundle with manifest, checksums and release publication |
 | [93](Sprint-93.md) | Deterministic `.gpk` Packaging, Signing and Store Tooling | Implement spec `.gpk` package/verify/inspect, static store tools and publish v1 |
 | [94](Sprint-94.md) | SDK Device Deploy, Run and Log Loop | Add dev-only atomic game deploy/run/log integration to devd/playos-dev and SDK CLI; retire manual tar/SSH |
@@ -400,7 +400,7 @@ are metadata until S89 closes the consumer migration.
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
 | M1 | [90](Sprint-90.md) — SDK Truth, Documentation and Agent Surface | **done** (2026-12-26) | —; touches `playos-tools`, `playos-refdistro` skills |
-| M2 | [91](Sprint-91.md) — Unified `playos` CLI and Project Scaffolding | **specified** (2026-12-24) | **M1**; touches `playos-tools` SDK CLI/templates |
+| M2 | [91](Sprint-91.md) — Unified `playos` CLI and Project Scaffolding | **done** (2026-12-26) | **M1**; touches `playos-tools` SDK CLI/templates |
 | M3 | [92](Sprint-92.md) — Reproducible Standalone SDK Distribution and Versioning | **specified** (2026-12-24) | **M2**; may overlap M4; touches `playos-refdistro`, `playos-tools` |
 | M4 | [93](Sprint-93.md) — Deterministic `.gpk` Packaging, Signing and Store Tooling | **specified** (2026-12-24) | **M2**; may overlap M3; canonical P1 for S24 and gates S24 P2 + S94; touches `playos-tools`, spec package/store docs |
 | M5 | [94](Sprint-94.md) — SDK Device Deploy, Run and Log Loop | **specified** (2026-12-24) | **M4**; touches `playos-tools`, `playos-devd` in `playos-refdistro` |
