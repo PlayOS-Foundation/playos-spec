@@ -430,8 +430,10 @@ ABI/behavior changes.
   templates.
 - `sdk-reference` device/desktop builds: rc=0 on 2026-12-26 (musl / glibc, `libraylib.so.600`,
   `libplayos.so.0`).
-- `.github/workflows/sdk-verify.yml` YAML parses (PyYAML); GitHub Actions run recorded by
-  the push (no exported SDK required — lightweight check only).
+- `.github/workflows/sdk-verify.yml` YAML parses (PyYAML); GitHub Actions `sdk-verify` run
+  `51995536198` **success**
+  (https://github.com/PlayOS-Foundation/playos-tools/actions/runs/51995536198) — lightweight
+  doc/path/syntax check only, no exported SDK required.
 - `playos-memorymap/tools/check-map.sh`: headers, links, STATUS shape, recipes and gotchas
   pass; pre-existing token-budget failures remain (`STATUS.md` ~21.7k vs 14k,
   `08-gotchas.md` ~16.9k vs 14k) — not introduced by S90.
