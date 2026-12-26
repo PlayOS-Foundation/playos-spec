@@ -10,7 +10,7 @@ Ally, Sleep from Settings → Power and from the in-game overlay enters s2idle, 
 button wakes the device, the game resumes, the clock remains correct, and `dmesg` shows
 AMD PMC S0i3 entry/resume with no hang or panic; QEMU/emulator/Intel boot unchanged.
 
-**Status:** 🟡 Specified (2026-12-24) — implementation not started.
+**Status:** 🟢 Done (2026-12-26) — implemented and validated on the ROG Ally; production image rebuild parked.
 
 **Sequencing:** Second sprint of the ROG Ally 7.4 hardware lane (S96–S100); depends on
 [Sprint 96](Sprint-96.md) (ASUS WMI enabled so the Ally MCU suspend hack and
@@ -268,6 +268,48 @@ leave QEMU/emulator/Intel configs untouched.
 
 ## Result
 
-**Closed:** _pending_ — fill at close-out with kernel config delta, Ally `/sys/power/*` and
-dmesg PMC/S0i3 evidence, sleep/wake matrix, clock/floor status, image/boot measurements and
-parked human checks.
+**Closed:** 2026-12-26.
+
+- **Kernel (`playos-refdistro`)**: `br2-external/board/ally/linux.config` adds
+  `CONFIG_PM=y`, `CONFIG_SUSPEND=y`, `CONFIG_RTC_CLASS=y`, `CONFIG_RTC_DRV_CMOS=y`,
+  `CONFIG_AMD_PMC=y`; RTC_HCTOSYS/SYSTOHC stay off so ADR-0017 (kernel persistent clock +
+  `/data/system/clock` floor + SNTP) remains the time contract; HIBERNATION and modules
+  stay off. Scratch `olddefconfig` audit confirms `CONFIG_PM_SLEEP=y`,
+  `CONFIG_SUSPEND_FREEZER=y`, `CONFIG_ACPI_SLEEP=y`, `CONFIG_AMD_PMC=y`,
+  `CONFIG_RTC_DRV_CMOS=y`; QEMU/emulator/Intel configs unchanged.
+- **Init (`playos-init` `74d9ea5`, `5d0d2d3`)**: `playos_suspend()` writes `mem` with an
+  unbuffered `write()`, logs the actual `/sys/power/mem_sleep` state and open/write errors
+  (no misleading S3 wording), still sends `RESUME` on failure, and runs the S47 clock
+  post-resume check. After a successful s2idle resume it restarts supervised `dhcpcd`
+  (`playos_supervisor_network_resume`) because the Wi-Fi link reassociates but the old
+  daemon stayed stuck without an IPv4 address/route. New `suspend_util` helper + host
+  test (`suspend_util`): init CTest **15/15**.
+- **On-device evidence (Ally, local dev image built from the pins above, slot B)**:
+  - `/proc/config.gz` unavailable; kernel boot/build logs and `.config` confirm the symbols;
+    `/sys/power/state` = `freeze mem`, `/sys/power/mem_sleep` = `[s2idle]`,
+    `/sys/bus/platform/drivers/amd_pmc/AMDI0009:00` bound (`DRIVER=amd_pmc`), `rtc0`
+    registered with alarm/wake support. ASUS MCU firmware is below the kernel threshold
+    (`MCU firmware version must be 319 or greater`), so the kernel's Ally MCU hack remains
+    active (recorded).
+  - Four suspend/resume cycles via `PM: suspend entry (s2idle)` / `PM: suspend exit`:
+    1) shell idle (helper IPC) — DHCP route recovered after init restarted `dhcpcd`
+       (~16 s); 2) **in-game overlay Sleep** with `com.playos.sample-bunnymark` running —
+       game log `lifecycle: suspend` → `resume` → `foreground`, game remained running at
+       ~114 fps; 3) **System → Sleep** from the shell (controller-driven) — shell returned
+       to the same System screen with Sleep focused; 4) System → Sleep woken by the
+       **physical power button** (65 s, before the 120 s RTC safety alarm), shell input
+       verified afterwards (focus moved Sleep → Power Off).
+  - Each cycle: `post-resume: restarting dhcpcd on wlp6s0 for DHCP rebind`, IPv4
+    `192.168.0.115/24` + default route restored, `/run/playos/time/status`
+    `{"synced":true,"source":"ntp"}`, no hang/panic; RTC wake was used as the remote safety
+    net for cycles 1–3, power button for cycle 4. Wireless AP band/re-association can make
+    the device reachable/unreachable from the host for several seconds during resume; the
+    device-side network recovered each time.
+- **Regression**: QEMU boot check passed on the unchanged QEMU config/kernel (init PID 1);
+  `qemu-pivot-check.sh` failed in the synthetic-disk step (`FAT-fs: bogus number of reserved
+  sectors`) before S97 validation, parked for a fresh QEMU build.
+- **Parked**: Ally production image rebuild (`make ally-production-build`), fresh QEMU
+  pivot/rollback rerun, exact standby power draw/seconds-to-suspend, human audio/fan checks,
+  and a future Armoury-button 3 s chord reboot rescue (requested by owner; separate
+  follow-up).
+

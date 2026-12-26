@@ -260,7 +260,7 @@ Added by Sprint 14.5-T2. These are **events, not requests**: the screen-less `pl
 ```json
 { "v": 1, "type": "Suspend" }
 ```
-Fire-and-forget. `playos-init` delivers `PLAYOS_LIFECYCLE_SUSPEND` to the active game, attempts S3 suspend (`mem` to `/sys/power/state`), then delivers `PLAYOS_LIFECYCLE_RESUME` after resume (or immediately on failure). No response is sent.
+Fire-and-forget. `playos-init` delivers `PLAYOS_LIFECYCLE_SUSPEND` to the active game, attempts s2idle suspend (`mem` to `/sys/power/state`, logging `/sys/power/mem_sleep` and any failure), then delivers `PLAYOS_LIFECYCLE_RESUME` after resume (or immediately on failure). On the ROG Ally the AMD PMC driver drives S0i3; S3/hibernation are not used. No response is sent.
 
 ---
 

@@ -11,8 +11,9 @@ seconds of the network coming up, keeps it after a reboot and a suspend, reports
 HTTPS code can require a valid clock with a single call instead of doing time work itself.
 
 **Status:** ✅ Done (2026-12-06) — T1–T12 landed; host tests, a live NTP exchange, image
-contents and an on-device clean reboot all verified. Two items parked: the suspend check and a
-`playos-net` profile-persistence defect found while testing.
+contents and an on-device clean reboot all verified. The suspend check is now verified by
+Sprint 97 (four s2idle cycles on the Ally, clock/NTP status preserved); the `playos-net`
+profile-persistence defect remains tracked under S16.
 
 **Sequencing:** no predecessor; parallel-safe with everything. **Gates:** [Sprint 23](Sprint-23.md)
 (internet updates), [Sprint 24](Sprint-24.md) (marketplace), [Sprint 25](Sprint-25.md) (account
@@ -559,7 +560,8 @@ without changing callers.
 
 **Parked**
 
-1. Suspend ≥ 60 s on the final image (the device's Wi-Fi link was too unstable to wake-test).
+1. ~~Suspend ≥ 60 s on the final image~~ — verified by Sprint 97 on 2026-12-26 (s2idle
+   entry/exit, clock/NTP status after wake, 4 cycles including a power-button wake).
 2. Wi-Fi profile persistence across reboot — user-reported: the passphrase is requested again
    after a reboot even though the profile was saved. This is `playos-net` (S16), not this
    sprint; it also blocked automated verification for most of the session.

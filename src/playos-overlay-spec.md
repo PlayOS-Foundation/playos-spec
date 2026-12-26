@@ -105,7 +105,7 @@ fd and re-scans so the physical controller takes over.
 
 Opened with SELECT from the quick menu; Up/Down moves the cursor, A confirms, B returns to the quick menu.
 
-- **Sleep** → `Suspend` IPC. `playos-init` delivers `PLAYOS_LIFECYCLE_SUSPEND` to the running game, writes `mem` to `/sys/power/state` (S3 suspend-to-RAM), then delivers `PLAYOS_LIFECYCLE_RESUME` after wake. If `/sys/power/state` is unavailable it logs `suspend unavailable` and is a no-op.
+- **Sleep** → `Suspend` IPC. `playos-init` delivers `PLAYOS_LIFECYCLE_SUSPEND` to the running game, writes `mem` to `/sys/power/state` (s2idle/S0i3 on the ROG Ally; no S3 fallback), logs the `/sys/power/mem_sleep` state and write result, then delivers `PLAYOS_LIFECYCLE_RESUME` after wake. If `/sys/power/state` is unavailable or the write fails it logs the reason and still delivers RESUME.
 - **Restart** → orderly reboot (`playos_shutdown(s, 1)` → `reboot(RB_AUTOBOOT)`).
 - **Shut Down** → orderly power-off (`playos_shutdown(s, 0)` → `reboot(RB_POWER_OFF)`).
 
