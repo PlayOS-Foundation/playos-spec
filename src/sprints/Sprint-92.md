@@ -11,10 +11,9 @@ running `playos doctor`/template validation works with `PLAYOS_SDK` pointing ins
 bundle; the manifest reports SDK/image/API/raylib/SDL3/Mesa/kernel versions and source
 commits; release CI publishes the bundle alongside existing artifacts.
 
-**Status:** 🟡 Specified (2026-12-24; revised 2026-12-26 after S91/S93: locked manifest
-schema/location, tooling pin + CI checkout, toolchain/sysroot sanitization and host-path
-policy, samples/docs/licenses layout, determinism flags, CLI manifest semantics, release and
-dev-release integration, export-sdk source fallback) — implementation not started.
+**Status:** 🟢 Done (2026-12-26) — standalone SDK bundle export/sanitizer, `sdk-manifest-v1`
+schema/CLI/doctor support, release/dev-release integration, docs and close-out implemented;
+see Result.
 
 **Sequencing:** After [Sprint 91](Sprint-91.md) (CLI/scaffolding lives in the bundle); S93 is
 done (`.gpk` packaging/store tooling is included in the SDK payload). Touches
@@ -270,7 +269,7 @@ directory without the PlayOS workspace.
 5. **Release integration + pins:** add `PLAYOS_TOOLS_COMMIT` to `versions.lock` and
    `verify-versions.sh` REQUIRED; emit `playos_tools` from `compute-pins`; `release.yml`
    checks out `PlayOS-Foundation/playos-tools` at that pin (e.g. `.playos-tools`) and runs
-   `export-sdk-bundle.sh --target output/ally-production --out output/release --tools-dir
+   `export-sdk-bundle.sh --target ally-production --out output/release --tools-dir
    .playos-tools --samples-dir src/playos-samples` before the `SHA256SUMS.txt` step;
    release notes add a bundle bullet; existing asset names/steps remain unchanged.
    `dev-release.yml` `ally-dev` builds the dev-version bundle with the same script and
@@ -419,10 +418,10 @@ behavior stays compatible).
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S92-T1 | Define/lock `sdk-manifest-v1` schema (`playos-spec/schemas/sdk-manifest-v1.json`), manifest field derivation (build-info/versions.lock/Mesa/framework pcs/source commits), bundle layout/sanitization/determinism contract, `PLAYOS_TOOLS_COMMIT` pin + export-sdk source-root fallback | `playos-spec`, `playos-refdistro` | not started |
-| S92-T2 | Implement `export-sdk-bundle.sh` (pinned tools staging, export-sdk run, sysroot/wrapper/ldscript sanitizer, licenses/notices, canonical manifest + checksums, deterministic tar.xz + `.sha256`, extraction verification, `--skip-verify`/`--keep-stage`) and validate locally | `playos-refdistro` | not started |
-| S92-T3 | Extend S91 CLI (`sdk_manifest.py`, bundled schema/pin, `sdk info` manifest fields, `doctor` manifest/checksum checks, `smoke.sh` samples fallback); add fixture-bundle/extraction tests; update checker/CI (`sdk-verify.yml`, tokens, required files) | `playos-tools` | not started |
-| S92-T4 | Integrate release/dev-release workflows + `PLAYOS_TOOLS_COMMIT`/pins + release notes/docs (`docs/quickstart.md`, compatibility matrix, Recipe 12); close-out Result/status/roadmap/STATUS/feature-page/pins | `playos-refdistro`, `playos-tools`, `playos-spec`, `playos-memorymap` | not started |
+| S92-T1 | Define/lock `sdk-manifest-v1` schema (`playos-spec/schemas/sdk-manifest-v1.json`), manifest field derivation (build-info/versions.lock/Mesa/framework pcs/source commits), bundle layout/sanitization/determinism contract, `PLAYOS_TOOLS_COMMIT` pin + export-sdk source-root fallback | `playos-spec`, `playos-refdistro` | done |
+| S92-T2 | Implement `export-sdk-bundle.sh` (pinned tools staging, export-sdk run, sysroot/wrapper/ldscript sanitizer, licenses/notices, canonical manifest + checksums, deterministic tar.xz + `.sha256`, extraction verification, `--skip-verify`/`--keep-stage`) and validate locally | `playos-refdistro` | done |
+| S92-T3 | Extend S91 CLI (`sdk_manifest.py`, bundled schema/pin, `sdk info` manifest fields, `doctor` manifest/checksum checks, `smoke.sh` samples fallback); add fixture-bundle/extraction tests; update checker/CI (`sdk-verify.yml`, tokens, required files) | `playos-tools` | done |
+| S92-T4 | Integrate release/dev-release workflows + `PLAYOS_TOOLS_COMMIT`/pins + release notes/docs (`docs/quickstart.md`, compatibility matrix, Recipe 12); close-out Result/status/roadmap/STATUS/feature-page/pins | `playos-refdistro`, `playos-tools`, `playos-spec`, `playos-memorymap` | done |
 
 ---
 
@@ -500,6 +499,109 @@ behavior stays compatible).
 
 ## Result
 
-**Closed:** _pending_ — fill at close-out with bundle name/SHA-256, manifest values,
-sanitization/path-scan proof, extraction smoke output, release/CI evidence, docs/spec updates
-and parked checks.
+**Closed:** 2026-12-26 — reproducible standalone SDK bundle export/sanitization, the
+`sdk-manifest-v1` contract and CLI/doctor validation, release/dev-release integration and
+documentation implemented. No OS/runtime behavior changes.
+
+### Changes
+
+- **`playos-spec` (this change set)**
+  - `schemas/sdk-manifest-v1.json`: locked manifest schema (schema_version 1,
+    sdk_version == image_version, image_channel dev/prod, API/libplayos/platform/arch,
+    kernel/Mesa/raylib/SDL3/cglm versions, frameworks, templates, 13 full-SHA
+    `source_commits`, `inventory{file_count,total_bytes,checksums_file}`, strict
+    additionalProperties false); roadmap Lane M S92/M3 done; sprint Result/status.
+- **`playos-tools` `4594486` + `c8373b0`**
+  - `sdk/py/playos_cli/sdk_manifest.py` + bundled `schemas/sdk-manifest-v1.json`
+    (SHA-256 pin `49862bcd…`, sibling equality test): schema validation, manifest lookup
+    (`$PLAYOS_SDK/sdk-manifest.json` then `$PLAYOS_SDK/../sdk-manifest.json`),
+    cross-checks (API/libplayos/frameworks/templates/file counts/checksums file),
+    `checksums.sha256` parser/verifier, regular-file inventory helper.
+  - `sdk_info.collect_sdk_info` adds `manifest`, `manifest_path`, `manifest_valid`,
+    `manifest_errors`, `manifest_searched`; `doctor` adds `sdk_manifest` (absent →
+    informational non-required; present → schema/cross-check required) and
+    `sdk_manifest_checksums` behind `playos doctor --verify-checksums`; human output
+    updated. `sdk/bin/playos` sets `sys.dont_write_bytecode = True` so running the CLI never
+    dirties the bundle inventory/checksums.
+  - `sdk/scripts/smoke.sh` samples fallback `PLAYOS_SAMPLES_DIR` → `$SDK/../samples` →
+    `$SDK/../../playos-samples`.
+  - `docs/quickstart.md` + `docs/THIRD_PARTY_NOTICES.md` added; README/AGENTS/
+    copilot-instructions/docs/sdk.md updated (standalone bundle section, compatibility row,
+    troubleshooting, planned now S94–S95); `tools/check-sdk-docs.sh` extended (required
+    module/schema/test/quickstart/notices, coverage tokens, workflow tokens; 294 local
+    checks); `.github/workflows/sdk-verify.yml` adds a bundle-manifest fixture CLI smoke.
+  - `sdk/tests/test_playos_bundle.py`: 10 new tests (71 total) covering schema pin/fields,
+    lookup/absent/corrupt manifest, `sdk info` manifest fields, doctor valid/missing/
+    corrupt/mismatch (API/libplayos/templates/frameworks/inventory), checksum
+    mismatch/missing/extra/malformed, CLI JSON/exit codes.
+- **`playos-refdistro` `28b8fec`**
+  - `scripts/export-sdk-bundle.sh` (new): options `--target/--out/--version/--tools-dir/
+    --samples-dir/--refdistro-commit/--work-dir/--skip-verify/--keep-stage`; validates
+    build-info version/channel/kernel (vendored concrete version, matches lock), Mesa build
+    dir, lock/refdistro commits and license sources; stages pinned tools scaffolding,
+    templates, docs (incl. licenses + notices), smoke samples; runs `export-sdk.sh` into a
+    temporary stage; sanitizes (prunes/strips sysroot, removes `.build`/pycache, strips
+    debug from 208 ELF/archives, rewrites/neutralizes 201 files incl. 70 binaries, zero
+    host-path/secret scan hits, no absolute symlinks); writes canonical root
+    `sdk-manifest.json` (inventory fixed point) + sorted `checksums.sha256`; normalizes
+    modes; deterministic GNU tar (`--format=gnu --sort=name --mtime=@0 --owner=0 --group=0
+    --numeric-owner`) | `xz -T1 -6 --check=crc64`; `.sha256` sidecar; full extraction
+    verification in `env -i` (doctor --verify-checksums, sdk info, templates list,
+    new/validate, device+desktop builds, validate-templates.sh, smoke.sh).
+  - `scripts/export-sdk.sh`: raylib/platform-api source resolution falls back to
+    `$REPO_DIR/src/...` (CI `make setup` clones), removes `desktop/.build` after builds.
+  - `versions.lock` adds `PLAYOS_TOOLS_COMMIT` (`c8373b0…`); `verify-versions.sh` requires
+    it (40-hex); `.github/actions/compute-pins` emits `playos_tools`.
+  - `release.yml`: checkout pinned playos-tools into `.playos-tools`, build bundle to
+    `output/release` before `SHA256SUMS.txt`, release notes bullet; existing
+    `sdk-headers.tar.gz`/`.playosb`/EFI/installer assets unchanged.
+    `dev-release.yml` `ally-dev`: pinned tools checkout + dev bundle built to
+    `output/release-sdk` and uploaded as `ally-dev-sdk` artifact (only changed first job;
+    `dev-latest` fixed assets untouched).
+- **`playos-memorymap`**: Recipe 12 update; STATUS/MODULES sdk/pins/next steps.
+
+### Verification
+
+- Host tests: `python3 -m unittest discover -s sdk/tests` **71 OK**; repo-only CI copy
+  **71 OK (1 skipped: repo dev-key compat)**. Checker: **294 checks / 0 failures** local;
+  **264 / 0** repo-only; workflow YAML parses (PyYAML); GitHub Actions `sdk-verify` run
+  `52014243956` **success**.
+- Local bundle build (from `output/ally`, `--version 0.3.50`, clean env extraction):
+  `playos-sdk-0.3.50-linux-x86_64.tar.xz` (~105 MB), SHA-256
+  `278b925aa4dc3fba10271bca221497f2c9a0fc5618899f80d4fbc1918f972dcb`; layout
+  `{sdk,templates,docs,samples,sdk-manifest.json,checksums.sha256}`; manifest:
+  `schema_version 1`, `sdk_version/image_version 0.3.50`, `image_channel dev`,
+  `playos_api_version 1.7`, `libplayos_version 0.7.0`, `kernel_version 7.4`,
+  `mesa_version 26.3.2`, `raylib_version 6.0.0`, `sdl3_version 3.4.20`,
+  `cglm_version 0.9.7`, `frameworks [raylib,sdl3]`, 4 templates, 13 source commits
+  (incl. playos_tools `c8373b0…`, refdistro `28b8fec…`, spec `a776c8f…`),
+  inventory 6687 files / 561,459,871 bytes, 6687 checksum lines.
+- Sanitizer/path scan: `pruned sysroot; rewrote 202 files (71 binary); stripped 208
+  ELF files; path/secret scan clean`; no absolute symlinks/`.build`/`__pycache__`
+  or private keys; GNU tar 1.35, xz 5.4.5.
+- Extraction verification inside the script (clean `env -i`, temp HOME, no workspace env):
+  `doctor --verify-checksums` ok (manifest + 6687 checksums + host tools), `sdk info`
+  manifest 0.3.50 (valid), `templates list`, `new/validate`, `build --profile device`
+  (musl) and `--profile desktop` (glibc), `validate-templates.sh` 8/8 variants,
+  `smoke.sh` ok (samples discovered from `$SDK/../samples`).
+- Determinism dual-build: two clean builds from separate work directories produced
+  byte-identical archives (`cmp` identical), SHA-256
+  `278b925aa4dc3fba10271bca221497f2c9a0fc5618899f80d4fbc1918f972dcb` (105 MB).
+  Static `.a` archives are not passed through `strip` (it rewrites member timestamps
+  nondeterministically); they are scrubbed in place by the path sanitizer instead.
+- `playos-tools` docs/CLI tests, `sprint check-sprints.sh` (130 docs) and `mdbook build`
+  pass; `playos-memorymap/tools/check-map.sh` retains only its pre-existing token-budget
+  failures (`STATUS.md`, `08-gotchas.md`).
+
+### Parked
+
+- Emulator runs still need a separately provided `playos-refdistro` checkout/emulator image
+  (`PLAYOS_REFDISTRO`); the emulator image is not in the bundle.
+- Release/dev-release workflows were syntax-validated and script-tested locally on
+  `output/ally`; the real production `release.yml`/`dev-release.yml` runs (including
+  `output/ally-production` bundle and GitHub artifact publication) remain CI/manual
+  evidence (dry-run dispatch recommended before a tag).
+- Determinism scope is same inputs + GNU tar 1.35 / xz 5.4.5; cross-host byte identity is
+  documented as tool-version dependent.
+- Device deploy (S94), on-device `.gpk` store client (future) and deep quickstart/cookbook
+  content (S95) remain out of scope; `sdl3-game` desktop remains unsupported by design.
