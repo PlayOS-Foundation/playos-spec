@@ -226,6 +226,7 @@
 - [ADR-0022 — Shell Vector Renderer Evaluation: Defer NanoVG and nanovgXC (NO-GO Now)](adr/ADR-0022-shell-vector-renderer-evaluation.md)
 - [ADR-0023 — Shared Durable Store for Global and Per-Profile Persistence](adr/ADR-0023-shared-durable-store.md)
 - [ADR-0024 — SDL3 as a First-Class Framework (Runtime + SDK) and Third-Party SDL Ports](adr/ADR-0024-sdl3-framework.md)
+- [ADR-0025 — Private Trusted-Zone D-Bus for BlueZ (Bluetooth)](adr/ADR-0025-private-trusted-dbus-bluetooth.md)
 
 ---
 

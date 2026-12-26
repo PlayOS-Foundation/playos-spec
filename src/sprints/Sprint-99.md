@@ -148,8 +148,9 @@ pattern), Buildroot dbus/bluez5_utils Config.in, Linux 7.4 Bluetooth Kconfig/btu
 playos-init supervision/IPC and playos-shell Settings Input tab.
 
 WORK ISOLATED: implement kernel/firmware/Buildroot/private-bus/bluez/playos-bt/init/runtime
-and shell pairing UI; playos-spec and playos-memorymap are read-only except coordinator
-close-out S99-T6. Do not implement Bluetooth audio (ADR-0007), do not add a system bus or
+and shell pairing UI; `playos-spec` is updated only for ADR-0025, the `runtime-ipc.md` Bluetooth
+contract and the Result close-out; `playos-memorymap` is close-out only (S99-T7). Do not
+implement Bluetooth audio (ADR-0007), do not add a system bus or
 systemd, and do not duplicate S96–S98 kernel symbols beyond the BT entries.
 
 DELIVERABLE: Ally kernel enables BT + BREDR + LE + BT_HCIBTUSB + BT_HCIBTUSB_MTK + BT_HIDP
@@ -174,15 +175,27 @@ uid-1001 cannot reach the bus; QEMU/Intel unchanged; evidence and parked checks 
    `PLUGINS_NETWORK`, audio, OBEX, client, monitor, tools, experimental; BlueZ selects
    `BR2_PACKAGE_DBUS` and `BR2_PACKAGE_LIBGLIB2`. New `playos-bt` package is C99/CMake like
    `playos-net`, links **libdbus-1** (`dbus`), and is installed as `/usr/bin/playos-bt`.
+   Package wiring mirrors `playos-net`: `br2-external/package/playos-bt/Config.in`, a
+   `source` line in `br2-external/Config.in`, `BR2_PACKAGE_PLAYOS_BT=y` in the Ally
+   defconfig, and a `.mk` with `PLAYOS_BT_DEPENDENCIES = dbus` plus the shared
+   `-DPLAYOS_IPC_DIR=$(TOPDIR)/../src/playos-init/ipc` CMake option.
 3. **Private trusted D-Bus:** init generates `/run/playos/dbus.conf` (0600 root) with
    `<type>system</type>`, `<listen>unix:path=/run/playos/dbus/system_bus_socket</listen>`,
    `<auth>EXTERNAL</auth>`, include of BlueZ's installed policy
    (`/usr/share/dbus-1/system.d/bluetooth.conf`) plus explicit root allow rules, empty
    `<servicedir>/run/playos/dbus/services</servicedir>` (no activation), and no system
-   `/run/dbus`. Init creates `/run/playos/dbus` (0770 root:playos-trusted) and spawns
-   `dbus-daemon --config-file=/run/playos/dbus.conf --nofork --nopidfile` with gid 1000
-   and umask 0117 so the socket is `0660 root:playos-trusted` (verified default would be
-   0777 root:root). Only `bluetoothd` and `playos-bt` receive
+   `/run/dbus`. Init creates `/run/playos/dbus` (0770 root:playos-trusted),
+   `/run/playos/dbus/services` (the `<servicedir>` path must exist: a missing directory
+   makes dbus-daemon exit), and `/tmp/dbus` (the target of Buildroot's
+   `/var/lib/dbus -> /tmp/dbus` symlink) and ensures a machine-id
+   (`dbus-uuidgen --ensure` when available, or `/etc/machine-id` in the overlay) before
+   spawning `dbus-daemon --config-file=/run/playos/dbus.conf --nofork --nopidfile` with
+   gid 1000 and umask 0117 so the socket is `0660 root:playos-trusted` (verified default
+   would be 0777 root:root). Buildroot installs `/usr/libexec/bluetooth/bluetoothd`
+   (non-standard path) and `/etc/init.d/S30dbus-daemon` + `S40bluetoothd`; PlayOS init
+   spawns `/usr/libexec/bluetooth/bluetoothd --nodetach` directly and the package
+   post-install/overlay removes or neutralises both SysV scripts so no script can ever
+   start a system bus. Only `bluetoothd` and `playos-bt` receive
    `DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/playos/dbus/system_bus_socket`. Record this as
    **ADR-0025** (the next free ADR; ADR-0023 is the store, ADR-0024 SDL3), extending
    ADR-0012's plan with the Buildroot `dbus-daemon` deviation.
@@ -201,10 +214,17 @@ uid-1001 cannot reach the bus; QEMU/Intel unchanged; evidence and parked checks 
    `BtStartDiscovery` takes `seconds` 10–30). `playos-bt` registers a BlueZ `Agent1`
    with `NoInputNoOutput` only for an initiated pairing: SSP/Just Works requests are
    auto-accepted for the requested address; `RequestPinCode`/`RequestPasskey` are rejected
-   and reported as `passkey_unsupported` (PIN/passkey UI parked). After pairing,
-   `Trusted=true` is set; `Pairable=true` only during the discovery/pairing window;
-   `Discoverable=false`. Device lists are filtered to input-class/HID devices (Peripheral/
-   Keypad/Pointing major class or HID/HoG UUIDs); paired input devices remain listed.
+   and reported as `passkey_unsupported` (PIN/passkey UI parked). Implement the full
+   `org.bluez.Agent1` method set (Release, RequestPinCode, DisplayPinCode, RequestPasskey,
+   DisplayPasskey, RequestConfirmation, RequestAuthorization, AuthorizeService, Cancel) so
+   SSP/Just Works never hits an unknown-method failure; passkey/PIN paths return the
+   structured rejection. After pairing, `Trusted=true` is set; `Pairable=true` only during
+   the discovery/pairing window; `Discoverable=false`. Device lists are filtered to
+   input-class/HID devices (Peripheral/Keypad/Pointing major class or HID/HoG UUIDs); paired
+   input devices remain listed. During discovery, devices whose class is not yet resolved
+   (Class=0) are still listed when advertising UUIDs indicate HID/HoG (0x1124/0x1812), so
+   BLE controllers are not hidden before pairing; strict filtering applies to the
+   paired-device list.
    Error reasons: `unsupported`, `invalid`, `not_ready`, `rfkill_blocked`, `busy`,
    `not_found`, `auth_failed`, `passkey_unsupported`, `pair_failed`, `connect_failed`,
    `forget_failed`.
@@ -212,13 +232,18 @@ uid-1001 cannot reach the bus; QEMU/Intel unchanged; evidence and parked checks 
    BlueZ's compile-time storage directory; init creates `/data/bluetooth` (`0700
    root:root`) in `playos_data_create_dirs()` before daemons start; link keys stay
    root-only and are never logged. `FactoryReset` with `erase_config` also removes
-   `/data/bluetooth` (currently only `/data/config` is wiped; document the scope).
+   `/data/bluetooth` (currently only `/data/config` is wiped; document the scope): the
+   initialiser stops `playos-bt`, `bluetoothd` and the private `dbus-daemon` before the
+   erase and restarts them after so BlueZ cannot recreate files during the wipe.
    Pairing/trust survives reboot.
 6. **Adapter power:** `playos-bt` owns persisted `/data/config/bluetooth-power` (`0`/`1`,
    default `1`, atomic write) and applies it after `bluetoothd` is ready; paired
    controllers can therefore reconnect at boot without opening Settings. `BtSetPowered`
-   persists only after BlueZ accepts the change. A soft/hard rfkill block reports
-   `rfkill_blocked` and does not fake powered state.
+   persists only after BlueZ accepts the change. `rfkill_blocked` means any
+   `bluetooth`-type rfkill node is soft- or hard-blocked (today `asus-bluetooth`/rfkill1,
+   plus a possible `hci0` node once `CONFIG_BT=y`); when persisted power is on and only a
+   soft block is present, `playos-bt` unblocks it at startup (hard block cannot be
+   cleared), and it never reports powered while blocked.
 7. **Shell UI (v1):** Settings → Input gains a `settings_input_cursor` row model:
    - Row 0: **Bluetooth** toggle On/Off (only when `wireless.bluetooth` capability is true
      and `present` is true; shows `Blocked` when rfkill-blocked).
@@ -230,8 +255,12 @@ uid-1001 cannot reach the bus; QEMU/Intel unchanged; evidence and parked checks 
      last row; L1/R1 unchanged. The pairing view shows a bounded “Searching…” state
      (25 s), discovered devices (A pairs, B cancels), and pairing status; no PIN/passkey
      UI in v1. Hide the Bluetooth rows entirely when capability/status is unsupported;
-     keep existing diagnostics and cursor bounds valid. Host tests for row/cursor/status
-     mapping; Ally screenshots.
+     keep existing diagnostics and cursor bounds valid. The Settings Input tab has no
+     content scroll today: bound the visible device rows and add vertical scroll/clipping
+     (same approach as the S114 System-screen list) so a long paired list cannot overflow
+     the panel. Reset `settings_input_cursor`, the pairing substate and the poll timer in
+     `settings_select_tab` and `screen_settings_enter` alongside the existing cursor
+     resets. Host tests for row/cursor/status mapping; Ally screenshots.
 8. **No new game-facing API:** shell uses `libplayos-trusted` wrappers; `libplayos` public
    ABI stays frozen. Games receive paired controllers through evdev as today. Bluetooth
    audio is deferred (ADR-0007).
@@ -242,6 +271,8 @@ uid-1001 cannot reach the bus; QEMU/Intel unchanged; evidence and parked checks 
    `playos-reference-devices/rog-ally/device-profile.toml`; change the
    `playos-platform-api` `wireless.bluetooth` probe to require at least one
    `/sys/class/bluetooth/hci*` node (not just the class directory), with fixture tests.
+   Add a small path-parameterised probe helper (or sysfs-root seam) so the fixture tests
+   exercise the real `hci*` check rather than only the existing probe hook.
    Add `playos-reference-devices` and `playos-platform-api` to the required repos.
 11. **Supervision/order:** init's 1 Hz housekeeping waits asynchronously for an `hci*` node
    (bounded, same retry style as the wireless interface wait), then starts in order:
@@ -349,10 +380,10 @@ Decision 7:
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
 | S99-T1 | Add the seven BT/UHID symbols to Ally `linux.config` + `MEDIATEK_MT7922_BT` firmware; audit olddefconfig; build Ally dev rootfs; verify `hci0`/dmesg/firmware on the Ally (`0489:e0f5`) | `playos-refdistro` | not started |
-| S99-T2 | Add minimal `dbus` + `bluez5_utils` (HID/HOG, network/audio/OBEX/tools off); create ADR-0025; implement private bus config/socket (dir 0770, socket 0660 root:playos-trusted, no `/run/dbus`), storage symlink `/var/lib/bluetooth -> /data/bluetooth`, and async `hci*` wait + ordered supervision (dbus → bluetoothd → playos-bt) | `playos-refdistro`, `playos-init`, `playos-spec` | not started |
-| S99-T3 | Implement `playos-bt` bridge (libdbus-1, agent, discovery filter/window, Trusted/Pairable policy, persisted power, `/data/bluetooth`), the full v1 message set incl. `BtDisconnect`, init relay + trusted wrappers, runtime tests, factory-reset scope | `playos-refdistro`, `playos-init`, `playos-runtime` | not started |
-| S99-T4 | Capability/profile: declare `wireless.bluetooth` in rog-ally profile; tighten `playos_device` probe to `hci*`; fixture tests | `playos-reference-devices`, `playos-platform-api` | not started |
-| S99-T5 | Shell Settings → Input Bluetooth rows + pairing view + 1 Hz status polling, cursor model, hidden-when-unsupported, toasts/reasons, host tests | `playos-shell` | not started |
+| S99-T2 | Add minimal `dbus` + `bluez5_utils` (HID/HOG, network/audio/OBEX/tools off; remove/neutralise S30/S40 scripts); create ADR-0025; implement private bus config/socket (dir 0770, socket 0660 root:playos-trusted, services dir, `/tmp/dbus` + machine-id, no `/run/dbus`), `/etc/bluetooth/main.conf` overlay, storage symlink `/var/lib/bluetooth -> /data/bluetooth`, and async `hci*` wait + ordered supervision (dbus → bluetoothd → playos-bt) | `playos-refdistro`, `playos-init`, `playos-spec` | not started |
+| S99-T3 | Implement `playos-bt` package wiring + bridge (libdbus-1, full Agent1, discovery filter/window, Trusted/Pairable policy, persisted power, rfkill semantics, `/data/bluetooth`), the full v1 message set incl. `BtDisconnect`, init relay + trusted wrappers, runtime tests, factory-reset stop/erase/restart | `playos-refdistro`, `playos-init`, `playos-runtime` | not started |
+| S99-T4 | Capability/profile: declare `wireless.bluetooth` in rog-ally profile; tighten `playos_device` probe to `hci*` via a testable helper/seam; fixture tests | `playos-reference-devices`, `playos-platform-api` | not started |
+| S99-T5 | Shell Settings → Input Bluetooth rows + pairing view + 1 Hz status polling, cursor model + reset rules, bounded device list with scroll/clipping, hidden-when-unsupported, toasts/reasons, host tests | `playos-shell` | not started |
 | S99-T6 | Tests + Ally E2E: pair a Bluetooth gamepad (Just Works), verify evdev/libplayos/shell/game input, connect/disconnect/forget, reboot persistence, factory reset, suspend/resume reconnect, uid-1001 denial/no `/run/dbus`; QEMU/Intel no-hci path; screenshots/logs; ADR/`runtime-ipc.md` | `playos-init`, `playos-runtime`, `playos-shell`, `playos-refdistro`, `playos-spec`, `playos-memorymap` | not started |
 | S99-T7 | Close-out: Result write-up, docs/ADR, spec/refdistro/memorymap pins and roadmap/STATUS update | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
 

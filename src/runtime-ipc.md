@@ -552,6 +552,55 @@ Verified on the ROG Ally against the real radio:
 
 ---
 
+## Bluetooth control (Sprint 99, ADR-0025)
+
+Bluetooth follows the same relay pattern as Wi-Fi: the shell sends a request to
+`control.sock`, `playos-init` relays it verbatim to the trusted **`playos-bt`** bridge
+(`/run/playos/bt/bridge.sock`, `root:playos-trusted` 0660), and the bridge replies on the
+same connection. The bridge talks to BlueZ over the **private** trusted-zone D-Bus
+(`/run/playos/dbus/system_bus_socket`); neither the bus nor the bridge is reachable by
+games (uid 1001 is not in `playos-trusted`). The message set stays at `"v": 1`.
+
+Commands are synchronous on the wire: the bridge validates and replies `accepted:true` (or
+`accepted:false` with a `reason`). Discovery runs for a bounded window and stops itself;
+pairing and connect results are reported asynchronously in the next `BtStatusReport`
+(`pairing`, `pair_result`, `pair_reason`, `last_*`), so the shell polls `BtStatus` at 1 Hz
+while the Input tab or pairing view is open and never blocks on a pairing prompt.
+
+| Direction | Message | Fields |
+|---|---|---|
+| shell → init → bt | `BtStatus` | — |
+| bt → shell | `BtStatusReport` | `supported`, `present`, `adapter`, `powered`, `discovering`, `rfkill_blocked`, `pairing`, `pair_address`, `pair_result` (`""`\|`paired`\|`failed`), `pair_reason`, `last_address`, `last_result` (`""`\|`ok`\|`failed`), `last_reason`, `devices[]` of `{address, name, paired, connected, input, rssi}` |
+| shell → init → bt | `BtSetPowered` | `enabled` (bool) → `accepted` + `reason` on failure |
+| shell → init → bt | `BtStartDiscovery` | `seconds` (10–30; default 25) → `accepted`; sets `Pairable` for the window and auto-stops |
+| shell → init → bt | `BtStopDiscovery` | — → `accepted` |
+| shell → init → bt | `BtPair` | `address` → `accepted`; BlueZ `Pair()` runs in the background; result in `BtStatusReport` |
+| shell → init → bt | `BtConnect` | `address` → `accepted`; `Device1.Connect()` runs in the background; result in `BtStatusReport` `last_*` |
+| shell → init → bt | `BtDisconnect` | `address` → `accepted`/`reason` |
+| shell → init → bt | `BtForget` | `address` → `accepted`/`reason` (BlueZ `Adapter1.RemoveDevice`) |
+
+Error `reason` values: `unsupported`, `invalid`, `not_ready`, `rfkill_blocked`, `busy`,
+`not_found`, `auth_failed`, `passkey_unsupported`, `pair_failed`, `connect_failed`,
+`forget_failed`; `no_bridge` (from init) while the Bluetooth stack is not running (no
+adapter, QEMU/Intel, or during startup).
+
+`BtStatusReport.devices[]` lists paired input devices plus discovered input-class/HID
+devices (Peripheral/Keypad/Pointing class, HID `0x1124` / HOG `0x1812` UUIDs, or `input-*`
+icon). During discovery a device whose class is not resolved yet (`Class=0`) is still listed
+when its advertising UUIDs indicate HID/HoG, so BLE controllers are visible before pairing.
+
+`playos-bt` registers a BlueZ `Agent1` with `NoInputNoOutput` for an initiated pairing:
+`RequestConfirmation`/`RequestAuthorization`/`AuthorizeService` are accepted only for the
+requested device; `RequestPinCode`/`RequestPasskey` are rejected and reported as
+`passkey_unsupported` (PIN/passkey UI is parked). After pairing succeeds BlueZ `Trusted` is
+set and `Pairable` is cleared. Adapter power persists in `/data/config/bluetooth-power`
+(default `1`, applied once `bluetoothd` is ready); a soft rfkill block is cleared when
+power-on is persisted, a hard block reports `rfkill_blocked` and never a fake powered state.
+Link keys live only under `/data/bluetooth` (`0700 root:root`); factory reset with
+`erase_config` stops the stack, clears the directory and restarts it.
+
+---
+
 ## Text entry / OSK (designed 2026-09-26)
 
 The OSK is a system service, not a shell widget: any **foreground** client can ask for text, and the
