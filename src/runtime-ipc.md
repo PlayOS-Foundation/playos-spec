@@ -292,7 +292,7 @@ re-applies those files at boot.
 { "v": 1, "type": "DevRestartSsh" }
 { "v": 1, "type": "DevSetDevd", "enabled": false }
 { "v": 1, "type": "DevRestartDevd" }
-{ "v": 1, "type": "DevRestartNetwork" }
+{ "v": 1, "type": "NetworkRestart" }
 ```
 `DevStatus` replies `DevStatusReport` with `supported`, `dev_image`, `ssh_supported`,
 `ssh_enabled`, `ssh_running`, `devd_supported`, `devd_enabled`, `devd_running`.
@@ -301,11 +301,13 @@ The command messages reply with their own type and `accepted: true` or
 `devd_disabled`, `failed`). `DevSetSsh`/`DevSetDevd` persist
 `/data/config/dev-ssh-enabled` and `/data/config/devd-enabled` atomically and
 start/stop the supervised dev service without auto-respawn; `DevRestartSsh`/`DevRestartDevd`
-restart it; `DevRestartNetwork` performs a full supervised network-stack restart
-(`wpa_supplicant` + `dhcpcd` + `playos-net`, health-checked by the S97 tick) for the
-warm-reboot TX-only Wi-Fi recovery. Production images (no dev artifacts) answer
-`unsupported`; only trusted `control.sock` clients can send these messages. The Developer
-screen polls the existing `NetworkStatus` for SSID/IP.
+restart it. `NetworkRestart` is a general network message (available on all images, sent
+from the Network screen's Wi-Fi tab Restart Wi-Fi row): it replies
+`{"v":1,"type":"NetworkRestart","accepted":true|false,"reason":"..."}` and performs the
+full supervised network-stack restart (`wpa_supplicant` + `dhcpcd` + `playos-net`,
+health-checked by the S97 tick) for the warm-reboot TX-only Wi-Fi recovery. Production
+images (no dev artifacts) answer `unsupported` for the `Dev*` messages; only trusted
+`control.sock` clients can send these messages.
 
 ---
 

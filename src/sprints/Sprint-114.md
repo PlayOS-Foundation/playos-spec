@@ -75,6 +75,10 @@ dispatch), `playos-shell/src/screen_settings.c` (row/cursor pattern),
   `playos_supervisor_network_tick` in `supervisor.c` (health probes in `net_health.c`:
   carrier/IPv4/default route). `playos-net` owns wpa_supplicant/dhcpcd and has a bridge
   socket `/run/playos/net/bridge.sock`; init starts the three daemons after `/data`.
+  `playos-net` must survive wpa_supplicant restarts: it holds a control-socket handle, so a
+  stale handle after wpa is killed makes every auto-connect fail with `no_wpa` (observed on
+  0.3.39). It must detect `POLLHUP/POLLERR`/failed control commands, drop the handle, and
+  let `ensure_wpa()` reconnect; the full restart kills wpa before playos-net.
 - **Shell screen pattern:** System & Power is a 12-row System grid (`screen_system.c`
   `k_system_labels`, `screen_system_item_count()`); S98 added a cursor-based
   Performance & Power tab and `settings_*_cursor` state in `include/shell.h`. New
@@ -174,12 +178,12 @@ verified over repeated warm reboots; host tests and QEMU production checks pass.
      absent; refused with `ssh_disabled` when off).
    - **Developer companion** (devd) — `On` / `Off` (hidden if devd absent).
    - **Restart developer companion** — A restarts devd (hidden if devd absent).
-   - **Network** — read-only line showing `SSID • IP` / state / `--` (from the existing
-     `NetworkStatus` request; init's Dev status stays dev-service-only).
-   - **Restart Wi-Fi** — A runs a full supervised network-stack restart (wpa_supplicant +
-     dhcpcd + playos-net; health-checked via the S97 tick) and returns a toast/status.
-   Poll `DevStatus` and `NetworkStatus` at 1 Hz while the screen is open; also refresh on
-   row actions.
+   The Developer Companion screen owns only the SSH and devd rows. Network recovery stays
+   on the **Network screen**: the Wi-Fi tab gains a **Restart Wi-Fi** row (after Rescan,
+   before Disconnect) that sends `NetworkRestart` for the full supervised network-stack
+   restart (wpa_supplicant + dhcpcd + playos-net; health-checked via the S97 tick);
+   available on all images.
+   Poll `DevStatus` at 1 Hz while the Developer screen is open; refresh on row actions.
 4. **IPC (additive v1 on `control.sock`, handled/relayed by init):**
    - `DevStatus` → `DevStatusReport` with `supported`, `dev_image`, `ssh_supported`,
      `ssh_enabled`, `ssh_running`, `devd_supported`, `devd_enabled`, `devd_running`
@@ -189,9 +193,11 @@ verified over repeated warm reboots; host tests and QEMU production checks pass.
    - `DevRestartSsh {}` → reply accepted or `ssh_disabled`/`unsupported`/`failed`.
    - `DevSetDevd {"enabled":bool}` → reply; persist `/data/config/devd-enabled`.
    - `DevRestartDevd {}` → reply accepted or `devd_disabled`/`unsupported`/`failed`.
-   - `DevRestartNetwork {}` → reply accepted; full network-stack restart runs from the
-     housekeeping tick (never blocks PID 1); the shell's `NetworkStatus` polling reflects
-     the recovered state.
+   - `NetworkRestart` (general network message, not dev-only) → reply
+     `{"v":1,"type":"NetworkRestart","accepted":true}` or `accepted:false` + `reason`;
+     the full network-stack restart runs from the housekeeping tick (never blocks PID 1);
+     the shell's `NetworkStatus` polling reflects the recovered state. Runtime wrapper:
+     `playos_trusted_restart_network(fd, reason, ...)`.
    Persistence files are plain one-value files under `/data/config` written atomically;
    absent/malformed = enabled for SSH/devd (current dev behaviour). `erase_config`
    factory reset removes them and restores defaults. Only trusted shell/init clients
@@ -324,9 +330,9 @@ verified over repeated warm reboots; host tests and QEMU production checks pass.
 |---|---|---|---|
 | S114-T1 | Investigate warm-reboot MT7921e Wi-Fi failure: reproduce on Ally, capture logs, choose full network-restart vs radio-reset fix; implement `playos_supervisor_network_restart` + bounded boot liveness probe (no PID1 blocking) | `playos-init`, `playos-refdistro` | not started |
 | S114-T2 | Dev service state machine: enable/disable persistence for SSH and devd, suppress auto-restart on deliberate stop, restart actions, dev artifact gating; init host tests | `playos-init` | not started |
-| S114-T3 | Add `DevStatus`, `DevSetSsh`, `DevRestartSsh`, `DevSetDevd`, `DevRestartDevd`, `DevRestartNetwork` IPC handlers + replies/logging; `runtime-ipc.md` contract | `playos-init`, `playos-spec` | not started |
+| S114-T3 | Add `DevStatus`, `DevSetSsh`, `DevRestartSsh`, `DevSetDevd`, `DevRestartDevd` + general `NetworkRestart` IPC handlers + replies/logging; `runtime-ipc.md` contract | `playos-init`, `playos-spec` | not started |
 | S114-T4 | `libplayos-trusted` dev wrappers + fake-server runtime tests | `playos-runtime` | not started |
-| S114-T5 | Shell `SCREEN_DEVELOPER` + System dev-only row + Developer Companion rows/polling/cursor/toasts; host model tests; screen-wiring check | `playos-shell` | not started |
+| S114-T5 | Shell full-screen `SCREEN_DEVELOPER` + System dev-only row (System grid scrolls) + SSH/devd rows/polling/cursor/toasts; Network Wi-Fi tab Restart Wi-Fi row + toast; host model tests; screen-wiring check | `playos-shell` | not started |
 | S114-T6 | Ally E2E: dev screen via controller; SSH off closes port 22 + reboot persistence; Restart SSH; devd toggle/restart; Restart Wi-Fi; 3+ warm reboots without manual reconnect (or UI recovery evidence); S97 suspend/resume regression; QEMU/production no-dev-surface checks; screenshots/logs | `playos-init`, `playos-runtime`, `playos-shell`, `playos-refdistro` | not started |
 | S114-T7 | Close-out: Result, docs/pins, roadmap/STATUS and parked update | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
 
