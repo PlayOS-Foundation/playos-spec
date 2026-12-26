@@ -11,8 +11,8 @@ the `playos-raylib` skill and generic `playos-sdk` skill work on the layered Spr
 (including SDL3/Meson and current templates); SDK docs carry current versions, compatibility
 guidance and last-verified evidence; lightweight SDK verification runs in CI.
 
-**Status:** 🟡 Specified (2026-12-24; revised 2026-12-26 for S105/S106/S112 SDK surfaces) —
-implementation not started.
+**Status:** 🟢 Done (2026-12-26) — docs/skills truth pass and lightweight SDK verification
+implemented; see Result.
 
 **Sequencing:** First sprint of the SDK maturity lane (S90–S95); can start immediately and is
 independent of the identity/product lanes. Touches `playos-tools`, `playos-refdistro`
@@ -65,13 +65,17 @@ and `playos-memorymap/STATUS.md` §Pins vs HEAD.
   quickstart/command table, troubleshooting and an explicit SDK/image/API/version matrix.
 - `docs/graphics.md` still contains stale capability-matrix rows citing **Mesa 26.1.6 /
   S55–S58** evidence while the current image stack is S84 (**Mesa 26.3.2, kernel 7.4,
-  wlroots 0.20.2**), plus SDL3 3.4.20/cglm 0.9.7; current `libplayos` is library **0.7.0**
-  (`PLAYOS_API_VERSION 1`). Current device image track is `dev-v0.3.29`.
+  wlroots 0.20.2**), plus SDL3 3.4.20/cglm 0.9.7; its Raylib ES3 row also says “17 samples”
+  while `playos-samples/` now has 16 raylib apps (20 sample dirs incl. raw WSI and
+  `cloud-demo`); current `libplayos` is library **0.7.0** (`PLAYOS_API_VERSION 1`). Do not
+  pin a specific dev image track in docs; the current local dev track is 0.3.49 (S116).
 - **Stale agent skill:** `playos-refdistro/.kimi-code/skills/playos-raylib/SKILL.md` still
   checks `$SDK/include/raylib.h`, `$SDK/lib/libraylib.so` and `$SDK/desktop/raylib/...` (the
   pre-S57 layout), and its bundled `templates/CMakeLists.txt` uses old `RAYLIB_INCLUDE_DIR` /
-  `PLAYOS_SDK/include` hints. The canonical templates in `playos-tools/templates/` use the
-  current `raylib-playos.pc` / `RAYLIB_DIR` layout. There is no generic `playos-sdk` skill.
+  `PLAYOS_SDK/include` hints. The bundled `templates/` directory is also incomplete (only
+  `CMakeLists.txt` and `manifest.json`, no `src/main.c`), so copying it scaffolds a project
+  that cannot build. The canonical templates in `playos-tools/templates/` use the current
+  `raylib-playos.pc` / `RAYLIB_DIR` layout. There is no generic `playos-sdk` skill.
 - **Docs/tooling drift:** `playos-tools/README.md` is two lines; `playos-tools/AGENTS.md` and
   `.github/copilot-instructions.md` mention packaging/templates/deployment as if implemented
   and do not yet accurately describe SDL3/Meson/cloud surfaces; `playos-samples/sdk-reference/README.md`
@@ -95,9 +99,23 @@ and `playos-memorymap/STATUS.md` §Pins vs HEAD.
   paths (`sdk/frameworks/raylib/...`) and the `raylib-playos` pkg-config. For SDL3 use
   `frameworks/sdl3` + `sdl3.pc` + `playos-sdl.pc` and Meson for `sdl3-game`.
 - **Historical migration table exemption:** `docs/sdk.md` intentionally lists removed pre-S57
-  paths in its “Migration from the pre-Sprint-57 SDK layout” table. The doc checker must
-  scope to **active instructions/examples** and explicitly exempt that historical migration
-  section; do not fail on intended history.
+  paths in its “Migration from the pre-Sprint-57 SDK layout” table (currently lines 368–381).
+  The doc checker must scope to **active instructions/examples** and explicitly exempt that
+  historical migration section by heading (`## Migration from the pre-Sprint-57 SDK layout`
+  to the next `## `), not by line number, so the exemption survives edits; do not fail on
+  intended history. Add a positive (exempted historical table) and negative (active stale
+  path) test case for it.
+- **SDK scripts are `#!/bin/sh`:** all `sdk/scripts/*.sh` are POSIX-sh; `lib-meson-device.sh`
+  is a sourced helper with no shebang. The checker must run `sh -n` on all of them (not only
+  `bash -n`) and must not treat the sourced helper as an executable entry point. Python
+  checks must compile in-memory / to a temp file so the checker itself never writes
+  `__pycache__` (untracked `__pycache__` exists today in `sdk/scripts/` and
+  `tools/playos-dev/`; only tracked/staged copies are a failure).
+- **Command-path convention:** active docs should use `"$PLAYOS_SDK/scripts/<script>"`
+  (works from any cwd once `PLAYOS_SDK` is exported); `sdk.md` currently mixes that with
+  `sdk/scripts/<script>` (repo-relative). Normalize active commands to `$PLAYOS_SDK/...` and
+  have the checker accept both forms, resolving referenced scripts/templates/docs against
+  the repo tree.
 - **Four templates, not three:** `sdl3-game` is Meson/no-`CMakeLists.txt`; update template
   list/README/docs/checks and `playos-sdk` skill routing for all four. `validate-templates.sh`
   expects all four; do not drop SDL3 when touching templates.
@@ -166,9 +184,10 @@ commands verified.
 2. **Skill layout stays consistent:** canonical skills live in
    `playos-refdistro/.kimi-code/skills/`, with user shims in
    `~/.kimi-code/skills/`. Fix `playos-raylib` in place (current layered SDK paths, SDL3/Meson
-   notes as relevant, canonical `raylib-game` template synced or duplicate removed) and add a
-   generic `playos-sdk` skill covering core/raw/raylib/SDL3+Meson/cloud/profiles/desktop/
-   emulator workflows.
+   notes as relevant) and **remove its bundled `templates/` directory** (incomplete and
+   divergent) so the skill scaffolds from canonical `playos-tools/templates/raylib-game`; add
+   a generic `playos-sdk` skill covering core/raw/raylib/SDL3+Meson/cloud/profiles/desktop/
+   emulator workflows. Add `playos-sdk` to `playos-refdistro/AGENTS.md`'s skills pointer.
 3. **Docs are evidence-dated and current:** state the verified stack (kernel 7.4, Mesa 26.3.2,
    wlroots 0.20.2, raylib 6.0, SDL3 3.4.20/cglm 0.9.7, `PLAYOS_API_VERSION 1`, `libplayos`
    0.7.0) and date/commit context; do not present S55–S58 Mesa 26.1.6 measurements as current
@@ -206,14 +225,20 @@ commands verified.
    SDL3/Meson/cloud sections and links to `sdl3-porting.md`/`cloud-services.md` are accurate;
    keep historical migration paths clearly marked as historical for the checker.
 - `docs/graphics.md`: refresh capability-matrix evidence to the current S84 + SDL3 stack and
-   remove/replace stale Mesa 26.1.6/S55–S58 claims; retain SDL3/Taisei/porting references and
-   ensure template references match all four canonical templates.
+   remove/replace stale Mesa 26.1.6/S55–S58 claims (Mesa 26.3.2, Vulkan loader 1.4.317 /
+   RADV 1.4.363, kernel 7.4, wlroots 0.20.2); re-count the raylib samples (16, not 17) and
+   re-date the evidence note; retain SDL3/Taisei/porting references and ensure template
+   references match all four canonical templates.
 - `docs/sdl3-porting.md` and `docs/cloud-services.md`: audit paths/versions/commands against
-   the current scripts/templates/headers; add last-verified/version context where appropriate
-   and link them from README/sdk index (do not rewrite normative contracts).
+   the current scripts/templates/headers (fix the missing `$`/quotes in `cloud-services.md`
+   build commands `PLAYOS_SDK/scripts/...`); add last-verified/version context where
+   appropriate and link them from README/sdk index (do not rewrite normative contracts).
 - Template READMEs (all four) and `playos-samples/sdk-reference/README.md` (plus
-   `cloud-demo` docs if touched by S112): update stale layout paths, old validation dates and
-   command style; point at current profile commands and `PLAYOS_SDK` usage.
+   `cloud-demo` docs if touched by S112): update stale layout paths, old validation dates
+   (sdk-reference still says 2026-09-22, uses `sdk/scripts/build-device.sh sdk-reference`,
+   and names `libraylib.so.6`) and command style; point at current profile commands and
+   `$PLAYOS_SDK/scripts/...` usage; re-run the device/desktop builds before recording fresh
+   evidence (emulator may stay as previously recorded if not re-run).
 - `playos-tools/AGENTS.md` / `.github/copilot-instructions.md`: keep rules but accurately
    describe implemented build/template/cloud/validation surface and label packaging/deployment
    as planned through Sprints 91–94; remove stale “three templates” assumptions.
@@ -221,7 +246,8 @@ commands verified.
 ### Skills
 
 - Fix `playos-raylib/SKILL.md` preconditions, build/run/device snippets and template CMake for
-  the layered SDK:
+  the layered SDK (remove the incomplete bundled `templates/` dir; scaffold from
+  `playos-tools/templates/raylib-game`):
   - verify framework paths under `$PLAYOS_SDK/frameworks/raylib/...` and desktop under
     `frameworks/raylib/desktop`;
   - use `raylib-playos` / `raylib-playos-gl43` pkg-config or the canonical template CMake;
@@ -276,10 +302,10 @@ Add `playos-tools/tools/check-sdk-docs.sh` (or equivalent) that:
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S90-T1 | Refresh `README.md`, `docs/sdk.md`, `docs/graphics.md`, `docs/sdl3-porting.md`, `docs/cloud-services.md`, all four template READMEs and `sdk-reference` evidence to current S84+SDL3/Meson/cloud/layered SDK reality with version matrix and implemented-vs-planned clarity (minimal command table only) | `playos-tools`, `playos-samples` | not started |
-| S90-T2 | Fix `playos-raylib` skill + bundled templates for Sprint-57+ paths and sync/remove duplicate against canonical `templates/raylib-game`; add canonical `playos-sdk` skill (raylib/SDL3+Meson/raw/cloud/profiles) and user shim; update refdistro docs pointer | `playos-refdistro` | not started |
-| S90-T3 | Add SDK doc/path/script consistency checker (with historical migration exemption and four-template/SDL3/Meson/cloud coverage) + lightweight `sdk-verify.yml` CI; document full smoke prerequisites; verify active paths/commands | `playos-tools` | not started |
-| S90-T4 | Close-out: Result, spec pin/roadmap/STATUS/future SDK feature page updates | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S90-T1 | Refresh `README.md`, `docs/sdk.md`, `docs/graphics.md`, `docs/sdl3-porting.md`, `docs/cloud-services.md`, all four template READMEs and `sdk-reference` evidence to current S84+SDL3/Meson/cloud/layered SDK reality with version matrix and implemented-vs-planned clarity (minimal command table only) | `playos-tools`, `playos-samples` | done |
+| S90-T2 | Fix `playos-raylib` skill + bundled templates for Sprint-57+ paths and sync/remove duplicate against canonical `templates/raylib-game`; add canonical `playos-sdk` skill (raylib/SDL3+Meson/raw/cloud/profiles) and user shim; update refdistro docs pointer | `playos-refdistro` | done |
+| S90-T3 | Add SDK doc/path/script consistency checker (with historical migration exemption and four-template/SDL3/Meson/cloud coverage) + lightweight `sdk-verify.yml` CI; document full smoke prerequisites; verify active paths/commands | `playos-tools` | done |
+| S90-T4 | Close-out: Result, spec pin/roadmap/STATUS/future SDK feature page updates | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -308,8 +334,9 @@ Add `playos-tools/tools/check-sdk-docs.sh` (or equivalent) that:
 ## Test Strategy
 
 - **Host:** doc/path consistency check (including migration-exempt negative/positive cases),
-  `bash -n`/`sh -n` on SDK scripts, Python compile checks for `validate-manifest.py` and
-  `tools/playos-dev/*.py`, skill template canonical/sync checks, markdown/link checks if
+  `sh -n` on all `sdk/scripts/*.sh` (all `#!/bin/sh`; `lib-meson-device.sh` is sourced),
+  Python in-memory compile checks for `validate-manifest.py` and `tools/playos-dev/*.py`
+  without writing `__pycache__`, skill template absence/sync checks, markdown/link checks if
   available.
 - **Exported SDK (manual/self-hosted when available):** run `sdk/scripts/validate-templates.sh`
   (all four templates incl. SDL3/Meson) and `smoke.sh` after the skill/template and docs
@@ -337,5 +364,86 @@ Add `playos-tools/tools/check-sdk-docs.sh` (or equivalent) that:
 
 ## Result
 
-**Closed:** _pending_ — fill at close-out with docs/skills commits, check/CI evidence, current
-stack/version matrix, migration-exemption test evidence and parked checks.
+**Closed:** 2026-12-26 — docs/skills truth pass and lightweight SDK verification
+implemented across `playos-tools`, `playos-refdistro` (skills/AGENTS), `playos-samples`
+(docs), `playos-spec` and `playos-memorymap`; no runtime, CLI, packaging or `libplayos`
+ABI/behavior changes.
+
+### Changes
+
+- **`playos-tools` `7e63045`**
+  - `README.md` rewritten as the SDK entry point (layered SDK, four templates, quick start,
+    implemented-vs-planned S91–S95); `AGENTS.md` and `.github/copilot-instructions.md`
+    updated to the implemented surface and planned tooling.
+  - `docs/sdk.md`: Quick reference command table, SDK/image compatibility matrix
+    (`PLAYOS_API_VERSION 1` minor 7, `libplayos` 0.7.0, raylib 6.0 ES3/GL43, SDL3 3.4.20 /
+    cglm 0.9.7, S84 stack), troubleshooting table, normalized `$PLAYOS_SDK/scripts/...`
+    commands, four-template list and skill routing.
+  - `docs/graphics.md`: re-dated to the S84 stack (Mesa 26.3.2, kernel 7.4, wlroots 0.20.2,
+    Vulkan loader 1.4.317 / RADV 1.4.363), raylib sample count corrected to 16, evidence
+    references updated.
+  - `docs/sdl3-porting.md`: last-verified/version note and `templates/sdl3-game` pointer.
+  - `docs/cloud-services.md`: last-verified/version note; fixed build commands that were
+    missing `$`/quotes (`PLAYOS_SDK/scripts/...`).
+  - Template READMEs (all four): cross-links to `docs/graphics.md`/`docs/sdk.md`
+    (`sdl3-game` also `docs/cloud-services.md`).
+  - `tools/check-sdk-docs.sh`: doc/path/skill/syntax/manifest checker — required files
+    (four templates, SDK scripts, cmake/meson/frameworks-src/perf), heading-scoped
+    exemption for `docs/sdk.md` § Migration from the pre-Sprint-57 SDK layout with
+    positive/negative self-tests, markdown link resolution, coverage markers, active
+    script/scaffolding path resolution, canonical skill + template absence/sync checks
+    (skipped when siblings absent), `sh -n` / `bash -n`, in-memory Python compile (no
+    `__pycache__`), git hygiene (no tracked/staged pycache or generated SDK payload),
+    template manifest validation.
+  - `.github/workflows/sdk-verify.yml`: runs the checker and template manifest validation
+    on push/PR/workflow_dispatch.
+- **`playos-refdistro` `7c3e784`**
+  - `playos-raylib` skill fixed to the layered SDK: preconditions use
+    `sdk/frameworks/raylib/...` + `sdk/desktop/install/...`; scaffolds from canonical
+    `playos-tools/templates/raylib-game`; incomplete/divergent bundled `templates/`
+    removed; GL43 variant, `playos_sdl`/SDL3 routing, cloud manifest validation and planned
+    S94 deploy note added.
+  - New canonical `playos-sdk` skill (layout, export, three profiles, raw/raylib/SDL3+Meson,
+    `playos_sdl`, cloud, validation, prereqs, implemented-vs-planned, pitfalls).
+  - `AGENTS.md` skills pointer updated. User shims updated locally
+    (`~/.kimi-code/skills/playos-sdk.md`, `playos-raylib.md`; out of git, recorded here).
+- **`playos-samples` `f90da92`**
+  - `sdk-reference/README.md`: current `$PLAYOS_SDK/scripts/...` commands; validation table
+    refreshed 2026-12-26 (device musl + desktop glibc builds; `libraylib.so.600` +
+    `libplayos.so.0` NEEDED); emulator evidence explicitly marked last-run 2026-09-22.
+  - `cloud-demo/README.md`: libplayos 0.7.0 / verified-date note.
+
+### Verification
+
+- `bash tools/check-sdk-docs.sh`: **188 checks, 0 failures** locally (skills/samples/git
+  checks active); repo-only copy simulating CI: **159 checks, 0 failures** (sibling checks
+  skipped as designed). Migration exemption: historical section still matches the stale-path
+  regex (exemption needed) while active `docs/sdk.md` lines do not; synthetic stale line is
+  detected.
+- `playos-spec/tools/check-sprints.sh`: 130 sprint documents, 0 failures, 0 warnings.
+- Fresh `playos-refdistro/scripts/export-sdk.sh output/ally`: rc=0.
+- `"$PLAYOS_SDK/scripts/validate-templates.sh"`: rc=0, 8/8 variants (gl-wsi gles3/gl46/
+  desktop, vulkan-wsi + SPIR-V, raylib-game es3/gl43/desktop, sdl3-game Meson).
+- `"$PLAYOS_SDK/scripts/smoke.sh"` (fresh export, samples/templates from the workspace):
+  rc=0 — host `playos_sdl` tests, pkg-config isolation, LTO plugin, SDL3 closure
+  compile/link, sdk-reference device+desktop, raw GL/Vulkan WSI device+desktop, all
+  templates.
+- `sdk-reference` device/desktop builds: rc=0 on 2026-12-26 (musl / glibc, `libraylib.so.600`,
+  `libplayos.so.0`).
+- `.github/workflows/sdk-verify.yml` YAML parses (PyYAML); GitHub Actions run recorded by
+  the push (no exported SDK required — lightweight check only).
+- `playos-memorymap/tools/check-map.sh`: headers, links, STATUS shape, recipes and gotchas
+  pass; pre-existing token-budget failures remain (`STATUS.md` ~21.7k vs 14k,
+  `08-gotchas.md` ~16.9k vs 14k) — not introduced by S90.
+
+### Parked
+
+- Full exported-SDK `smoke.sh` / `validate-templates.sh` remain manual/self-hosted; the
+  GitHub workflow runs only the lightweight checker until the standalone SDK bundle (S92).
+- `sdk-reference` desktop windowed run not performed (no display in this session); emulator
+  run not re-run in S90 (last recorded PASS 2026-09-22).
+- Device/QEMU validation: none required (docs/skills/CI only).
+- Deep quickstart/cookbook/API content remains S95; unified CLI/scaffolding remains S91+.
+- `playos-tools` still generates untracked `sdk/scripts/__pycache__` and
+  `tools/playos-dev/__pycache__` on disk when run; they are ignored and the checker rejects
+  tracked/staged copies.
