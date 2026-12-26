@@ -9,7 +9,7 @@ vertically scrolling grid that keeps the current card size and preview strip.
 preview strip); opening it gives a dedicated Bluetooth tab with adapter toggle, pairing flow
 and paired-device list; Controller & Input returns to the read-only live input diagnostic.
 
-**Status:** ✅ Done (2026-12-26) — implemented and verified on the ROG Ally (dev image `0.3.45`).
+**Status:** ✅ Done (2026-12-26) — implemented and verified on the ROG Ally (dev image `0.3.47`).
 
 **Sequencing:** Follow-up to [Sprint 99](Sprint-99.md) (Bluetooth bridge + Settings → Input UI)
 and [Sprint 114](Sprint-114.md) (System grid scrolling pattern). Independent of the
@@ -352,18 +352,24 @@ and screen wiring checker pass with zero new warnings; Ally screenshots verified
 
 ## Result
 
-**Closed:** 2026-12-26 — implemented in `playos-shell` `65a8e2f` and verified on the ROG Ally
-dev image `0.3.45` (active slot b).
+**Closed:** 2026-12-26 — implemented in `playos-shell` (`65a8e2f` base; follow-ups `d9b29cb`
+row-aligned scroll + unclipped card borders, `42d52b2` larger centred card icons, `8592b0a`
+vertical navigation from any column onto a partial last row) and verified on the ROG Ally
+dev image `0.3.47` (active slot a).
 
 - **Settings hub:** 9 cards in the new order (Display & Video, Appearance & Theme, Audio &
   Voice, Controller & Input, **Bluetooth**, Performance & Power, Network, Storage & Saves,
   System & Updates), 4-column × 2-visible-row grid with vertical scroll: scissor-clipped card
-  grid (pattern from S114 System), focused-card scroll-ensure with margin, right-edge scroll
-  dots (3 rows), fixed preview strip, ±1 wrap horizontal / ±4 clamped vertical navigation,
-  Up from row 0 enters the topbar, preview always follows the focused card, and the hub polls
-  `BtStatus` at 1 Hz so the Bluetooth card summary shows `On` / `Off • N paired` / `Blocked` /
-  `Searching…` / `Pairing…` / `No adapter` / `Not available`. Pure geometry/navigation/scroll
-  model added in `src/settings_hub_model.c/.h` with `tests/test_settings_hub.c`.
+  grid with vertical padding so the top/bottom card borders and focus glow are not clipped,
+  row-snapped scroll (two complete rows always visible: rows 0+1 or 1+2), right-edge scroll
+  dots (3 rows), fixed preview strip, ±1 wrap horizontal navigation, Up from row 0 enters
+  the topbar, preview always follows the focused card, and the hub polls `BtStatus` at 1 Hz so
+  the Bluetooth card summary shows `On` / `Off • N paired` / `Blocked` / `Searching…` /
+  `Pairing…` / `No adapter` / `Not available`. Vertical navigation preserves the column when
+  possible and clamps onto the last card of a partial last row (`8592b0a`), so Down scrolls
+  the grid from any column. Card icons are larger (48u) and horizontally centred in the upper
+  card area (`42d52b2`). Pure geometry/navigation/scroll model in
+  `src/settings_hub_model.c/.h` with `tests/test_settings_hub.c`.
 - **Dedicated Bluetooth tab:** new `SHELL_TAB_BLUETOOTH` (enum order DISPLAY, AUDIO, POWER,
   INPUT, BLUETOOTH, APPEARANCE; `TAB_COUNT=6`); hub card 4 opens it; debug route `bluetooth`
   added in `main.c`; L1/R1 cycles six tabs. The S99 UI moved here unchanged in protocol:
@@ -392,9 +398,13 @@ dev image `0.3.45` (active slot b).
   Blocked (soft rfkill; Pair device hidden) / pairing view (`discovery started for 25 s`,
   `Searching for devices...`); Input diagnostic screenshot; TL (L1) → Input and TR (R1) →
   Bluetooth tab cycling; hub card mappings: System → System screen, Network → Network screen,
-  Storage → "Storage & saves tools are coming soon" toast; final `0.3.45` boots normal (slot
-  b, shell SHA `a87083ea…`, no bind mount, no debug override, scene `users`, physical
-  controller bound, Bluetooth stack 3 daemons, power file `1`).
+  Storage → "Storage & saves tools are coming soon" toast; follow-up screenshots verified
+  row-snapped scroll with full card borders, larger centred icons, and DPAD from column 2
+  (Performance & Power) landing on System & Updates with the third row scrolled into view;
+  final `0.3.47` boots normal (slot a, shell SHA matching the built target, no bind mount, no
+  debug override, scene `users`, physical controller bound, Bluetooth stack 3 daemons, power
+  file `1`). The intermediate `0.3.46` image exposed the partial-row vertical-navigation gap
+  and was replaced by `0.3.47`.
 - **Parked:** real Bluetooth controller pairing rows on device (S99 §Parked 22c; no controller
   available — UI rows/model covered by tests and pairing view verified); production image
   rebuild/lint; QEMU boot check (kernel/runtime unchanged); headset/audio support remains out
