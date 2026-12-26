@@ -13,7 +13,7 @@ offline/unlinked messaging when not, and go to the Account screen to link — wi
 tokens, controller-only navigation (A select, B back, visible inline labels), no
 resurrected hint bars, and the screen wiring checker green.
 
-**Status:** 🟡 Specified (2026-12-25) — implementation not started.
+**Status:** 🟢 Done (2026-12-26) — implemented and host-verified; Ally hot-swap parked.
 
 **Sequencing:** Requires S112 (trusted shell/libplayos cloud API + local files) and
 S110/S111 services; S78/S101 shell OpenXMB patterns and S102 durable-store patterns are
@@ -288,4 +288,33 @@ No `playos-cloud`, `playos-platform-api`, `playos-samples` or image changes (S11
 
 ## Result
 
-**Closed:** — (filled at close-out).
+**Closed:** 2026-12-26.
+
+- **playos-shell** `6a60e04`: new `SCREEN_TROPHIES` (`screen_trophies.c`) and
+  `SCREEN_LEADERBOARD` (`screen_leaderboard.c`) OpenXMB screens with full wiring
+  (enum, enter/update/draw, state resets, PERF scenes `trophies`/`leaderboard`, debug
+  routes `trophies`/`achievements` and `leaderboard`/`leaderboards`, HUD ownership).
+  System gains **Trophies**; Game Detail gains focusable **Trophies** and
+  **Leaderboards** rows (D-pad selects, A opens; Launch stays row 0 and A still
+  launches by default) with local summary counts.
+- **Models/data:** `cloud_models.c/.h` (tolerant manifest/local/online/leaderboard
+  parsing, hidden masking, progress fractions, points, score/unit/duration formatting,
+  privacy-safe player labels, status/offline/unlinked labels, new-unlock detection);
+  `cloud_data.c/.h` read-only manifest + `saves/.playos/cloud/*.json` loader;
+  `cloud_worker.c/.h` single pthread refresh worker with generation guard and bounded
+  S112 `playos_cloud_shell_get`; `cloud_seen.c/.h` durable last-seen unlocks via
+  `libplayos-store`; `cloud_ui.c` shared worker ownership/shutdown.
+- **States:** local-first render immediately; linked+online refreshes on the worker and
+  merges on a later frame; offline shows local/cached data with explicit status; unlinked
+  shows local data plus **Y Link account → SCREEN_ACCOUNT**; empty/error inline states
+  without blocking; unlock toast + `NEW` marker from new local unlocks.
+- **Tests:** host build zero warnings; CTest **24/24** (new `cloud_models`,
+  `cloud_data`, `cloud_worker`; `screen_wiring` green for 19 enum screens). Fixtures
+  cover manifest parsing, local queue merge, offline/unlinked labels, hidden masking,
+  online achievement/leaderboard merge, stale generation guard, worker submit/poll and
+  durable last-seen reload.
+- **Parked:** Ally hot-swap screenshots of linked/offline/unlinked states and visual
+  review (no musl shell rebuild on this host); in-game overlay trophy toast (no existing
+  overlay notification path; in-shell toast + NEW markers implemented); live VPS round
+  trip from the shell (covered by host fixtures/mock worker).
+
