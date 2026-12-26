@@ -403,7 +403,7 @@ are metadata until S89 closes the consumer migration.
 | M2 | [91](Sprint-91.md) — Unified `playos` CLI and Project Scaffolding | **done** (2026-12-26) | **M1**; touches `playos-tools` SDK CLI/templates |
 | M3 | [92](Sprint-92.md) — Reproducible Standalone SDK Distribution and Versioning | **done** (2026-12-26) | **M2**; may overlap M4; touches `playos-refdistro`, `playos-tools` |
 | M4 | [93](Sprint-93.md) — Deterministic `.gpk` Packaging, Signing and Store Tooling | **done** (2026-12-26) | **M2**; may overlap M3; canonical P1 for S24 and gates S24 P2 + S94; touches `playos-tools`, spec package/store docs |
-| M5 | [94](Sprint-94.md) — SDK Device Deploy, Run and Log Loop | **specified** (2026-12-24) | **M4**; touches `playos-tools`, `playos-devd` in `playos-refdistro` |
+| M5 | [94](Sprint-94.md) — SDK Device Deploy, Run and Log Loop | **specified** (2026-12-24; readiness-reviewed 2026-12-26) | **M4** (done); touches `playos-tools`, `playos-devd` in `playos-refdistro`, spec protocol doc |
 | M6 | [95](Sprint-95.md) — SDK Developer Content, API Cookbook and Agent Integration | **specified** (2026-12-24) | **M2** docs can start early; final after M1–M5; touches SDK docs/templates/samples/skills |
 
 Lane M turns the layered SDK build toolchain into a mature developer product: truthful docs
@@ -493,7 +493,7 @@ lane alongside it, then complete the SDK/marketplace chain, with optional work l
 | 10 | [91](Sprint-91.md) — Unified `playos` CLI and Project Scaffolding | M (parallel) | after S90 | `playos` CLI + scaffolding/validation |
 | 11 | [93](Sprint-93.md) — Deterministic `.gpk` Packaging, Signing and Store Tooling | M (parallel) | after S91 | canonical packaging/store tooling; gates S24 + S94 |
 | 12 | [92](Sprint-92.md) — Reproducible Standalone SDK Distribution and Versioning | M (parallel) | after S91; may overlap S93 | standalone versioned SDK bundle — **done** |
-| 13 | [94](Sprint-94.md) — SDK Device Deploy, Run and Log Loop | M (parallel) | after S91 + S93 | dev image atomic deploy/run/log |
+| 13 | [94](Sprint-94.md) — SDK Device Deploy, Run and Log Loop | M (parallel) | after S91 + S93 (both done); next | dev image atomic deploy/run/log; readiness-reviewed 2026-12-26 |
 | 14 | [24](Sprint-24.md) — Marketplace v1 (P2 store client, official store, E2E) | C (after M) | after S93 + S27 roles | P1 tooling from S93; can run before or after S94 |
 | 15 | [95](Sprint-95.md) — SDK Developer Content, API Cookbook and Agent Integration | M (parallel) | after S90/S91; final after S92–S94 | starters/API/CI/agent integration |
 | 16 | [65](Sprint-65.md) — Opt-in profiling image and deep diagnostics | D (optional) | optional; independent | separate defconfig only |
