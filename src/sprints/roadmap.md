@@ -160,6 +160,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [111](Sprint-111.md) | PlayOSUniverse P5 Achievements and Trophies | Tenant-scoped achievements service: signed definitions, idempotent unlocks, monotonic progress/list API, Postgres storage, Compose/Caddy deployment — **done 2026-12-25** |
 | [112](Sprint-112.md) | PlayOS SDK Cloud Services Integration (Leaderboards, Achievements, Offline Queue) | Additive `playos_cloud.h` libplayos API, daemon-supplied base URL/trusted shell tickets, local-first saves queue, manifest schema, sample and SDK docs |
 | [113](Sprint-113.md) | PlayOS Shell Cloud Services UI (Trophies and Leaderboards) | OpenXMB Trophies and Leaderboards screens, Game Detail summaries/entry points, offline/unlinked states and non-blocking refresh |
+| [114](Sprint-114.md) | Developer Companion Screen and Warm-Reboot Network Recovery | Dev-only Developer Companion screen (SSH/devd enable/disable/restart, Restart Wi-Fi) and MT7921e warm-reboot network recovery |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -495,6 +496,7 @@ lane alongside it, then complete the SDK/marketplace chain, with optional work l
 | 15 | [95](Sprint-95.md) — SDK Developer Content, API Cookbook and Agent Integration | M (parallel) | after S90/S91; final after S92–S94 | starters/API/CI/agent integration |
 | 16 | [65](Sprint-65.md) — Opt-in profiling image and deep diagnostics | D (optional) | optional; independent | separate defconfig only |
 | 17 | [66](Sprint-66.md) — Optional on-device performance HUD | D (optional) | optional; after S62–S64 soak | dev-marker-gated; after S65 |
+| 18 | [114](Sprint-114.md) — Developer Companion Screen and Warm-Reboot Network Recovery | Follow-up (dev tooling + S97/S98) | after S98 (done); parallel with S99 | dev-only SSH/devd controls + Developer screen, Restart Wi-Fi; bounded boot Wi-Fi recovery for MT7921e warm-reboot TX-only state |
 | — | [20](Sprint-20.md) — Native media/browser client strategy | — | post-MVP assessment only, unscheduled | no implementation work approved |
 
 **Recommended execution notes:**

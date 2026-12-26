@@ -193,6 +193,7 @@
 - [Sprint 111 — PlayOSUniverse P5 Achievements and Trophies](sprints/Sprint-111.md)
 - [Sprint 112 — PlayOS SDK Cloud Services Integration (Leaderboards, Achievements, Offline Queue)](sprints/Sprint-112.md)
 - [Sprint 113 — PlayOS Shell Cloud Services UI (Trophies and Leaderboards)](sprints/Sprint-113.md)
+- [Sprint 114 — Developer Companion Screen and Warm-Reboot Network Recovery](sprints/Sprint-114.md)
 - [Post-MVP Features](post-mvp.md)
 - [Networking Options — Wi-Fi & Bluetooth](sprints/network-options.md)
 - [ROG Ally Input Handling](sprints/input-handling.md)
