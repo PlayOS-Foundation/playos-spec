@@ -9,7 +9,7 @@ vertically scrolling grid that keeps the current card size and preview strip.
 preview strip); opening it gives a dedicated Bluetooth tab with adapter toggle, pairing flow
 and paired-device list; Controller & Input returns to the read-only live input diagnostic.
 
-**Status:** 🟡 Specified (2026-12-26) — implementation not started.
+**Status:** ✅ Done (2026-12-26) — implemented and verified on the ROG Ally (dev image `0.3.45`).
 
 **Sequencing:** Follow-up to [Sprint 99](Sprint-99.md) (Bluetooth bridge + Settings → Input UI)
 and [Sprint 114](Sprint-114.md) (System grid scrolling pattern). Independent of the
@@ -282,11 +282,11 @@ and screen wiring checker pass with zero new warnings; Ally screenshots verified
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S115-T1 | Add pure `settings_hub_model` (9-card order, row/col, ±1 wrap / ±4 clamp nav, scroll clamp/ensure-visible) + host tests; refactor `SETTINGS_HUB_CARDS` to 9 with Bluetooth card, mappings, icon/summary, 4-col scrolling grid with scissor clipping, scroll indicator and synced cursor/preview | `playos-shell` | not started |
-| S115-T2 | Add `SHELL_TAB_BLUETOOTH`, tab/debug-route/hint wiring; move S99 Bluetooth rows/pairing view/poll/toasts into dedicated Bluetooth tab with scroll and "not available" state; restore Controller & Input to read-only diagnostics + hint; reset rules | `playos-shell` | not started |
-| S115-T3 | Host tests and checks: `test_settings_hub`, extend `bt_model` tests for unhidden/unavailable mapping, zero new shell warnings, `tools/check-screen-wiring.sh`, full shell `ctest` | `playos-shell` | not started |
-| S115-T4 | Build Ally dev image with the new shell, update shell pin, deploy/verify on device: hub scrolled screenshots (row 2 visible, indicator), Bluetooth tab screenshots (On/Off/Blocked/Pairing view/paired rows if available), Input diagnostics, L1/R1 tab cycle, topbar focus, debug route; normal boot state restored | `playos-shell`, `playos-refdistro` | not started |
-| S115-T5 | Close-out: Result write-up, pins/roadmap/STATUS update, parked checks (real controller pairing if still unavailable, production image, headset audio note) | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S115-T1 | Add pure `settings_hub_model` (9-card order, row/col, ±1 wrap / ±4 clamp nav, scroll clamp/ensure-visible) + host tests; refactor `SETTINGS_HUB_CARDS` to 9 with Bluetooth card, mappings, icon/summary, 4-col scrolling grid with scissor clipping, scroll indicator and synced cursor/preview | `playos-shell` | done |
+| S115-T2 | Add `SHELL_TAB_BLUETOOTH`, tab/debug-route/hint wiring; move S99 Bluetooth rows/pairing view/poll/toasts into dedicated Bluetooth tab with scroll and "not available" state; restore Controller & Input to read-only diagnostics + hint; reset rules | `playos-shell` | done |
+| S115-T3 | Host tests and checks: `test_settings_hub`, extend `bt_model` tests for unhidden/unavailable mapping, zero new shell warnings, `tools/check-screen-wiring.sh`, full shell `ctest` | `playos-shell` | done |
+| S115-T4 | Build Ally dev image with the new shell, update shell pin, deploy/verify on device: hub scrolled screenshots (row 2 visible, indicator), Bluetooth tab screenshots (On/Off/Blocked/Pairing view/paired rows if available), Input diagnostics, L1/R1 tab cycle, topbar focus, debug route; normal boot state restored | `playos-shell`, `playos-refdistro` | done |
+| S115-T5 | Close-out: Result write-up, pins/roadmap/STATUS update, parked checks (real controller pairing if still unavailable, production image, headset audio note) | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -352,6 +352,50 @@ and screen wiring checker pass with zero new warnings; Ally screenshots verified
 
 ## Result
 
-**Closed:** _pending_ — fill at close-out with hub card model/scroll evidence, Bluetooth tab
-screenshots/behaviour, Input tab restoration, host test counts, Ally image version and parked
-checks (real controller pairing, production image, headset audio note).
+**Closed:** 2026-12-26 — implemented in `playos-shell` `65a8e2f` and verified on the ROG Ally
+dev image `0.3.45` (active slot b).
+
+- **Settings hub:** 9 cards in the new order (Display & Video, Appearance & Theme, Audio &
+  Voice, Controller & Input, **Bluetooth**, Performance & Power, Network, Storage & Saves,
+  System & Updates), 4-column × 2-visible-row grid with vertical scroll: scissor-clipped card
+  grid (pattern from S114 System), focused-card scroll-ensure with margin, right-edge scroll
+  dots (3 rows), fixed preview strip, ±1 wrap horizontal / ±4 clamped vertical navigation,
+  Up from row 0 enters the topbar, preview always follows the focused card, and the hub polls
+  `BtStatus` at 1 Hz so the Bluetooth card summary shows `On` / `Off • N paired` / `Blocked` /
+  `Searching…` / `Pairing…` / `No adapter` / `Not available`. Pure geometry/navigation/scroll
+  model added in `src/settings_hub_model.c/.h` with `tests/test_settings_hub.c`.
+- **Dedicated Bluetooth tab:** new `SHELL_TAB_BLUETOOTH` (enum order DISPLAY, AUDIO, POWER,
+  INPUT, BLUETOOTH, APPEARANCE; `TAB_COUNT=6`); hub card 4 opens it; debug route `bluetooth`
+  added in `main.c`; L1/R1 cycles six tabs. The S99 UI moved here unchanged in protocol:
+  Bluetooth On/Off/Blocked toggle (persists `/data/config/bluetooth-power`), **Pair device**
+  row (only when powered and not rfkill-blocked), bounded **Searching for devices...** pairing
+  view (25 s, A pair, B cancel), paired-device rows (A connect/disconnect, X forget with 3 s
+  confirm), scrollable list with clipping, 1 Hz poll, toasts/reasons, and readable unavailable
+  states ("Bluetooth is starting...", "No Bluetooth adapter found", "Bluetooth is not
+  available on this device"). `bt_model_summary()` added to `bt_model` + host coverage.
+- **Controller & Input:** restored to the read-only live diagnostic (Buttons/Left stick/Right
+  stick + "Live input diagnostic; animations keep full rate.") with the hint "Bluetooth
+  devices are managed in Settings -> Bluetooth."; no Bluetooth rows/cursor; Up enters topbar.
+- **Wiring/index tables:** `settings_area_tab`, `settings_hub_from_tab`,
+  `k_area_titles/details`, `settings_area_summary` (power → 5, network → 6, storage → 7,
+  Bluetooth → 4), `settings_draw_area_icon` (procedural Bluetooth rune at 4), hub activate
+  (network idx 6, system idx 8, storage idx 7 toast), power summary refresh at cursor 5,
+  `settings_select_tab`/`settings_open_area` reset the Bluetooth tab state,
+  `screen_settings_wants_full_rate` true for `TAB_INPUT` and `TAB_BLUETOOTH`.
+- **Host checks:** shell CTest **27/27** (new `settings_hub`, extended `bt_model`), screen
+  wiring checker green, zero new shell warnings. No changes in `playos-init`,
+  `playos-runtime`, `playos-platform-api`, `playos-bt` or the Ally kernel config; only the
+  shell pin moved (`playos-refdistro` `versions.lock`).
+- **Ally evidence (hot-swapped target shell on 0.3.44, then final `0.3.45` image):**
+  hub first screen + scrolled third row (System & Updates focused, dots indicator, preview
+  fixed), topbar focus return; Bluetooth tab On / Off (file 0→1, `power -> off/on` logged) /
+  Blocked (soft rfkill; Pair device hidden) / pairing view (`discovery started for 25 s`,
+  `Searching for devices...`); Input diagnostic screenshot; TL (L1) → Input and TR (R1) →
+  Bluetooth tab cycling; hub card mappings: System → System screen, Network → Network screen,
+  Storage → "Storage & saves tools are coming soon" toast; final `0.3.45` boots normal (slot
+  b, shell SHA `a87083ea…`, no bind mount, no debug override, scene `users`, physical
+  controller bound, Bluetooth stack 3 daemons, power file `1`).
+- **Parked:** real Bluetooth controller pairing rows on device (S99 §Parked 22c; no controller
+  available — UI rows/model covered by tests and pairing view verified); production image
+  rebuild/lint; QEMU boot check (kernel/runtime unchanged); headset/audio support remains out
+  of scope per ADR-0007 (BlueZ HID/HOG only; no audio routing owner).
