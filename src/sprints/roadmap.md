@@ -420,7 +420,7 @@ keep other target configs unchanged.
 | N1 | [96](Sprint-96.md) — ROG Ally ASUS WMI/Armoury Enablement and Firmware Power Profiles | **done** (2026-12-25; kernel + platform_profile/EPP mapping + Ally validation) | —; enables the ASUS WMI/Armoury attributes used by N2/N3 and the Ally MCU path for N2 |
 | N2 | [97](Sprint-97.md) — ROG Ally Suspend/S0i3 and MCU Wake | **done** (2026-12-26; s2idle + power-button wake validated on Ally) | **N1** (ASUS WMI/MCU); adds PM/SUSPEND/RTC_CLASS/AMD_PMC kernel config + init suspend/log/clock validation |
 | N3 | [98](Sprint-98.md) — ROG Ally Battery Care, TDP and Display Controls | **done** (2026-12-26; battery limit + TDP presets + overdrive gating validated on Ally) | **N1** (Armoury/battery sysfs) + **S89** capability API; init IPC/sysfs policy + runtime wrappers + shell Settings rows |
-| N4 | [99](Sprint-99.md) — ROG Ally Bluetooth (MT7922) Radio and Controller Support | **specified** (2026-12-24) | **N1** (shared Ally kernel config) + **S89** capability API; kernel BT/firmware, private trusted D-Bus + minimal BlueZ/`playos-bt`, shell pairing UI; ADR for private bus |
+| N4 | [99](Sprint-99.md) — ROG Ally Bluetooth (MT7922) Radio and Controller Support | **specified** (2026-12-24; readiness-reviewed 2026-12-26, decisions locked — not started) | **N1** (shared Ally kernel config) + **S89** capability API; kernel BT/firmware, private trusted D-Bus + minimal BlueZ/`playos-bt`, shell pairing UI; ADR for private bus |
 | N5 | [100](Sprint-100.md) — ROG Ally DRM Panic Diagnostics | **specified** (2026-12-24) | **N1** (shared Ally kernel config); DRM_PANIC/FONT_TER16x32 + scratch panic proof; no runtime change |
 
 Lane N covers only the ROG Ally wins found in the 7.4 kernel review: ASUS WMI/Armoury and

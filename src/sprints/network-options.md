@@ -139,11 +139,14 @@ CONFIG_MAC80211=y
 CONFIG_MT7921E=y            # AMD RZ616 (rebranded MediaTek MT7922) on ROG Ally
 CONFIG_RFKILL=y
 
-# Bluetooth (post-MVP enablement)
+# Bluetooth (post-MVP enablement; Sprint 99)
 CONFIG_BT=y
+CONFIG_BT_BREDR=y
 CONFIG_BT_LE=y
-CONFIG_BT_HCIBTUSB=y        # MT7922 exposes BT over USB
-CONFIG_BT_RFCOMM=y          # HID profile
+CONFIG_BT_HCIBTUSB=y        # MT7922 exposes BT over USB (Ally 0489:e0f5)
+CONFIG_BT_HCIBTUSB_MTK=y    # MediaTek firmware download/init
+CONFIG_BT_HIDP=y            # classic HIDP (HID is HIDP/HoG, not RFCOMM)
+CONFIG_UHID=y               # userspace HID (BlueZ hid/hog plugins)
 ```
 
 **Firmware:** MediaTek `mt7921`/`mt7922` Wi-Fi and Bluetooth blobs are **redistributable** via `linux-firmware` — unlike AMD GPU blobs, no manual sourcing from an existing install is required.
@@ -153,7 +156,7 @@ CONFIG_BT_RFCOMM=y          # HID profile
 ## 10. Recommendation
 
 - **Wi-Fi:** Option B — `wpa_supplicant` (D-Bus-free) + `dhcpcd` + a trusted `playos-net` bridge. It lands networking with zero D-Bus and zero BusyBox, fully consistent with the existing IPC model.
-- **Bluetooth:** defer. When it lands, introduce a private `dbus-broker` scoped to the trusted zone for BlueZ — the one subsystem that genuinely requires D-Bus.
+- **Bluetooth:** rolled into [Sprint 99](Sprint-99.md) with a private trusted D-Bus for BlueZ — the one subsystem that genuinely requires D-Bus. Buildroot has no systemd, so the implementation uses `dbus-daemon` on a private socket (ADR-0025) instead of `dbus-broker`.
 
 **Decision:** Option B — `wpa_supplicant` (D-Bus-free) + `dhcpcd` + a trusted `playos-net` bridge — is the chosen Wi-Fi stack, decomposed as [Sprint 16](Sprint-16.md). Formalised as [ADR-0012](../adr/ADR-0012-wifi-stack.md) (the earlier note here suggested "ADR-0009", which is the gamepad database).
 
