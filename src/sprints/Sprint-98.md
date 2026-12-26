@@ -11,7 +11,7 @@ kernel's `min`/`default`/`max`, applied by init through sysfs, persisted across 
 rows are hidden on hardware that does not expose the attribute; QEMU/Intel/emulator stay
 unchanged.
 
-**Status:** 🟡 Specified (2026-12-24) — implementation not started.
+**Status:** 🟡 In progress (2026-12-26) — readiness-reviewed and decisions locked; implementation underway.
 
 **Sequencing:** Third sprint of the ROG Ally 7.4 hardware lane (S96–S100); depends on
 [Sprint 96](Sprint-96.md) (ASUS WMI/Armoury attributes present on the Ally) and on
@@ -28,7 +28,7 @@ persistence), `playos-spec`, `playos-memorymap`.
 ### First action (mandatory)
 
 ```sh
-cd ~/playos && for d in playos-init playos-runtime playos-shell playos-refdistro playos-spec playos-memorymap; do
+cd ~/playos && for d in playos-init playos-runtime playos-shell playos-refdistro playos-spec playos-memorymap playos-reference-devices playos-platform-api; do
   git -C "$d" status -sb && git -C "$d" log --oneline -3; done
 ```
 
@@ -44,6 +44,12 @@ Then read, in this order:
 
 ### State of the world (condensed — still authoritative)
 
+- **Verified on the Ally (2026-12-26, 0.3.37/S97):** `BAT0/charge_control_end_threshold`
+  present (`0644 root`, reads `100`); AC `ppt_pl1_spl 7/30/30`, `ppt_pl2_sppt 15/43/43`,
+  `ppt_pl3_fppt 15/53/53` (min/default/max, with `default == max` on AC); DC kernel table
+  min `7/15/15`, default `15/20/25`, max `25/30/35`; `panel_overdrive` is **absent** on this
+  Ally firmware (no `panel_hd_mode`/`screen_auto_brightness` either); `AC0 online=1`;
+  `charge_mode` exists separately. The row for an absent attribute must stay hidden.
 - **Attributes come from S96's kernel config.** With `CONFIG_ASUS_WMI`,
   `CONFIG_ASUS_NB_WMI`, `CONFIG_ASUS_ARMOURY` enabled:
   - Battery charge limit: `/sys/class/power_supply/BAT*/charge_control_end_threshold`
@@ -141,23 +147,48 @@ screenshots/sysfs evidence prove it; QEMU/Intel unchanged.
    `panel_overdrive`; reply `accepted`/`reason` like `SetPerfProfile`). Init discovers the
    battery node with `charge_control_end_threshold`; validates range; applies and logs;
    rejects invalid values. No new public `libplayos` symbol.
-3. **TDP presets are firmware-preset-relative:** `auto` writes nothing (platform_profile/EPP
-   from S96 stay in control); `low` = each `ppt_*_min`, `balanced` = each `ppt_*_default`,
-   `performance` = each `ppt_*_max`, all three written together and clamped to the current
-   sysfs min/max. Re-apply on AC/DC power-source change (or document it as a parked
-   limitation if the source-change hook is not implemented).
+3. **TDP presets are firmware-preset-relative:** target values are read from the live
+   `ppt_*_min` / `ppt_*_default` / `ppt_*_max` on the current power source: `low` = min,
+   `balanced` = default, `performance` = max, `auto` = firmware default (same targets as
+   `balanced`; this restores defaults when leaving an explicit preset). On AC `default ==
+   max`, so Balanced and Performance write identical values (`30/43/53`); on DC they differ
+   (`15/20/25` vs `25/30/35`). Skip a write when `current_value` already equals the target
+   (so boot with no/`auto` file writes nothing). Write PL1/PL2/FPPT together; on any failure
+   restore the previously read triple and return `write_failed`. Re-apply the persisted
+   non-`auto` preset from the 1 Hz init tick when the AC/DC source changes
+   (`/sys/class/power_supply` Mains `online`), logging the transition. Refuse the
+   `performance` preset while thermal state is HOT/CRITICAL (`thermal_denied`), mirroring
+   `SetPerfProfile`.
 4. **Battery limit values:** 60, 80, 100 only (write the integer to
    `charge_control_end_threshold`); the row is hidden if no battery node exposes the file.
-   Default 100 = no limiting.
+   Default 100 = no limiting; skip writes already matching the current value.
 5. **Panel overdrive:** boolean 0/1 written only to `panel_overdrive` if present; row in
-   Settings → Display; the visual ghosting improvement is a human check (parked), sysfs
-   readback is the automated proof.
-6. **UI placement:** Settings → Power gains Battery limit and TDP preset rows; Settings →
-   Display gains Panel overdrive. Only supported rows appear; existing cursor bounds, L1/R1
-   cycling and host tests stay valid. No changes to the public game API or Landlock allowlist.
+   Settings → Display, gated by `playos_device_has_capability("display.panel_overdrive")`.
+   On this Ally firmware the attribute is absent, so the row is verified hidden; the
+   toggle/persistence path is verified with a fake sysfs fixture (host) and will appear on
+   firmware that exposes the attribute. The visual ghosting improvement is blocked on this
+   firmware rather than a pending human check.
+6. **UI placement and capability gating:** the existing row is labelled **Performance
+   profile** (S96 platform_profile/EPP); Settings → Performance & Power gains **Battery
+   limit** and **TDP preset** rows; Settings → Display gains **Panel overdrive**. Rows appear
+   only when `playos_device_has_capability()` is true for `power.battery_limit`, `power.tdp`,
+   `display.panel_overdrive`. This requires declaring those capabilities in
+   `playos-reference-devices/rog-ally/device-profile.toml` (supported) while runtime probes
+   keep absent attributes hidden. Add a dedicated Performance & Power row cursor and make
+   the Display cursor/row count dynamic; existing L1/R1 cycling and host tests stay valid.
 7. **Failure behaviour:** unavailable/unsupported attribute → row hidden and IPC returns
-   `unsupported`; write error → toast/reason, previous valid value kept in the file; init
-   logs `hwpolicy` lines with the result. `Auto` never writes PPT attributes.
+   `unsupported`; invalid input → `invalid`; write error → `write_failed` and init restores
+   prior values; shell persists the plain file **only after** an `accepted` reply, reverts
+   its in-memory value and shows a toast/reason on failure; init logs `hwpolicy` lines with
+   the result. Malformed/absent plain files fall back to defaults and are logged.
+8. **Interaction with S96:** `SetPerfProfile` controls `platform_profile` + EPP only;
+   hardware policy controls battery limit, PPT tunables and panel overdrive only. Explicit
+   TDP presets do not change platform_profile/EPP; `auto` restores firmware-default PPT
+   values when leaving an explicit preset. `SetHardwarePolicy` carries exactly one field per
+   message: `battery_limit` (number 60/80/100), `tdp_preset` (string
+   `auto|low|balanced|performance`) or `panel_overdrive` (number 0/1); reply is
+   `{"v":1,"type":"SetHardwarePolicy","accepted":true}` or `accepted:false` with `reason`
+   in `unsupported|invalid|write_failed|thermal_denied`.
 
 ---
 
@@ -169,14 +200,14 @@ screenshots/sysfs evidence prove it; QEMU/Intel unchanged.
 |---|---|---|
 | Battery charge limit | `/sys/class/power_supply/<BAT>/charge_control_end_threshold` | integer 0–100; we expose 60/80/100 |
 | TDP PL1 / PL2 / FPPT | `/sys/class/firmware-attributes/asus-armoury/attributes/ppt_pl1_spl`, `ppt_pl2_sppt`, `ppt_pl3_fppt` (+ `_min`, `_default`, `_max`) | integers, watts; depends on AC/DC |
-| Panel overdrive | `/sys/class/firmware-attributes/asus-armoury/attributes/panel_overdrive` | 0 or 1 |
+| Panel overdrive | `/sys/class/firmware-attributes/asus-armoury/attributes/panel_overdrive/current_value` | 0 or 1 (absent on current Ally firmware) |
 
 `asus-wmi` battery hook (`charge_control_end_threshold`) requires the battery name to be
 `BAT0`/`BAT1`/`BATC`/`BATT`; discover it instead of assuming. Armoury attributes are created
 by `asus-armoury` (`DRIVER_NAME "asus-armoury"`); if an attribute is absent, hide the row.
 The RC71 power table is in `drivers/platform/x86/asus-armoury.h` (AC PL1 7–30 W / PL2 15–43 W
 / FPPT 15–53 W; DC defaults 15/20/25 W, max 25/30/35 W) — use it to note expected ranges but
-always read the live `_min`/`_max`.
+always read the live `_min`/`_max`; the RC71 AC table has no explicit `_def`, so the kernel's `_default_value` is the max (30/43/53) while DC defaults are 15/20/25.
 
 ### IPC and trusted wrappers
 
@@ -189,22 +220,28 @@ always read the live `_min`/`_max`.
 - Apply persisted files at boot after `/data` mount/thermal init (battery limit, TDP preset,
   panel overdrive; absent files → defaults). The shell sends the same message on each UI
   change; UI reads the plain files at settings load.
-- Add `playos_trusted_set_hardware_policy(fd, battery_limit, tdp_preset, panel_overdrive, reply_buf, ...)`
-  (or a small struct/JSON helper) to `playos-runtime` header/source; update its tests/mocks
-  as needed. No `playos-platform-api` changes.
+- Add `playos_trusted_set_hardware_policy(fd, field, value, reason, reason_sz)` to
+  `playos-runtime` header/source: it sends exactly one field (`battery_limit`/`panel_overdrive`
+  as JSON numbers, `tdp_preset` as a JSON string) and returns 0 on `accepted` or -1 with the
+  reply's `reason` copied out. Update runtime tests/mocks. No public `playos-platform-api`
+  ABI change; an internal probe refinement is allowed (see T1).
 
 ### Shell UI
 
-- Settings → Power: add rows after the existing Performance row:
-  - `Battery limit`: cycles 100 → 80 → 60 (or 60/80/100); hidden when unsupported.
-  - `TDP preset`: cycles Auto → Low → Balanced → Performance; hidden when `ppt_*` absent.
-  Use existing D-pad Left/Right/A change semantics; update the row count and cursor
-  clamping; persist via plain files + IPC; show toast on failure (`reason`).
-- Settings → Display: add `Panel overdrive` toggle (On/Off) when the attribute exists;
-  persist + IPC.
-- Add/extend host tests for value validation, preset → value mapping (using fake limit
-  triples), file persistence helpers and Settings row counts/cursor bounds. Screenshots on
-  Ally for each new row.
+- Settings → Performance & Power: add a dedicated row cursor (`settings_perf_cursor`, 0..N-1)
+  with rows: existing **Performance profile** (S96), **Battery limit** (cycles 100 → 80 → 60;
+  shown when `power.battery_limit`), **TDP preset** (Auto → Low → Balanced → Performance;
+  shown when `power.tdp`). Up at row 0 exits to the topbar; Down clamps to the last visible
+  row; Left/Right/A adjust only the focused row. On change call
+  `playos_trusted_set_hardware_policy`, persist the plain file only on `accepted`, and show a
+  toast/reason on failure while reverting the in-memory value.
+- Settings → Display: add **Panel overdrive** (On/Off) when
+  `display.panel_overdrive` is supported; raise the Display cursor bound dynamically (HDMI
+  row stays at 1; overdrive row at 2) and draw it only when supported.
+- Add/extend host tests for value validation, preset → value mapping (fake limit triples,
+  restore-on-failure), file persistence helpers, capability-gated row counts and cursor
+  bounds. On-Ally screenshots for Power tab rows; Display tab evidence showing overdrive
+  hidden on this firmware.
 
 ---
 
@@ -214,8 +251,10 @@ always read the live `_min`/`_max`.
 |---|---|
 | `playos-init` | Hardware-policy module: discover/validate/clamp/write sysfs; new additive IPC message; read `/data/config/{battery-limit,tdp-preset,panel-overdrive}` at boot; AC/DC re-apply; tests |
 | `playos-runtime` | Add trusted-control wrapper/header for `SetHardwarePolicy`; tests |
-| `playos-shell` | Settings → Power (Battery limit, TDP preset) and Display (Panel overdrive) rows, persistence files, IPC calls, host tests/screenshots |
-| `playos-refdistro` | Ally probe/evidence runs and image rebuilds (no kernel config changes expected) |
+| `playos-shell` | Settings → Performance & Power (Battery limit, TDP preset) and Display (Panel overdrive) rows, dynamic cursors, persistence files, IPC calls, host tests/screenshots |
+| `playos-reference-devices` | Declare `power.battery_limit`, `power.tdp`, `display.panel_overdrive` in the rog-ally profile; note panel overdrive is firmware-dependent |
+| `playos-platform-api` | Internal capability-probe refinement: discover the battery node (not hardcoded `BAT0`) and require all three PPT attributes for `power.tdp`; no public ABI change |
+| `playos-refdistro` | Ally probe/evidence runs, reference-devices pin bump, image rebuilds (no kernel config changes expected) |
 | `playos-spec` | Close-out Result and hardware-control contract notes |
 | `playos-memorymap` | Close-out STATUS evidence and pins |
 
@@ -225,32 +264,38 @@ always read the live `_min`/`_max`.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S98-T1 | Probe Ally sysfs after S96: battery node/path, `ppt_*` attrs and min/default/max (AC + DC), `panel_overdrive`; document the zero-hardware test matrix | `playos-refdistro`, `playos-spec` | not started |
-| S98-T2 | Add init hardware-policy module + additive `SetHardwarePolicy` IPC, validation/clamping, persistence-file boot apply, AC/DC re-apply, logging | `playos-init` | not started |
+| S98-T1 | Record Ally probe (done: BAT0 100, AC PPT triples, DC table, `panel_overdrive` absent); declare the three capabilities in the rog-ally device profile; refine internal probes (battery discovery, all 3 PPT attrs) | `playos-reference-devices`, `playos-platform-api`, `playos-spec` | not started |
+| S98-T2 | Add init hardware-policy module + additive `SetHardwarePolicy` IPC (one field per message), validation/clamping, restore-on-failure, boot apply, AC/DC tick re-apply, thermal guard, logging, host tests | `playos-init` | not started |
 | S98-T3 | Add `libplayos-trusted` wrapper/header + runtime tests for the new control message | `playos-runtime` | not started |
-| S98-T4 | Add Settings → Power Battery limit / TDP preset and Display Panel overdrive rows, persistence files, IPC calls, cursor handling | `playos-shell` | not started |
-| S98-T5 | Host tests (mapping/validation/persistence/cursor) + Ally E2E: set each control, verify sysfs readback, reboot persistence, unsupported-row hiding on QEMU/no-attr; capture screenshots/logs | `playos-init`, `playos-runtime`, `playos-shell`, `playos-refdistro` | not started |
-| S98-T6 | Close-out: Result write-up, docs, spec/refdistro/memorymap pins and roadmap/STATUS update | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S98-T4 | Add Settings → Performance & Power Battery limit / TDP preset and Display Panel overdrive rows with capability gating, dynamic cursors, persistence files, IPC calls | `playos-shell` | not started |
+| S98-T5 | Host tests (mapping/validation/persistence/cursor/probe) + Ally E2E: set controls, sysfs readback, reboot persistence, AC/DC re-apply (owner-assisted unplug), panel hidden on this firmware, QEMU/no-attr hiding; capture logs/screenshots | `playos-init`, `playos-runtime`, `playos-shell`, `playos-platform-api`, `playos-refdistro` | not started |
+| S98-T6 | Close-out: Result write-up, `runtime-ipc.md` contract, docs, spec/refdistro/memorymap pins and roadmap/STATUS update | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
 
 ---
 
 ## Acceptance Criteria (exit)
 
-1. On the Ally dev image, Settings → Power shows supported Battery limit and TDP preset
-   rows and Settings → Display shows Panel overdrive; on a target without the attributes
-   (QEMU/Intel) those rows are hidden and existing settings tests pass.
+1. On the Ally dev image, Settings → Performance & Power shows Battery limit and TDP preset
+   rows; Panel overdrive is hidden on the current firmware because the attribute is absent
+   (capability declared true, runtime probe false). With a capability/profile fixture where
+   the attribute exists the Display row appears. On QEMU/Intel (no attributes) all new rows
+   are hidden and existing settings tests pass.
 2. Setting Battery limit to 80 writes `80` to the discovered
    `charge_control_end_threshold`, reads back `80`, and persists across reboot (60/100
-   likewise); default absent file = 100.
+   likewise); default absent file = 100; a write error leaves the file/value unchanged.
 3. Setting TDP preset Low/Balanced/Performance writes the current `ppt_*_min` /
    `_default` / `_max` triples for PL1/PL2/FPPT, reads them back, and persists across
-   reboot; `Auto` writes nothing; invalid/missing attributes return `unsupported`/`invalid`
-   with a toast and leave the prior values intact.
-4. Panel overdrive toggles `panel_overdrive` 0/1, persists across reboot, and is hidden
-   when absent; visual ghosting change is recorded as a parked human check.
+   reboot; Auto restores `_default` triples when leaving an explicit preset and writes
+   nothing when values already match; on AC Balanced and Performance are both `30/43/53`;
+   `performance` returns `thermal_denied` while HOT; invalid/missing attributes return
+   `unsupported`/`invalid` with a toast and leave prior values intact; AC/DC transition
+   re-applies the persisted non-auto preset (owner-assisted unplug check).
+4. Panel overdrive toggle/persistence is verified with a fake sysfs fixture (hidden on this
+   Ally firmware); visual ghosting improvement is blocked on this firmware.
 5. Host ctests pass (init/runtime/shell, zero new warnings); QEMU boot/pivot unchanged;
-   no new public `libplayos` symbols or Landlock allowlist entries; Result records sysfs
-   readback, screenshots/logs and parked checks.
+   no new public `libplayos` symbols or Landlock allowlist entries; `runtime-ipc.md`
+   documents `SetHardwarePolicy`; Result records sysfs readback, screenshots/logs and
+   parked checks.
 
 ---
 
@@ -260,12 +305,13 @@ always read the live `_min`/`_max`.
   range, file atomic write), IPC mock tests for runtime, shell Settings row/cursor tests;
   existing suites unchanged.
 - **QEMU:** boot/pivot check (no ASUS attributes → rows hidden, IPC returns `unsupported`).
-- **On device (ROG Ally):** probe sysfs; for each control set via UI, read sysfs, reboot,
-  read sysfs/UI again; test AC/DC transition re-apply for TDP; test unsupported attribute
-  hiding by building/running on QEMU or temporarily naming a missing attr; capture
-  screenshots and init `hwpolicy` log lines; production image build/lint.
-- **Not claimed:** thermal/FPS effect of TDP presets, visual ghosting improvement of panel
-  overdrive (parked human checks).
+- **On device (ROG Ally):** probe sysfs (recorded); set Battery limit and TDP presets via
+  IPC/UI, read sysfs, reboot and read again; verify Auto restores defaults and thermal guard;
+  AC/DC transition re-apply with an owner-assisted charger unplug/replug; verify Panel
+  overdrive hidden on this firmware; capture screenshots and init `hwpolicy` log lines;
+  production image build/lint.
+- **Not claimed / blocked:** thermal/FPS effect of TDP presets (human check), visual ghosting
+  improvement of panel overdrive (attribute absent on this firmware).
 
 ---
 
@@ -273,11 +319,13 @@ always read the live `_min`/`_max`.
 
 | Risk | Mitigation |
 |---|---|
-| Ally firmware does not expose some Armoury attributes or writes fail | Probe first; hide unsupported rows; return clear reasons; never fake state; document exact evidence |
+| Ally firmware does not expose some Armoury attributes (confirmed: `panel_overdrive`) or writes fail | Probe first; hide unsupported rows via capability gate; return clear reasons; never fake state; test write path with fake sysfs fixture; document exact evidence |
 | TDP preset values exceed AC/DC limits or change after unplug | Read `_min`/`_default`/`_max` at apply time; clamp; re-apply on power-source change or record limitation |
 | Writing PPT/TDP causes thermal throttling or instability | Clamp to firmware range; use safe Low/Balanced/Performance presets; validate on Ally with temperature monitoring; `Auto` is default; rollback image if needed |
 | Battery threshold node name differs / write unsupported | Discover battery node with the attribute; hide row if absent; validate 0–100 |
-| Init boot-order reads files before `/data` mount | Apply after `/data` is mounted/thermal init; missing files = defaults; log outcome |
+| Init boot-order reads files before `/data` mount | Apply after `/data` is mounted/thermal init; missing/malformed files = defaults; log outcome |
+| Capability rows never appear because profile lacks capability | Declare `power.battery_limit`, `power.tdp`, `display.panel_overdrive` in rog-ally profile (T1) and verify effective capability = declared AND probed |
+| Auto/preset leaves stale PPT values | Define auto as `_default` targets with skip-if-equal; restore previous triple on write failure; test transitions |
 | Shell settings cursor/test regressions | Extend host tests and verify row count/cursor bounds; screenshots for each new row |
 | New IPC breaks existing clients | Additive v1 message + optional fields; keep reply shape consistent; runtime tests; games cannot connect |
 | Conflicting edits in same config/lane files | S98 adds no kernel symbols; rebase on S96/S97; run check-sprints/ctests |

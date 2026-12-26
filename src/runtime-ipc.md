@@ -256,6 +256,35 @@ Added by Sprint 14.5-T2. These are **events, not requests**: the screen-less `pl
 
 ---
 
+#### `SetHardwarePolicy` (Sprint 98)
+```json
+{ "v": 1, "type": "SetHardwarePolicy", "battery_limit": 80 }
+{ "v": 1, "type": "SetHardwarePolicy", "tdp_preset": "low" }
+{ "v": 1, "type": "SetHardwarePolicy", "panel_overdrive": 1 }
+```
+Exactly one field per request: `battery_limit` (integer `60`/`80`/`100`),
+`tdp_preset` (string `auto`/`low`/`balanced`/`performance`) or `panel_overdrive`
+(integer `0`/`1`). `playos-init` validates the value, discovers the sysfs target
+(`/sys/class/power_supply/*/charge_control_end_threshold`,
+`/sys/class/firmware-attributes/asus-armoury/attributes/ppt_*`,
+`.../panel_overdrive/current_value`) and applies it. TDP presets map to the live
+`ppt_*_min`/`_default`/`_max` triples on the current power source (`auto` restores the
+firmware default); all three PPT limits are written together and restored if any write
+fails. `performance` is refused while thermal state is HOT/CRITICAL. After a source
+change, init's 1 Hz tick re-applies the persisted non-`auto` TDP preset.
+
+**Response:**
+```json
+{ "v": 1, "type": "SetHardwarePolicy", "accepted": true }
+{ "v": 1, "type": "SetHardwarePolicy", "accepted": false, "reason": "unsupported" }
+```
+`reason` values: `unsupported` (attribute absent on this hardware/firmware), `invalid`,
+`write_failed`, `thermal_denied`. The shell persists its plain `/data/config` mirror
+(`battery-limit`, `tdp-preset`, `panel-overdrive`) only after an `accepted` reply; init
+re-applies those files at boot.
+
+---
+
 #### `Suspend`
 ```json
 { "v": 1, "type": "Suspend" }
