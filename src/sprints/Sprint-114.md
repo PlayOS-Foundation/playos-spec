@@ -110,7 +110,8 @@ dispatch), `playos-shell/src/screen_settings.c` (row/cursor pattern),
 - **Warm-reboot Wi-Fi is not a DHCP lease problem.** The interface already has an
   IPv4 address and default route; ARP/SSH is what fails. Restarting only `dhcpcd`
   (the S97 default path) may not clear it; a full supplicant+DHCP+bridge restart or a
-  radio reset is the candidate. Capture evidence before/after (wpa log, dmesg, ARP
+  radio reset is the candidate. The boot liveness probe is therefore an L2 ARP probe of
+  the default gateway (not ICMP). Capture evidence before/after (wpa log, dmesg, ARP
   state) and do not declare the fix until repeated warm reboots are reachable without
   manual action.
 - **Do not block PID 1.** Boot-time Wi-Fi health probing/restart must run from the
@@ -173,21 +174,24 @@ verified over repeated warm reboots; host tests and QEMU production checks pass.
      absent; refused with `ssh_disabled` when off).
    - **Developer companion** (devd) — `On` / `Off` (hidden if devd absent).
    - **Restart developer companion** — A restarts devd (hidden if devd absent).
-   - **Network** — read-only line showing `SSID • IP` / `Disconnected` / `--`.
+   - **Network** — read-only line showing `SSID • IP` / state / `--` (from the existing
+     `NetworkStatus` request; init's Dev status stays dev-service-only).
    - **Restart Wi-Fi** — A runs a full supervised network-stack restart (wpa_supplicant +
      dhcpcd + playos-net; health-checked via the S97 tick) and returns a toast/status.
-   Poll `DevStatus` at 1 Hz while the screen is open; also refresh on row actions.
+   Poll `DevStatus` and `NetworkStatus` at 1 Hz while the screen is open; also refresh on
+   row actions.
 4. **IPC (additive v1 on `control.sock`, handled/relayed by init):**
    - `DevStatus` → `DevStatusReport` with `supported`, `dev_image`, `ssh_supported`,
-     `ssh_enabled`, `ssh_running`, `devd_supported`, `devd_enabled`, `devd_running`,
-     `net_state`, `ssid`, `ip`.
+     `ssh_enabled`, `ssh_running`, `devd_supported`, `devd_enabled`, `devd_running`
+     (the shell separately polls the existing `NetworkStatus` for the network row).
    - `DevSetSsh {"enabled":bool}` → same type reply `accepted`/`reason`
      (`unsupported`, `invalid`, `busy`, `failed`); persist `/data/config/dev-ssh-enabled`.
    - `DevRestartSsh {}` → reply accepted or `ssh_disabled`/`unsupported`/`failed`.
    - `DevSetDevd {"enabled":bool}` → reply; persist `/data/config/devd-enabled`.
    - `DevRestartDevd {}` → reply accepted or `devd_disabled`/`unsupported`/`failed`.
    - `DevRestartNetwork {}` → reply accepted; full network-stack restart runs from the
-     housekeeping tick (never blocks PID 1); `DevStatusReport.net_state` reflects it.
+     housekeeping tick (never blocks PID 1); the shell's `NetworkStatus` polling reflects
+     the recovered state.
    Persistence files are plain one-value files under `/data/config` written atomically;
    absent/malformed = enabled for SSH/devd (current dev behaviour). `erase_config`
    factory reset removes them and restores defaults. Only trusted shell/init clients
@@ -207,8 +211,9 @@ verified over repeated warm reboots; host tests and QEMU production checks pass.
      reassociate and verify IPv4+default route) reusing S97's health checks; the manual
      `DevRestartNetwork` IPC and the boot recovery both call it.
    - After boot network first reports healthy (IPv4 + default route on wlp6s0), run a
-     bounded liveness probe from the 1 Hz tick (ICMP echo to the default gateway via a
-     raw socket; 2 probes, short timeout). If it fails, trigger the full network
+     bounded L2 liveness probe from the 1 Hz tick: **ARP request/reply to the default
+     gateway** via a raw `AF_PACKET` socket (targets the exact RX/ARP failure, avoids
+     ICMP-blocked networks; 800 ms timeout). If it fails, trigger the full network
      restart (max 2 attempts, logging each step and final state) and stop probing.
      Skip when no Wi-Fi default route/gateway (QEMU/Intel/wired-only).
    - If userspace restart cannot reliably clear the state, T1 may use a radio reset

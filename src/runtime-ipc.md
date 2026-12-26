@@ -285,6 +285,30 @@ re-applies those files at boot.
 
 ---
 
+#### `DevStatus` / `Dev*` — Developer Companion (Sprint 114, dev images only)
+```json
+{ "v": 1, "type": "DevStatus" }
+{ "v": 1, "type": "DevSetSsh", "enabled": true }
+{ "v": 1, "type": "DevRestartSsh" }
+{ "v": 1, "type": "DevSetDevd", "enabled": false }
+{ "v": 1, "type": "DevRestartDevd" }
+{ "v": 1, "type": "DevRestartNetwork" }
+```
+`DevStatus` replies `DevStatusReport` with `supported`, `dev_image`, `ssh_supported`,
+`ssh_enabled`, `ssh_running`, `devd_supported`, `devd_enabled`, `devd_running`.
+The command messages reply with their own type and `accepted: true` or
+`accepted: false` plus a `reason` (`unsupported`, `invalid`, `ssh_disabled`,
+`devd_disabled`, `failed`). `DevSetSsh`/`DevSetDevd` persist
+`/data/config/dev-ssh-enabled` and `/data/config/devd-enabled` atomically and
+start/stop the supervised dev service without auto-respawn; `DevRestartSsh`/`DevRestartDevd`
+restart it; `DevRestartNetwork` performs a full supervised network-stack restart
+(`wpa_supplicant` + `dhcpcd` + `playos-net`, health-checked by the S97 tick) for the
+warm-reboot TX-only Wi-Fi recovery. Production images (no dev artifacts) answer
+`unsupported`; only trusted `control.sock` clients can send these messages. The Developer
+screen polls the existing `NetworkStatus` for SSID/IP.
+
+---
+
 #### `Suspend`
 ```json
 { "v": 1, "type": "Suspend" }
