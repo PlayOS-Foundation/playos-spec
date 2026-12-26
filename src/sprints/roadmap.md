@@ -146,7 +146,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [97](Sprint-97.md) | ROG Ally Suspend/S0i3 and MCU Wake | Enable suspend/AMD PMC S0i3 plus Ally MCU handling; make Sleep/resume and clock verification work on hardware |
 | [98](Sprint-98.md) | ROG Ally Battery Care, TDP and Display Controls | Battery charge limit, PPT/TDP presets and panel overdrive via Armoury sysfs, init IPC and Settings UI |
 | [99](Sprint-99.md) | ROG Ally Bluetooth (MT7922) Radio and Controller Support | Enable MT7922 Bluetooth, private trusted D-Bus + minimal BlueZ/playos-bt and controller pairing UI — **done 2026-12-26** |
-| [100](Sprint-100.md) | ROG Ally DRM Panic Diagnostics | Enable AMDGPU DRM panic screen on the Ally panel with visual proof and no production debug triggers |
+| [100](Sprint-100.md) | ROG Ally DRM Panic Diagnostics | Enable AMDGPU DRM panic screen on the Ally panel with visual proof and no production debug triggers — **done 2026-12-26** |
 | [101](Sprint-101.md) | PlayOSUniverse On-Device Registration and Dedicated Account Screen | Create player-only accounts on the Ally (accountd + Keycloak service account + daemon/libplayos + OSK wizard) and redesign Account as a dedicated OpenXMB screen with visible inline button labels |
 | [102](Sprint-102.md) | Shared Durable Store for Global and Per-Profile Persistence | Harden global/profile persistence with one shared C99 store: checksummed envelope, atomic generations, quarantine/recovery, locking, modes, migration and fault-injection tests |
 | [103](Sprint-103.md) | Public PlayOSUniverse Identity Exposure and Web Registration | Expose the identity stack (Keycloak + BFF + accountd) on a public HTTPS origin on a Hetzner Cloud VPS (DNS/ACME), wire GitHub Pages Sign Up/Sign In/Activate to it, and complete public registration safely |
@@ -422,7 +422,7 @@ keep other target configs unchanged.
 | N2 | [97](Sprint-97.md) — ROG Ally Suspend/S0i3 and MCU Wake | **done** (2026-12-26; s2idle + power-button wake validated on Ally) | **N1** (ASUS WMI/MCU); adds PM/SUSPEND/RTC_CLASS/AMD_PMC kernel config + init suspend/log/clock validation |
 | N3 | [98](Sprint-98.md) — ROG Ally Battery Care, TDP and Display Controls | **done** (2026-12-26; battery limit + TDP presets + overdrive gating validated on Ally) | **N1** (Armoury/battery sysfs) + **S89** capability API; init IPC/sysfs policy + runtime wrappers + shell Settings rows |
 | N4 | [99](Sprint-99.md) — ROG Ally Bluetooth (MT7922) Radio and Controller Support | **done** (2026-12-26; Ally 0.3.43 hci0+BT firmware, private dbus/bluetoothd/playos-bt, 0660 sockets, UI toggle/pairing view; real controller pairing parked) | **N1** (shared Ally kernel config) + **S89** capability API; kernel BT/firmware, private trusted D-Bus + minimal BlueZ/`playos-bt`, shell pairing UI; ADR-0025 |
-| N5 | [100](Sprint-100.md) — ROG Ally DRM Panic Diagnostics | **specified** (2026-12-24) | **N1** (shared Ally kernel config); DRM_PANIC/FONT_TER16x32 + scratch panic proof; no runtime change |
+| N5 | [100](Sprint-100.md) — ROG Ally DRM Panic Diagnostics | **done** (2026-12-26; DRM_PANIC + kmsg + FONTS/TER16x32, dev/prod build, QEMU checks, scratch sysrq panic + auto-reboot on Ally; panel photo parked) | **N1** (shared Ally kernel config); DRM_PANIC/FONT_TER16x32 + scratch panic proof; no runtime change |
 
 Lane N covers only the ROG Ally wins found in the 7.4 kernel review: ASUS WMI/Armoury and
 firmware power profiles (S96), S0i3 suspend + Ally MCU wake (S97), battery care/TDP/panel
@@ -486,7 +486,7 @@ lane alongside it, then complete the SDK/marketplace chain, with optional work l
 | 5 | [97](Sprint-97.md) — ROG Ally Suspend/S0i3 and MCU Wake | N (parallel) | **done** (2026-12-26) | PM/SUSPEND/RTC_CLASS/AMD_PMC + post-resume dhcpcd recovery; 4 s2idle cycles, game lifecycle, clock and power-button wake validated on Ally |
 | 6 | [98](Sprint-98.md) — ROG Ally Battery Care, TDP and Display Controls | N (parallel) | **done** (2026-12-26) | battery charge limit, PPT/TDP presets, panel overdrive gating; init IPC + shell UI; Ally UI/IPC/boot-persist verified; AC/DC unplug + production/QEMU parked |
 | 7 | [99](Sprint-99.md) — ROG Ally Bluetooth (MT7922) Radio and Controller Support | N (parallel) | **done** (2026-12-26) | hci0/MT7922 BT firmware, private trusted D-Bus + minimal BlueZ 5.88 + `playos-bt`, Settings → Input UI, ADR-0025; Ally 0.3.43 evidence; real-controller pairing parked |
-| 8 | [100](Sprint-100.md) — ROG Ally DRM Panic Diagnostics | N (parallel) | **next** — after S99 (done; shared kernel config) | DRM_PANIC/FONT_TER16x32 + scratch panic proof; no runtime change |
+| 8 | [100](Sprint-100.md) — ROG Ally DRM Panic Diagnostics | N (parallel) | **done** (2026-12-26) | DRM_PANIC + kmsg + FONTS/8x8/8x16/TER16x32, dev/prod builds, QEMU boot/pivot, scratch sysrq panic (panic=30 auto-reboot) on Ally; panel photo parked |
 | 9 | [90](Sprint-90.md) — SDK Truth, Documentation and Agent Surface | M (parallel) | independent | docs/skills/CI truth baseline; starts the SDK chain |
 | 10 | [91](Sprint-91.md) — Unified `playos` CLI and Project Scaffolding | M (parallel) | after S90 | `playos` CLI + scaffolding/validation |
 | 11 | [93](Sprint-93.md) — Deterministic `.gpk` Packaging, Signing and Store Tooling | M (parallel) | after S91 | canonical packaging/store tooling; gates S24 + S94 |
@@ -504,7 +504,7 @@ lane alongside it, then complete the SDK/marketplace chain, with optional work l
 - **Primary product track (P):** S109 → S110/S111 (parallel, both done) → S112 (done) → S113 (done).
   The PlayOSUniverse game + shell cloud loop is implemented; next work is the ROG Ally
   hardware lane and the SDK/marketplace chain.
-- **ROG Ally hardware track (N):** S97 (done) → S98 (done) → **S99 done** → **S100 next** (can run in parallel with P), but
+- **ROG Ally hardware track (N):** S96–S100 complete (S97/S98/S99/S100 done 2026-12-26); next work is the SDK/marketplace chain (S90 → S91 → S93 → S92/S94 → S24 → S95) and the optional lanes, but
   is sequential within itself because the four sprints share the Ally kernel config and
   device-profile gates.
 - **SDK/marketplace track (M/C):** S90 → S91 → S93 → (S92 parallel) → S94 → S24 → S95;
@@ -513,7 +513,7 @@ lane alongside it, then complete the SDK/marketplace chain, with optional work l
 - **Optional/assessment:** S65 → S66, then S20 assessment only; do these only after the
   tracks above or to fill a gap.
 - **Done and not in the queue:** S0–S103 (except parked checks), Lane L (S86–S89), Lane O
-  (S104–S108 completed 2026-12-25), S96–S99 (2026-12-26).
+  (S104–S108 completed 2026-12-25), S96–S100 (2026-12-26).
 
 **Reverted 2026-12-23:** [S81](Sprint-81.md) and [S82](Sprint-82.md) (screen transitions)
 were implemented and then reverted after UX feedback — the shell uses instant screen cuts.
