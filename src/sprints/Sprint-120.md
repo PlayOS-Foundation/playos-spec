@@ -399,7 +399,9 @@ service/site/volume/env.
    it; document in `docs/identity-vps-deploy.md` §8. Install `restic` in cloud-init and
    on the live host. If no operator destination exists at implementation, park only the
    offsite upload with the operator action recorded; encrypted local archive + restore
-   drill still land. S118 owns Hetzner volume snapshots for `/srv/marketplace`.
+   drill still land. S118 owns the `/srv/marketplace` durability plan (Hetzner Cloud
+   Volumes do not support snapshots/backups; DB/restic + publisher re-upload + offsite
+   package-blob sync when configured).
 9. **Least-privilege containers.** Use `security_opt: ["no-new-privileges:true"]`,
    `cap_drop: [ALL]` (with only tested `cap_add`, e.g. `NET_BIND_SERVICE` for Caddy if
    still root, and the minimal Postgres entrypoint caps), `read_only: true` + tmpfs

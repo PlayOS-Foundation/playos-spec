@@ -247,8 +247,9 @@ Then read, in this order:
   `playos_marketplace` once created and snapshots the store key; `restore-drill.sh` loops
   every restored SQL dump, so it covers `playos_marketplace` automatically. Verify the
   snapshot contains `playos_marketplace-*.sql` + `store-key.sec`, and the drill restores
-  it; still add/verify a Hetzner volume snapshot procedure (console/API; cost/retention)
-  and a package file restore proof. Never delete packages without unpublish/retention.
+  it; note Hetzner Volumes have no snapshots/backups, so protection is DB/restic +
+  publisher re-upload + offsite package-blob sync when configured, and prove a package
+  can be re-downloaded/re-published. Never delete packages without unpublish/retention.
 - **VPS is small (4 GB RAM/2 vCPU arm64).** Stream uploads/downloads to disk; keep the
   memory limit (512m) and timeouts sane; avoid pushing 200 MB+ packages through memory;
   watch `df /srv/marketplace`; add usage monitoring/audit. Default architectures are
@@ -292,7 +293,7 @@ Stack with the playos_marketplace Postgres DB (created via init-cloud-db.sh, mig
 auto-run) and the existing playos-publisher Keycloak client/secret; Caddy TLS site
 https://store.playos.dev (imports playos_security_headers) routing
 /api/v1/marketplace/*, /packages/* and /healthz; mount guard + ownership + backups
-(Postgres + volume snapshot + restic store-key snapshot + restore drill); external-host
+(Postgres + restic store-key snapshot + restore drill; no Hetzner volume snapshots); external-host
 smoke proving publish -> signed catalog -> download -> verify (and auth/tamper/oversize
 rejections) with playos publish and playos pkg verify; auth.playos.dev and cloud services
 unaffected; CI static/local rehearsal updated and green.
@@ -354,9 +355,9 @@ unaffected; CI static/local rehearsal updated and green.
 6. **Backups/operations:** reuse S120 `backup-postgres.sh` (dumps all `playos_%` including
    `playos_marketplace`, restic snapshot includes `.env` + `store-key.sec`; verify snapshot
    contents) and `restore-drill.sh` (confirm it now restores `playos_marketplace` too);
-   document/execute Hetzner volume snapshot (manual pre-deploy + schedule/retention/cost;
-   verify listing/restore plan), offline store-key seed custody, usage monitor/audit, and
-   unpublish/retention/GC policy. Rollback = previous commits + `docker compose build
+   note Hetzner Volumes have no snapshots/backups (use offsite restic/Storage Box sync of
+   `/srv/marketplace/packages` when configured + publisher re-upload), offline store-key
+   seed custody, usage monitor/audit, and unpublish/retention/GC policy. Rollback = previous commits + `docker compose build
    marketplaced && up -d marketplaced caddy` with volume/DB untouched; smoke after deploy.
    Offsite restic destination remains the S120 operator action.
 7. **Verification scope:** public smoke runs from this workstation (outside the VPS) over
@@ -533,10 +534,8 @@ Caddy`), TLS, and `/admin`/`/realms/master` 404; re-run `public-smoke.sh` for
   `env` and `store-key.sec`, and run `restore-drill.sh` (it restores every SQL dump,
   including `playos_marketplace`); record output. Offsite destination remains the S120
   operator action.
-- Volume: take a Hetzner volume snapshot before deploy and document/enable a schedule or
-  console policy (cost/retention); verify listing and restore procedure; package blobs
-  are also re-uploadable by publishers but not guaranteed, so snapshots + DB dump both
-  required. Restore a package file from snapshot or re-download proof.
+- Volume: Hetzner Volumes have no snapshots/backups; protection is DB/restic +
+  publisher re-upload + offsite package-blob sync when configured; prove re-download.
 - Store key: offline backup of the seed file (and permissions/ownership); never in git.
 - Rollback: previous commits in `/opt/playos-cloud` / `/opt/playos-marketplace`,
   `docker compose build marketplaced && docker compose up -d marketplaced caddy`;
@@ -565,7 +564,7 @@ Caddy`), TLS, and `/admin`/`/realms/master` 404; re-run `public-smoke.sh` for
 | S118-T2 | Add hardened `marketplaced` to identity Compose (anchor, cap_drop, read_only+tmpfs, limits, healthcheck, postgres DB password passthrough, caddy depends_on/env), Caddy store site block with `import playos_security_headers`, `.env.example`/CI/test-local env+context updates, cloud-init clone, manual `/opt/playos-marketplace` clone; append `PLAYOS_MARKETPLACE_DB_PASSWORD` to VPS `.env`, run `init-cloud-db.sh marketplace`, verify migrations/health; generate store key on workstation, install seed as 65532 600, record public key; verify/reuse live `playos-publisher` client/secret (no apply-realm); test config/static/local | `playos-cloud`, `playos-marketplace` | not started |
 | S118-T3 | **Operator** add GoDaddy `store.playos.dev A 2.31.11.15` (TTL 300), wait for public DNS; Caddy ACME TLS; external verify `/healthz`, `/api/v1/marketplace/store`, catalog, headers (`-Server`, HSTS/nosniff/XFO/referrer/permissions), `/admin`+`/realms/master` 404; confirm `auth.playos.dev` + cloud-service smoke unaffected; update `security-audit.sh`/`marketplace-smoke.sh` | `playos-cloud` (docs/scripts + ops) | not started |
 | S118-T4 | External publish/download E2E: publisher client-credentials token (no printing), package a dev-key-signed fixture with `playos pkg package --key playos-refdistro/keys/dev/manifest-key.sec`, `playos publish --store https://store.playos.dev`, verify store-key-signed catalog, download + `playos pkg verify`, negatives (401/403/422/413 with documented method), unpublish; record hashes/evidence | `playos-marketplace`, `playos-tools` (ops) | not started |
-| S118-T5 | Backups/operations: run `backup-postgres.sh` and verify restic snapshot contains `playos_marketplace` + `.env` + `store-key.sec`; run `restore-drill.sh` and confirm `playos_marketplace` restored; volume snapshot before deploy + schedule/restore procedure; mount guard/usage audit; unpublish/retention/rollback runbook; offline store-key custody | `playos-cloud`, `playos-marketplace` + VPS | not started |
+| S118-T5 | Backups/operations: run `backup-postgres.sh` and verify restic snapshot contains `playos_marketplace` + `.env` + `store-key.sec`; run `restore-drill.sh` and confirm `playos_marketplace` restored; note Hetzner volumes have no snapshots (offsite package-blob sync when configured; see Correction in Result); mount guard/usage audit; unpublish/retention/rollback runbook; offline store-key custody | `playos-cloud`, `playos-marketplace` + VPS | not started |
 | S118-T6 | Close-out: Result write-up (volume/mount, URLs, store public key/fingerprint, catalog/publish/download evidence, backup/restore, headers/audit), roadmap/SUMMARY/STATUS/pins, docs finalised, parked/operator notes | `playos-spec`, `playos-memorymap` | not started |
 
 ---
@@ -596,8 +595,8 @@ Caddy`), TLS, and `/admin`/`/realms/master` 404; re-run `public-smoke.sh` for
    401, non-publisher → 403, tampered package → 422, oversized → 413 (method documented).
 5. Backups: S120 restic snapshot contains `playos_marketplace` dump + `.env` +
    `store-key.sec`; `restore-drill.sh` restores `playos_marketplace` plus the other DBs;
-   Hetzner volume snapshot procedure/restore plan + offline store-key seed backup are
-   documented and verified; rollback runbook restores a previous `marketplaced` without
+   Hetzner volume snapshot limitation (none offered) + offsite package-blob sync plan +
+   offline store-key seed backup are documented and verified; rollback runbook restores a previous `marketplaced` without
    touching volume/DB; mutating code/tests:
    - `test-public-config.sh` asserts both public Caddy site blocks import
      `(playos_security_headers)`; `test-public-local.sh` and
@@ -625,7 +624,7 @@ Caddy`), TLS, and `/admin`/`/realms/master` 404; re-run `public-smoke.sh` for
   remount; `.env` DB password + `init-cloud-db.sh marketplace`; compose build/up healthy
   (non-root/limits/read-only); migrations/table check; publisher client/role verification
   via automation path; restic snapshot/restore drill incl. `playos_marketplace` +
-  `store-key.sec`; volume snapshot listing/restore plan; rollback rehearsal if practical.
+  `store-key.sec`; volume backup limitation/offsite package sync plan; rollback rehearsal if practical.
 - **External workstation:** DNS/TLS, headers/Server/CSP, `/healthz`/store/catalog,
   publisher token (no print), `playos pkg package` with dev key, `playos publish --store
   https://store.playos.dev`, signed catalog verification, download byte identity +
@@ -643,7 +642,7 @@ Caddy`), TLS, and `/admin`/`/realms/master` 404; re-run `public-smoke.sh` for
 
 | Risk | Mitigation |
 |---|---|
-| Root disk fills with packages/DB/logs or `nofail` volume missing writes to root disk | 100 GB volume at `/srv/marketplace`, ownership 65532, package cap, mountpoint guard/audit (`findmnt` + usage), snapshot policy |
+| Root disk fills with packages/DB/logs or `nofail` volume missing writes to root disk | 100 GB volume at `/srv/marketplace`, ownership 65532, package cap, mountpoint guard/audit (`findmnt` + usage), offsite package-blob sync (Hetzner volumes have no snapshots) |
 | Missing `PLAYOS_MARKETPLACE_DB_PASSWORD` breaks Compose/CI/test-local | Add placeholder to `.env`/CI/test-local before pulling compose; `${...:?}` fails fast; verify `docker compose config -q` and both test scripts |
 | Non-root container can't write volume or read store key | `chown -R 65532:65532 /srv/marketplace`; seed `store-key.sec` owned 65532 mode 600 in root 700 `marketplace/`; verify `/healthz` and first publish |
 | Store signing seed leak or loss | Workstation keygen, stdin/scp transfer without printing, file mode 600, offline backup, never logged/committed; rotation documented (new + republish + S24 record) |
@@ -653,7 +652,7 @@ Caddy`), TLS, and `/admin`/`/realms/master` 404; re-run `public-smoke.sh` for
 | Small CAX11 (4 GB RAM/2 vCPU) + 1 GiB uploads | Streaming to disk, 512m memory limit, timeouts, disk-space audit/usage alert, no MinIO; test with modest fixtures |
 | 413 negative test impractical with 1 GiB max | Temporarily lower `PLAYOS_MARKETPLACE_MAX_UPLOAD_BYTES` for controlled test and restore, or rely on S117 handler test and document method |
 | Secrets/tokens leaked in evidence | Redact tokens/client secrets/seed in commands/logs/Result; never commit `.env`; file permissions 600 |
-| Single VPS failure takes marketplace offline | Backups/restore + volume snapshots; catalog/packages remain CDN/mirror-friendly via static URLs; future R2/CDN option documented |
+| Single VPS failure takes marketplace offline | DB/restic backups + offsite package-blob sync/re-upload (Hetzner volumes have no snapshots); catalog/packages remain CDN/mirror-friendly via static URLs; future R2/CDN option documented |
 
 ---
 
@@ -711,8 +710,13 @@ Caddy`), TLS, and `/admin`/`/realms/master` 404; re-run `public-smoke.sh` for
 - **Backups/restore:** `backup-postgres.sh` snapshot `20261227T210332Z` contains dumps for
   keycloak/playos_account/playos_leaderboards/playos_achievements/**playos_marketplace**,
   `env` and `store-key.sec`; `restore-drill.sh` restored all five DBs (keycloak 101
-  tables, playos_marketplace 1 table) and passed. Hetzner volume snapshot schedule and
-  offsite restic repository remain operator actions (documented, parked).
+  tables, playos_marketplace 1 table) and passed. **Correction (2026-12-27):** Hetzner
+  Cloud Volumes do not provide snapshots/backups (and server snapshots exclude attached
+  volumes); the planned volume-snapshot operator action was removed from the runbook.
+  Package-blob protection = Hetzner 3-way replication + publisher re-upload + offsite
+  restic/Storage Box sync of `/srv/marketplace/packages` once the offsite restic
+  destination (S120 operator action) is configured; DB metadata + `.env` + store key are
+  already in restic backups.
 - **Audit/CI/tests:** full `security-audit.sh`: **0 failures, 4 warnings** (documented
   Keycloak rootfs exception + TOTP enrollment/SMTP/offsite operator actions), including
   marketplace routes/headers/TLS, volume mount/owner/usage and store-key snapshot checks.
@@ -721,10 +725,10 @@ Caddy`), TLS, and `/admin`/`/realms/master` 404; re-run `public-smoke.sh` for
   `check-secrets.sh`, `security-audit.sh --static`, Caddy 2.11.9 `caddy validate` clean;
   CI `identity` workflow run `52170851631` on `554c614` passed. (The `account` workflow
   failure remains pre-existing since `e11c50a`.)
-- **Parked/operator actions (memorymap STATUS):** Hetzner volume snapshot schedule +
-  restore verification (console/API; no token in agent environment), offsite restic
-  destination, `playos-admin` TOTP enrollment, SMTP credentials, Hetzner Cloud Firewall
-  console confirmation; smoke package `com.playos.smoke-s118` left unpublished; S24-T9/T10
+- **Parked/operator actions (memorymap STATUS):** offsite restic destination (also
+  enables package-blob backup; Hetzner volumes have no snapshots), SMTP credentials
+  (`playos-admin` TOTP enrollment and Hetzner Cloud Firewall confirmation were completed
+  by the operator 2026-12-27); smoke package `com.playos.smoke-s118` left unpublished; S24-T9/T10
   now unblocked and must record the default official store record (`official`, `PlayOS
   Store`, `https://store.playos.dev/api/v1/marketplace/catalog.json`, store public key
   `iowa/PpxkcHy9mxvqGNwrDw4ca5Wix7wTx24vnLsyqo=`).
