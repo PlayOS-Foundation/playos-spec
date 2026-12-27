@@ -100,6 +100,25 @@ Then read, in this order:
   key pair is generated for `store.playos.dev` and its **public** half becomes the default
   store record for S24-T9. Production publisher keys are future work (ADR).
 
+**Sprint 120 landed before this sprint (2026-12-27).** Base Compose/Caddyfile/cloud-init
+edits on its hardened patterns:
+- Pins are already Keycloak `26.8.4`, Caddy `2.11.9-alpine`, Postgres `16.16-alpine3.24`;
+  Compose uses `x-logging`, `x-hardening`, `cap_drop`, read-only rootfs/tmpfs, per-service
+  limits and healthchecks. Add the same to `marketplaced` (no-new-privileges, cap_drop ALL,
+  read-only + tmpfs, limits, logging, healthcheck) and keep the `default-hardening` anchor.
+- Add the store site block importing `(playos_security_headers)` (`import
+  playos_security_headers`) in `proxy/Caddyfile`; `test-public-config.sh`/`security-audit.sh`
+  expect the snippet on public sites.
+- `marketplaced` now runs as uid/gid `65532`: `chown -R 65532:65532 /srv/marketplace` and
+  own `identity/marketplace/store-key.sec` by 65532 (mode 600); `restore-drill.sh` and
+  `backup-postgres.sh` already include the store-key seed when present.
+- The `playos-publisher` client is already created live from the template with
+  `PUBLISHER_CLIENT_SECRET` in `.env` (S120 applied it to make drift clean); S118 should
+  reuse/rotate it idempotently rather than creating a duplicate.
+- `apply-hardening.sh`, `security-audit.sh`, `restore-drill.sh` and the header/backup
+  changes are live on `/opt/playos-cloud`; pull before deploying. Keep Caddy `-Server`/
+  header assertions in `public-smoke.sh` passing for `store.playos.dev` too.
+
 ### Gotchas that will cost hours
 
 - **Never store package blobs on the root disk.** 38 GB total / ~29 GB free also holds

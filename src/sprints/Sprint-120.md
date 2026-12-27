@@ -19,7 +19,7 @@ every public response while `/admin` and `/realms/master` stay 404, hardened Com
 services healthy, encrypted offsite backups including `.env` with a verified restore
 drill, and registration/device-code linking/`store.playos.dev` still working end to end.
 
-**Status:** 🟡 Specified (2026-12-27) — implementation not started.
+**Status:** ✅ Done (2026-12-27; live VPS + host/local verification).
 
 **Readiness:** Reviewed 2026-12-27 against `playos-cloud` code, the live VPS (read-only)
 and the container registry; see the patched State of the world and Gotchas. Latest
@@ -557,4 +557,68 @@ flow still work after VPS changes.
 
 ## Result
 
-**Closed:** _(filled at close-out)_
+**Closed:** 2026-12-27 on `playos-cloud` `0d3f31b` (Sprint 120 commits `5d3e532`..`0d3f31b`),
+`playos-marketplace` `4008436`, `playos-spec` `5ea105a`/this close-out, pins `playos-refdistro` (close-out).
+
+- **Host:** VPS rebooted from `7.0.0-48` to `7.0.0-56-generic`; `/var/run/reboot-required`
+  absent, `apt list --upgradable` empty; SSH hardening drop-in applied and a new key-only
+  session plus `ssh -L` tunnel to loopback Keycloak verified (`PasswordAuthentication no`,
+  `AllowTcpForwarding local`, no X11/agent forwarding, root key-only, 3 tries/30 s/300 s);
+  UFW IPv4+IPv6 22/80/443; fail2ban active; unattended-upgrades auto-reboot explicitly
+  off/document; `restic` installed; Ubuntu wording corrected to the live 26.04.1.
+- **Images / Compose:** `versions.lock` + Compose defaults pinned Keycloak `26.8.4`, Caddy
+  `2.11.9-alpine`, Postgres `16.16-alpine3.24`; live stack migrated/replaced healthy with
+  all 7 containers healthy and healthchecks added for Keycloak/Caddy. Every service has
+  `no-new-privileges`, `cap_drop: ALL` (+ Postgres entrypoint caps / Caddy
+  `NET_BIND_SERVICE`), memory/CPU/pids limits and Compose `x-logging` (10m × 5); Postgres,
+  Caddy and the four Go services run read-only rootfs + tmpfs; Keycloak keeps a writable
+  rootfs as the documented Quarkus auto-build exception (runs non-root uid 1000, cap_drop
+  ALL). Go images and `playos-marketplace` run as uid/gid 65532.
+- **Keycloak:** master service-account client `playos-automation` (`client_credentials`,
+  `kc-admin-api` client scope, lightweight admin-access-token attribute for cross-realm
+  admin API, master `admin` role) created with its secret in `.env`; `lib.sh:admin_token()`
+  and `tests/identity/test_contract.py` prefer it (password fallback retained for fresh
+  installs). Master realm has brute-force + password policy `length(12)` + audit events +
+  `CONFIGURE_TOTP` required action on `playos-admin`; `admin` disabled; `admin-cli`
+  direct grants disabled. `playos` realm has `length(12)`, events enabled/details off;
+  `playos-device` password grant retained and documented (S25 daemon); `playos-accountd`
+  roles documented; `playos-publisher` created from the template with secret in `.env`
+  and realm role `publisher` mapped (S118 prerequisite). `check-drift.sh` clean against
+  the live realm after normalizing Keycloak-26.8 built-in drift.
+- **Headers:** `(playos_security_headers)` snippet applied to the auth site; verified
+  HSTS/nosniff/X-Frame-Options/Referrer-Policy/Permissions-Policy and suppressed `Server`
+  on site, discovery, `/admin/` 404 and the login page; Keycloak realm CSP preserved;
+  `/admin` and `/realms/master` remain 404. S118's store site block must import the
+  snippet.
+- **Local / host verification:** `test-public-local.sh` PASS with the patched images,
+  hardened Compose, headers, `apply-hardening.sh`, 18 contract tests (2 skipped), BFF
+  login/activate/register flows; `test-public-config.sh`, `check-secrets.sh`,
+  `go test ./...`, `docker build` of non-root `marketplaced`, and
+  `security-audit.sh --static` all clean.
+- **Live verification:** `public-smoke.sh https://auth.playos.dev` OK; disposable live
+  user BFF login + `/auth/session` + logout + `/auth/register` redirect verified (user
+  deleted; only existing `nikmes` remains); temporary Mailpit SMTP E2E on the VPS:
+  `execute-actions-email` returned 204 and delivered 1 `Update Your Account` mail, then
+  SMTP was returned to disabled (`verifyEmail=false`/`resetPasswordAllowed=false`,
+  `smtpServer {}`) and the test user/Mailpit removed.
+- **Backups / audit:** `backup-postgres.sh` created a restic snapshot (local encrypted
+  repo under `/var/backups/playos-identity/restic-repo` at 2026-12-27T19:01Z) containing
+  all DB dumps + `.env`; `restore-drill.sh` restored keycloak/account/leaderboards/
+  achievements into a throwaway Postgres `16.16-alpine3.24` container and passed.
+  Full `security-audit.sh`: **99 ok, 0 failures, 4 warnings** — the documented Keycloak
+  rootfs exception and three operator-gated items: `playos-admin` TOTP enrollment,
+  real SMTP credentials, offsite restic destination. CI `identity` workflow run `52157728525` on `0d3f31b` passed all steps (including second-tenant
+  import and `security-audit.sh --static`) after the automation lightweight-token fix; the `account` workflow
+  failure is pre-existing since `e11c50a` (daemon mock `TicketReply` unlinked, unrelated
+  to S120).
+- **Parked / operator actions (recorded in memorymap STATUS):** enroll TOTP for
+  `playos-admin`; configure a real SMTP provider and verify email verification/password
+  reset E2E; configure the offsite restic repository; confirm the Hetzner Cloud Firewall
+  in the console; S118 must preserve/complete the pre-landed hardening (import
+  `playos_security_headers` in the store site, give `marketplaced` the hardening/limits/
+  logging and `/srv/marketplace` + store-key ownership 65532). `store.playos.dev` smoke
+  is not applicable until S118 lands.
+- **Docs / specs:** `playos-cloud/docs/security-hardening.md` (new runbook),
+  `identity-vps-deploy.md` §3/§7/§8/§8a/§10, `identity-selfhost.md`, `AGENTS.md`,
+  `.env.example`; Sprint 118 updated with the pre-landed constraints; roadmap/SUMMARY
+  status updated.

@@ -166,7 +166,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [117](Sprint-117.md) | API-First Marketplace Publishing Service | Hosted `marketplaced`: publisher-authenticated `.gpk` upload/verify/store, draft/publish/unpublish, store-key-signed catalog, package downloads, `playos publish --store <url> --token` — **done 2026-12-27** |
 | [118](Sprint-118.md) | Marketplace Storage Provisioning and Public VPS Deployment | Dedicated Hetzner volume for packages + `store.playos.dev` HTTPS deploy on the existing VPS (compose/Caddy/Postgres/Keycloak, backups, smoke) |
 | [119](Sprint-119.md) | PlayOS Store Shell Screens, Navigation and Download/Install UX | Real Store screens in `playos-shell` (catalog, detail, sources, downloads), controller+touch navigation, Download & Install / Update / Play / Uninstall UX, persisted global queue integration and Ally validation |
-| [120](Sprint-120.md) | VPS and Keycloak Security Hardening | Close the 2026-12-27 VPS/Keycloak audit findings: pending reboot + patched pinned images, master/realm admin hardening + MFA + audit events, SSH/firewall/Docker hardening, Caddy security headers, hardened containers, encrypted offsite backups + restore drill, SMTP-gated email verification/reset, read-only `security-audit.sh` gate |
+| [120](Sprint-120.md) | VPS and Keycloak Security Hardening | Close the 2026-12-27 VPS/Keycloak audit findings: pending reboot + patched pinned images, master/realm admin hardening + MFA + audit events, SSH/firewall/Docker hardening, Caddy security headers, hardened containers, encrypted offsite backups + restore drill, SMTP-gated email verification/reset, read-only `security-audit.sh` gate — **done 2026-12-27** (live VPS audit 0 failures; TOTP enrollment/SMTP/offsite operator-gated) |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -209,7 +209,7 @@ for 13 / 13.6 / 13.7 / 14.5 / 9.5 and the parked checks — see Housekeeping.
 | B3 | [26](Sprint-26.md) — Website rewrite + SignUp/SignIn | **done** (frontend 2026-09-27; verified 2026-12-24; backend wiring + `/activate` BFF verified on LAN 2026-12-24; live social smoke pending) | B1 (done) / S25 (done) |
 | B4 | [101](Sprint-101.md) — PlayOSUniverse On-Device Registration and Dedicated Account Screen | **done** (2026-12-25; accountd create + daemon/libplayos + OpenXMB wizard) | B2 (done) + B1 (done); extends S25 with account creation + OpenXMB Account redesign |
 | B5 | [103](Sprint-103.md) — Public PlayOSUniverse Identity Exposure and Web Registration | **done** (2026-12-25; live VPS auth.playos.dev, public registration + Ally device-code link verified, theme + admin rotation) | B3 (done) + B1/B2 (done) + S101/S102 (done) |
-| B6 | [120](Sprint-120.md) — VPS and Keycloak Security Hardening | **specified** (2026-12-27) — after C4/S118 (same Compose/Caddyfile/VPS); ops-only, parallel-safe with S24/S119 UI work | closes the 2026-12-27 VPS/Keycloak audit; depends B5 + C4 (S118) + S109–S111 + S117; gates future public cloud deployments |
+| B6 | [120](Sprint-120.md) — VPS and Keycloak Security Hardening | **done** (2026-12-27, executed before S118; live VPS audit 0 failures/4 operator warnings; Keycloak 26.8.4/Caddy 2.11.9/Postgres 16.16, SSH/headers/containers/restic/automation client/TOTP action, SMTP Mailpit E2E) | closes the 2026-12-27 VPS/Keycloak audit; depends B5 + S109–S111 + S117 (S118 rebases on it); gates future public cloud deployments |
 
 ### Lane C — Content & delivery (parallel to Lane B)
 
@@ -484,10 +484,11 @@ change (SDK export uses existing payload).
 ### Remaining implementation order (revised 2026-12-27)
 
 The lane tables above remain the dependency contract. Everything outside this list is done
-or parked. Remaining work is the API-first marketplace chain (S117 → S118 → S120 hardening
-→ S24 P2 → S119, with S95 alongside/after) plus optional items. This is the recommended
+or parked. Remaining work is the API-first marketplace chain (S117 → S118 → S24 P2 → S119,
+with S95 alongside/after) plus optional items; S120 security hardening is now **done**
+(executed early, before S118 — S118 must preserve its patterns). This is the recommended
 best order, chosen by user value (publishable signed games → users download/install on the
-Ally → harden the public surface), dependency fan-out, and parallel safety.
+Ally), dependency fan-out, and parallel safety.
 
 **Strict order (single owner, sequential):**
 
@@ -495,7 +496,7 @@ Ally → harden the public surface), dependency fan-out, and parallel safety.
 |---|---|---|---|---|
 | 1 | [117](Sprint-117.md) — API-First Marketplace Publishing Service | C (marketplace) | **done** (2026-12-27; commits `33dea1e`/`6cb1037`/`c0be5ac`; CI `52121360505`/`52121363547`) | `marketplaced` upload/verify/store + store-key-signed catalog + `playos publish --store <url> --token`; unblocks S118 and device E2E |
 | 2 | [118](Sprint-118.md) — Marketplace Storage Provisioning and Public VPS Deployment | C (marketplace/VPS) | **next**; after S117 (done; T1 volume provisioning can start immediately) | Provisions the dedicated 100 GB Hetzner volume (`/srv/marketplace`) and makes `https://store.playos.dev` live (compose/Caddy/Postgres/Keycloak/backups/smoke); gates S24-T9/T10 + S119-T8 |
-| 3 | [120](Sprint-120.md) — VPS and Keycloak Security Hardening | B/VPS (security ops) | **specified (2026-12-27)**; after S118 (same Compose/Caddyfile/VPS; preserve S118's store service/site/volume); host prep can start earlier; ops-only, parallel-safe with S24/S119 UI work | Closes the 2026-12-27 audit: reboot + patched pinned images, master/realm hardening + MFA + audit events, SSH/firewall/Docker hardening, Caddy headers/HSTS, hardened containers, encrypted offsite backups + restore drill, SMTP-gated email verification/reset, `security-audit.sh` gate; no device/image change |
+| 3 | [120](Sprint-120.md) — VPS and Keycloak Security Hardening | B/VPS (security ops) | **done** (2026-12-27, executed before S118; live VPS audit 0 failures/4 operator warnings; SMTP/TOTP/offsite operator-gated) | Patched pins (Keycloak 26.8.4/Caddy 2.11.9/Postgres 16.16), reboot/kernel, SSH/cloud-init, Caddy headers snippet, hardened non-root containers/limits/logging, restic backups+restore drill, automation client/TOTP action, `security-audit.sh`; S118 rebases on it |
 | 4 | [24](Sprint-24.md) — Marketplace v1 P2: Device Store Client (worker, `playos_verify_*`, `playos_store.h`, default store, device E2E) | C (device client) | T2/T6/T7 start **now** after S93 alongside S117/S118; T9/T10 after S118 | Device verify/worker/API needed for any install/update/uninstall; default-store key/URL and hosted-store E2E come from S118; LAN-store work is unblocked immediately |
 | 5 | [119](Sprint-119.md) — PlayOS Store Shell Screens, Navigation and Download/Install UX | C (shell UX) | T1–T7 start **now** alongside S117/S118/S24 with mock + LAN store; T8 E2E after S24-T7/T9 + S118 | Real Store catalog/detail/sources/downloads screens, controller+touch navigation, Download & Install/Update/Play/Uninstall, persisted global queue, library refresh; consumes S24 `playos_store.h` |
 | 6 | [95](Sprint-95.md) — SDK Developer Content, API Cookbook and Agent Integration | M (SDK content) | after S117/S118 for hosted-publish docs; S90–S94 done; can run alongside late S24/S119 | Task-based cookbook/API/porting/CI docs, richer starters, updated skills/MCP/agent path; include `playos publish --store` hosted flow and S24/S119 developer/user docs |
@@ -514,19 +515,16 @@ Ally → harden the public surface), dependency fan-out, and parallel safety.
   public smoke) while S24 completes its worker/API host tests and S119 finishes the
   UI/wiring/tests. S95 can start its SDK-only chapters now and add the hosted-publish
   section after S118 (S117 CLI/docs are already in `playos-tools`).
-- **Wave 3:** **S120** (VPS/Keycloak security hardening) runs after S118 in a short
-  maintenance window (reboot, patched pins, realm/admin hardening, headers, containers,
-  backups, audit gate; preserve S118's store service/site/volume), while
-  **S24-T9/T10** (default official store record + hosted-store device E2E) and
-  **S119-T8** (Ally Store UI E2E against `store.playos.dev` + LAN store) run in parallel,
-  both gated on S117+S118+S24-T7; record Ally evidence and avoid overlapping smoke
-  evidence with the S120 window.
+- **Wave 3:** **S24-T9/T10** (default official store record + hosted-store device E2E)
+  and **S119-T8** (Ally Store UI E2E against `store.playos.dev` + LAN store) run in
+  parallel after S118+S24-T7; record Ally evidence. S120 is already done (applied
+  before S118; S118 must preserve its hardening patterns and headers snippet).
 - **Wave 4:** **S95** completion (cookbook/API/agent docs incl. hosted publish flow and
   S24/S119 user/developer docs), then optional **S65 → S66**; **S20** remains assessment-only.
 
-**Critical path:** S117 (done) → **S118** → **S120** (public-surface hardening) →
-S24-T9/T10 + S119-T8 → S95. S24-T2/T6/T7 and S119-T1–T7 are deliberately front-loaded
-alongside S118/S120 so they do not extend the critical path.
+**Critical path:** S117 (done) → **S118** → S24-T9/T10 + S119-T8 → S95. S120 is done
+early (2026-12-27); S24-T2/T6/T7 and S119-T1–T7 are deliberately front-loaded alongside
+S118 so they do not extend the critical path.
 
 **Recommended execution notes:**
 
@@ -534,12 +532,13 @@ alongside S118/S120 so they do not extend the critical path.
   track with remaining implementation work; S90–S94 (SDK truth/CLI/bundle/`.gpk`/device
   deploy) are done, and the Ally hardware/cloud-service lanes are complete apart from parked
   hardware checks.
-- **Public VPS hardening (S120):** sequence after S118 because both edit `playos-cloud`
-  Compose/Caddyfile/cloud-init and act on the same VPS (`2.31.11.15`); host-only work
-  (reboot/SSH/firewall) and repo tests can be prepared in parallel, but coordinate the
-  maintenance window and keep S118's `marketplaced` service, store site block, volume and
-  `.env` keys in every edit. Ops-only: no shell/image/device change; device acceptance is
-  only confirming the existing linked account and registration/linking still work.
+- **Public VPS hardening (S120, done 2026-12-27):** landed before S118 on `playos-cloud`
+  `0d3f31b`; S118 must build on the hardened Compose anchors/limits/read-only patterns,
+  import `(playos_security_headers)` in the `store.playos.dev` site block, give
+  `marketplaced` a non-root/ownership-corrected `/srv/marketplace` + store key, and keep
+  the existing automation client, headers, check-drift normalization and backup script.
+  Operator actions still open: `playos-admin` TOTP enrollment, real SMTP credentials,
+  offsite restic destination, Hetzner firewall console confirmation.
 - **Optional/assessment:** S65 → S66, then S20 assessment only; do these only after the
   critical path or to fill a gap.
 - **Done and not in the queue:** S0–S103 (except parked checks), Lane L (S86–S89), Lane O
