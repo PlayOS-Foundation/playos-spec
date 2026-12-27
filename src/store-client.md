@@ -19,22 +19,33 @@
 ## 2. Process model
 
 ```
-shell (Store screen)
-  │  spawn / supervise (like the installer worker)
+shell (Store screen, root/trusted)
+  │  playos_store_* (libplayos, platform-api; rejects non-root/games with -EACCES)
+  │  source/list/items: atomic /data/config/stores.json + verified catalog cache
+  │  async ops: spawn playos-store-worker per request + inherited event pipe
   ▼
-playos-store-worker          (built in playos-marketplace)
-  │  fetch catalog → verify store key
-  │  download .gpk → verify platform key + hashes + Merkle
-  │  extract/swap/rollback → write entitlement record
-  │  progress/result events over the existing trusted IPC channel
+playos-store-worker          (built in playos-marketplace/worker)
+  │  reads /data/config/stores.json, fetches catalog → verifies catalog signature
+  │  writes verified cache /data/stores/<store_id>/catalog.json
+  │  download .gpk → verify platform key + hashes + Merkle + manifest
+  │  extract/swap/rollback → HMAC entitlement record → events on event fd
   ▼
 playos-init / playos-shell   (launch the installed app exactly as today)
 ```
 
-- The worker is one request per process (fetch-catalog | install | update |
-  uninstall), so the shell's supervision logic stays simple.
-- Progress events reuse the `UpdateProgress`-style envelope (step, percent) so
-  the shell's existing progress UI pattern carries over.
+- The worker is **one request per process** (`refresh-catalog`, `install`,
+  `update`, `uninstall`, host/CLI selectable for tests), spawned by the trusted
+  libplayos store client in the shell (not by init; no new control-socket message
+  types). init only creates dirs and seeds the default store record; the game
+  launch path is unchanged (v1 launch gating is deferred, see §6).
+- The worker CLI accepts `--data-dir DIR` (default `/data`) and
+  `--allow-http` (or `/data/config/allow-http-store` marker) for LAN/dev HTTP
+  stores. It receives line-delimited JSON events on the fd in
+  `PLAYOS_STORE_EVENT_FD`, logs to `/data/log/store-worker.log`, and always emits
+  a terminal `complete` or `error` event before exiting (exit 0 on success).
+- `playos_store_*` async calls permit one active request (`-EBUSY` otherwise);
+  `playos_store_poll()` drains events non-blocking. The trusted API only runs as
+  root (the shell); games receive `-EACCES` and can never spawn the worker.
 
 ## 3. Public API — `playos_store.h`
 
@@ -53,19 +64,27 @@ typedef struct PlayOSStoreSource {
 
 typedef struct PlayOSStoreItem {
     char app_id[128];
+    char type[32];
     char name[128];
+    char description[256];
     char version[32];
+    char installed_version[32];  /* empty if not installed */
     uint64_t size;
     char sha256[65];
     char url[512];
+    char icon_url[512];          /* empty if absent */
     int  min_api;
     int  installed;              /* 0 none, 1 installed, 2 update available */
 } PlayOSStoreItem;
 
-/* Lifecycle */
+/* Lifecycle (trusted/shell only; games get -EACCES) */
 int  playos_store_list_sources(PlayOSStoreSource *out, int max);
 int  playos_store_add_source(const PlayOSStoreSource *src);
 int  playos_store_remove_source(const char *store_id);
+
+/* Verified catalog cache (call after CATALOG_READY); sync, trusted only */
+int  playos_store_list_items(const char *store_id,
+                             PlayOSStoreItem *out, int max);
 
 /* Catalog + install (async; results arrive via playos_store_poll) */
 int  playos_store_refresh_catalog(const char *store_id);
@@ -79,7 +98,8 @@ typedef struct PlayOSStoreEvent {
     char store_id[64];
     char app_id[128];
     int  percent;                /* download/install progress 0..100 */
-    char message[256];           /* error text on failure */
+    char error[64];              /* Part XII §6 error name on ERROR, else "" */
+    char message[256];           /* human-readable detail / error text */
 } PlayOSStoreEvent;
 
 enum {
@@ -97,8 +117,17 @@ int playos_store_poll(PlayOSStoreEvent *ev);
   endpoint (`https://store.playos.dev/api/v1/marketplace/catalog.json`, Sprint
   117/118); item `url` values are ordinary HTTPS package URLs
   (`/packages/<app_id>/<version>/<app_id>-<version>.gpk` on the official store).
-  The catalog/package formats and security rules are unchanged; the client
-  follows the signed catalog URL and verifies the same store/platform keys.
+  The verified catalog is cached at `/data/stores/<store_id>/catalog.json`
+  (root-only `0700` dir, atomic write by the worker); `playos_store_list_items`
+  reads it and derives `installed`/`installed_version` from
+  `/data/games/<app_id>/manifest.json`. The catalog/package formats and security
+  rules are unchanged; the client follows the signed catalog URL and verifies the
+  same store/platform keys.
+- `PlayOSStoreSource` fields are validated on add: `store_id` safe id,
+  `name` non-empty, `catalog_url` https (http only with the dev override), and a
+  base64/64-hex 32-byte Ed25519 `public_key` (stored base64). `/data/config/stores.json`
+  is a JSON array of these records, written atomically without overwriting user
+  edits; the baked default is seeded only when the file is absent.
 
 - `refresh_catalog` / `install` / `update` / `uninstall` are fire-and-forget
   requests to the worker; the UI drains `playos_store_poll()` every frame, the
@@ -122,10 +151,12 @@ Media Bar port as another Media Bar list screen:
 
 | Path | Purpose |
 |---|---|
-| `/data/config/stores.json` | Configured store sources |
+| `/data/config/stores.json` | Configured store sources (JSON array; seeded from `/usr/share/playos/stores-default.json` if missing) |
+| `/data/stores/<store-id>/catalog.json` | Verified catalog cache written by the worker (root-only dir) |
 | `/data/downloads/` | Staged `.gpk` files (Part X §6) |
 | `/data/games/<app-id>/` | Installed content (existing) |
-| `/data/entitlements/` | Signed device-local entitlement records |
+| `/data/entitlements/` | Device-local HMAC-protected entitlement records (`0700` root) |
+| `/data/system/store-entitlement.key` | Per-device 32-byte HMAC key (`0600` root, generated on first use) |
 | `/data/log/store-worker.log` | Worker log |
 
 ## 6. Error model
@@ -143,7 +174,7 @@ install intact:
 | `api_too_new` | Package needs a newer PlayOS (`api_too_new`) |
 | `arch_mismatch` | Package not for this architecture (`arch_mismatch`) |
 | `insufficient_space` | Not enough `/data` space |
-| `not_entitled` | Entitlement missing/revoked |
+| `not_entitled` | Entitlement record missing/corrupt for an update (v1 update check; launch gating deferred, see §6 of marketplace.md) |
 | `install_failed` | Extract/swap failure; previous version restored |
 
 Host tooling (`playos pkg verify`) reports the canonical `package-format.md`

@@ -51,13 +51,22 @@ A store source is a small record held by the client:
 
 ```json
 { "store_id": "official", "name": "PlayOS Store",
-  "catalog_url": "https://store.playos.foundation/catalog.json",
-  "public_key": "…base64 Ed25519 public key…" }
+  "catalog_url": "https://store.playos.dev/api/v1/marketplace/catalog.json",
+  "public_key": "iowa/PpxkcHy9mxvqGNwrDw4ca5Wix7wTx24vnLsyqo=" }
 ```
 
-- Client config: `/data/config/stores.json` — a JSON array of such records.
-- Images bake in the **official** store record as the default seed; the user may
-  add community/OEM/private/LAN stores and disable the official one.
+- `public_key` is a standard-base64 (or 64-hex) 32-byte Ed25519 public key; the
+  canonical stored form is base64.
+- Client config: `/data/config/stores.json` — a JSON **array** of such records
+  (empty array is valid). The image bakes the official default seed at
+  `/usr/share/playos/stores-default.json`; init seeds it into `/data/config/stores.json`
+  only when that file does not exist (never overwriting user edits or a removal).
+  The official record above is the exact S118 deployed value (`store.playos.dev`,
+  public key fingerprint `5117d76edb50b0395a75f6dd681603e644af9a302302a5e140362adf9bf261fe`).
+- Users may add community/OEM/private/LAN stores and remove the official store through
+  the client API; source list/add/remove are validated (non-empty safe IDs, HTTPS
+  unless the dev override, valid Ed25519 key, no duplicate `store_id`) and written
+  atomically by the trusted client library.
 - Store classes are policy labels (official/community/OEM/private/LAN), not
   different protocols; every store serves the same `catalog.json` contract.
 
@@ -125,18 +134,35 @@ Rules:
 
 ## 6. Entitlements (v1 — free content)
 
-- Entitlements are **device-local, signed records**:
+v1 is free-content only and the device holds no platform private key, so
+entitlements are **device-local, integrity-protected records** (not platform-key
+signed):
 
 ```json
-{ "app_id": "com.example.game", "grant": "free",
-  "granted_at": "2026-09-27T08:00:00Z", "signature": "…platform key…" }
+{ "v": 1, "app_id": "com.example.game", "grant": "free",
+  "granted_at": "2026-09-27T08:00:00Z",
+  "store_id": "official",
+  "package_sha256": "…sha256 of the installed .gpk…",
+  "mac": "…base64 HMAC-SHA256…" }
 ```
 
-- Installing a free item creates the record under `/data/entitlements/`.
-- Launch and update check the record; a missing/revoked record blocks the app
-  with a clear "not entitled" screen.
-- **Revocation** in v1 = catalog removal; on next launch the device shows a
-  warning and offers uninstall. Forced remote uninstall is out of scope.
+- `mac` = HMAC-SHA256 over the canonical JSON of the record with `mac` omitted,
+  keyed by the 32-byte per-device key `/data/system/store-entitlement.key`
+  (generated on first use, root-only `0600`). The key and records are root-owned;
+  games cannot read or write them (Landlock + `/data/entitlements` `0700`).
+- Installing a free item creates/replaces `/data/entitlements/<app_id>.json`;
+  a successful update re-writes it with the new `package_sha256`/`granted_at`.
+  The store worker requires a valid record for the same `app_id`/`store_id`
+  before an update and returns `not_entitled` if it is missing/corrupt; installing
+  fresh (or reinstalling an uninstalled app) creates the free grant again.
+- Uninstall deletes only `/data/games/<app_id>/` and the entitlement record;
+  saves and cache are kept.
+- **Launch gating is deferred for v1 free content:** offline `/data/games/<app_id>`
+  drop-in installs and store-installed games both launch through the unchanged
+  init/sandbox path; entitlements are not a DRM mechanism. Paid/account-scoped
+  entitlements (PlayOSUniverse P2) will add launch enforcement and server grants.
+- **Revocation** in v1 = catalog removal; the client/shell may warn and offer
+  uninstall, and forced remote uninstall is out of scope.
 
 ## 7. Publishing flow (SDK-first)
 

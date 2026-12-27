@@ -159,7 +159,7 @@ shell.
 **Assessment:** See [Sprint 19 — Marketplace Assessment](sprints/Sprint-19.md) — complete; the follow-on chapters now exist. The repo is currently an empty stub; its docs referenced "Part X — Package Format" and "Part XI — Cloud and Marketplace", which are now authored here.  
 **Contracts:** [Part X](package-format.md) (`.gpk`), [Part XI](marketplace.md) (catalog, multi-store, entitlements, publishing, hosting), [Part XII](store-client.md) (client surface), [Part XIII](store-tooling.md) (tooling & publishing CLI).  
 **Implementation:** [Sprint 24](sprints/Sprint-24.md) — Marketplace v1 (P1 tools + P2 on-device client).  
-**V1 boundary:** Free-content catalog and install only — no payments, DRM, or entitlement enforcement beyond device-local signed records. Account-scoped entitlements are a later phase gated on PlayOS Network account linking (see [Sprint 21](sprints/Sprint-21.md)); v1 stays free and device-local.  
+**V1 boundary:** Free-content catalog and install only — no payments, DRM, or launch entitlement gating beyond device-local integrity-protected records (HMAC with a per-device key). Account-scoped entitlements are a later phase gated on PlayOS Network account linking (see [Sprint 21](sprints/Sprint-21.md)); v1 stays free and device-local.  
 **Depends on:** Wi-Fi (`playos-net`), SDK (Sprint 15), manifest signing (Sprint 12), atomic-install pattern (Sprint 11), the worker-process pattern (Sprint 14.5), and internet download machinery (Sprint 23).  
 **Self-hosting:** stores are **self-hostable** — a store can be run by communities, OEMs, or individuals — consistent with the marketplace golden rules and the multiple-store-sources model above (no single hard-coded store).
 
