@@ -360,7 +360,7 @@ playos-marketplace/
   internal/market/                  # Postgres repository (packages, statuses, versions), migrations
   internal/auth/                    # Keycloak JWKS/RS256 validation, role check
   internal/httpapi/                 # handlers, multipart upload, error envelope, download/range
-  migrations/0001_marketplace.sql   # packages table, indexes, unique(app_id, version)
+  internal/market/migrations/0001_marketplace.sql  # packages table, indexes, unique(app_id, version)
   api/marketplace-v1.yaml           # OpenAPI 3.0.3 (paths/auth/schemas/errors)
   deploy/docker-compose.dev.yml     # postgres + marketplaced + ./data volume (manual smoke)
   Dockerfile                        # multi-stage golang:1.22-alpine -> alpine:3.20 (matches playos-cloud style)
