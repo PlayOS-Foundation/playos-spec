@@ -625,7 +625,44 @@ in `playos-refdistro/versions.lock`.
   "device devd does not support games_deploy (too old?)","hint":"update the dev image so
   playos-devd advertises games_deploy"}}` — SSH tunnel, token, `hello` and capability
   gating verified end-to-end on hardware.
-- **Parked:** full on-device project/`.gpk` deploy, `run --profile device` log follow,
-  `logs`, running-game terminate policy, swap/rollback and installed-tree checks require a
-  dev image containing the new `playos-devd` (next `dev-v*` image build); emulator devd
-  path not exercised. Not a production `.gpk` installer (S24+).
+- **On-device (Ally `192.168.0.115`, dev-v0.3.41 via Internet OTA, 2026-12-27):** device
+  reports `PLAYOS_VERSION=0.3.41`, `PLAYOS_CHANNEL=dev`, spec `ea1b04d`, kernel 7.4.0,
+  active slot `a`; `status.device` = `{architecture:"x86_64", api_version:1}`; `hello`
+  advertises `games_deploy`.
+  - `playos new gl-wsi /tmp/s94-e2e --id com.example.s94test` then `playos deploy
+    /tmp/s94-e2e --host 192.168.0.115 --json` → built (musl) and deployed: `kind:project`,
+    `files:7`, `bytes:48677`, `archive_sha256:ece452f4…`, `replaced:false`; installed tree
+    `/data/games/com.example.s94test` has `bin/game` `0755`, `manifest.json` `0644`,
+    `assets/icon.png`, `resources/`, no `.new`/`.old`.
+  - `playos run /tmp/s94-e2e --profile device --no-build --host 192.168.0.115 --timeout 8
+    --json` → `kind:project`, `replaced:true`, `previous_version:"1.0.0"`, launch
+    `{launched:true, pid:580}`, `log_tail:["[  2744.394] [INFO] [lifecycle] event:
+    FOREGROUND"]`, `timed_out:true`; logs show EGL 1.5 / GLES3 (OpenGL ES 3.2 Mesa 26.3.2,
+    AMD Radeon Graphics) and the X-Box 360 pad.
+  - `playos logs com.example.s94test --profile device --lines 20 --json` returned the
+    game's log lines (`stream_id:null`).
+  - Deploying again while the game was running exited 1 with
+    `{"code":"game_running","message":"game is running (use replace_running)"}`.
+  - `playos pkg package /tmp/s94-e2e /tmp/s94-e2e.gpk --key /tmp/s94-key.sec` (49 files,
+    sha256 `20570cb7…`) then `playos deploy /tmp/s94-e2e.gpk --key /tmp/s94-key.pub
+    --replace-running --host 192.168.0.115 --json` → `kind:gpk`, `files:49`,
+    `bytes:452506`, `replaced:true`, `previous_version:"1.0.0"`,
+    `gpk_sha256:20570cb7…`; the running game was terminated (`pidof game` empty) and the
+    installed tree replaced; a follow-up project deploy replaced it again (`replaced:true`).
+  - `playos-dev --host 192.168.0.115 --json games list` lists `com.example.s94test`
+    (`running:false`).
+  - **Device finding fixed:** a failed `games_deploy` (`game_running`) left its
+    `/data/devd/staging/<upload>` payload behind; fixed in `playos-refdistro` `bef5c98`
+    (`devd_stage_cleanup` cleans the staging upload directory on every post-staging error,
+    host test added; the leftover directory was removed from the Ally). Requires the next
+    dev image to be picked up on-device.
+- **OTA:** `dev-v0.3.39`/`dev-v0.3.40` image builds were green but their `dev-release`
+  jobs failed in the first CI run of the S92 dev SDK bundle step (`--target output/ally`
+  instead of `--target ally`; then missing GLFW X11/`libcurl` host dev headers); fixed in
+  `playos-refdistro` `4374495`, `1bcff11`. `dev-v0.3.41` (run `52042878174`) succeeded:
+  `dev-latest` manifest `0.3.41`, bundle sha256
+  `cc9bae264c1b38d8177bb3bfabce8aee2b1dd66e5de725faf339907c8f323b91` (190,932,849 B),
+  `ally-dev-sdk` artifact 109,686,560 B, `ally-dev-img` 402,075,862 B; the Ally applied it
+  through the dev channel.
+- **Parked:** emulator devd path; devd-side swap-rollback/terminate-timeout failure
+  injection on hardware (covered by host tests); production `.gpk` installer (S24+).
