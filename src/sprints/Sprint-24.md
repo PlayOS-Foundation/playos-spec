@@ -16,8 +16,8 @@ catalog or `.gpk` before writing outside `/data/downloads/`, leave saves untouch
 expose installed titles through the existing Library (S119 renders the Store UI on top of
 this API).
 
-**Status:** 🟡 Specified (2026-12-06) — readiness reviewed/patched 2026-12-27; P1
-delivered by Sprint 93; P2 not started.
+**Status:** 🟢 Done (2026-12-27) — P1 delivered by Sprint 93; P2 implemented and
+validated on the ROG Ally (dev image 0.3.43).
 
 **Readiness:** Reviewed 2026-12-27 against the live S118 store (`store.playos.dev`), the
 S117 Go service in `playos-marketplace`, the S120 hardened VPS, S119's API expectations,
@@ -476,16 +476,16 @@ No changes to `playos-compositor`, `playos-samples`, `playos-cloud`, or the game
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
 | S24-T1 | Contract refresh: `store-client.md` (worker spawn/event protocol, API fields/list_items, stores.json array, entitlement/HMAC, storage), `marketplace.md` §3/§6, `post-mvp.md`; S118 store key/URL recorded | `playos-spec` | done (spec refresh 2026-12-27) |
-| S24-T2 | Shared verify lib `playos_verify_*` (`playos-verify` static lib): crypto copy/renamed symbols, in-tree canonical JSON parser/serializer, GPK1 structure/header/schema/manifest/Merkle/hash/signature verifier, catalog verify, path safety, HMAC entitlement helper, Part XII error mapping; host CTest with generated/committed fixtures + negative matrix; CMake/install/AGENTS | `playos-runtime` | not started |
+| S24-T2 | Shared verify lib `playos_verify_*` (`playos-verify` static lib): crypto copy/renamed symbols, in-tree canonical JSON parser/serializer, GPK1 structure/header/schema/manifest/Merkle/hash/signature verifier, catalog verify, path safety, HMAC entitlement helper, Part XII error mapping; host CTest with generated/committed fixtures + negative matrix; CMake/install/AGENTS | `playos-runtime` | done (2026-12-27, `ecd53c77`: `verify.h`/`verify.c` + crypto copy + JSON DOM/canonical + fixtures + `test-verify`; CTest 7/7) |
 | S24-T3 | `pkg package` deterministic `.gpk` builder | `playos-tools` | done via Sprint 93 (`sdk/py/playos_cli/package.py`, tests) |
 | S24-T4 | `pkg verify/inspect` + `store keygen/init/add/sign-catalog/serve` + `extract_package` | `playos-tools` | done via Sprint 93 (`store.py`/`package.py`) |
 | S24-T5 | CI determinism + negative verify matrix (host tooling) | `playos-tools` | done via Sprint 93 (`sdk-verify` + `test_playos_pkg.py`) |
-| S24-T6 | `playos-store-worker` (`marketplace/worker/`): CLI/event-fd protocol, catalog fetch/verify/cache, HTTPS download/free-space/limits, GPK verify/extract/swap/rollback, HMAC entitlement, uninstall, log/error mapping; unit/host tests with fake store/HTTP + fixtures; CI job; AGENTS | `playos-marketplace` | not started |
-| S24-T7 | `playos_store.h` public API + trusted implementation (`playos_store.c`): source list/add/remove atomic JSON, `list_items` from cache/installed manifests, async worker spawn + event-fd poll, `-EACCES` non-root, test seams; include in `playos.h`, CMake; version 0.8.0 / `PLAYOS_API_VERSION_MINOR 8`; `tests/test_store.c`; update `playos.pc`/`platform-api.md`/refdistro platform-api version (0.8.0) | `playos-platform-api`, `playos-tools`, `playos-refdistro`, `playos-spec` | not started |
+| S24-T6 | `playos-store-worker` (`marketplace/worker/`): CLI/event-fd protocol, catalog fetch/verify/cache, HTTPS download/free-space/limits, GPK verify/extract/swap/rollback, HMAC entitlement, uninstall, log/error mapping; unit/host tests with fake store/HTTP + fixtures; CI job; AGENTS | `playos-marketplace` | done (2026-12-27, `16bf22cf`: `worker/` C99 CMake worker, `test-worker` HTTP fake store, CI `worker-verify` job; CTest 1/1) |
+| S24-T7 | `playos_store.h` public API + trusted implementation (`playos_store.c`): source list/add/remove atomic JSON, `list_items` from cache/installed manifests, async worker spawn + event-fd poll, `-EACCES` non-root, test seams; include in `playos.h`, CMake; version 0.8.0 / `PLAYOS_API_VERSION_MINOR 8`; `tests/test_store.c`; update `playos.pc`/`platform-api.md`/refdistro platform-api version (0.8.0) | `playos-platform-api`, `playos-tools`, `playos-refdistro`, `playos-spec` | done (2026-12-27, `a997d57d`: `playos_store.h`/`playos_store.c` + `playos_store_json.c`, 0.8.0/minor 8, `test_store`; tools `4b7a5150`; CTest 10/10) |
 | S24-T8 | Shell Store screens/navigation/downloads UX + library entry | `playos-shell` | moved to Sprint 119 (separate shell sprint) |
-| S24-T9 | Default official store record + image integration: baked `/usr/share/playos/stores-default.json` (exact official record), `playos-init` `/data/entitlements` + `/data/stores` dirs + seed `stores.json` only when missing (no launch changes), `playos-store-worker` package + Config.in + all five defconfigs, `playos-runtime.mk` verify staging, CI/image assertions; build host + dev image | `playos-refdistro`, `playos-init` | not started |
-| S24-T10 | Device E2E on the Ally: **first publish a device-test package to `store.playos.dev`** (`playos publish` with publisher token; record app/version/sha256), rebuild/OTA a dev image (init/worker/API changes), then via API/test harness (or S119 UI if landed) list official + LAN store, install/update/rollback/uninstall, tamper catalog/package rejection by error name, offline/space errors, saves untouched, library visibility, entitlement update check; record evidence/hashes | all (Ally) | not started |
-| S24-T11 | Close-out: Result write-up (verify/worker/API commits, tests, LAN + hosted evidence, tamper/update/rollback/uninstall, store public key/URL, parked checks), pins, roadmap/SUMMARY/STATUS | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S24-T9 | Default official store record + image integration: baked `/usr/share/playos/stores-default.json` (exact official record), `playos-init` `/data/entitlements` + `/data/stores` dirs + seed `stores.json` only when missing (no launch changes), `playos-store-worker` package + Config.in + all five defconfigs, `playos-runtime.mk` verify staging, CI/image assertions; build host + dev image | `playos-refdistro`, `playos-init` | done (2026-12-27, `playos-init` `258fbfce` + refdistro pin/build commits: dirs/seed, `playos-store-worker` package + Config.in + all 5 defconfigs, baked default store, runtime verify staging; init CTest 18/18; dev 0.3.43 + prod image built) |
+| S24-T10 | Device E2E on the Ally: **first publish a device-test package to `store.playos.dev`** (`playos publish` with publisher token; record app/version/sha256), rebuild/OTA a dev image (init/worker/API changes), then via API/test harness (or S119 UI if landed) list official + LAN store, install/update/rollback/uninstall, tamper catalog/package rejection by error name, offline/space errors, saves untouched, library visibility, entitlement update check; record evidence/hashes | all (Ally) | done (2026-12-27: official `store.playos.dev` + LAN E2E on 0.3.42/0.3.43; published `com.playos.s24-devtest` 1.0.0/1.1.0/1.2.0; see Result) |
+| S24-T11 | Close-out: Result write-up (verify/worker/API commits, tests, LAN + hosted evidence, tamper/update/rollback/uninstall, store public key/URL, parked checks), pins, roadmap/SUMMARY/STATUS | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done (2026-12-27; Result below, pins updated) |
 
 ---
 
@@ -579,7 +579,93 @@ No changes to `playos-compositor`, `playos-samples`, `playos-cloud`, or the game
 
 ## Result
 
-**Closed:** _pending_ — fill at close-out with verify/worker/API/image commits, test
-counts, LAN + hosted store evidence on the Ally (device-test package sha256/version),
-tamper/update/rollback/uninstall results, entitlement/seed/library checks, pins and
-parked checks.
+**Closed:** 2026-12-27.
+
+### Commits / pins
+
+- `playos-runtime` `ecd53c77` — `libplayos-verify` (`verify.h`, `verify.c`, `verify_crypto.h`,
+  `verify_sha256.c`/`verify_sha512.c`/`verify_ed25519.c`, fixtures, `test-verify`).
+- `playos-marketplace` `16bf22cf` — C99 `worker/` (`playos-store-worker`, HTTP transport,
+  fixtures, `test-worker`, CI `worker-verify`, README/AGENTS; highest-version item
+  selection for hosted multi-version catalogs).
+- `playos-platform-api` `a997d57d` — `playos_store.h` + `playos_store.c` +
+  `playos_store_json.c`, version **0.8.0 / `PLAYOS_API_VERSION_MINOR 8`**, `test_store`,
+  trusted-only `-EACCES` gate, atomic `stores.json`/catalog reads, async worker spawn/poll,
+  multi-version catalog collapse in `list_items`.
+- `playos-tools` `4b7a5150` — `playos.pc` 0.8.0.
+- `playos-init` `258fbfce` — `/data/entitlements` + `/data/stores` (0700), create-only
+  default store seed helper (`store_seed.c`, `/usr/share/playos/stores-default.json` →
+  `/data/config/stores.json` only when missing), `test_store_seed`.
+- `playos-refdistro` — `playos-store-worker` package (`.mk`/`Config.in`, deps libcurl +
+  ca-certificates + playos-runtime), baked `/usr/share/playos/stores-default.json`,
+  `BR2_PACKAGE_PLAYOS_STORE_WORKER=y` in all five defconfigs, runtime verify staging,
+  platform-api 0.8.0, marketplace pin + `make setup` clone, `PLAYOS_LOCAL_PACKAGES`
+  include; spec pin updated in the close-out commit.
+- `playos-spec` — S24 contract refresh `1c5a042` (readiness), `2d68b36` (platform-api §5.11
+  + init `/data` dirs) and this close-out (`platform-api.md`, sprint Result/roadmap).
+
+### Host test evidence
+
+- `playos-runtime`: CTest **7/7** (new `verify`: 4 canonical vectors, invalid JSON matrix,
+  valid fixture, 14 negative GPK fixtures + runtime tamper/key cases, extraction modes,
+  catalog valid + 5 negatives + wrong key/store-id, entitlement vectors/HMAC/tamper,
+  base64/path/timestamp). Zero warnings.
+- `playos-marketplace/worker`: CTest **1/1** (`test-worker` with a local HTTP server:
+  refresh, HTTP enforcement + marker, install/update/rollback via `PLAYOS_STORE_FAULT_TEST`,
+  uninstall/saves, tampered package, bad-hash package, insufficient space, catalog bad
+  signature, offline fetch, update `not_entitled`, unknown store, multi-version selects
+  highest). Go service untouched; CI adds `worker-verify`.
+- `playos-platform-api` (stub): CTest **10/10** (new `test_store`: non-root `-EACCES`
+  gate, source CRUD/validation/atomic JSON/public-key normalization, `list_items` with
+  installed/update states, duplicate-version collapse, fake-worker spawn/poll events,
+  busy `-EBUSY`, terminal error synthesis). Zero warnings.
+- `playos-init`: CTest **18/18** (new `store_seed`: create/never-overwrite/missing-seed).
+- Buildroot: `output/ally` packages (`playos-runtime`, `playos-platform-api`, `playos-init`,
+  `playos-store-worker`) built and staged; dev image `0.3.42`/`0.3.43` and production
+  image built with `/usr/bin/playos-store-worker`, `/usr/share/playos/stores-default.json`
+  and `libplayos.so.0.8.0`.
+
+### Device evidence (ROG Ally, dev 0.3.42 → 0.3.43)
+
+- OTA: v3 rootfs+boot bundles applied to slot a (`0.3.42` spec `2d68b36`, `0.3.43` with
+  multi-version fix); init created `/data/entitlements` + `/data/stores` (`0700`), seeded
+  `/data/config/stores.json` with the exact official record; `/usr/bin/playos-store-worker`
+  and `/usr/share/playos/stores-default.json` present; shell remained healthy.
+- Official hosted store (`https://store.playos.dev`, key
+  `iowa/PpxkcHy9mxvqGNwrDw4ca5Wix7wTx24vnLsyqo=`): `refresh-catalog` verified the live
+  catalog over TLS and cached it; `list-items` visible via the API probe.
+  Published device-test packages: `com.playos.s24-devtest` **1.0.0** sha256
+  `44d3404a503a0530e75f4ca97c0cefd7bb6ebd9a4599a1a44c44e9d34df5299b` (1395 B),
+  **1.1.0** sha256 `feeaa20adb032ad441eda2c0c15365cbb1629e39a9da7a9c012edb12eda9d363`
+  (1405 B), **1.2.0** (static musl ELF) sha256
+  `75549664efcc5ce55a315498cc2fa61abc72e596284ba1df90bef86a9a476a27` (14660 B).
+  Install 1.0.0 → catalog/download/install events → manifest 1.0.0, `bin/game` 0755,
+  entitlement record 0600 with sha `44d3404a…`, key 32 B 0600, downloads empty.
+  After 1.1.0/1.2.0 were published, `list-items` collapsed the multi-version catalog to
+  the highest version with `installed=2`/`installed_version=1.0.0`; `update` selected
+  1.1.0 then 1.2.0, kept `.old` (1.0.0/1.1.0), rewrote the entitlement sha, preserved
+  saves; the 1.2.0 ELF launched via init (`spawned PID 674`, exit code 0, log line
+  `PlayOS S24 store test v1.2`). `update` on a game without an entitlement returned
+  `not_entitled`; `uninstall` removed game + entitlement, kept saves.
+- LAN store (`playos store serve`-style fixture server at `http://192.168.0.147:18080`,
+  dev `allow-http-store` marker): `add-source`/`list-sources` OK; refresh/install
+  `com.playos.s24-lan` 1.0.0 OK; bad-signature catalog rejected `catalog_signature_invalid`
+  with cache/install intact; tampered `.gpk` rejected `package_signature_invalid` with
+  `/data/games/<id>` unchanged and `/data/downloads` clean; `PLAYOS_STORE_FAULT_TEST=swap`
+  rejected `install_failed` and left 1.0.0/no `.new`/entitlement unchanged; clean update
+  to 1.1.0 + `.old` kept + entitlement sha updated; huge-size item rejected
+  `insufficient_space`; missing catalog rejected `catalog_fetch_failed`; uninstall kept
+  saves; `remove-source` removed the LAN source; marker removed.
+- Worker log `/data/log/store-worker.log` bounded and free of secrets/tokens.
+
+### Parked / not verified
+
+- Device non-root `-EACCES` probe was not run (host `test_store` runs the non-root
+  assertions); EACCES/uid-1001 sandbox enforcement remains covered by host tests.
+- QEMU, Intel and emulator image builds were not run for this sprint (all five defconfigs
+  enable `BR2_PACKAGE_PLAYOS_STORE_WORKER=y`; Ally dev + production images built).
+- Real rollback of an app at boot / forced-remote uninstall and paid/account launch gating
+  are future phases (v1 free-content launch gating deferred as specified); rollback was
+  exercised via the test-only swap-failure seam.
+- S119 Store UI screens/E2E remain Sprint 119 (API/worker are ready).
+- SMTP/password-reset/social IdP items remain unrelated operator-gated backlog.
