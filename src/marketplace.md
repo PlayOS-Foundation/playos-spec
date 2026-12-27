@@ -1,8 +1,9 @@
 # Part XI — Cloud and Marketplace
 
 > **Status:** v1 — host store tooling (package/store/publish) implemented in
-> Sprint 93 (`playos pkg`, `playos store`, `playos publish`); the device client
-> and hosted service remain future work. This chapter specifies the marketplace
+> Sprint 93 (`playos pkg`, `playos store`, `playos publish`); P2 device client specified
+> in Sprint 24; API-first hosted service specified in Sprint 117 and VPS deployment in
+> Sprint 118 (official store `store.playos.dev`). This chapter specifies the marketplace
 > *contracts* (catalog, multi-store, entitlements, publishing). Implementation
 > belongs to `playos-marketplace` and the client surface in
 > [`store-client.md`](store-client.md). **v1 scope: free content only — no
@@ -182,8 +183,8 @@ com.example.game-icon.png
 |---|---|---|
 | P0 | This chapter + Part X + client surface spec | `playos-spec` |
 | P1 | `pkg package/verify/inspect`, `publish`, static-store layout | `playos-sdk`, `playos-tools` |
-| P2 | On-device client: worker, `playos_store.h`, shell Store screen | `playos-marketplace`, `playos-shell`, `playos-platform-api` |
-| P3 | Hosted catalog service (accounts, moderation) | `playos-marketplace` |
+| P2 | On-device client: verify lib, worker, `playos_store.h`, shell Store screen, default store record | [Sprint 24](sprints/Sprint-24.md), `playos-marketplace`, `playos-runtime`, `playos-shell`, `playos-platform-api` |
+| P3 | API-first hosted catalog/publishing service (`marketplaced`, upload/verify/store, signed catalog, `playos publish --store <url> --token`) + VPS storage/deploy (`store.playos.dev`) | [Sprint 117](sprints/Sprint-117.md), [Sprint 118](sprints/Sprint-118.md), `playos-marketplace`, `playos-cloud` |
 
 ## 11. Hosting
 

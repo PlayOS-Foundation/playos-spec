@@ -4,7 +4,8 @@
 > `playos store`, `playos publish` in `playos-tools/sdk`; guide
 > `playos-tools/docs/packaging.md`). Defines the host-side command surface that
 > implements Part X (packaging) and Part XI (catalog + publishing) for P1. The
-> on-device client (P2) and hosted API (v2) are not implemented yet; this
+> on-device client (P2) is specified in Sprint 24; the hosted API (v2) is specified in
+> Sprints 117–118 (not implemented yet); this
 > chapter is the contract for `playos-tools` — the SDK lives at
 > `playos-tools/sdk/`, the standalone tools at `playos-tools/tools/`.
 
