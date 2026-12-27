@@ -2,8 +2,9 @@
 
 > **Status:** v1 — host store tooling (package/store/publish) implemented in
 > Sprint 93 (`playos pkg`, `playos store`, `playos publish`); P2 device client specified
-> in Sprint 24; API-first hosted service specified in Sprint 117 and VPS deployment in
-> Sprint 118 (official store `store.playos.dev`). This chapter specifies the marketplace
+> in Sprint 24; API-first hosted service implemented in Sprint 117 (`marketplaced`,
+> `playos publish --store <url> --token`) and VPS deployment in Sprint 118 (official
+> store `store.playos.dev`). This chapter specifies the marketplace
 > *contracts* (catalog, multi-store, entitlements, publishing). Implementation
 > belongs to `playos-marketplace` and the client surface in
 > [`store-client.md`](store-client.md). **v1 scope: free content only — no
@@ -158,8 +159,58 @@ com.example.game-icon.png
 - This is self-hostable on GitHub Pages, nginx, or a LAN share — satisfying
   rule 3 with near-zero server code.
 - `playos publish` (in `playos-tools`/SDK) regenerates and re-signs
-  `catalog.json` after adding a package. A hosted service with accounts,
-  moderation and stats is future work in `playos-marketplace`.
+  `catalog.json` after adding a package, or uploads to a hosted API-first store
+  with `--store <https-url> --token <t>` (see §7.1).
+- **API-first hosted service (Sprint 117):** `marketplaced` in
+  `playos-marketplace` implements the P3 publishing/catalog API on top of the
+  same `catalog-v1` contract and `catalog.json` signing key. It is deployed as
+  the official store at `https://store.playos.dev` by Sprint 118; static stores
+  remain fully supported for community/LAN use.
+
+### 7.1 Hosted API-first store (Sprint 117)
+
+`marketplaced` is a self-hostable Go service (PostgreSQL metadata + filesystem
+object storage; byte delivery stays with the store/CDN, trust stays with the
+signatures) with these public and publisher endpoints (full contract:
+`playos-marketplace/api/marketplace-v1.yaml`):
+
+- `GET /healthz`; `GET /api/v1/marketplace/store` (store id/name, base64 store
+  public key, fingerprint, catalog URL, API base); `GET
+  /api/v1/marketplace/catalog.json` (canonical, store-key-signed `catalog-v1`);
+  `GET /api/v1/marketplace/apps/{app_id}`; `GET/HEAD
+  /packages/{app_id}/{version}/<app_id>-<version>.gpk|icon.png` (range/ETag).
+- Publisher endpoints require a Keycloak OIDC access token (RS256, issuer
+  `https://auth.playos.dev/realms/playos`, allowed `azp`/`aud` clients
+  `playos-web`/`playos-publisher`) with realm role `publisher` or `admin`:
+  `POST /api/v1/marketplace/packages` (multipart `.gpk`; the server re-verifies
+  GPK1 structure, compatibility, signature against the configured allowed
+  package-signer key(s), per-file SHA-256/Merkle and canonical manifest, then
+  stores the package as `draft`), `POST
+  /api/v1/marketplace/packages/{app_id}/{version}/publish` (owner or admin;
+  status `published`, catalog regenerated/re-signed), `.../unpublish` (removed
+  from catalog; blob retained), `GET /api/v1/marketplace/packages[?status=]` and
+  `GET /api/v1/marketplace/packages/{app_id}/{version}` (own drafts for
+  publishers, all for admin).
+- Package URLs in the catalog are
+  `<public_base>/packages/<app_id>/<version>/<app_id>-<version>.gpk`; optional
+  icons are `<public_base>/packages/<app_id>/<version>/icon.png`. Storage layout
+  under `PLAYOS_MARKETPLACE_DATA_DIR`: `packages/<app_id>/<version>/` and
+  `tmp/` staging (atomic same-filesystem rename). v1 is single-instance;
+  default max upload 1 GiB; `api_version`/architecture limits configurable
+  (`PLAYOS_MARKETPLACE_MAX_API_VERSION`, `PLAYOS_MARKETPLACE_ARCHITECTURES`).
+- The catalog is signed by the store key (`PLAYOS_MARKETPLACE_STORE_KEY[_FILE]`,
+  never logged); uploaded packages must verify against
+  `PLAYOS_MARKETPLACE_ALLOWED_PUBKEYS` (alpha default: the S93 dev platform key;
+  production publisher keys are future ADR work). Same `(app_id, version,
+  sha256)` upload is idempotent; a different sha is `409 package_conflict`.
+- Errors use `{"ok":false,"error":{"code","message"}}` with stable codes
+  (`unauthorized`, `forbidden_publisher`, `not_found`, `package_conflict`,
+  `payload_too_large`, `invalid_signature`, `invalid_manifest`,
+  `manifest_mismatch`, `hash_mismatch`, `bad_merkle`, `arch_mismatch`,
+  `api_too_new`, `unsafe_path`, `unsupported_format`, `store_error`).
+- `playos publish --store <https-url> --token <t> [--no-publish] [--json]
+  <file.gpk>` uploads and (unless `--no-publish`) publishes; see
+  `store-tooling.md` §6.
 
 ## 8. Multi-store UX
 
@@ -198,8 +249,9 @@ them against the store key and the platform key.
 
 | Stage | Catalog | Packages | Notes |
 |---|---|---|---|
-| **v1 (dev, zero-cost)** | GitHub Pages (`https://store.playos.foundation/catalog.json` via a custom domain) | GitHub Releases assets — the same place `.playosb` system updates already land (Sprint 23) | Catalog entries carry absolute package URLs; signing happens in CI with the official store key held as a secret |
-| **v2 (production)** | Cloudflare Pages (or any static host) | Cloudflare R2 behind the Cloudflare CDN | R2 has no egress fees, which matters once packages are hundreds of MB; the only change is the URL prefix in the catalog generator |
+| **Official v1 (Sprint 117/118)** | Hosted API-first store `https://store.playos.dev` (`marketplaced`: `/api/v1/marketplace/catalog.json` signed by the store key) | Same service `/packages/...` on a dedicated VPS storage volume (Sprint 118); any CDN/R2 mirror may also serve the same signed catalog/packages | Publisher uploads via Keycloak `publisher` role + `playos publish --store https://store.playos.dev --token …`; store key on the VPS; static GitHub Pages/Releases stores remain supported for community/CI |
+| **Static v1 (dev, zero-cost)** | GitHub Pages (`catalog.json` via a custom domain) | GitHub Releases assets — the same place `.playosb` system updates already land (Sprint 23) | Catalog entries carry absolute package URLs; signing happens in CI with the store key held as a secret |
+| **v2 (production CDN)** | Cloudflare Pages (or any static host) | Cloudflare R2 behind the Cloudflare CDN | R2 has no egress fees, which matters once packages are hundreds of MB; the only change is the URL prefix in the catalog generator |
 
 A catalog update is "add the item, re-sign, push" — automated by the `publish`
 command (Part XIII). The catalog stays tiny and cacheable; only the packages are

@@ -93,6 +93,13 @@ enum {
 int playos_store_poll(PlayOSStoreEvent *ev);
 ```
 
+- Catalog URLs may be static files (`catalog.json`) or the hosted API-first
+  endpoint (`https://store.playos.dev/api/v1/marketplace/catalog.json`, Sprint
+  117/118); item `url` values are ordinary HTTPS package URLs
+  (`/packages/<app_id>/<version>/<app_id>-<version>.gpk` on the official store).
+  The catalog/package formats and security rules are unchanged; the client
+  follows the signed catalog URL and verifies the same store/platform keys.
+
 - `refresh_catalog` / `install` / `update` / `uninstall` are fire-and-forget
   requests to the worker; the UI drains `playos_store_poll()` every frame, the
   same pattern as the OSK's `playos_input_poll_text()`.

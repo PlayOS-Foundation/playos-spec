@@ -4,8 +4,9 @@
 > `playos store`, `playos publish` in `playos-tools/sdk`; guide
 > `playos-tools/docs/packaging.md`). Defines the host-side command surface that
 > implements Part X (packaging) and Part XI (catalog + publishing) for P1. The
-> on-device client (P2) is specified in Sprint 24; the hosted API (v2) is specified in
-> Sprints 117–118 (not implemented yet); this
+> on-device client (P2) is specified in Sprint 24; the hosted API (v2) is implemented in
+> Sprint 117 (`marketplaced`, `playos publish --store <http(s)-url> --token`), with VPS
+> deployment in Sprint 118; this
 > chapter is the contract for `playos-tools` — the SDK lives at
 > `playos-tools/sdk/`, the standalone tools at `playos-tools/tools/`.
 
@@ -153,9 +154,21 @@ SDK-side publisher (SDK-first: no device required):
   operations; for a git-backed store such as GitHub Pages, clone the checkout
   and commit/push separately (CI or operator). `--store <url>` returns
   `unsupported_store_url`; no automatic commit/push.
-- **v2 (hosted API):** `playos publish --token <t> <file.gpk>` uploads to the
-  store service and requests platform-key re-signing; not implemented in P1
-  (`publish_hosted_unsupported`, exit 2).
+- **v2 (hosted API, Sprint 117):** `playos publish --store <http(s)-url>
+  --token <t> [--no-publish] [--json] <file.gpk>` streams the package as a
+  multipart upload to `<base>/api/v1/marketplace/packages` (`Authorization:
+  Bearer <t>`; `PLAYOS_MARKETPLACE_TOKEN` is the env fallback; token is never
+  printed) and, unless `--no-publish`, calls the `/publish` endpoint. The store
+  verifies the package signature/hashes against its allowed package-signer
+  keys (no server-side re-signing in v1) and signs `catalog.json` with its store
+  key. JSON result: `{ok, store, app_id, version, sha256, size, status,
+  catalog_url, filename, download_url}`. HTTP error codes map to CLI codes:
+  401→`unauthorized`, 403→`forbidden_publisher`, 404→`not_found`,
+  409→`package_conflict`, 413→`payload_too_large`, 400/422→the store's
+  validation code when in the stable list else `invalid_package`,
+  network/5xx→`store_error` (exit 1; usage 2). `--token` with a local store
+  directory is a usage error. Server contract:
+  `playos-marketplace/api/marketplace-v1.yaml` and `docs/selfhost.md`.
 
 ## 7. Key management
 

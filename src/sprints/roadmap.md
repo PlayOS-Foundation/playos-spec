@@ -163,7 +163,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [114](Sprint-114.md) | Developer Companion Screen and Warm-Reboot Network Recovery | Dev-only Developer Companion screen (SSH/devd enable/disable/restart, Restart Wi-Fi) and MT7921e warm-reboot network recovery |
 | [115](Sprint-115.md) | Dedicated Bluetooth Settings Area and Scrollable Settings Hub | Move Bluetooth out of Controller & Input into a dedicated Settings tab; turn the 8-card Settings hub into a scrollable grid with a Bluetooth card — **done 2026-12-26** |
 | [116](Sprint-116.md) | Lucide Icon Pack and Appearance Icon-Pack Switch | Vendor a pinned Lucide Icons subset for Settings categories and shell icons; add an Appearance Icon pack row switching Lucide/PlayOS per profile — **done 2026-12-26** |
-| [117](Sprint-117.md) | API-First Marketplace Publishing Service | Hosted `marketplaced`: publisher-authenticated `.gpk` upload/verify/store, draft/publish/unpublish, store-key-signed catalog, package downloads, `playos publish --store <url> --token` |
+| [117](Sprint-117.md) | API-First Marketplace Publishing Service | Hosted `marketplaced`: publisher-authenticated `.gpk` upload/verify/store, draft/publish/unpublish, store-key-signed catalog, package downloads, `playos publish --store <url> --token` — **done 2026-12-27** |
 | [118](Sprint-118.md) | Marketplace Storage Provisioning and Public VPS Deployment | Dedicated Hetzner volume for packages + `store.playos.dev` HTTPS deploy on the existing VPS (compose/Caddy/Postgres/Keycloak, backups, smoke) |
 | [119](Sprint-119.md) | PlayOS Store Shell Screens, Navigation and Download/Install UX | Real Store screens in `playos-shell` (catalog, detail, sources, downloads), controller+touch navigation, Download & Install / Update / Play / Uninstall UX, persisted global queue integration and Ally validation |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
@@ -219,8 +219,8 @@ for 13 / 13.6 / 13.7 / 14.5 / 9.5 and the parked checks — see Housekeeping.
 | C2c | [23.3](Sprint-23.3.md) — Fetch, preflight and staging | **T1–T9 done** (T8 host harness + rootfs assertion 19/19; T9 close-out) | C2a, C2b, C0 (clock) |
 | C2d | [23.4](Sprint-23.4.md) — Shell flow and end-to-end | **done** (2026-12-15: T1–T6; QEMU shell-driven 26/26; Ally apply/tamper/rollback) | C2c |
 | C2 | [23](Sprint-23.md) — umbrella: decisions, contract, definition of done | **done** (2026-12-15) | C2a–C2d |
-| C3 | [117](Sprint-117.md) — API-First Marketplace Publishing Service | **specified** (2026-12-27) — next (critical path) | S93 + S27/S103 + S109 (all done); gates C4 + S24-T9/T10 + S119-T8 |
-| C4 | [118](Sprint-118.md) — Marketplace Storage Provisioning and Public VPS Deployment | **specified** (2026-12-27); after C3 (volume T1 can start earlier) | C3 + S103 (VPS identity/cloud stack); gates S24-T9/T10 + S119-T8 |
+| C3 | [117](Sprint-117.md) — API-First Marketplace Publishing Service | **done** (2026-12-27; service/API/CLI/CI + local Docker/Postgres smoke) | S93 + S27/S103 + S109; gates C4 (S118) + S24-T9/T10 + S119-T8 |
+| C4 | [118](Sprint-118.md) — Marketplace Storage Provisioning and Public VPS Deployment | **specified** (2026-12-27) — next; after C3 (done); volume T1 can start immediately | C3 (done) + S103 (VPS identity/cloud stack); gates S24-T9/T10 + S119-T8 |
 | C5 | [24](Sprint-24.md) — Marketplace v1 P2: Device Store Client | **P2 specified** (readiness refreshed 2026-12-27); P1 delivered by S93; worker/verify/API T2/T6/T7 can start now alongside C3/C4 | S93 + S27 roles; T9/T10 after C4; LAN-store work starts immediately; shell UI is C6/S119 |
 | C6 | [119](Sprint-119.md) — PlayOS Store Shell Screens, Navigation and Download/Install UX | **specified** (2026-12-27); UI T1–T7 parallel with C3/C4/C5 using mock + LAN store | consumes S24 `playos_store.h` (C5-T7); T8 E2E after C5-T6/T7/T9 + C4 |
 
@@ -490,8 +490,8 @@ fan-out, and parallel safety.
 
 | Order | Sprint | Track | Gate / depends on | Why here / notes |
 |---|---|---|---|---|
-| 1 | [117](Sprint-117.md) — API-First Marketplace Publishing Service | C (marketplace) | none beyond done S93/S103/S109 | Critical-path foundation: publisher upload/verify/store, store-key-signed catalog, package downloads, `playos publish --store <url> --token`; unblocks S118 and device E2E |
-| 2 | [118](Sprint-118.md) — Marketplace Storage Provisioning and Public VPS Deployment | C (marketplace/VPS) | after S117 (T1 volume provisioning can be done before/alongside it) | Provisions the dedicated 100 GB Hetzner volume (`/srv/marketplace`) and makes `https://store.playos.dev` live (compose/Caddy/Postgres/Keycloak/backups/smoke); gates S24-T9/T10 + S119-T8 |
+| 1 | [117](Sprint-117.md) — API-First Marketplace Publishing Service | C (marketplace) | **done** (2026-12-27; commits `33dea1e`/`6cb1037`/`c0be5ac`; CI `52121360505`/`52121363547`) | `marketplaced` upload/verify/store + store-key-signed catalog + `playos publish --store <url> --token`; unblocks S118 and device E2E |
+| 2 | [118](Sprint-118.md) — Marketplace Storage Provisioning and Public VPS Deployment | C (marketplace/VPS) | **next**; after S117 (done; T1 volume provisioning can start immediately) | Provisions the dedicated 100 GB Hetzner volume (`/srv/marketplace`) and makes `https://store.playos.dev` live (compose/Caddy/Postgres/Keycloak/backups/smoke); gates S24-T9/T10 + S119-T8 |
 | 3 | [24](Sprint-24.md) — Marketplace v1 P2: Device Store Client (worker, `playos_verify_*`, `playos_store.h`, default store, device E2E) | C (device client) | T2/T6/T7 start **now** after S93 alongside S117/S118; T9/T10 after S118 | Device verify/worker/API needed for any install/update/uninstall; default-store key/URL and hosted-store E2E come from S118; LAN-store work is unblocked immediately |
 | 4 | [119](Sprint-119.md) — PlayOS Store Shell Screens, Navigation and Download/Install UX | C (shell UX) | T1–T7 start **now** alongside S117/S118/S24 with mock + LAN store; T8 E2E after S24-T7/T9 + S118 | Real Store catalog/detail/sources/downloads screens, controller+touch navigation, Download & Install/Update/Play/Uninstall, persisted global queue, library refresh; consumes S24 `playos_store.h` |
 | 5 | [95](Sprint-95.md) — SDK Developer Content, API Cookbook and Agent Integration | M (SDK content) | after S117/S118 for hosted-publish docs; S90–S94 done; can run alongside late S24/S119 | Task-based cookbook/API/porting/CI docs, richer starters, updated skills/MCP/agent path; include `playos publish --store` hosted flow and S24/S119 developer/user docs |
@@ -500,24 +500,25 @@ fan-out, and parallel safety.
 
 **Parallel execution plan (multiple owners/sessions):**
 
-- **Wave 1 (start now):** **S117** (marketplace API) on the critical path; **S24-T2/T6/T7**
-  (shared `playos_verify_*`, C worker, `playos_store.h`) in parallel using S93 fixtures + LAN
-  `playos store serve`; **S119-T1–T7** (Store model/mock backend + all four Store screens +
-  downloads queue UX + wiring/tests) in parallel against the mock/LAN backend; optionally
-  **S118-T1** (attach/format/mount the dedicated Hetzner volume and document sizing) since
-  it needs no S117 code.
-- **Wave 2:** **S118** service deploy as soon as S117 lands (compose/Caddy/Postgres/
-  Keycloak/store key/backups/public smoke) while S24 completes its worker/API host tests and
-  S119 finishes the UI/wiring/tests. S95 can start its SDK-only chapters now and add the
-  hosted-publish section after S118.
+- **Wave 1 (S117 done 2026-12-27):** **S118** (marketplace VPS storage/deployment) is now
+  the critical-path head; start **S118-T1** (attach/format/mount the dedicated Hetzner
+  volume) immediately, then T2–T5. In parallel, **S24-T2/T6/T7** (shared `playos_verify_*`,
+  C worker, `playos_store.h`) and **S119-T1–T7** (Store model/mock backend + all four Store
+  screens + downloads queue UX + wiring/tests) continue against S93 fixtures + LAN
+  `playos store serve`/mock.
+- **Wave 2:** **S118** service deploy (compose/Caddy/Postgres/Keycloak/store key/backups/
+  public smoke) while S24 completes its worker/API host tests and S119 finishes the
+  UI/wiring/tests. S95 can start its SDK-only chapters now and add the hosted-publish
+  section after S118 (S117 CLI/docs are already in `playos-tools`).
 - **Wave 3:** **S24-T9/T10** (default official store record + hosted-store device E2E) and
   **S119-T8** (Ally Store UI E2E against `store.playos.dev` + LAN store) run in parallel,
   both gated on S117+S118+S24-T7; record Ally evidence.
 - **Wave 4:** **S95** completion (cookbook/API/agent docs incl. hosted publish flow and
   S24/S119 user/developer docs), then optional **S65 → S66**; **S20** remains assessment-only.
 
-**Critical path:** S117 → S118 → S24-T9/T10 + S119-T8 → S95. S24-T2/T6/T7 and S119-T1–T7
-are deliberately front-loaded alongside S117/S118 so they do not extend the critical path.
+**Critical path:** S117 (done) → **S118** → S24-T9/T10 + S119-T8 → S95. S24-T2/T6/T7 and
+S119-T1–T7 are deliberately front-loaded alongside S118 so they do not extend the critical
+path.
 
 **Recommended execution notes:**
 

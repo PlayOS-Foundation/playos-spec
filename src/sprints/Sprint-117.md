@@ -13,7 +13,7 @@ byte-identical `.gpk`; tampered packages, wrong signatures, missing/insufficient
 duplicate conflicts are rejected with stable error codes; the service runs in Compose with a
 mounted data directory and Postgres metadata.
 
-**Status:** 🟡 Specified (2026-12-27) — implementation not started.
+**Status:** 🟢 Done (2026-12-27) — `marketplaced` service, OpenAPI, Keycloak publisher client, `playos publish` hosted v2, tests and CI implemented; VPS deployment is Sprint 118 (see Result).
 
 **Sequencing:** After [Sprint 93](Sprint-93.md) (`.gpk`/catalog/store tooling, done),
 [Sprint 27](Sprint-27.md)/[Sprint 103](Sprint-103.md) (Keycloak realm/roles and public
@@ -179,6 +179,82 @@ Then read, in this order:
 
 ---
 
+## Readiness review (2026-12-27)
+
+Implementation-ready after these confirmations (no design blockers):
+
+- **Toolchain/deps:** Go 1.22 (`golang-go` local; `actions/setup-go` `go-version: 1.22`
+  in CI); module `github.com/PlayOS-Foundation/playos-marketplace` with `github.com/lib/pq
+  v1.12.3` as the only third-party dependency (same as `playos-cloud`, `go.sum` copied).
+  RS256 JWT/JWKS verification uses stdlib `crypto/rsa`, `crypto/sha256`, `crypto/x509`,
+  `encoding/json` only — no JWT library. `internal/clock`/`nowFunc` seam for deterministic
+  tests; no Docker required in unit tests (Postgres repo integration tests skip unless
+  `TEST_DATABASE_URL` is set; handlers use an in-memory repository fake).
+- **Exact API shapes (implemented in OpenAPI `api/marketplace-v1.yaml`):**
+  - `GET /healthz` → `200 {"ok":true,"service":"marketplace"}` (`503` unavailable DB).
+  - `GET /api/v1/marketplace/store` → `200 {"ok":true,"store_id":"official","name":"PlayOS Store","public_key":"<base64 32-byte Ed25519>","public_key_fingerprint":"<hex sha256>","catalog_url":"<base>/api/v1/marketplace/catalog.json","api_base":"<base>/api/v1/marketplace","status":"ok"}`.
+  - `GET /api/v1/marketplace/catalog.json` → `200` canonical `catalog-v1` bytes (signature included; `Cache-Control: no-cache`; ETag sha256).
+  - `GET /api/v1/marketplace/apps/{app_id}` → `200 {"ok":true,"app_id":"…","versions":[{"version","type","size","sha256","url","min_api","name?" ,"description?","icon_url?","published_at"}]}` (published only, sorted version; `404 not_found` when none).
+  - `POST /api/v1/marketplace/packages` (`multipart/form-data`, part `file`) → `201 {"ok":true,"app_id","version","type","sha256","size","status":"draft","duplicate":false,"filename","download_url"}`; idempotent same `(app_id,version,sha256)` → `200` existing record with `"duplicate":true` and current status; conflict → `409 {"ok":false,"error":{"code":"package_conflict",…}}`.
+  - `POST /api/v1/marketplace/packages/{app_id}/{version}/publish` (publisher owner or admin) → `200 {"ok":true,"app_id","version","status":"published","catalog_url","generated_at"}`; already published → idempotent `200`; unpublished→published regenerates catalog; `404` unknown.
+  - `POST /api/v1/marketplace/packages/{app_id}/{version}/unpublish` → `200 {"ok":true,"app_id","version","status":"unpublished","catalog_url"}`; idempotent; blob kept.
+  - `GET /api/v1/marketplace/packages[?status=draft|published|unpublished]` (publisher/admin; publisher sees own, admin sees all) → `200 {"ok":true,"packages":[{app_id,version,type,sha256,size,api_version,architecture,min_api,name?,description?,icon_url?,status,publisher_id,publisher_name?,created_at,updated_at,published_at?}]}`.
+  - `GET /api/v1/marketplace/packages/{app_id}/{version}` → published: public metadata; draft/unpublished: owner/admin only else `404 not_found`.
+  - `GET/HEAD /packages/{app_id}/{version}/{filename}` → published package (`<app_id>-<version>.gpk`) or `icon.png` bytes; `200` with `Content-Type: application/octet-stream`/`image/png`, `ETag` sha256, range/HEAD via `http.ServeContent`; `404` for missing/unpublished/mismatched path.
+  - Errors: `{"ok":false,"error":{"code","message"}}` with `unauthorized` 401, `forbidden_publisher` 403, `not_found` 404, `package_conflict` 409, `payload_too_large` 413, and 422 codes `invalid_package`/`invalid_signature`/`invalid_manifest`/`manifest_mismatch`/`unsupported_format`/`unsupported_type`/`api_too_new`/`arch_mismatch`/`size_mismatch`/`hash_mismatch`/`bad_merkle`/`unsafe_path`/`duplicate_path`/`manifest_missing`; `405 method_not_allowed`; `500 internal`/`store_key_unavailable`.
+- **Upload validation specifics (mirror S93 `package.py`):** header required fields
+  `format,app_id,type,version,api_version,architecture,installed_manifest,files,merkle_root,sig_alg`;
+  `format=="gpk-1"`, `type=="game"`, `sig_alg=="ed25519"`, `merkle_root` 64 lowercase hex,
+  `app_id` safe id (`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`, no `..`), `version` safe
+  filename component (`^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$`), `api_version` 1..max
+  (default max 1 via `PLAYOS_MARKETPLACE_MAX_API_VERSION`), `architecture` allowed
+  (`PLAYOS_MARKETPLACE_ARCHITECTURES` default `x86_64`), files non-empty, keys exactly
+  `path,size,sha256`, paths sorted byte-wise, unique, safe relative (no leading `/`,
+  `\`, control chars, empty/`.`/`..` segments), `manifest.json` present once; file size
+  and SHA-256 checked while streaming; Merkle leaves `SHA256(path || 0x00 || blob)` paired
+  left/right with odd carry; root == `merkle_root`; signature 64 bytes over
+  `[0,sig_start)`; `installed_manifest.id == app_id`, manifest required fields
+  `id,name,version,executable,api_version,architecture` validate (strings/non-empty,
+  `api_version` int ≥1, `executable`/`icon` safe relative paths present in `files`), and
+  the `manifest.json` blob bytes equal canonical JSON of `installed_manifest`; icon (if
+  declared) is extracted to `<pkgdir>/icon.png` and exposed as
+  `<base>/packages/<app_id>/<version>/icon.png` (`icon_url`); download URL
+  `<base>/packages/<app_id>/<version>/<app_id>-<version>.gpk`.
+- **Key parsing:** `PLAYOS_MARKETPLACE_STORE_KEY`/`_FILE` and
+  `PLAYOS_MARKETPLACE_ALLOWED_PUBKEYS` accept 64-hex or base64 (raw 32 bytes; seed file
+  may have trailing newline); default allowed pubkey is the S93 dev key
+  `ac908bc7d69f3a582c2f62c54b231a9ff2b9814983af3355cffc11473e0cc05d`; store seed never
+  logged; startup logs store id/name/public key fingerprint only.
+- **Keycloak realm client:** `playos-publisher` is a confidential service-account client
+  (`serviceAccountsEnabled:true`, `publicClient:false`, `standardFlowEnabled:false`,
+  `defaultClientScopes` includes `roles`/`service_account`); its secret comes from
+  `PUBLISHER_CLIENT_SECRET` in `identity/.env` (not committed) and
+  `identity/scripts/apply-secrets.sh` injects it and maps the realm role `publisher` to
+  the service-account user; `render-realm.sh`/`apply-realm.sh` unchanged otherwise;
+  update `identity/.env.example` placeholder and `docs/identity-selfhost.md` (or a short
+  publisher auth section).
+- **SDK publish contract:** `playos publish --store <http(s)-url> --token <t> [--no-publish] [--json] <file.gpk>`
+  (token fallback `PLAYOS_MARKETPLACE_TOKEN`); store base normalised (strip trailing `/`;
+  accept either `https://host` or `https://host/api/v1/marketplace`); streams multipart
+  request with stdlib `http.client` (no third-party deps), `Authorization: Bearer`;
+  on response `draft` and not `--no-publish`, calls the publish endpoint; JSON result
+  `{"ok":true,"store":<base>,"app_id","version","sha256","size","status","catalog_url","filename","download_url"}`;
+  errors map 401→`unauthorized`, 403→`forbidden_publisher`, 409→`package_conflict`,
+  413→`payload_too_large`, 404→`not_found`, 400/422→the server's validation code when in
+  the stable list else `invalid_package`, network/5xx→`store_error` (exit 1; usage 2);
+  token never printed; local-directory publish unchanged; `--token` with a local store is
+  a usage error (`usage`); update `test_playos_pkg.py` expectations (`publish_hosted_unsupported`
+  is retired) and add fake-HTTP-server tests; update `docs/packaging.md`, `docs/sdk.md`,
+  `tools/check-sdk-docs.sh` tokens (`--no-publish`, `--token`, `api/v1/marketplace`) and CI
+  if useful.
+- **Golden fixtures/tests:** commit small `.gpk` fixture(s) under
+  `playos-marketplace/internal/gpk/testdata/` generated by `playos pkg package` with a
+  fixed test key (document provenance + seed in test file, not production key), plus a
+  canonical catalog golden generated by Python `playos_cli.store` to cross-check
+  `internal/catalog` bytes/signature; Go tests cover negative cases (tampered header/blob/
+  sig/merkle/manifest, unsafe/duplicate paths, wrong arch/api, oversized upload).
+  `Dockerfile` is at the repo root (not `deploy/Dockerfile`) to match Sprint 118 compose.
+
 ## Paste-ready agent prompt
 
 ```text
@@ -287,7 +363,7 @@ playos-marketplace/
   migrations/0001_marketplace.sql   # packages table, indexes, unique(app_id, version)
   api/marketplace-v1.yaml           # OpenAPI 3.0.3 (paths/auth/schemas/errors)
   deploy/docker-compose.dev.yml     # postgres + marketplaced + ./data volume (manual smoke)
-  deploy/Dockerfile                 # multi-stage golang:1.22-alpine -> alpine:3.20
+  Dockerfile                        # multi-stage golang:1.22-alpine -> alpine:3.20 (matches playos-cloud style)
   docs/selfhost.md                  # local/self-host runbook (S118 links VPS guide)
   .github/workflows/marketplace-verify.yml   # go vet/test + build
 ```
@@ -422,13 +498,13 @@ Error codes: `unauthorized` (401), `forbidden_publisher` (403), `not_found` (404
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S117-T1 | Spec + API contract: update `marketplace.md`/`store-tooling.md`/`store-client.md`, add `api/marketplace-v1.yaml` OpenAPI, env/config table and error codes | `playos-spec`, `playos-marketplace` | not started |
-| S117-T2 | Go GPK1 verifier + manifest checks and canonical catalog build/sign libraries; fixtures from `playos pkg`, cross-check catalog with `playos store verify` | `playos-marketplace` | not started |
-| S117-T3 | Service skeleton: config, Postgres migrations/repository, filesystem storage driver (atomic put/temp/range), Dockerfile, dev compose, `/healthz` | `playos-marketplace` | not started |
-| S117-T4 | HTTP API: Keycloak JWKS/RS256 auth + role checks, multipart upload/verify/store, publish/unpublish, store/catalog/apps/packages/download endpoints, error envelope; handler/unit tests | `playos-marketplace` | not started |
-| S117-T5 | Keycloak `playos-publisher` client/service account in realm template + apply docs/scripts; self-host docs (`docs/selfhost.md`); CI `marketplace-verify.yml` | `playos-cloud`, `playos-marketplace` | not started |
-| S117-T6 | SDK `playos publish` hosted v2 (`--store URL --token`, `--no-publish`, `--json`), fake-server tests, docs/checker/CI updates | `playos-tools` | not started |
-| S117-T7 | Close-out: result write-up, pins, roadmap/SUMMARY/STATUS, result evidence | `playos-spec`, `playos-memorymap` | not started |
+| S117-T1 | Spec + API contract: update `marketplace.md`/`store-tooling.md`/`store-client.md`, add `api/marketplace-v1.yaml` OpenAPI, env/config table and error codes | `playos-spec`, `playos-marketplace` | done |
+| S117-T2 | Go GPK1 verifier + manifest checks and canonical catalog build/sign libraries; fixtures from `playos pkg`, cross-check catalog with `playos store verify` | `playos-marketplace` | done |
+| S117-T3 | Service skeleton: config, Postgres migrations/repository, filesystem storage driver (atomic put/temp/range), Dockerfile, dev compose, `/healthz` | `playos-marketplace` | done |
+| S117-T4 | HTTP API: Keycloak JWKS/RS256 auth + role checks, multipart upload/verify/store, publish/unpublish, store/catalog/apps/packages/download endpoints, error envelope; handler/unit tests | `playos-marketplace` | done |
+| S117-T5 | Keycloak `playos-publisher` client/service account in realm template + apply docs/scripts; self-host docs (`docs/selfhost.md`); CI `marketplace-verify.yml` | `playos-cloud`, `playos-marketplace` | done |
+| S117-T6 | SDK `playos publish` hosted v2 (`--store URL --token`, `--no-publish`, `--json`), fake-server tests, docs/checker/CI updates | `playos-tools` | done |
+| S117-T7 | Close-out: result write-up, pins, roadmap/SUMMARY/STATUS, result evidence | `playos-spec`, `playos-memorymap` | done |
 
 ---
 
@@ -497,5 +573,94 @@ Error codes: `unauthorized` (401), `forbidden_publisher` (403), `not_found` (404
 
 ## Result
 
-**Closed:** _pending_ — fill at close-out with commits, API/CLI behaviour, test counts, local
-integration evidence, catalog signature verification and any parked checks.
+**Closed:** 2026-12-27 — API-first marketplace service implemented and verified on host/CI
+and in a local Docker/Postgres smoke; VPS storage/deployment remains Sprint 118.
+
+**Commits:** `playos-marketplace` `33dea1e` (new Go 1.22 `marketplaced` service, API,
+OpenAPI, Dockerfile, dev compose, self-host docs, fixtures, CI), `playos-tools` `6cb1037`
+(`playos publish --store <url> --token` hosted v2, tests/docs/checker), `playos-cloud`
+`c0be5ac` (`playos-publisher` service-account client + `PUBLISHER_CLIENT_SECRET` apply
+mapping + docs), `playos-spec` (this close-out + `marketplace.md`/`store-tooling.md`/
+`store-client.md` hosted API contract); pins updated in `playos-refdistro/versions.lock`.
+
+**What changed**
+
+- `playos-marketplace` (`33dea1e`): Go module `github.com/PlayOS-Foundation/playos-marketplace`
+  (`github.com/lib/pq` only, Go 1.22):
+  - `internal/gpk`: GPK1 parser/verifier mirroring S93 (`package.py`) — strict header
+    schema/paths/sort, streaming Ed25519 verification over the signed range
+    (`internal/ed25519stream`; RFC 8032 with streaming SHA-512 for large packages), per-file
+    SHA-256/Merkle/canonical manifest, API/architecture checks, icon extraction, stable
+    error codes.
+  - `internal/catalog` + `internal/canonical`: Python-compatible canonical JSON and
+    `catalog-v1` build/sign/verify with the store key; committed Python-generated golden
+    (`testdata/catalog.json`, byte-identical in Go tests; Python `store.validate_catalog` +
+    signature verify pass).
+  - `internal/market`: PostgreSQL repository + embedded migration `0001_marketplace.sql`
+    (`packages` table, statuses draft/published/unpublished, unique `(app_id, version)`,
+    indexes) and in-memory test repository; `internal/storage`: filesystem store
+    (`packages/`, `tmp/`, atomic rename, regular-file/symlink checks); `internal/auth`:
+    Keycloak RS256 JWT validation against JWKS (issuer, exp/nbf skew, `azp`/`aud`
+    allowlist, `publisher`/`admin` roles, rotation refresh, unavailable errors);
+    `internal/config`: full env contract/validation (store key hex/base64/file, allowed
+    pubkeys, upload/API/architecture limits).
+  - `internal/httpapi`: `/healthz`, `/api/v1/marketplace/store`, signed `/catalog.json`,
+    `/apps/{app_id}`, `GET/HEAD /packages/{app_id}/{version}/{file}` (ServeContent
+    range/ETag), publisher upload (`multipart file` → verify → draft → atomic store),
+    publish/unpublish (owner/admin, catalog re-sign), list/detail ownership; JSON error
+    envelope with stable codes (401/403/404/409/413/422/500).
+  - `cmd/marketplaced` (config, migrations, catalog init, graceful HTTP), `Dockerfile`,
+    `deploy/docker-compose.dev.yml` (Postgres + marketplaced + `./data`; port override via
+    `PLAYOS_MARKETPLACE_PORT`), `api/marketplace-v1.yaml`, `docs/selfhost.md`,
+    `.github/workflows/marketplace-verify.yml` (gofmt/vet/test/build).
+- `playos-tools` (`6cb1037`): `playos publish --store <http(s)-url> --token <t>
+  [--no-publish] [--json] <file.gpk>` (or `PLAYOS_MARKETPLACE_TOKEN`) with stdlib streaming
+  multipart upload and publish call; error mapping (`unauthorized`, `forbidden_publisher`,
+  `not_found`, `package_conflict`, `payload_too_large`, server validation codes,
+  `invalid_package`, `store_error`); local-directory publish unchanged; `--token` with a
+  local store and URL without token are usage errors (exit 2); new
+  `sdk/tests/test_playos_publish_hosted.py` (fake HTTP server, env token, `--no-publish`,
+  URL suffix, error/unreachable matrix); docs `docs/packaging.md`/`docs/sdk.md` and checker
+  tokens updated.
+- `playos-cloud` (`c0be5ac`): `identity/realm/playos-realm.json` adds the confidential
+  `playos-publisher` service-account client (roles service_account, `publisher` realm role);
+  `identity/scripts/apply-secrets.sh` injects `PUBLISHER_CLIENT_SECRET` and maps the
+  `publisher` realm role; `.env.example` + `docs/identity-selfhost.md`/`identity-vps-deploy.md`
+  updated; rendered realm validates with jq and contains the client (scopes
+  `roles`/`service_account`).
+- `playos-spec`: `marketplace.md` §7.1 hosted API contract + §11 hosting table (official
+  v1 = `store.playos.dev`), `store-tooling.md` §6 hosted publish v2, `store-client.md` URL
+  note; this Result/roadmap.
+
+**Verification**
+
+- Go: `go vet ./...`, `gofmt -l` clean, `go test ./...` passes (packages: canonical,
+  keys, catalog, ed25519stream, gpk, config, auth, market, storage, httpapi); tests cover
+  Python-generated `.gpk` fixture (valid + tamper/wrong-key/arch/api/oversize negatives),
+  synthetic negative matrix (paths/format/type/manifest/merkle/hash/signature/duplicates),
+  canonical-catalog golden equality + signature verify, JWT/JWKS valid/admin/player/
+  expired/issuer/client/wrong-key/rotation/unavailable, full upload → draft → publish →
+  signed catalog → download (GET/HEAD/Range/icon) → unpublish lifecycle, idempotency,
+  conflict, ownership/admin matrix, validation/oversize errors, temp cleanup, catalog
+  ordering, admin upload/list.
+- PostgreSQL integration: `TEST_DATABASE_URL=… go test ./internal/market -run
+  TestPostgresRepository` passes against `postgres:16-alpine` (idempotent migrations
+  twice, insert/get/conflict/status/list/published ordering).
+- Docker: `docker build -t playos-marketplaced:s117 .` succeeds; dev compose smoke
+  (`PLAYOS_MARKETPLACE_PORT=18080`) returned `{"ok":true,"service":"marketplace"}`,
+  `/store` metadata with store public key/fingerprint and an empty signed `catalog.json`
+  accepted by Python `playos_cli.store.validate_catalog`; container/volume cleaned up.
+- SDK CLI: `python3 -m unittest discover -s sdk/tests` → **94 tests OK** (7 new hosted
+  publish tests + updated local publish error tests); `bash tools/check-sdk-docs.sh` →
+  **320 checks, 0 failures**; `python3 -m py_compile`.
+- Cross-checks: the Python-built `.gpk` fixture verifies in Go; the Go catalog output is
+  byte-identical to the Python golden and verifies with `playos_cli.store` signature
+  verification.
+- CI: `playos-marketplace` `marketplace-verify` run **52121360505** success;
+  `playos-tools` `sdk-verify` run **52121363547** success.
+- **Parked:** VPS volume/DNS/TLS/Keycloak apply/deploy and live public smoke are Sprint
+  118; a live `auth.playos.dev` publisher-token E2E is not run yet (handler tests use a
+  generated RSA/JWKS and dev-token JWT fixtures; the realm client is template/script
+  verified only); production publisher-key signing/key ceremony is future ADR work;
+  moderation/payments/on-device store client (S24/S119); S3/R2 storage driver and
+  multi-instance concurrency are out of v1.
