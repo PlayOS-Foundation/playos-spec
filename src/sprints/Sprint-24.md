@@ -2,17 +2,17 @@
 
 **Goal:** Implement the on-device marketplace client on top of the already-delivered P1
 tooling and the hosted API-first store: a trusted `playos-store-worker`, a shared C
-verification library, `playos_store.h`, the real OpenXMB Store screen, and the default
-official store record — so a Wi-Fi-connected Ally can browse a configured store, download
-a `.gpk`, verify it, install it atomically, update/uninstall it, and reject tampered
-content.
+verification library, `playos_store.h`, and the default official store record — so a
+Wi-Fi-connected Ally can browse a configured store, download a `.gpk`, verify it, install
+it atomically, update/uninstall it, and reject tampered content. The Shell Store screens and
+navigation are a separate sprint ([Sprint 119](Sprint-119.md)).
 
-**Primary outcome:** on the Ally, the Store screen lists the official hosted store
-(`store.playos.dev`, Sprints [117](Sprint-117.md)/[118](Sprint-118.md)) and a LAN store
-(`playos store serve`), installs/updates/uninstalls a verified game byte-identically from
-the catalog, rejects a tampered catalog or `.gpk` before writing outside
-`/data/downloads/`, leaves saves untouched, and the installed title appears in the
-existing Library.
+**Primary outcome:** the `playos_store_*` API + `playos-store-worker` on the Ally list the
+official hosted store (`store.playos.dev`, Sprints [117](Sprint-117.md)/[118](Sprint-118.md))
+and a LAN store (`playos store serve`), download/verify/install/update/uninstall a verified
+game byte-identically from the catalog, reject a tampered catalog or `.gpk` before writing
+outside `/data/downloads/`, leave saves untouched, and expose installed titles through the
+existing Library (S119 renders the Store UI on top of this API).
 
 **Status:** 🟡 Specified (2026-12-06) — readiness refresh 2026-12-27; P1 delivered by
 Sprint 93; P2 not started.
@@ -24,9 +24,10 @@ hosted official store is [Sprint 117](Sprint-117.md) (service) + [Sprint 118](Sp
 parallel with S117/S118; T9 (default store record) and T10 (official-store E2E) consume
 S118's published catalog URL/store public key. Touches `playos-runtime` (shared verify
 lib), `playos-marketplace` (C worker), `playos-platform-api` (`playos_store.h`),
-`playos-shell` (real Store screen + library entry), `playos-init` (dirs/default store
-seed, worker supervision if needed), `playos-refdistro` (worker package, default store
-config), `playos-spec`, `playos-memorymap`.
+`playos-init` (dirs/default store seed, worker supervision if needed), `playos-refdistro`
+(worker package, default store config), `playos-spec`, `playos-memorymap`. Store screens,
+navigation and downloads UX are [Sprint 119](Sprint-119.md) (touches `playos-shell`; not
+this sprint).
 
 ---
 
@@ -91,12 +92,11 @@ fixtures, and `playos-refdistro/br2-external/package/` (patterns for in-repo C p
     `playos_lifecycle.h`, `playos_logging.h`, `playos_power.h`, `playos_storage.h`,
     `playos_system.h` — **no `playos_store.h`**.
   - `playos-shell/src/screen_store.c` (227 lines) is a **static placeholder** from
-    Sprint 78: fictional cards ("Starlight Odyssey", "Iron Vanguard", …), A shows "Store
-    catalog is coming soon", B returns Home; opened from the Home Store tile
-    (`screen_home.c` Lucide `store` icon); `screen_library_view.c:597` still shows
-    "Placeholder — Store download coming soon". Replace both with the real store flow;
-    follow the OpenXMB/Stitch screen contract (`playos-stitch-screen` skill) and controller+
-    touch conventions (B back, A select).
+    Sprint 78: fictional cards, A shows "Store catalog is coming soon", B returns Home;
+    `screen_library_view.c:597` still shows "Placeholder — Store download coming soon".
+    The real Store screens/navigation/download UX belong to
+    [Sprint 119](Sprint-119.md) (shell-only); S24 provides `playos_store.h`/worker that
+    S119 calls. Do not implement shell screens here.
   - Shell already has a persisted global downloads queue/store (`screen`/`downloads.c`
     using `playos_store_*` durable store) for system updates; check whether the store
     download progress belongs in the worker/shell and reuse patterns rather than
@@ -155,10 +155,9 @@ fixtures, and `playos-refdistro/br2-external/package/` (patterns for in-repo C p
   conservative cap), support libcurl range/resume like S23 where practical, cap downloads
   and clean partial files; handle missing `/data/downloads`/no network/TLS errors as the
   Part XII §6 error names.
-- **Shell + library.** Installed games must appear in the existing Library scan after
-  install; do not reseed/overwrite `/data/games`; remove the placeholder strings from
-  `screen_store.c`/`screen_library_view.c`; keep controller+touch and OpenXMB tokens; no
-  new hardcoded pixel dimensions (use fractions/tokens).
+- **Installed games / library.** Installed games must appear in the existing Library scan
+  after install; do not reseed/overwrite `/data/games`. Store screen/navigation work
+  (including removing the `screen_library_view.c` placeholder) is Sprint 119.
 - **HTTP LAN dev override.** LAN stores use plain HTTP via `playos store serve`; gate HTTP
   behind the S23 dev override (not default for production), configurable store sources
   carry `catalog_url`/`public_key`; default record is HTTPS.
@@ -257,14 +256,13 @@ Checked against the current workspace; implementation should start from this sta
    `/usr/share/playos/stores-default.json`) is seeded by init into
    `/data/config/stores.json` on first boot (never overwrite user edits); static stores
    (`playos store serve` / local publish) remain supported for LAN/community sources.
-6. **`playos_store.h` and shell:** add the Part XII C API (`playos_store_list_sources`,
-   `add/remove_source`, `refresh_catalog`, `install`, `update`, `uninstall`,
-   `playos_store_poll`, error constants) to `playos-platform-api` with weak hooks/backend
-   like existing headers; replace `screen_store.c`'s static placeholder with the real
-   Store screen (source list, catalog, detail, progress, errors, add/remove store with
-   URL + public key via OSK/touch/controller) following OpenXMB/Stitch tokens; fix
-   `screen_library_view.c` placeholder; installed titles appear in Library on refresh;
-   remove the coming-soon placeholder strings.
+6. **`playos_store.h` (shell UI in Sprint 119):** add the Part XII C API
+   (`playos_store_list_sources`, `add/remove_source`, `refresh_catalog`, `install`,
+   `update`, `uninstall`, `playos_store_poll`, error constants) to `playos-platform-api`
+   with weak hooks/backend like existing headers so the shell can call it; installed
+   titles appear in Library on refresh. The Store screens/navigation/downloads UX and
+   removal of the placeholder strings are implemented in [Sprint 119](Sprint-119.md); S24
+   does not change `playos-shell`.
 7. **Image integration:** `playos-refdistro` packages `playos-store-worker` (C99, links
    libcurl + `playos_verify`/platform headers as needed, dev+prod images), installs the
    baked default store config, and `playos-init` creates `/data/downloads/`,
@@ -317,7 +315,7 @@ Shell screen: sources → catalog list → detail → progress/errors; library r
 | `playos-runtime` | `playos_verify_*` shared verify lib (Ed25519/SHA-256/Merkle/canonical JSON/GPK1+catalog verify) + host tests/golden fixtures. |
 | `playos-marketplace` | `playos-store-worker` C99 source + CMake + unit tests (worker/); P2 docs/README updates; keep S117 Go service separate. |
 | `playos-platform-api` | `playos_store.h` public C API + weak hooks/transport implementation (Part XII). |
-| `playos-shell` | Real Store screen (sources/catalog/detail/progress/errors/add-store), remove library placeholder, library refresh; shell tests if present. |
+| `playos-shell` | **No change in S24** — Store screens/navigation/downloads UX are [Sprint 119](Sprint-119.md) (calls `playos_store.h`). |
 | `playos-init` | Create store data dirs/default `stores.json` seed, worker supervision/spawn support if required (installer-worker pattern); no sandbox/game-launch changes. |
 | `playos-refdistro` | Buildroot package for `playos-store-worker`, install baked default store config, image/QA checks (dev+prod), config from S118 store key/URL. |
 | `playos-spec` | `marketplace.md` §6 entitlement wording + hosted/official store note; Sprint 24 status/Result, roadmap/SUMMARY. |
@@ -336,7 +334,7 @@ Shell screen: sources → catalog list → detail → progress/errors; library r
 | S24-T5 | CI determinism + negative verify matrix (host tooling) | `playos-tools` | done via Sprint 93 (`sdk-verify` + `test_playos_pkg.py`) |
 | S24-T6 | `playos-store-worker` (catalog fetch/verify, download, atomic install/rollback, entitlement, uninstall) + tests | `playos-marketplace` | not started |
 | S24-T7 | `playos_store.h` public API + weak hooks/transport in libplayos | `playos-platform-api` | not started |
-| S24-T8 | Real Shell Store screen (sources/catalog/detail/progress/errors/add-store) + library entry | `playos-shell` | not started |
+| S24-T8 | Shell Store screens/navigation/downloads UX + library entry | `playos-shell` | moved to Sprint 119 (separate shell sprint) |
 | S24-T9 | Default official store record (`store.playos.dev` store key/catalog URL from S118), worker image package + dirs/seed in init/refdistro (dev+prod) | `playos-refdistro`, `playos-init` | not started |
 | S24-T10 | Device E2E on the Ally: LAN store + hosted `store.playos.dev`, install/update/uninstall/rollback, tamper rejection, saves untouched, library visibility | all | not started |
 | S24-T11 | Close-out: result write-up, pins, roadmap/SUMMARY/STATUS, parked checks | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
@@ -350,24 +348,25 @@ Shell screen: sources → catalog list → detail → progress/errors; library r
    signature, bad SHA-256/Merkle/manifest, `..`/absolute paths, `api_version` too new and
    arch mismatch are rejected with the Part XII §6 error names before any write outside
    `/data/downloads/`.
-2. On the Ally (dev image first, then production check): the Store screen lists the official
-   hosted store (`https://store.playos.dev`, S118) and a LAN store (`playos store serve`),
-   browses catalog, installs a game (downloaded `.gpk` byte-identical to the catalog
-   `url` + verified), updates to a new version, rolls back one version on a simulated
-   failure, and uninstalls — saves untouched, no `.new`/stale half-install left behind.
+2. On the Ally (dev image first, then production check), through the `playos_store_*`
+   API/worker (Sprint 119 Store UI once landed, or a test harness before it): the
+   official hosted store (`https://store.playos.dev`, S118) and a LAN store (`playos store
+   serve`) expose catalog items; installing a game downloads a byte-identical `.gpk` +
+   verifies it, updates to a new version, rolls back one version on a simulated failure,
+   and uninstalls — saves untouched, no `.new`/stale half-install left behind.
 3. A tampered `.gpk` or tampered catalog is rejected by name before modifying the
    installed game; `/data/games/<id>` is unchanged and no files outside
    `/data/downloads/` were written.
-4. The shell Store screen works with controller + touch, shows progress/errors, supports
-   source management (add/remove store URL/public key, HTTP LAN dev override), and
-   installed games appear in the existing Library without extra wiring; the old
-   `screen_store.c` placeholder strings are gone.
+4. Installed games appear in the existing Library without extra wiring; `playos_store_*`
+   source management (add/remove store URL/public key, HTTP LAN dev override) works
+   through the API. Shell Store screen/navigation acceptance lives in Sprint 119.
 5. Default official store record is baked/seeded into `/data/config/stores.json` without
    overwriting user edits; `playos-init`/refdistro create the store dirs and package the
    worker in the image; offline `/data/games/<id>/` drop-in install path still works
    (regression).
-6. Result records commands, commits/pins, device evidence (screenshots/logs), hosted
-   store catalog/store-key verification and parked checks; SUMMARY/roadmap/STATUS updated.
+6. Result records commands, commits/pins, device evidence (worker/API logs/JSON; S119
+   carries UI screenshots), hosted store catalog/store-key verification and parked checks;
+   SUMMARY/roadmap/STATUS updated.
 
 ---
 
@@ -383,10 +382,10 @@ Shell screen: sources → catalog list → detail → progress/errors; library r
   worker/shell iteration without internet.
 - **Official hosted loop (S118):** `https://store.playos.dev` catalog/store public key,
   publish a test/real package via `playos publish`, install/update over Wi-Fi on the Ally.
-- **Device evidence (ROG Ally):** screenshots per Store screen/source/detail/progress/error,
-  worker + shell logs for each error name, tamper test logs, update/rollback/uninstall
-  proof, library visibility, saves untouched; production image check for worker/default
-  config.
+- **Device evidence (ROG Ally):** worker/API logs and JSON for each Part XII §6 error
+  name, tamper test logs, update/rollback/uninstall proof, library visibility, saves
+  untouched; production image check for worker/default config; UI screenshots belong to
+  Sprint 119.
 
 ---
 

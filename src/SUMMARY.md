@@ -198,6 +198,7 @@
 - [Sprint 116 — Lucide Icon Pack and Appearance Icon-Pack Switch](sprints/Sprint-116.md)
 - [Sprint 117 — API-First Marketplace Publishing Service](sprints/Sprint-117.md)
 - [Sprint 118 — Marketplace Storage Provisioning and Public VPS Deployment](sprints/Sprint-118.md)
+- [Sprint 119 — PlayOS Store Shell Screens, Navigation and Download/Install UX](sprints/Sprint-119.md)
 - [Post-MVP Features](post-mvp.md)
 - [Networking Options — Wi-Fi & Bluetooth](sprints/network-options.md)
 - [ROG Ally Input Handling](sprints/input-handling.md)
