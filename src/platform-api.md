@@ -24,6 +24,7 @@
    - 5.8 [Logging](#58-playos_loggingh)
    - 5.9 [Account](#59-playos_accounth-sprint-25-sprint-101)
    - 5.10 [Cloud services](#510-playos_cloudh-sprint-112-additive--specified)
+   - 5.11 [Store client](#511-playos_storeh-sprint-24-additive--implemented)
 6. [Backend Architecture](#6-backend-architecture)
 7. [C++ and Engine Wrappers](#7-c-and-engine-wrappers)
 8. [What the API Must Never Expose](#8-what-the-api-must-never-expose)
@@ -494,6 +495,87 @@ int playos_cloud_shell_get(const char *profile_id, const char *service,
   companion `ServiceTicket` request requires a trusted peer.
 - `PLAYOS_API_VERSION` stays 1; `PLAYOS_API_VERSION_MINOR` is 7 and the library
   version is 0.7.0 (additive symbols, SONAME `libplayos.so.0` unchanged).
+
+### 5.11 `playos_store.h` (Sprint 24, additive — implemented)
+
+Trusted/shell marketplace client surface (Part XII). Sources and verified catalog
+caches are managed atomically by libplayos; network fetches, downloads, GPK
+verification and installation run in the per-request `playos-store-worker`
+process, whose JSON-line events are drained with `playos_store_poll()`.
+
+```c
+#include <stddef.h>
+#include <stdint.h>
+
+#define PLAYOS_STORE_SOURCE_MAX 512
+
+typedef struct PlayOSStoreSource {
+    char store_id[64];
+    char name[128];
+    char catalog_url[512];
+    char public_key[128];        /* base64 Ed25519 public key */
+} PlayOSStoreSource;
+
+typedef struct PlayOSStoreItem {
+    char app_id[128];
+    char type[32];
+    char name[128];
+    char description[256];
+    char version[32];
+    char installed_version[32];
+    uint64_t size;
+    char sha256[65];
+    char url[512];
+    char icon_url[512];
+    int  min_api;
+    int  installed;              /* 0 none, 1 installed, 2 update available */
+} PlayOSStoreItem;
+
+typedef struct PlayOSStoreEvent {
+    int  type;                   /* PLAYOS_STORE_EVENT_* */
+    char store_id[64];
+    char app_id[128];
+    int  percent;
+    char error[64];              /* Part XII §6 error name on ERROR */
+    char message[256];
+} PlayOSStoreEvent;
+
+int playos_store_list_sources(PlayOSStoreSource *out, int max);
+int playos_store_add_source(const PlayOSStoreSource *src);
+int playos_store_remove_source(const char *store_id);
+int playos_store_list_items(const char *store_id,
+                            PlayOSStoreItem *out, int max);
+int playos_store_refresh_catalog(const char *store_id);
+int playos_store_install(const char *store_id, const char *app_id);
+int playos_store_update(const char *app_id);
+int playos_store_uninstall(const char *app_id);
+int playos_store_poll(PlayOSStoreEvent *ev);
+```
+
+- **Trusted only:** callers whose euid is not 0 (games run uid 1001) receive
+  `-EACCES`; games cannot read the store cache/keys or spawn the worker.
+- `stores.json` is a JSON array (`/data/config/stores.json`), seeded by init
+  from `/usr/share/playos/stores-default.json` only when missing. `add_source`
+  validates safe ids, non-empty names, HTTPS (HTTP only with the
+  `/data/config/allow-http-store` dev marker) and a base64/64-hex 32-byte
+  Ed25519 key (normalized to base64); duplicates return `-EEXIST`; writes are
+  atomic.
+- `playos_store_list_items` reads the worker-verified cache
+  `/data/stores/<store_id>/catalog.json` and derives `installed` and
+  `installed_version` from `/data/games/<app_id>/manifest.json`; missing cache
+  returns `-ENOENT`.
+- Async calls spawn the configured worker (`/usr/bin/playos-store-worker`,
+  overridable for host tests via `PLAYOS_STORE_DATA_DIR`/
+  `PLAYOS_STORE_WORKER`), allow one active request (`-EBUSY` otherwise) and
+  return 0 immediately. `playos_store_poll()` returns 1 with an event, 0 when
+  none is pending, or negative errno; draining a worker that exits without a
+  terminal event yields a synthetic ERROR (`install_failed`).
+- Errors use the Part XII §6 names (`catalog_fetch_failed`,
+  `catalog_signature_invalid`, `package_unsupported_format`,
+  `package_signature_invalid`, `package_hash_mismatch`, `api_too_new`,
+  `arch_mismatch`, `insufficient_space`, `not_entitled`, `install_failed`).
+- `PLAYOS_API_VERSION` stays 1; `PLAYOS_API_VERSION_MINOR` is 8 and the library
+  version is 0.8.0 (additive symbols, SONAME `libplayos.so.0` unchanged).
 
 ---
 

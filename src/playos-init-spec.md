@@ -45,6 +45,10 @@ Kernel starts /init (playos-init, PID 1)
           └── On ready: compositor loop begins
 ```
 
+### `/data` directory tree (Sprint 24)
+
+`playos_data_create_dirs()` creates `/data/{games,log,system,profiles,resources,downloads,updates,config,bluetooth,entitlements,stores}`. `/data/bluetooth`, `/data/entitlements` and `/data/stores` are root-only (`0700`). On every boot, when `/data/config/stores.json` is absent, init copies `/usr/share/playos/stores-default.json` (the baked official store record array) into `/data/config/stores.json`; an existing file (including user edits or an intentional removal) is never overwritten, and a missing seed is non-fatal. Init does not supervise the store worker or gate game launch (v1 free-content store).
+
 ---
 
 ## Process Supervision
