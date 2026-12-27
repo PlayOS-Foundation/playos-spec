@@ -15,14 +15,19 @@ bytes live on a dedicated mounted Hetzner volume at `/srv/marketplace`; the exis
 
 **Status:** 🟡 Specified (2026-12-27) — implementation not started.
 
+**Readiness:** Reviewed and patched 2026-12-27 against the post-Sprint-120 `playos-cloud`
+stack, the live VPS (read-only) and the `playos-marketplace` S117 code. S120 landed
+before this sprint; its hardening/headers/restic/publisher-client work is already on
+`main` and live, and this sprint must build on it (see the pre-landed notes below).
+
 **Sequencing:** After [Sprint 117](Sprint-117.md) (`marketplaced` image, env contract,
-migrations, `playos publish --store <url> --token`) and builds on
-[Sprint 103](Sprint-103.md)/[Sprint 109](Sprint-109.md) (VPS identity/cloud stack, done).
-Gates [Sprint 24](Sprint-24.md) T9/T10 (default official store record and device E2E).
-Touches `playos-cloud` (identity compose/Caddyfile/env/cloud-init/backup/realm apply +
-docs), `playos-marketplace` (VPS deployment docs + any storage/ops scripts), `playos-spec`
-(Result), `playos-memorymap` (STATUS/recipe). No image/rootfs/device change; the Ally
-store client is S24.
+migrations, `playos publish --store <url> --token`), [Sprint 103](Sprint-103.md)/
+[Sprint 109](Sprint-109.md) (VPS identity/cloud stack, done) and [Sprint 120](Sprint-120.md)
+(VPS/Keycloak hardening, done). Gates [Sprint 24](Sprint-24.md) T9/T10 (default official
+store record and device E2E). Touches `playos-cloud` (identity compose/Caddyfile/env/
+cloud-init/backup/scripts/tests/CI/docs), `playos-marketplace` (VPS deployment docs),
+`playos-tools` (docs status only), `playos-spec` (Result), `playos-memorymap` (STATUS/
+recipe/gotcha). No image/rootfs/device change; the Ally store client is S24.
 
 ---
 
@@ -31,152 +36,229 @@ store client is S24.
 ### First action (mandatory)
 
 ```sh
-cd ~/playos && for d in playos-cloud playos-marketplace playos-spec playos-memorymap; do
+cd ~/playos && for d in playos-cloud playos-marketplace playos-tools playos-spec playos-memorymap; do
   git -C "$d" status -sb && git -C "$d" log --oneline -3; done
+ssh -o BatchMode=yes root@2.31.11.15 '
+  hostname; uname -r; . /etc/os-release; echo "$PRETTY_NAME";
+  lsblk -o NAME,SIZE,FSTYPE,MOUNTPOINT; findmnt /srv/marketplace || true; ls -la /srv;
+  git -C /opt/playos-cloud log --oneline -1; test -d /opt/playos-marketplace && echo marketplace-cloned || echo no-marketplace-clone;
+  grep -oE "^(PLAYOS_MARKETPLACE|MARKETPLACE|PUBLISHER)[A-Z0-9_]*=" /opt/playos-cloud/identity/.env | sort;
+  docker ps --format "{{.Names}} {{.Image}} {{.Status}}"'
+getent hosts store.playos.dev || echo no-store-dns
 ```
+
+Read-only: never print `.env` values, tokens or seeds.
 
 Then read, in this order:
 `playos-spec/src/sprints/Sprint-117.md` (service API/env/config contract),
+`playos-spec/src/sprints/Sprint-120.md` (pre-landed hardening/headers/backups/automation),
 `playos-spec/src/marketplace.md` (§11 hosting), `playos-spec/src/store-tooling.md`
-(§6–§7 keys), `playos-cloud/docs/identity-vps-deploy.md`,
-`playos-cloud/docs/cloud-services-selfhost.md`, `playos-cloud/AGENTS.md`,
-`playos-cloud/identity/{docker-compose.yml,proxy/Caddyfile,.env.example}`,
-`playos-cloud/identity/scripts/{init-cloud-db.sh,backup-postgres.sh,apply-realm.sh,lib.sh}`,
+(§6–§7 keys), `playos-spec/src/store-client.md` (S24 consumer),
+`playos-cloud/docs/{security-hardening,identity-vps-deploy,cloud-services-selfhost}.md`,
+`playos-cloud/AGENTS.md`,
+`playos-cloud/identity/{docker-compose.yml,proxy/Caddyfile,.env.example,versions.lock}`,
+`playos-cloud/identity/scripts/{init-cloud-db.sh,backup-postgres.sh,restore-drill.sh,security-audit.sh,test-public-config.sh,test-public-local.sh,apply-secrets.sh,lib.sh}`,
 `playos-cloud/identity/deploy/hetzner-cloud-init.yaml`,
-`playos-marketplace/{AGENTS.md,docs/selfhost.md}` and `playos-memorymap/STATUS.md`
-(Ally/VPS notes).
+`playos-cloud/identity/postgres/init/02-cloud-service-dbs.sh`,
+`playos-cloud/.github/workflows/identity.yml`,
+`playos-marketplace/{AGENTS.md,Dockerfile,docs/selfhost.md,internal/config/config.go,internal/storage/storage.go}`,
+`playos-tools/docs/{packaging,sdk}.md`,
+`playos-memorymap/STATUS.md` (VPS/backup/hardening notes).
 
-### State of the world (condensed — verified 2026-12-27)
+### State of the world (condensed — re-verified 2026-12-27 after Sprint 120)
 
-- **VPS facts:** Hetzner Cloud **CAX11** (aarch64, 2 vCPU, 3.7 GiB RAM, 2 GiB swap,
-  38 GB root disk with ~29 GB free) at `2.31.11.15` (Ubuntu 24.04). `/srv` is **empty**;
-  no extra volume is attached yet (`lsblk`: only `sda` 38.1 GB + EFI). The VPS runs the
-  `playos-identity` Compose stack from `/opt/playos-cloud/identity`: `postgres`
-  (postgres:16-alpine), `keycloak` (quay 26.1), `accountd`, `leaderboardd`,
-  `achievementd`, `web`, `caddy` (caddy:2.8.4-alpine, ports 80/443, ACME TLS). Caddy's
-  `proxy/Caddyfile` serves one site for `{$PROXY_DOMAIN}` = `auth.playos.dev` with
-  `/api/*` → accountd, `/api/v1/leaderboards/*`, `/api/v1/achievements/*`, `/realms/*`,
-  fallback `web`. UFW allows 22/80/443; Hetzner firewall allows 22/80/443.
-- **Cloud-init** clones only `playos-cloud` → `/opt/playos-cloud` and
-  `playos-foundation` → `/opt/playos-foundation`; `/opt/playos-marketplace` is **not**
-  cloned on the VPS yet. `/opt/playos-cloud/identity/.env` (mode 600) holds the stack
-  secrets; never print/commit it.
-- **Postgres:** cluster user `keycloak`; databases `keycloak`, `playos_account`,
-  `playos_leaderboards`, `playos_achievements`; `identity/scripts/init-cloud-db.sh
-  <service>` creates role/DB `playos_<service>` from `PLAYOS_<SERVICE>_DB_PASSWORD`
-  (idempotent, generic); `backup-postgres.sh` discovers cloud databases; restore is
-  documented in `identity-vps-deploy.md` §8.
-- **Keycloak:** realm `playos` at `https://auth.playos.dev`, roles `admin`, `player`,
-  `publisher`, clients `playos-web` / `playos-device`; realm template lives in
-  `playos-cloud/identity/realm/playos-realm.json` rendered with `render-realm.sh` and
-  applied with `apply-realm.sh`; admin console/master realm are blocked publicly by Caddy.
-  Sprint 117 adds the `playos-publisher` service-account client to that template; this
-  sprint applies it and stores its secret in `.env`.
-- **DNS:** GoDaddy manages `playos.dev`; `auth.playos.dev A 2.31.11.15` exists. There is
-  **no `store.playos.dev` record yet** (check before adding; TTL 300/minimum). The VPS
-  public IPv4 is `2.31.11.15` (verify with `curl https://api.ipify.org` from the VPS).
-- **Storage/volume:** Hetzner Cloud **Volumes** are block devices attached to the server
-  (same location, resizable online, appear as `/dev/disk/by-id/scsi-0HC_Volume_<id>`),
-  formatted/mounted by the operator; they are billed separately (~€4–5/month for 100 GB
-  at list price — confirm in the Hetzner console). A dedicated volume is required so
-  package blobs never fill the 29 GB free root disk that also holds Postgres logs/DB and
-  Docker images. `marketplaced` v1 uses filesystem storage (`PLAYOS_MARKETPLACE_DATA_DIR`,
-  default `/srv/marketplace`); no MinIO/S3 in v1 (S117 storage interface allows a later
-  S3/R2 driver or CDN without API change).
-- **Service contracts from S117 (must match exactly):** env vars
-  `PLAYOS_MARKETPLACE_DATA_DIR`, `PLAYOS_MARKETPLACE_PUBLIC_BASE_URL`, `PLAYOS_MARKETPLACE_STORE_ID`,
-  `PLAYOS_MARKETPLACE_STORE_NAME`, `PLAYOS_MARKETPLACE_STORE_KEY` or
-  `PLAYOS_MARKETPLACE_STORE_KEY_FILE`, `PLAYOS_MARKETPLACE_ALLOWED_PUBKEYS`,
-  `PLAYOS_MARKETPLACE_ISSUER`, `PLAYOS_MARKETPLACE_JWKS_URL`,
-  `PLAYOS_MARKETPLACE_CLIENTS`, `PLAYOS_MARKETPLACE_MAX_UPLOAD_BYTES`,
-  `DATABASE_URL`; endpoints `/healthz`, `/api/v1/marketplace/{store,catalog.json,apps/*,
-  packages*,...}`, `/packages/<app_id>/<version>/<file>`; default store id `official`,
-  name `PlayOS Store`; catalog URL `https://store.playos.dev/api/v1/marketplace/catalog.json`.
-- **Public identity/cloud smoke:** `playos-cloud/identity/scripts/public-smoke.sh` and
-  `scripts/run-tests.sh` cover the identity stack; re-run after Caddy/compose changes to
-  prove no regression on `auth.playos.dev`.
-- **Publisher signing state:** the only accepted package key for alpha is the S93 dev
-  platform key (`playos-refdistro/keys/dev/manifest-key.pub` / `ac908bc7…`); the store
-  key pair is generated for `store.playos.dev` and its **public** half becomes the default
-  store record for S24-T9. Production publisher keys are future work (ADR).
-
-**Sprint 120 landed before this sprint (2026-12-27).** Base Compose/Caddyfile/cloud-init
-edits on its hardened patterns:
-- Pins are already Keycloak `26.8.4`, Caddy `2.11.9-alpine`, Postgres `16.16-alpine3.24`;
-  Compose uses `x-logging`, `x-hardening`, `cap_drop`, read-only rootfs/tmpfs, per-service
-  limits and healthchecks. Add the same to `marketplaced` (no-new-privileges, cap_drop ALL,
-  read-only + tmpfs, limits, logging, healthcheck) and keep the `default-hardening` anchor.
-- Add the store site block importing `(playos_security_headers)` (`import
-  playos_security_headers`) in `proxy/Caddyfile`; `test-public-config.sh`/`security-audit.sh`
-  expect the snippet on public sites.
-- `marketplaced` now runs as uid/gid `65532`: `chown -R 65532:65532 /srv/marketplace` and
-  own `identity/marketplace/store-key.sec` by 65532 (mode 600); `restore-drill.sh` and
-  `backup-postgres.sh` already include the store-key seed when present.
-- The `playos-publisher` client is already created live from the template with
-  `PUBLISHER_CLIENT_SECRET` in `.env` (S120 applied it to make drift clean); S118 should
-  reuse/rotate it idempotently rather than creating a duplicate.
-- `apply-hardening.sh`, `security-audit.sh`, `restore-drill.sh` and the header/backup
-  changes are live on `/opt/playos-cloud`; pull before deploying. Keep Caddy `-Server`/
-  header assertions in `public-smoke.sh` passing for `store.playos.dev` too.
+- **VPS:** Hetzner Cloud **CAX11** (aarch64, 2 vCPU, 3.7 GiB RAM, 2 GiB swap, 38 GB
+  root disk ~29 GB free) at `2.31.11.15`, hostname `playos-auth-01`, **Ubuntu 26.04.1**,
+  kernel **`7.0.0-56-generic`** (rebooted/no pending reboot). `/srv` is **empty** and
+  `lsblk` shows only `sda` (38.1G root + EFI) — **no marketplace volume is attached yet**
+  and there is **no `store.playos.dev` DNS record yet** (both confirmed 2026-12-27).
+  `/opt/playos-marketplace` is **not cloned on the VPS yet**.
+- **Live stack (`/opt/playos-cloud` at `0d3f31b`, S120):** `playos-identity` Compose
+  with **Keycloak `26.8.4`**, **Caddy `2.11.9-alpine`**, **Postgres `16.16-alpine3.24`**,
+  `accountd`, `leaderboardd`, `achievementd`, `web`, `caddy`, plus `keycloak-tools`
+  profile; all hardened (S120): `x-logging`/`x-hardening` anchors,
+  `no-new-privileges`, `cap_drop: ALL` (+ Postgres entrypoint caps / Caddy
+  `NET_BIND_SERVICE`), read-only rootfs+tmpfs (Keycloak writable-rootfs exception),
+  limits, healthchecks. Go images run uid/gid **65532**; `playos-marketplace/Dockerfile`
+  is already non-root `USER 65532:65532`. Caddy serves `{$PROXY_DOMAIN}` =
+  `auth.playos.dev` using the `(playos_security_headers)` snippet (HSTS/nosniff/XFO/
+  no-referrer/Permissions-Policy, `-Server`); `/admin` + `/realms/master` are 404;
+  Keycloak is loopback-only; SSH is key-only; UFW v4+v6 22/80/443.
+- **Keycloak:** realm `playos` at `https://auth.playos.dev`, drift clean, `playos-web`,
+  `playos-device`, `playos-accountd`, and **`playos-publisher` already exist** — S120
+  created `playos-publisher` from the template and mapped realm role `publisher`;
+  **`PUBLISHER_CLIENT_SECRET` is already in `/opt/playos-cloud/identity/.env`**
+  (mode 600). Automation admin uses `playos-automation` (`KC_AUTOMATION_*`); scripts
+  must not run `apply-realm.sh`/`FORCE_REALM_IMPORT` on the live realm. `apply-secrets.sh`
+  is idempotent and creates/updates `playos-publisher` from the template if missing.
+  Master admin has `CONFIGURE_TOTP` pending operator enrollment.
+- **Postgres/backups:** cluster user `keycloak`; databases `keycloak`, `playos_account`,
+  `playos_leaderboards`, `playos_achievements` (no `playos_marketplace` yet).
+  `identity/scripts/init-cloud-db.sh <service>` creates role/DB `playos_<service>` from
+  `PLAYOS_<SERVICE>_DB_PASSWORD` (generic, idempotent); the fresh-volume hook
+  `postgres/init/02-cloud-service-dbs.sh` also discovers any `PLAYOS_*_DB_PASSWORD`
+  passed to the `postgres` service (so `marketplaced`'s password must be added to the
+  postgres service env for new clusters). `backup-postgres.sh` (S120) writes local SQL
+  dumps for all `playos_%` DBs (so `playos_marketplace` is included automatically once it
+  exists) and records an encrypted restic snapshot of those dumps + `identity/.env` +
+  **`identity/marketplace/store-key.sec` if present** (local encrypted repo by default;
+  offsite repository unset). `restore-drill.sh` restores the latest snapshot into a
+  throwaway Postgres container and verifies every dump; the restore marker is fresh.
+  `security-audit.sh` full run: 99 ok / 0 failures / 4 warnings (TOTP/SMTP/offsite/
+  Keycloak rootfs exception).
+- **S117 marketplace code/config:** `marketplaced` config defaults:
+  `PLAYOS_MARKETPLACE_DATA_DIR=/srv/marketplace`, `_PUBLIC_BASE_URL=http://localhost:8080`
+  (set to `https://store.playos.dev`), `_STORE_ID=official`,
+  `_STORE_NAME=PlayOS Store`, `_STORE_KEY` or `_STORE_KEY_FILE` (64-hex/base64 32-byte
+  Ed25519 seed; file mode 0600), `_ALLOWED_PUBKEYS` default S93 dev key
+  `ac908bc7d69f3a582c2f62c54b231a9ff2b9814983af3355cffc11473e0cc05d`,
+  `_ISSUER=https://auth.playos.dev/realms/playos`,
+  `_JWKS_URL=http://keycloak:8080/realms/playos/protocol/openid-connect/certs`,
+  `_CLIENTS=playos-web,playos-publisher`, `_MAX_UPLOAD_BYTES=1073741824` (1 GiB),
+  `_MAX_API_VERSION=1`, `_ARCHITECTURES=x86_64` (PlayOS devices are x86_64 even though
+  the VPS is arm64 — keep `x86_64`). Storage writes only under `<data>/tmp/` and
+  `<data>/packages/<app_id>/<version>/` (`internal/storage`), so read-only rootfs +
+  tmpfs `/tmp` is safe. Healthcheck uses busybox `wget` (present in the Alpine image).
+  APIs: `GET /healthz`, `/api/v1/marketplace/store`, `/api/v1/marketplace/catalog.json`,
+  `/api/v1/marketplace/apps/{id}`, `/api/v1/marketplace/packages*`,
+  `/packages/<app_id>/<version>/<file>` (GET/HEAD/Range/ETag), publisher upload
+  `POST /api/v1/marketplace/packages` (multipart `file`), `.../publish`, `.../unpublish`.
+  `cmd/marketplaced` runs embedded migrations on start (`-migrate` runs them and exits).
+  `playos-marketplace/docs/vps-deploy.md` does not exist yet — this sprint creates it.
+- **Store key generation:** `playos-tools` has `sdk/bin/playos` and
+  `playos_cli.store.store_keygen` (`playos store keygen <dir> --json` writes
+  `store.key.sec` (0600 hex seed) + `store.key.pub` raw 32 bytes and prints
+  `public_key_b64`/`public_key_fingerprint`). The seed is a 32-byte hex value accepted by
+  `marketplaced` `keys.LoadSeedFile`. The VPS does not clone `playos-tools`; generate on
+  the workstation and transfer only the seed file via stdin/scp (never print it). The S93
+  dev package-signing key is `playos-refdistro/keys/dev/manifest-key.sec` (public key
+  matches the allowlist above). Store public key must be recorded for S24-T9.
+- **Pre-landed S120 integration requirements (do these in this sprint):**
+  - Add `marketplaced` to `identity/docker-compose.yml` with
+    `<<: *default-hardening`, `cap_drop: [ALL]`, `read_only: true`, `tmpfs: [/tmp]`,
+    `mem_limit: 512m`, `cpus: 0.5`, `pids_limit: 256`, `depends_on postgres healthy`,
+    `expose: ["8080"]`, healthcheck, `networks: [identity]`. The image's `USER
+    65532:65532` provides non-root; do not run as root.
+  - Add `PLAYOS_MARKETPLACE_DB_PASSWORD: ${PLAYOS_MARKETPLACE_DB_PASSWORD:-}` to the
+    **postgres** service environment too (fresh-volume hook creates `playos_marketplace`).
+  - Add `marketplaced: condition: service_healthy` to `caddy.depends_on` and
+    `MARKETPLACE_DOMAIN: ${MARKETPLACE_DOMAIN:-store.playos.dev}` to caddy env.
+  - Add the store Caddy site block `{$MARKETPLACE_DOMAIN:store.playos.dev}` with
+    **`import playos_security_headers`**; preserve the auth site and `/admin` +
+    `/realms/master` blocking. Update `test-public-config.sh` (two public site blocks,
+    both importing the snippet) and `security-audit.sh` static/full (store headers/health
+    checks when configured; mount/space checks).
+  - The `PLAYOS_MARKETPLACE_DB_PASSWORD` required interpolation means every Compose
+    consumer must get it before adding the service: add a placeholder to
+    `.env.example`, to `.github/workflows/identity.yml`'s test env, and to
+    `identity/scripts/test-public-local.sh`'s `$TMP/env`; also replace
+    `context: ../../playos-marketplace` with the sibling repo path in
+    `test-public-local.sh` compose copy (and keep `test-public-local.sh` passing).
+  - `marketplaced` writes `/srv/marketplace`; `chown -R 65532:65532 /srv/marketplace`
+    (dirs 755) and own `identity/marketplace/store-key.sec` by `65532:65532` mode `600`
+    (directory `identity/marketplace` root `700`). `backup-postgres.sh` already picks up
+    `identity/marketplace/store-key.sec` (or `PLAYOS_MARKETPLACE_STORE_KEY_PATH`).
+  - Do not recreate `playos-publisher` or run `apply-realm.sh`; reuse the existing
+    client/secret and verify/deploy idempotently via `apply-secrets.sh`.
+- **Existing public smoke:** `identity/scripts/public-smoke.sh` now asserts the S120
+  headers, suppressed `Server`, Keycloak CSP and `/admin` + `/realms/master` 404s; keep it
+  green for `auth.playos.dev` and add equivalent checks for `store.playos.dev`
+  (new `identity/scripts/marketplace-smoke.sh` or `security-audit.sh` store section).
+- **Docs to update:** `playos-cloud/docs/identity-vps-deploy.md` (Marketplace section,
+  SMTP-off note, volume/DNS/backup commands), `docs/cloud-services-selfhost.md`,
+  `docs/security-hardening.md` (store site snippet/ownership note), `AGENTS.md`,
+  `playos-marketplace/docs/vps-deploy.md` (new) and `docs/selfhost.md` (link/runbook),
+  `playos-tools/docs/sdk.md` line ~206 (VPS deploy status after S118),
+  `.env.example` marketplace placeholders.
 
 ### Gotchas that will cost hours
 
 - **Never store package blobs on the root disk.** 38 GB total / ~29 GB free also holds
   Postgres, Docker images and logs. Attach a Hetzner volume, mount it at `/srv/marketplace`
-  by UUID with `nofail`, verify `df`/`findmnt`, and prove packages are written only there.
+  by UUID with `nofail`, verify `df`/`findmnt`, prove packages are written only there.
+  **`nofail` trap:** if the volume fails to mount, `/srv/marketplace` already exists on the
+  root filesystem and Docker's bind mount would silently write packages to the root disk.
+  Add a mountpoint guard (`findmnt` check in deploy runbook + `security-audit.sh`, and an
+  operator preflight before starting `marketplaced`); the audit must fail if
+  `/srv/marketplace` is not a separate mount or usage is >80%.
 - **Root filesystem is ext4 on `sda1`; do not resize/partition it.** Only add the new
   block device for `/srv/marketplace`; use `lsblk`/`blkid` to identify the volume
   (`/dev/disk/by-id/scsi-0HC_Volume_<id>`), format once (`mkfs.ext4 -L playos-marketplace`),
   add `/etc/fstab` `UUID=<uuid> /srv/marketplace ext4 defaults,noatime,nofail 0 2`.
+  Create dirs and **`chown -R 65532:65532 /srv/marketplace`** (the service is non-root).
 - **Two Caddy site blocks, one Caddy container.** Caddy is already listening on 80/443 for
   `auth.playos.dev`; add a second site block for `{$MARKETPLACE_DOMAIN}` (default
-  `store.playos.dev`) in `proxy/Caddyfile` and pass the env to the `caddy` service
-  (`MARKETPLACE_DOMAIN`); do not start another reverse proxy or bind 80/443.
-- **Compose network and build context.** `marketplaced` joins network
-  `playos-identity` so Caddy reaches it as `marketplaced:8080`; Postgres is
-  `postgres:5432`. The build context for the image is `../../playos-marketplace`
-  (sibling `/opt/playos-marketplace` clone); ensure the clone exists and is updated before
-  `docker compose build marketplaced`. Keep `name: playos-identity` and service names
-  unchanged; add `marketplaced` to `caddy.depends_on` with `condition: service_healthy`.
-- **Do not create the DB by hand.** Run `PLAYOS_MARKETPLACE_DB_PASSWORD=… bash
-  identity/scripts/init-cloud-db.sh marketplace` (creates role/DB `playos_marketplace`);
-  add `PLAYOS_MARKETPLACE_DB_PASSWORD` to `identity/.env` (never commit/print); configure
+  `store.playos.dev`) in `proxy/Caddyfile`, import `(playos_security_headers)`, and pass
+  `MARKETPLACE_DOMAIN` to caddy; do not start another proxy or bind 80/443. Keep the
+  `auth.playos.dev` block untouched and keep `/admin` + `/realms/master` blocked.
+- **Compose network and build context.** `marketplaced` joins network `playos-identity` so
+  Caddy reaches it as `marketplaced:8080`; Postgres is `postgres:5432`. Build context is
+  `../../playos-marketplace` (sibling `/opt/playos-marketplace` clone); existing VPS needs
+  a manual `git clone https://github.com/PlayOS-Foundation/playos-marketplace.git
+  /opt/playos-marketplace` plus the cloud-init clone entry. Keep `name: playos-identity`
+  and service names unchanged.
+- **Required env interpolation breaks every Compose command if missing.** Adding
+  `DATABASE_URL: …${PLAYOS_MARKETPLACE_DB_PASSWORD:?…}` makes `docker compose config/ps/exec`
+  fail until `.env`, CI's test env and `test-public-local.sh` provide the password. Set
+  the VPS `.env` BEFORE pulling/starting the new compose (`printf 'PLAYOS_MARKETPLACE_DB_PASSWORD=%s\n' ...`
+  appended silently; never print it), and add `PLAYOS_MARKETPLACE_DB_PASSWORD` to
+  `.github/workflows/identity.yml` and `test-public-local.sh` env. Add the same variable to
+  the `postgres` service env for fresh-volume init.
+- **Do not create the DB by hand.** On the live VPS run `PLAYOS_MARKETPLACE_DB_PASSWORD=…`
+  from `.env` via `./scripts/init-cloud-db.sh marketplace` (creates role/DB
+  `playos_marketplace`, idempotent); on fresh clusters `02-cloud-service-dbs.sh` creates it
+  from the passed env. Configure
   `DATABASE_URL=postgres://playos_marketplace:<pw>@postgres:5432/playos_marketplace?sslmode=disable`.
-  Put the env in `.env` on the VPS manually and in `.env.example` as placeholders only.
-- **Keycloak apply and secrets.** Apply the realm template with `apply-realm.sh` (or the
-  documented script) after S117's `playos-publisher` client lands; set the client secret
-  in `identity/.env` and never echo it; tokens use issuer
+  Never commit/print the password; `.env.example` has placeholders only.
+- **Keycloak is already hardened/applied.** Do NOT run `apply-realm.sh` or
+  `FORCE_REALM_IMPORT=1` on the live realm (destroys users). `playos-publisher` +
+  `PUBLISHER_CLIENT_SECRET` already exist from S120; verify `playos-publisher` and
+  `publisher` role via automation token; if missing/rotated run `apply-secrets.sh`
+  (non-destructive, creates from template if needed). Tokens use issuer
   `https://auth.playos.dev/realms/playos` while `PLAYOS_MARKETPLACE_JWKS_URL` inside
-  Compose uses `http://keycloak:8080/realms/playos/protocol/openid-connect/certs`; verify
-  the token has `realm_access.roles` including `publisher` (service account client scope
-  `roles`). Audit Caddy admin/master blocking stays in place.
-- **Store key custody.** Generate the Ed25519 store key once (e.g. on the VPS with the
-  `playos store keygen` helper or Python `playos_cli.ed25519`; keep the 32-byte seed in a
-  root-owned file `chmod 600` referenced by `PLAYOS_MARKETPLACE_STORE_KEY_FILE`, or in
-  `.env`); back up the seed offline and record only the public key/catalog URL in the
-  spec/memorymap and later the device default store record; never commit the seed or print
-  it; rotate = generate new key + republish/update default store record.
-- **DNS/TLS order.** Add the GoDaddy `store.playos.dev A 2.31.11.15` record (TTL 300) and
-  wait until `nslookup store.playos.dev 1.1.1.1` matches the VPS before relying on
-  Let's Encrypt HTTP-01; Caddy will obtain the cert automatically once DNS is correct; 80/443
-  are already allowed by UFW/Hetzner firewall. Do not test TLS from inside the VPS only —
-  verify from an external host.
+  Compose is `http://keycloak:8080/realms/playos/protocol/openid-connect/certs`; verify
+  token `azp=playos-publisher`/realm role `publisher` without printing the token.
+- **Store key custody and ownership.** Generate with the S117 tooling on a trusted
+  workstation (`playos store keygen <dir> --json`), transfer only the seed file to
+  `/opt/playos-cloud/identity/marketplace/store-key.sec` via stdin/scp (never `cat` it),
+  `chmod 600`, `chown 65532:65532` (directory root 700). The S120 restic backup snapshot
+  picks this path up automatically; run `backup-postgres.sh` after creating it and verify
+  `restore-drill.sh`. Never commit/print the seed; record only the public key
+  (`public_key_b64`/fingerprint) and catalog URL; rotate = new key + republish + update
+  S24 default store record.
+- **DNS/TLS order.** Add GoDaddy `store.playos.dev A 2.31.11.15` (TTL 300) and wait until
+  public DNS (`dig/nslookup @1.1.1.1` and `getent hosts`) matches before relying on
+  Let's Encrypt HTTP-01; Caddy obtains the cert automatically; 80/443 are already allowed
+  by UFW/Hetzner firewall. Verify TLS/headers from an external host, not from inside the
+  VPS only.
 - **Do not break the existing stack.** Restarting `caddy`/`postgres` affects
   `auth.playos.dev`, account/leaderboards/achievements; take a Postgres backup first,
-  change only additive compose/Caddy entries, validate compose config (`docker compose
-  config -q`), then `docker compose up -d marketplaced caddy`; re-run `public-smoke.sh`
-  and verify `auth.playos.dev` login/health plus one public registration or `/healthz`.
-- **Backups/restore:** apply the same discipline as `backup-postgres.sh` (include
-  `playos_marketplace`; verify a dump/restore), snapshot the Hetzner volume (daily
-  schedule or documented manual snapshot) and verify a restore of a package file + DB row
-  hash; store the store-key seed offline. Never delete packages to "clean space" without
-  an explicit unpublish/retention procedure.
-- **VPS is small (4 GB RAM/2 vCPU arm64).** Stream uploads/downloads to disk; set a
-  container memory limit and keep timeouts sane; avoid pushing 200 MB+ packages through
-  memory; watch disk usage (`df /srv/marketplace`) and add a simple usage check/monitor.
-- **No secrets in git/logs.** `.env`, client secrets, store seed, bearer tokens must never
-  be committed or pasted into chat/logs; redact commands/evidence. Package uploads are
-  public content; no emails/passwords stored.
+  change only additive compose/Caddy entries, validate `docker compose --env-file
+  versions.lock --env-file .env config -q` and `caddy validate`, then stage
+  `docker compose up -d marketplaced caddy`; re-run `public-smoke.sh` plus a
+  `auth.playos.dev` login/health check and the full `security-audit.sh`.
+- **Tests/CI need the new service config.** `identity.yml` runs `apply-realm`,
+  `check-drift`, contract tests and `security-audit.sh --static`; `test-public-local.sh`
+  copies the Compose file and replaces contexts. Update both for the new
+  `PLAYOS_MARKETPLACE_*` env/context and Caddy store block before pushing; verify
+  `test-public-config.sh` still passes with two site blocks and `test-public-local.sh`
+  still passes end-to-end.
+- **Backups/restore already partly built.** `backup-postgres.sh` discovers
+  `playos_marketplace` once created and snapshots the store key; `restore-drill.sh` loops
+  every restored SQL dump, so it covers `playos_marketplace` automatically. Verify the
+  snapshot contains `playos_marketplace-*.sql` + `store-key.sec`, and the drill restores
+  it; still add/verify a Hetzner volume snapshot procedure (console/API; cost/retention)
+  and a package file restore proof. Never delete packages without unpublish/retention.
+- **VPS is small (4 GB RAM/2 vCPU arm64).** Stream uploads/downloads to disk; keep the
+  memory limit (512m) and timeouts sane; avoid pushing 200 MB+ packages through memory;
+  watch `df /srv/marketplace`; add usage monitoring/audit. Default architectures are
+  `x86_64` (PlayOS targets x86_64) even though the VPS is arm64.
+- **413 test practicality:** uploading >1 GiB to prove 413 is impractical; either
+  temporarily lower `PLAYOS_MARKETPLACE_MAX_UPLOAD_BYTES` (e.g. 1024) for a controlled
+  negative test and restore it, or rely on the S117 handler test and document the method.
+  Test 401/403/422 with small fixtures.
+- **No secrets in git/logs.** `.env`, `PUBLISHER_CLIENT_SECRET`, DB password, store seed,
+  bearer tokens must never be committed or pasted into chat/logs; redact commands/evidence.
 
 ---
 
@@ -186,25 +268,34 @@ edits on its hardened patterns:
 You are implementing Sprint 118 — Marketplace Storage Provisioning and Public VPS Deployment.
 
 START HERE: read /home/nikmes/playos/playos-spec/src/sprints/Sprint-118.md (complete
-runbook/decisions/gotchas) and Sprint-117.md. Also read playos-cloud/docs/{identity-vps-deploy,
-cloud-services-selfhost}.md, playos-cloud/identity/{docker-compose.yml,proxy/Caddyfile,
-.env.example,scripts/init-cloud-db.sh,scripts/backup-postgres.sh,scripts/apply-realm.sh},
-playos-cloud/identity/deploy/hetzner-cloud-init.yaml, playos-marketplace/AGENTS.md and docs.
-The VPS is 2.31.11.15 (Hetzner CAX11 aarch64, Ubuntu 24.04, /opt/playos-cloud/identity
-stack with auth.playos.dev). Verify current state before changing anything.
+runbook/decisions/gotchas), Sprint-117.md and Sprint-120.md. Also read
+playos-cloud/docs/{security-hardening,identity-vps-deploy,cloud-services-selfhost}.md,
+playos-cloud/AGENTS.md, playos-cloud/identity/{docker-compose.yml,proxy/Caddyfile,
+.env.example,versions.lock}, playos-cloud/identity/scripts/{init-cloud-db.sh,backup-postgres.sh,
+restore-drill.sh,security-audit.sh,test-public-config.sh,test-public-local.sh,apply-secrets.sh,lib.sh},
+playos-cloud/identity/deploy/hetzner-cloud-init.yaml,
+playos-cloud/identity/postgres/init/02-cloud-service-dbs.sh,
+playos-cloud/.github/workflows/identity.yml, playos-marketplace/{AGENTS.md,Dockerfile,
+docs/selfhost.md,internal/config/config.go,internal/storage/storage.go}, and
+playos-tools/docs/{packaging,sdk}.md. The VPS is root@2.31.11.15 (CAX11 aarch64,
+Ubuntu 26.04.1, kernel 7.0.0-56, /opt/playos-cloud at the S120 commit). Verify current
+state read-only before changing anything; never print/commit secrets.
 
 WORK ISOLATED: deployment/ops changes belong in playos-cloud (compose/Caddy/env/cloud-init/
-backup scripts/docs) and playos-marketplace (deploy docs/scripts + any service env fixes
-needed for VPS); spec/memorymap only for close-out. Do not modify the device store client or
-shell (Sprint 24).
+scripts/tests/CI/docs) and playos-marketplace (docs/vps-deploy.md + selfhost link); docs-only
+status update in playos-tools; spec/memorymap only for close-out. Do not modify the device
+store client or shell (Sprint 24).
 
-DELIVERABLE: a dedicated Hetzner volume mounted at /srv/marketplace holding package blobs;
-marketplaced deployed in the playos-identity stack with the playos_marketplace Postgres DB
-and Keycloak playos-publisher client; Caddy TLS site https://store.playos.dev routing
-/api/v1/marketplace/*, /packages/* and /healthz; public external-host smoke proving publish
--> signed catalog -> download -> verify (and auth/tamper rejections) with playos publish and
-playos pkg verify; backups/restore + rollback documented and tested. Never commit or print
-secrets.
+DELIVERABLE: a dedicated Hetzner volume (operator creates/attaches it) mounted at
+/srv/marketplace owned by uid 65532; marketplaced deployed in the hardened playos-identity
+Stack with the playos_marketplace Postgres DB (created via init-cloud-db.sh, migrations
+auto-run) and the existing playos-publisher Keycloak client/secret; Caddy TLS site
+https://store.playos.dev (imports playos_security_headers) routing
+/api/v1/marketplace/*, /packages/* and /healthz; mount guard + ownership + backups
+(Postgres + volume snapshot + restic store-key snapshot + restore drill); external-host
+smoke proving publish -> signed catalog -> download -> verify (and auth/tamper/oversize
+rejections) with playos publish and playos pkg verify; auth.playos.dev and cloud services
+unaffected; CI static/local rehearsal updated and green.
 ```
 
 ---
@@ -212,51 +303,67 @@ secrets.
 ## Decisions locked
 
 1. **Dedicated storage:** attach a **100 GB Hetzner Cloud volume** (same location as the
-   VPS; resizable online) formatted ext4, mounted at `/srv/marketplace` via `/etc/fstab`
-   by UUID with `nofail`. Layout: `/srv/marketplace/packages` (published blobs + icons),
-   `/srv/marketplace/tmp` (staging uploads, same filesystem for atomic rename),
-   `/srv/marketplace/backups` (optional local staging for backups). Default max package
-   upload 1 GiB; keep at least ~20% free; alert/monitor usage. No MinIO/S3 in v1;
-   `PLAYOS_MARKETPLACE_DATA_DIR=/srv/marketplace`; a future R2/Hetzner Object Storage
-   driver/CDN is a config/storage change behind the S117 interface and can be adopted if
-   egress/scale requires.
-2. **Public hostname and routes:** `store.playos.dev` (`A 2.31.11.15` in GoDaddy, TTL
-   300) served by the existing Caddy with a second site block (env
-   `MARKETPLACE_DOMAIN=store.playos.dev`): `/api/v1/marketplace/*` → `marketplaced:8080`,
-   `/packages/*` → `marketplaced:8080`, `/healthz` → `marketplaced:8080`; ACME TLS via
-   `{$ACME_EMAIL}`; the `auth.playos.dev` site and its routes stay unchanged. Public URL
-   settings: `PLAYOS_MARKETPLACE_PUBLIC_BASE_URL=https://store.playos.dev`,
-   store id `official`, name `PlayOS Store`.
-3. **Deployment topology:** add a `marketplaced` service to
-   `playos-cloud/identity/docker-compose.yml` (build context `../../playos-marketplace`,
-   Dockerfile from S117, env from `.env`, `depends_on` postgres healthy, mount
-   `/srv/marketplace:/srv/marketplace`, network `playos-identity`, healthcheck `/healthz`,
-   restart `unless-stopped`, modest memory limit), add `/opt/playos-marketplace` clone to
-   `hetzner-cloud-init.yaml` and the deploy runbook; no new reverse proxy, no exposed
-   Postgres/8080 ports.
-4. **Postgres and key management:** create `playos_marketplace` via
-   `identity/scripts/init-cloud-db.sh marketplace`; set `PLAYOS_MARKETPLACE_DB_PASSWORD`
-   in `identity/.env`; run S117 migrations; include the DB in `backup-postgres.sh` and
-   verify restore. Generate the Ed25519 **store key** on the VPS into a root-only file
-   (0600) and reference it via `PLAYOS_MARKETPLACE_STORE_KEY_FILE`; expose only the public
-   key via `/api/v1/marketplace/store`; back the seed up offline. Alpha package signer
-   allowlist remains the S93 dev platform key (`PLAYOS_MARKETPLACE_ALLOWED_PUBKEYS`);
-   production publisher keys are future ADR work.
-5. **Keycloak:** apply S117's realm template with client `playos-publisher` (confidential
-   service account, `publisher` role, `roles` scope), keep its secret in `identity/.env`
-   only; a publisher can also use an existing client token carrying the `publisher` realm
-   role; document how an operator grants/un-grants `publisher` and how to fetch a token
-   without printing secrets; verify the public admin/master blocks remain in force.
-6. **Backups/operations:** daily Postgres dump (incl. `playos_marketplace`), daily Hetzner
-   volume snapshot (document console/API/cost; at minimum a documented manual snapshot
-   before deploys and retention policy), offline copy of the store-key seed; documented
-   unpublish/retention/GC policy; rollout/rollback = git pull + `docker compose build
-   marketplaced` + `up -d marketplaced caddy` with the volume untouched; `public-smoke.sh`
-   and marketplace smoke after every deploy.
+   VPS; resizable online; operator console action) formatted ext4, mounted at
+   `/srv/marketplace` via `/etc/fstab` by UUID with `nofail`. Layout
+   `/srv/marketplace/{packages,tmp,backups}`, **owned by `65532:65532`** (mode 755;
+   `marketplaced` runs non-root from S120), and a mountpoint guard so a missing volume
+   does not silently write to the root disk (audit + deploy preflight fail if
+   `/srv/marketplace` is not a separate mount). Default max upload 1 GiB; keep ≥20% free;
+   monitor/audit usage. No MinIO/S3 in v1; `PLAYOS_MARKETPLACE_DATA_DIR=/srv/marketplace`.
+   `PLAYOS_MARKETPLACE_ARCHITECTURES=x86_64` (PlayOS targets x86_64; VPS is arm64).
+2. **Public hostname and routes:** `store.playos.dev` (`A 2.31.11.15` GoDaddy TTL 300)
+   served by the existing Caddy with a second site block (env
+   `MARKETPLACE_DOMAIN=store.playos.dev`) that imports `(playos_security_headers)`:
+   `/api/v1/marketplace/*` → `marketplaced:8080`, `/packages/*` → `marketplaced:8080`,
+   `/healthz` → `marketplaced:8080`, fallback 404, `tls {$ACME_EMAIL}`. Auth site/routes
+   stay unchanged; public settings `PLAYOS_MARKETPLACE_PUBLIC_BASE_URL=https://store.playos.dev`,
+   store id `official`, name `PlayOS Store`. Verify headers/CSP-less JSON responses and
+   `Server` suppression on the store site as well as auth.
+3. **Deployment topology:** add a hardened `marketplaced` service to
+   `playos-cloud/identity/docker-compose.yml`: `build.context: ../../playos-marketplace`,
+   image `USER 65532:65532` (already), `<<: *default-hardening`, `cap_drop: [ALL]`,
+   `read_only: true`, `tmpfs: [/tmp]`, `mem_limit: 512m`, `cpus: 0.5`, `pids_limit: 256`,
+   `restart: unless-stopped`, `depends_on postgres healthy`, env from `.env` with
+   defaults, mounts `/srv/marketplace:/srv/marketplace` and
+   `${PLAYOS_MARKETPLACE_STORE_KEY_PATH:-./marketplace/store-key.sec}:/run/secrets/store-key.sec:ro`,
+   network `playos-identity`, healthcheck `/healthz` (`wget`). Add
+   `PLAYOS_MARKETPLACE_DB_PASSWORD` passthrough to `postgres` env and caddy
+   `depends_on marketplaced: service_healthy` + `MARKETPLACE_DOMAIN`. Add
+   `/opt/playos-marketplace` clone to `hetzner-cloud-init.yaml` and manually on the
+   existing VPS. No new reverse proxy, no exposed Postgres/8080.
+4. **Postgres and key management:** create `playos_marketplace` with
+   `identity/scripts/init-cloud-db.sh marketplace` using a generated
+   `PLAYOS_MARKETPLACE_DB_PASSWORD` appended silently to `.env` (fresh clusters use the
+   postgres init hook). Add the env placeholders to `.env.example`,
+   `.github/workflows/identity.yml`, and `test-public-local.sh`; keep migrations
+   automatic on start (optionally verify `marketplaced -migrate`). Generate the store key
+   with the S117 tooling on a trusted workstation (`playos store keygen <dir> --json`),
+   transfer **only** `store.key.sec` to
+   `/opt/playos-cloud/identity/marketplace/store-key.sec` (chown 65532, chmod 600, dir
+   root 700; never print/commit), record the public key/fingerprint, run a backup to
+   include the seed in restic, and keep an offline copy. Alpha package signer allowlist
+   stays the S93 dev key (`PLAYOS_MARKETPLACE_ALLOWED_PUBKEYS=ac908bc7…`); dev signing key
+   is `playos-refdistro/keys/dev/manifest-key.sec`.
+5. **Keycloak:** S120 already created `playos-publisher` (confidential service account,
+   `publisher` realm role, `roles` scope) and stored `PUBLISHER_CLIENT_SECRET` in
+   `identity/.env`; drift is clean. Do NOT recreate/overwrite or run `apply-realm.sh` on
+   the live realm. Verify the client/role with the automation admin path and
+   `apply-secrets.sh` idempotently if needed; a publisher operator can grant/un-grant the
+   `publisher` realm role and fetch a `client_credentials` token
+   (`client_id=playos-publisher`) without printing secrets; admin/master blocks stay 404.
+6. **Backups/operations:** reuse S120 `backup-postgres.sh` (dumps all `playos_%` including
+   `playos_marketplace`, restic snapshot includes `.env` + `store-key.sec`; verify snapshot
+   contents) and `restore-drill.sh` (confirm it now restores `playos_marketplace` too);
+   document/execute Hetzner volume snapshot (manual pre-deploy + schedule/retention/cost;
+   verify listing/restore plan), offline store-key seed custody, usage monitor/audit, and
+   unpublish/retention/GC policy. Rollback = previous commits + `docker compose build
+   marketplaced && up -d marketplaced caddy` with volume/DB untouched; smoke after deploy.
+   Offsite restic destination remains the S120 operator action.
 7. **Verification scope:** public smoke runs from this workstation (outside the VPS) over
-   HTTPS; evidence includes URLs, token scope without the token, catalog signature
-   verification, SHA-256 matches for upload vs download, DF/mount proof, backup/restore
-   proof and service health of `auth.playos.dev`. Device download/install E2E is
+   HTTPS; evidence includes DNS/TLS, headers/Server/CSP, store metadata/catalog signature,
+   publisher token scope (no token printed), SHA-256 matches, `playos pkg verify` pass,
+   negative matrix (401/403/422/413 with documented method), volume mount/ownership/space,
+   backup/restore proof and `auth.playos.dev` regression. Device download/install E2E is
    S24-T10.
 
 ---
@@ -266,10 +373,8 @@ secrets.
 ### Volume provisioning (operator runbook, executed in this sprint)
 
 ```sh
-# 1. Hetzner: create a 100 GB volume in the same location as the CAX11 server, attach it
-#    (Console: Volumes -> Create Volume -> same location -> attach to the PlayOS server;
-#     or `hcloud volume create --name playos-marketplace --size 100 --location <loc>
-#     && hcloud volume attach playos-marketplace --server <server>`).
+# 1. OPERATOR ACTION (Hetzner console/CLI): create a 100 GB volume in the same location
+#    as the CAX11 server, attach it to the PlayOS server (record name/location/size).
 # 2. On the VPS (ssh root@2.31.11.15):
 lsblk -o NAME,SIZE,FSTYPE,MOUNTPOINT
 ls -l /dev/disk/by-id/scsi-0HC_Volume_*         # identify the attached volume device
@@ -279,23 +384,38 @@ UUID=$(blkid -s UUID -o value /dev/disk/by-id/scsi-0HC_Volume_<ID>)
 echo "UUID=$UUID /srv/marketplace ext4 defaults,noatime,nofail 0 2" >> /etc/fstab
 mount -a && findmnt /srv/marketplace
 mkdir -p /srv/marketplace/{packages,tmp,backups}
-chown root:root /srv/marketplace && chmod 755 /srv/marketplace
+chown -R 65532:65532 /srv/marketplace && chmod 755 /srv/marketplace
+# mount guard: /srv/marketplace must be a distinct filesystem before starting marketplaced
+findmnt -n -o FSTYPE,SOURCE,TARGET /srv/marketplace
 ```
 
-Record `lsblk`, `df -h /srv/marketplace`, and free-space before/after in the Result.
-Resize later: Hetzner volume resize → `resize2fs /dev/disk/by-id/scsi-0HC_Volume_<ID>`
-(online). Package accounting: `du -sh /srv/marketplace/packages`; keep 100 GB ≈ ~100
-packages at 1 GiB max or several hundred typical 50–300 MB games; alert at 80% usage.
+Record `lsblk`, `df -h /srv/marketplace`, ownership and free space before/after in
+Result. Resize later: Hetzner volume resize → `resize2fs /dev/disk/by-id/scsi-0HC_Volume_<ID>`
+(online). Keep 100 GB ≈ ~100 packages at 1 GiB max or several hundred 50–300 MB games;
+alert at 80% usage. Test remount (`umount /srv/marketplace && mount -a`) before deploying.
 
 ### Compose/Caddy/env changes (`playos-cloud/identity`)
 
-- `docker-compose.yml` (additive):
+- `docker-compose.yml` (additive; reuse S120 anchors):
   ```yaml
+  postgres:
+    environment:
+      # existing entries...
+      PLAYOS_MARKETPLACE_DB_PASSWORD: ${PLAYOS_MARKETPLACE_DB_PASSWORD:-}
+
   marketplaced:
     build:
       context: ../../playos-marketplace
       dockerfile: Dockerfile
     restart: unless-stopped
+    <<: *default-hardening
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 512m
+    cpus: 0.5
+    pids_limit: 256
     depends_on:
       postgres:
         condition: service_healthy
@@ -311,6 +431,7 @@ packages at 1 GiB max or several hundred typical 50–300 MB games; alert at 80%
       PLAYOS_MARKETPLACE_JWKS_URL: ${PLAYOS_MARKETPLACE_JWKS_URL:-http://keycloak:8080/realms/playos/protocol/openid-connect/certs}
       PLAYOS_MARKETPLACE_CLIENTS: ${PLAYOS_MARKETPLACE_CLIENTS:-playos-web,playos-publisher}
       PLAYOS_MARKETPLACE_MAX_UPLOAD_BYTES: ${PLAYOS_MARKETPLACE_MAX_UPLOAD_BYTES:-1073741824}
+      PLAYOS_MARKETPLACE_ARCHITECTURES: ${PLAYOS_MARKETPLACE_ARCHITECTURES:-x86_64}
       PLAYOS_TRUST_FORWARDED: "1"
       PLAYOS_HTTP_ADDR: ":8080"
     volumes:
@@ -324,13 +445,16 @@ packages at 1 GiB max or several hundred typical 50–300 MB games; alert at 80%
       retries: 20
     networks: [identity]
   ```
-  Key file path/secret file mount is chosen so the seed is not in `.env`; `marketplace/`
-  is root-only (`0700`) on the VPS and gitignored. Caddy `depends_on` includes
-  `marketplaced: condition: service_healthy`; Caddy env gets `MARKETPLACE_DOMAIN`.
-- `proxy/Caddyfile` adds:
+  Key file path/secret file mount is chosen so the seed is not in `.env`;
+  `identity/marketplace/` is root-only (`0700`), `store-key.sec` owned `65532:65532` mode
+  `600`, `marketplace/` is gitignored. Caddy `depends_on` includes
+  `marketplaced: condition: service_healthy`; caddy env gets
+  `MARKETPLACE_DOMAIN: ${MARKETPLACE_DOMAIN:-store.playos.dev}`.
+- `proxy/Caddyfile` adds (must import the S120 snippet):
   ```caddy
   {$MARKETPLACE_DOMAIN:store.playos.dev} {
       encode zstd gzip
+      import playos_security_headers
       handle /api/v1/marketplace/* { reverse_proxy marketplaced:8080 }
       handle /packages/* { reverse_proxy marketplaced:8080 }
       handle /healthz { reverse_proxy marketplaced:8080 }
@@ -338,54 +462,86 @@ packages at 1 GiB max or several hundred typical 50–300 MB games; alert at 80%
       tls {$ACME_EMAIL}
   }
   ```
+  Validate with the Caddy 2.11.9 image (`caddy validate --config /etc/caddy/Caddyfile`);
+  update `test-public-config.sh` to assert two site blocks and the snippet import in both.
 - `.env.example` adds placeholders/comments for `MARKETPLACE_DOMAIN`,
   `PLAYOS_MARKETPLACE_DB_PASSWORD`, `PLAYOS_MARKETPLACE_PUBLIC_BASE_URL`,
-  `PLAYOS_MARKETPLACE_STORE_KEY_FILE`/path, `PLAYOS_MARKETPLACE_ALLOWED_PUBKEYS`,
-  `PLAYOS_MARKETPLACE_ISSUER/JWKS_URL/CLIENTS`; no real values. `identity/.env` on the VPS
-  gets real values (mode 600), never committed.
+  `PLAYOS_MARKETPLACE_STORE_KEY_FILE`/`_PATH`, `PLAYOS_MARKETPLACE_ALLOWED_PUBKEYS`,
+  `PLAYOS_MARKETPLACE_ISSUER/JWKS_URL/CLIENTS/ARCHITECTURES/MAX_UPLOAD_BYTES`; no real
+  values. `identity/.env` on the VPS gets the real DB password (mode 600); never commit.
 - `deploy/hetzner-cloud-init.yaml` clones `playos-marketplace` to
-  `/opt/playos-marketplace` and documents volume mount `/srv/marketplace` (the volume is
-  attached separately); `docs/identity-vps-deploy.md` gains a "Marketplace" section;
+  `/opt/playos-marketplace` (and adds a `/srv/marketplace` note; the volume is attached
+  separately). On the existing VPS clone manually before building.
+- `.github/workflows/identity.yml` test env and `identity/scripts/test-public-local.sh`
+  `$TMP/env` gain `PLAYOS_MARKETPLACE_DB_PASSWORD` (dummy values) and the local copy
+  replaces `context: ../../playos-marketplace` with the sibling repo path; run
+  `test-public-config.sh`, `security-audit.sh --static`, `test-public-local.sh` after.
+- `playos-cloud/docs/identity-vps-deploy.md` gains a "Marketplace" section;
   `playos-marketplace/docs/vps-deploy.md` holds the full storage/DNS/backup/rollback
-  runbook including sizing and cost notes.
+  runbook including sizing/cost/ownership/guards; `docs/selfhost.md` links it;
+  `playos-cloud/docs/security-hardening.md` notes the store site headers/ownership/mount
+  audit; `playos-tools/docs/sdk.md` updates the "VPS deploy is Sprint 118" line.
 
-### Publisher token and smoke sequence (external host)
+### Store key install and publish smoke (external host)
 
 ```sh
-# Token (never commit/print): Keycloak service account playos-publisher client_credentials
-TOKEN=$(curl -s -d grant_type=client_credentials \
-  -d client_id=playos-publisher \
+# Workstation: generate once (never print/cat the seed)
+export PLAYOS_SDK=/path/to/playos-tools/sdk
+"$PLAYOS_SDK/bin/playos" store keygen /tmp/playos-store-key --json > /tmp/store-keygen.json
+# record public_key_b64/public_key_fingerprint from /tmp/store-keygen.json for Result/S24
+# install seed on VPS without printing it:
+ssh -o BatchMode=yes root@2.31.11.15 'umask 077; mkdir -p /opt/playos-cloud/identity/marketplace; chmod 700 /opt/playos-cloud/identity/marketplace; cat > /opt/playos-cloud/identity/marketplace/store-key.sec' < /tmp/playos-store-key/store.key.sec
+ssh -o BatchMode=yes root@2.31.11.15 'chown 65532:65532 /opt/playos-cloud/identity/marketplace/store-key.sec; chmod 600 /opt/playos-cloud/identity/marketplace/store-key.sec; rm -rf /tmp/playos-store-key'
+# keep an offline copy of store-key.sec; never commit it
+
+# VPS: DB + backup after startup
+cd /opt/playos-cloud/identity
+./scripts/init-cloud-db.sh marketplace
+./scripts/backup-postgres.sh && ./scripts/restore-drill.sh
+
+# External workstation: publisher token (never print it)
+TOKEN=$(curl -s -d grant_type=client_credentials -d client_id=playos-publisher \
   --data-urlencode client_secret="$PUBLISHER_CLIENT_SECRET" \
   https://auth.playos.dev/realms/playos/protocol/openid-connect/token | jq -r .access_token)
-export PLAYOS_SDK=/path/to/playos-tools/sdk
-"$PLAYOS_SDK/bin/playos" pkg package /tmp/sample-game /tmp/sample-game.gpk --key <allowed-key-sec> --json
+export PLAYOS_SDK=/home/nikmes/playos/playos-tools/sdk
+"$PLAYOS_SDK/bin/playos" pkg package /tmp/sample-game /tmp/sample-game.gpk \
+  --key /home/nikmes/playos/playos-refdistro/keys/dev/manifest-key.sec --json
 "$PLAYOS_SDK/bin/playos" publish --store https://store.playos.dev --token "$TOKEN" \
   /tmp/sample-game.gpk --json
 curl -fsS https://store.playos.dev/api/v1/marketplace/catalog.json > /tmp/catalog.json
 curl -fsS https://store.playos.dev/api/v1/marketplace/store
 # download item url from catalog, verify sha256 + `playos pkg verify --key <pub>`
 # negatives: no token -> 401; player token -> 403; tampered .gpk -> 422; oversized -> 413
+# (for 413 either temporarily lower PLAYOS_MARKETPLACE_MAX_UPLOAD_BYTES and restore, or
+# rely on the S117 handler test and document the method); unpublish removes item/404s.
 ```
 
 Verify the catalog signature with the S93/Go verifier (or a small host script using
 `playos_cli.store`; `playos store verify` works on a directory layout, so either mirror or
 use the S117 test helper) and record the store public key, catalog `generated_at`, item
-`sha256`/`size`, and a `playos pkg verify` pass on the downloaded file.
+`sha256`/`size`, and a `playos pkg verify` pass on the downloaded file. Also check
+`https://store.playos.dev/healthz`, `/api/v1/marketplace/store`, headers (`HSTS`,
+`nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, no `Server:
+Caddy`), TLS, and `/admin`/`/realms/master` 404; re-run `public-smoke.sh` for
+`auth.playos.dev`.
 
 ### Backups and rollback
 
-- Postgres: ensure `backup-postgres.sh` includes `playos_marketplace`; run a dump to a
-  known path, restore it into a scratch DB or verify row counts/hash, delete scratch;
-  document restore commands (analogous to `identity-vps-deploy.md` §8).
-- Volume: take a Hetzner volume snapshot before deploy and on a schedule/console policy;
-  verify listing and (if feasible) restore to a test volume or document the restore
-  procedure clearly; package blobs are also re-uploadable by publishers but not
-  guaranteed, so snapshots + DB dump are both required.
+- Postgres: S120 `backup-postgres.sh` already discovers `playos_marketplace` and
+  snapshots `identity/.env` + `identity/marketplace/store-key.sec` into restic; after the
+  first deploy run it, verify the restic snapshot contains `playos_marketplace-*.sql`,
+  `env` and `store-key.sec`, and run `restore-drill.sh` (it restores every SQL dump,
+  including `playos_marketplace`); record output. Offsite destination remains the S120
+  operator action.
+- Volume: take a Hetzner volume snapshot before deploy and document/enable a schedule or
+  console policy (cost/retention); verify listing and restore procedure; package blobs
+  are also re-uploadable by publishers but not guaranteed, so snapshots + DB dump both
+  required. Restore a package file from snapshot or re-download proof.
 - Store key: offline backup of the seed file (and permissions/ownership); never in git.
-- Rollback: `git checkout <prev>` in `/opt/playos-cloud` / `/opt/playos-marketplace`,
-  `docker compose build marketplaced && docker compose up -d marketplaced caddy`; volume
-  and DB untouched; catalog is regenerated from DB on startup/publish; verify health and
-  smoke.
+- Rollback: previous commits in `/opt/playos-cloud` / `/opt/playos-marketplace`,
+  `docker compose build marketplaced && docker compose up -d marketplaced caddy`;
+  volume and DB untouched; catalog regenerated from DB on startup/publish; verify health
+  and smoke.
 
 ---
 
@@ -393,10 +549,11 @@ use the S117 test helper) and record the store public key, catalog `generated_at
 
 | Repo | Work |
 |---|---|
-| `playos-cloud` | `identity/docker-compose.yml` (`marketplaced` service, caddy depends/env, volume mounts), `identity/proxy/Caddyfile` (`store.playos.dev` site), `identity/.env.example`, `identity/scripts/backup-postgres.sh`/realm apply/docs, `identity/deploy/hetzner-cloud-init.yaml`, `docs/identity-vps-deploy.md` + `docs/cloud-services-selfhost.md` marketplace section. |
-| `playos-marketplace` | `docs/vps-deploy.md` (volume provisioning/sizing/DNS/backups/rollback/quotas/cost), any deploy helper scripts and small service config fixes needed for VPS (no API change), ensure Dockerfile builds on arm64. |
-| `playos-spec` | Sprint 118 status/Result; `marketplace.md` official-store hosting note if needed. |
-| `playos-memorymap` | STATUS (VPS/marketplace state, parked), recipe/gotcha updates for volume/Caddy/marketplace deploy. |
+| `playos-cloud` | `identity/docker-compose.yml` (hardened `marketplaced` service using S120 anchors/cap_drop/read_only+tmpfs/limits/healthcheck, postgres `PLAYOS_MARKETPLACE_DB_PASSWORD` passthrough, caddy depends_on + `MARKETPLACE_DOMAIN`), `identity/proxy/Caddyfile` (`store.playos.dev` block importing `playos_security_headers`), `identity/.env.example`, `identity/deploy/hetzner-cloud-init.yaml` (marketplace clone/volume note), `identity/postgres/init/02-cloud-service-dbs.sh` already generic (verify), `identity/scripts/test-public-config.sh` (two site blocks + snippet import), `identity/scripts/test-public-local.sh` (marketplace env + context replacement), `identity/scripts/security-audit.sh` (store health/headers, mountpoint/ownership/space, store-key snapshot checks; static site-block import), new `identity/scripts/marketplace-smoke.sh` (or equivalent in audit), `.github/workflows/identity.yml` (marketplace test env + static checks), `docs/{identity-vps-deploy,security-hardening,cloud-services-selfhost}.md`, `AGENTS.md`. |
+| `playos-marketplace` | New `docs/vps-deploy.md` (volume provisioning/ownership/mount guard, env, DB, key install/custody, DNS/TLS, backup/restore/rollback, sizing/cost/quotas, smoke matrix, 413 method), update `docs/selfhost.md` link/status, `AGENTS.md`/`Dockerfile` already non-root. No API/code change unless a VPS config fix is proven necessary. |
+| `playos-tools` | `docs/sdk.md` VPS deploy status line (S118 done) only; no code change. |
+| `playos-spec` | Sprint 118 status/Result, `marketplace.md` official-store hosting note if needed. |
+| `playos-memorymap` | STATUS (VPS/marketplace/store-key public key/parked), recipe/gotcha updates for volume/Caddy/marketplace deploy, pins. |
 
 ---
 
@@ -404,60 +561,81 @@ use the S117 test helper) and record the store public key, catalog `generated_at
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S118-T1 | Provision the dedicated Hetzner volume (100 GB), format/mount `/srv/marketplace` by UUID, create `packages/`/`tmp/`/`backups/`, verify persistence/space; document sizing/quotas/cost | `playos-marketplace` (docs + host ops) | not started |
-| S118-T2 | Add `marketplaced` to identity Compose + Caddy `store.playos.dev` block + env/cloud-init/Keycloak client apply + `playos_marketplace` DB via `init-cloud-db.sh`; generate/store store key; build and start healthy | `playos-cloud`, `playos-marketplace` | not started |
-| S118-T3 | DNS `store.playos.dev A 2.31.11.15`, wait propagation, verify TLS/public routes from an external host; confirm `auth.playos.dev` and cloud services unaffected (`public-smoke.sh`) | `playos-cloud` (docs + ops) | not started |
-| S118-T4 | Public publish/download E2E: obtain publisher token, package/upload/publish via `playos publish --store https://store.playos.dev`, verify signed catalog (store key), download and `playos pkg verify`, negatives (401/403/422/413), unpublish; record evidence | `playos-marketplace`, `playos-tools` (ops) | not started |
-| S118-T5 | Backups/operations: extend/verify Postgres backup incl. `playos_marketplace` + restore drill, volume snapshot/restore procedure + offline store-key backup, usage/quota/monitoring and rollback runbook | `playos-cloud`, `playos-marketplace` | not started |
-| S118-T6 | Close-out: Result write-up, roadmap/SUMMARY/STATUS/pins, deploy runbook finalised | `playos-spec`, `playos-memorymap` | not started |
+| S118-T1 | **Operator**: create/attach the 100 GB Hetzner volume; on VPS format ext4, mount `/srv/marketplace` by UUID `nofail`, create `packages/tmp/backups` owned `65532:65532` (dirs 755), record `lsblk`/`findmnt`/`df`, mount guard + remount test; document sizing/quotas/cost | `playos-marketplace` (docs + host ops) | not started |
+| S118-T2 | Add hardened `marketplaced` to identity Compose (anchor, cap_drop, read_only+tmpfs, limits, healthcheck, postgres DB password passthrough, caddy depends_on/env), Caddy store site block with `import playos_security_headers`, `.env.example`/CI/test-local env+context updates, cloud-init clone, manual `/opt/playos-marketplace` clone; append `PLAYOS_MARKETPLACE_DB_PASSWORD` to VPS `.env`, run `init-cloud-db.sh marketplace`, verify migrations/health; generate store key on workstation, install seed as 65532 600, record public key; verify/reuse live `playos-publisher` client/secret (no apply-realm); test config/static/local | `playos-cloud`, `playos-marketplace` | not started |
+| S118-T3 | **Operator** add GoDaddy `store.playos.dev A 2.31.11.15` (TTL 300), wait for public DNS; Caddy ACME TLS; external verify `/healthz`, `/api/v1/marketplace/store`, catalog, headers (`-Server`, HSTS/nosniff/XFO/referrer/permissions), `/admin`+`/realms/master` 404; confirm `auth.playos.dev` + cloud-service smoke unaffected; update `security-audit.sh`/`marketplace-smoke.sh` | `playos-cloud` (docs/scripts + ops) | not started |
+| S118-T4 | External publish/download E2E: publisher client-credentials token (no printing), package a dev-key-signed fixture with `playos pkg package --key playos-refdistro/keys/dev/manifest-key.sec`, `playos publish --store https://store.playos.dev`, verify store-key-signed catalog, download + `playos pkg verify`, negatives (401/403/422/413 with documented method), unpublish; record hashes/evidence | `playos-marketplace`, `playos-tools` (ops) | not started |
+| S118-T5 | Backups/operations: run `backup-postgres.sh` and verify restic snapshot contains `playos_marketplace` + `.env` + `store-key.sec`; run `restore-drill.sh` and confirm `playos_marketplace` restored; volume snapshot before deploy + schedule/restore procedure; mount guard/usage audit; unpublish/retention/rollback runbook; offline store-key custody | `playos-cloud`, `playos-marketplace` + VPS | not started |
+| S118-T6 | Close-out: Result write-up (volume/mount, URLs, store public key/fingerprint, catalog/publish/download evidence, backup/restore, headers/audit), roadmap/SUMMARY/STATUS/pins, docs finalised, parked/operator notes | `playos-spec`, `playos-memorymap` | not started |
 
 ---
 
 ## Acceptance Criteria (exit)
 
-1. A dedicated Hetzner volume is attached to the VPS, mounted at `/srv/marketplace`
-   (ext4 by UUID, `nofail`), survives a reboot/remount check, and holds all package blobs
+1. A dedicated Hetzner volume is attached, mounted at `/srv/marketplace` (ext4 by UUID,
+   `nofail`, separate filesystem verified by `findmnt`), owned by `65532:65532` with
+   `packages/tmp/backups`, survives a remount/reboot check, and holds all package blobs
    (`df`/`findmnt`/`du` evidence); root disk usage did not grow by package bytes; sizing,
-   max upload/quotas, growth/resize and cost notes are documented.
-2. `https://store.playos.dev` resolves to `2.31.11.15` from the public internet, serves
-   valid TLS via Caddy, returns `200` on `/healthz`, `/api/v1/marketplace/store` (public
-   store key/catalog URL) and `/api/v1/marketplace/catalog.json`; `auth.playos.dev`,
-   Keycloak login/admin blocking and account/leaderboard/achievement health are unchanged.
-3. `playos_marketplace` DB/role exists via `init-cloud-db.sh marketplace`; migrations ran;
-   `marketplaced` runs healthy in the `playos-identity` Compose stack with the data volume
-   mounted; Keycloak has the `playos-publisher` client/role workflow applied and operator
-   docs describe granting `publisher`.
+   max upload/quotas, growth/resize/cost and mount-guard notes are documented.
+2. From the public internet `store.playos.dev` resolves to `2.31.11.15`, serves valid
+   ACME TLS via Caddy and returns 200 on `/healthz`, `/api/v1/marketplace/store` (public
+   store key/catalog URL) and `/api/v1/marketplace/catalog.json`; the store site carries
+   the S120 security headers with `Server` suppressed; `/admin` + `/realms/master` remain
+   404; `auth.playos.dev` and account/leaderboard/achievement health/smoke are unchanged.
+3. `playos_marketplace` DB/role exists via `init-cloud-db.sh marketplace` (and fresh-cluster
+   postgres passthrough works), migrations ran, and the hardened non-root `marketplaced`
+   runs healthy in `playos-identity` (cap_drop/read-only/tmpfs/limits/healthcheck/ownership)
+   with the data volume and store-key mounts; `playos-publisher` client/role verified
+   (reused from S120; no destructive realm apply) and operator docs describe granting
+   `publisher` and fetching a token without printing secrets.
 4. From outside the VPS: a publisher token uploads/publishes a dev-key-signed `.gpk` via
    `playos publish --store https://store.playos.dev --token …`; the catalog contains the
-   item and its signature verifies with the store public key; downloading the catalog URL
-   returns a file byte-identical to the upload (`sha256`/`size` match) that passes
-   `playos pkg verify`; publish/unpublish state changes the catalog; no token → 401,
-   non-publisher → 403, tampered package → 422, oversized → 413.
-5. Postgres backup includes `playos_marketplace` and a restore drill succeeds; volume
-   snapshot/restore procedure and offline store-key seed backup are documented and
-   verified; rollback runbook restores a previous `marketplaced` without touching the
-   volume or DB.
-6. Self-host/VPS runbook (`playos-marketplace/docs/vps-deploy.md` + `playos-cloud` docs)
-   is complete (exact commands/env, no secrets committed); Result records URLs, hashes,
-   commands, `df`/mount/backup evidence and parked checks.
+   item and its signature verifies with the recorded store public key; downloading the
+   catalog URL returns a file byte-identical to the upload (`sha256`/`size` match) that
+   passes `playos pkg verify`; publish/unpublish state changes the catalog; no token →
+   401, non-publisher → 403, tampered package → 422, oversized → 413 (method documented).
+5. Backups: S120 restic snapshot contains `playos_marketplace` dump + `.env` +
+   `store-key.sec`; `restore-drill.sh` restores `playos_marketplace` plus the other DBs;
+   Hetzner volume snapshot procedure/restore plan + offline store-key seed backup are
+   documented and verified; rollback runbook restores a previous `marketplaced` without
+   touching volume/DB; mutating code/tests:
+   - `test-public-config.sh` asserts both public Caddy site blocks import
+     `(playos_security_headers)`; `test-public-local.sh` and
+     `.github/workflows/identity.yml` include marketplace env/context and pass;
+   - `security-audit.sh --static` is updated/green and the full VPS audit includes store
+     health/headers and `/srv/marketplace` mount/ownership/usage checks (0 failures;
+     operator-gated warnings recorded).
+6. Self-host/VPS runbooks (`playos-marketplace/docs/vps-deploy.md` + `playos-cloud` docs,
+   `playos-tools/docs/sdk.md` status) are complete with exact commands/env, no secrets
+   committed; Result records URLs, store public key/fingerprint, hashes, commands,
+   `df`/mount/backup evidence and parked operator checks. S120's hardening, headers,
+   drift cleanliness and auth smoke remain intact.
 
 ---
 
 ## Test Strategy
 
 - **Host/static:** `go test ./...`/`go vet` (S117), `playos-tools` tests + checker,
-  `bash -n` on changed scripts, `playos-cloud/identity/scripts/run-tests.sh` and
-  `public-smoke.sh` after compose/Caddy changes, `docker compose config -q` on the VPS,
-  YAML/JSON validation of `.env.example`/Caddyfile (Caddy container `caddy validate`).
-- **VPS deployment:** volume attach/mkfs/mount/remount + `df` before/after; compose
-  build/up health; Postgres DB creation/migrations; Keycloak realm apply + token scope
-  check (no secret echoed); DNS/TLS from external host; publish/catalog/download/verify
-  and negative matrix from an external host; unpublish; backup/restore drill; snapshot
-  verification; rollback rehearsal if practical.
+  `bash -n` on changed scripts, `check-secrets.sh`, `test-public-config.sh` (two site
+  blocks + snippet import + updated `.env.example`), `security-audit.sh --static`
+  (updated service/mount/store checks), `test-public-local.sh` disposable stack with
+  marketplace env/context replacement, `docker compose config -q` on the VPS, Caddy
+  `caddy validate`, YAML/JSON validation.
+- **VPS deployment:** operator volume attach + verify separate mount/ownership/space/
+  remount; `.env` DB password + `init-cloud-db.sh marketplace`; compose build/up healthy
+  (non-root/limits/read-only); migrations/table check; publisher client/role verification
+  via automation path; restic snapshot/restore drill incl. `playos_marketplace` +
+  `store-key.sec`; volume snapshot listing/restore plan; rollback rehearsal if practical.
+- **External workstation:** DNS/TLS, headers/Server/CSP, `/healthz`/store/catalog,
+  publisher token (no print), `playos pkg package` with dev key, `playos publish --store
+  https://store.playos.dev`, signed catalog verification, download byte identity +
+  `playos pkg verify`, negative matrix (401/403/422/413 documented), unpublish;
+  `public-smoke.sh` for auth regression; `security-audit.sh` full.
 - **Device:** none in S118; S24-T10 (device store client) consumes the hosted store and
   proves on-Ally download/install/update/uninstall/tamper rejection.
-- **Unverified/parked:** real-volume destructive restore (if only documented due to cost),
-  HA/multi-node/scale and production signing keys are out of scope; record explicitly.
+- **Unverified/parked:** real-volume destructive restore if only documented due to cost,
+  HA/multi-node/scale, production signing keys, offsite restic destination (S120 operator
+  action), S24 device E2E — record explicitly.
 
 ---
 
@@ -465,20 +643,23 @@ use the S117 test helper) and record the store public key, catalog `generated_at
 
 | Risk | Mitigation |
 |---|---|
-| Root disk fills with packages/DB/logs | Dedicated 100 GB volume at `/srv/marketplace`, package cap, space check, usage monitor, snapshot policy |
-| Volume loss or accidental deletion | Hetzner volume snapshots/backups, Postgres dumps, documented restore drill, publishers can re-upload |
-| Store signing seed leak or loss | File-only 0600 secret, offline backup, never logged/committed; rotation documented (new store key + default record update) |
-| DNS/TLS misconfiguration breaks auth or marketplace | Separate Caddy site block, add DNS first, validate from external host, keep auth site block untouched, re-run public smoke |
-| Compose/Caddy change takes down `auth.playos.dev` | Additive changes only, backup Postgres first, `docker compose config -q`, staged `up -d marketplaced caddy`, smoke + rollback commands |
-| Small CAX11 (4 GB RAM/2 vCPU) | Streaming uploads/downloads, memory limits, no MinIO overhead, disk streaming, monitor |
-| Alpha package signing key shared (dev platform key) | Explicitly documented alpha limitation; allowed-pubkey env configurable; production publisher-key ADR before external onboarding |
+| Root disk fills with packages/DB/logs or `nofail` volume missing writes to root disk | 100 GB volume at `/srv/marketplace`, ownership 65532, package cap, mountpoint guard/audit (`findmnt` + usage), snapshot policy |
+| Missing `PLAYOS_MARKETPLACE_DB_PASSWORD` breaks Compose/CI/test-local | Add placeholder to `.env`/CI/test-local before pulling compose; `${...:?}` fails fast; verify `docker compose config -q` and both test scripts |
+| Non-root container can't write volume or read store key | `chown -R 65532:65532 /srv/marketplace`; seed `store-key.sec` owned 65532 mode 600 in root 700 `marketplace/`; verify `/healthz` and first publish |
+| Store signing seed leak or loss | Workstation keygen, stdin/scp transfer without printing, file mode 600, offline backup, never logged/committed; rotation documented (new + republish + S24 record) |
+| DNS/TLS misconfiguration or missing headers breaks auth/store | Add DNS first, separate Caddy site block importing `playos_security_headers`, external validation, keep auth block untouched, re-run auth smoke + full audit |
+| Compose/Caddy change takes down `auth.playos.dev` | Additive changes on S120 anchors, backup Postgres first, `docker compose config -q`/`caddy validate`, staged `up -d marketplaced caddy`, smoke + rollback; reuse existing `playos-publisher` (no apply-realm) |
+| Existing Keycloak/S120 operator gates conflict | Do not touch TOTP/SMTP/offsite settings; verify publisher/drift read-only; keep `check-drift.sh` clean |
+| Small CAX11 (4 GB RAM/2 vCPU) + 1 GiB uploads | Streaming to disk, 512m memory limit, timeouts, disk-space audit/usage alert, no MinIO; test with modest fixtures |
+| 413 negative test impractical with 1 GiB max | Temporarily lower `PLAYOS_MARKETPLACE_MAX_UPLOAD_BYTES` for controlled test and restore, or rely on S117 handler test and document method |
 | Secrets/tokens leaked in evidence | Redact tokens/client secrets/seed in commands/logs/Result; never commit `.env`; file permissions 600 |
-| Single VPS failure takes marketplace offline | Catalog/packages remain CDN-cacheable/mirrorable via static URLs later; backups/restore; future R2/CDN option documented |
+| Single VPS failure takes marketplace offline | Backups/restore + volume snapshots; catalog/packages remain CDN/mirror-friendly via static URLs; future R2/CDN option documented |
 
 ---
 
 ## Result
 
-**Closed:** _pending_ — fill at close-out with volume/mount evidence, public URLs, store
-public key and catalog/signature verification, publish/download smoke outputs (redacted),
-backup/restore proof, commits/pins and parked checks.
+**Closed:** _pending_ — fill at close-out with volume/mount/ownership evidence, public
+URLs, store public key/fingerprint, catalog/signature verification, publish/download
+smoke outputs (redacted), backup/restore proof, headers/audit output, commits/pins and
+parked checks.
