@@ -13,7 +13,7 @@ downloads byte-identically via its `url` and verifies with `playos pkg verify`; 
 bytes live on a dedicated mounted Hetzner volume at `/srv/marketplace`; the existing
 `auth.playos.dev` and cloud services are unaffected.
 
-**Status:** 🟡 Specified (2026-12-27) — implementation not started.
+**Status:** ✅ Done (2026-12-27; live VPS + external publish/download smoke verified).
 
 **Readiness:** Reviewed and patched 2026-12-27 against the post-Sprint-120 `playos-cloud`
 stack, the live VPS (read-only) and the `playos-marketplace` S117 code. S120 landed
@@ -659,7 +659,77 @@ Caddy`), TLS, and `/admin`/`/realms/master` 404; re-run `public-smoke.sh` for
 
 ## Result
 
-**Closed:** _pending_ — fill at close-out with volume/mount/ownership evidence, public
-URLs, store public key/fingerprint, catalog/signature verification, publish/download
-smoke outputs (redacted), backup/restore proof, headers/audit output, commits/pins and
-parked checks.
+**Closed:** 2026-12-27 on `playos-cloud` `554c614` (S118 service/Caddy/scripts/docs/tests),
+`playos-marketplace` `6fd46d5` (`docs/vps-deploy.md` + selfhost link), `playos-tools`
+`78c45c9` (SDK docs status), `playos-spec` this close-out, pins `playos-refdistro` (close-out).
+
+- **Volume:** operator created/attached the 100 GB Hetzner volume in Nuremberg
+  (`scsi-0HC_Volume_108021194` → `/dev/sdb`); formatted ext4 (label truncated
+  `playos-marketpla`), mounted at `/srv/marketplace` with
+  `UUID=598488b2-69f1-4a50-8177-6c698e36a28a /srv/marketplace ext4 defaults,noatime,nofail 0 2`;
+  `packages/tmp/backups` owned `65532:65532` (755), 93G free; `umount/mount -a` remount
+  verified; root disk untouched. `security-audit.sh` asserts the separate ext4 mount,
+  owner 65532 and <80% usage.
+- **Deployment:** `/opt/playos-marketplace` cloned; `playos_marketplace` DB created via
+  `init-cloud-db.sh marketplace`; `PLAYOS_MARKETPLACE_DB_PASSWORD` appended to VPS `.env`
+  (mode 600, never printed), and the helper was added to `.env.example`,
+  `.github/workflows/identity.yml` and `test-public-local.sh` plus `postgres` env for
+  fresh-cluster init. `marketplaced` runs in `playos-identity` on the S120 hardened
+  patterns (non-root 65532, cap_drop ALL, read-only+tmpfs, 512m/0.5CPU/256 pids, logging,
+  healthcheck) with `/srv/marketplace` and read-only `identity/marketplace/store-key.sec`
+  (owned 65532, mode 600, parent 700); migrations ran on startup; all 8 services healthy.
+  Caddy serves `https://store.playos.dev` via the `{$MARKETPLACE_DOMAIN:store.playos.dev}`
+  site block importing `(playos_security_headers)` and routing `/api/v1/marketplace/*`,
+  `/packages/*`, `/healthz` to `marketplaced:8080`; `/admin` + `/realms/master` 404;
+  `auth.playos.dev` `public-smoke.sh` remains OK. `playos-publisher`/secret were already
+  live from S120 and reused (no destructive realm apply; drift clean).
+- **Store key:** generated on the workstation with `playos store keygen --json`; seed
+  installed via stdin to `/opt/playos-cloud/identity/marketplace/store-key.sec` (65532,
+  600; never printed/committed; local temp removed). Store public key
+  `iowa/PpxkcHy9mxvqGNwrDw4ca5Wix7wTx24vnLsyqo=` (fingerprint
+  `5117d76edb50b0395a75f6dd681603e644af9a302302a5e140362adf9bf261fe`); served at
+  `/api/v1/marketplace/store` and recorded for S24-T9.
+- **DNS/TLS/public:** GoDaddy `store.playos.dev A 2.31.11.15` resolves; Caddy ACME cert
+  valid (`store.playos.dev`); `marketplace-smoke.sh` passes (health/store metadata/signed
+  catalog, security headers + `Server` suppression on `/healthz` and `/`, 404 fallbacks,
+  TLS). `/healthz` 200, `/api/v1/marketplace/store` reports `store_id=official`,
+  `catalog_url=https://store.playos.dev/api/v1/marketplace/catalog.json`.
+- **Publish/download E2E (external workstation):** packaged a dev-key-signed fixture
+  `com.playos.smoke-s118` v1.0.0 (size 1465, sha256
+  `ebba39847f912214bdd1e0f0b834c2c4304938b4a242c2eab3f228741ace7938`) with
+  `playos pkg package --key playos-refdistro/keys/dev/manifest-key.sec`; a
+  `playos-publisher` client-credentials token published it via
+  `playos publish --store https://store.playos.dev`; catalog contained the item; download
+  was byte-identical (matching sha256/size) and `playos pkg verify` passed;
+  `playos store verify --key <public-key-file>` verified the catalog signature and item
+  size/sha256. Negatives verified: no token → 401 `unauthorized`; player (`playos-web`
+  disposable user, deleted) → 403 `forbidden_publisher`; tampered `.gpk` → 422
+  `invalid_signature`; oversized → 413 `payload_too_large` (temporarily set 1024-byte
+  limit, tested, restored and recreated; current limit back to 1 GiB). Unpublish verified:
+  status `unpublished`, catalog items 0, download URL 404; smoke package remains
+  unpublished (no delete API).
+- **Backups/restore:** `backup-postgres.sh` snapshot `20261227T210332Z` contains dumps for
+  keycloak/playos_account/playos_leaderboards/playos_achievements/**playos_marketplace**,
+  `env` and `store-key.sec`; `restore-drill.sh` restored all five DBs (keycloak 101
+  tables, playos_marketplace 1 table) and passed. Hetzner volume snapshot schedule and
+  offsite restic repository remain operator actions (documented, parked).
+- **Audit/CI/tests:** full `security-audit.sh`: **0 failures, 4 warnings** (documented
+  Keycloak rootfs exception + TOTP enrollment/SMTP/offsite operator actions), including
+  marketplace routes/headers/TLS, volume mount/owner/usage and store-key snapshot checks.
+  Local `test-public-local.sh` PASS including the marketplace service + store site smoke
+  (18 contract tests, 2 skipped; auth/BFF flows green); `test-public-config.sh`,
+  `check-secrets.sh`, `security-audit.sh --static`, Caddy 2.11.9 `caddy validate` clean;
+  CI `identity` workflow run `52170851631` on `554c614` passed. (The `account` workflow
+  failure remains pre-existing since `e11c50a`.)
+- **Parked/operator actions (memorymap STATUS):** Hetzner volume snapshot schedule +
+  restore verification (console/API; no token in agent environment), offsite restic
+  destination, `playos-admin` TOTP enrollment, SMTP credentials, Hetzner Cloud Firewall
+  console confirmation; smoke package `com.playos.smoke-s118` left unpublished; S24-T9/T10
+  now unblocked and must record the default official store record (`official`, `PlayOS
+  Store`, `https://store.playos.dev/api/v1/marketplace/catalog.json`, store public key
+  `iowa/PpxkcHy9mxvqGNwrDw4ca5Wix7wTx24vnLsyqo=`).
+- **Docs:** `playos-marketplace/docs/vps-deploy.md` (volume/DNS/key/publish/backups/
+  rollback/413 method), selfhost link/AGENTS; `playos-cloud/docs/{identity-vps-deploy,
+  security-hardening,cloud-services-selfhost}.md`, `AGENTS.md`, `.env.example`,
+  `hetzner-cloud-init.yaml`; `playos-tools/docs/sdk.md` status; `marketplace-smoke.sh`
+  and updated `security-audit.sh`/`test-public-config.sh`/`test-public-local.sh`/CI env.
