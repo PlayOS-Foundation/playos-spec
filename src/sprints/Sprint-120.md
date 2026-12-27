@@ -610,16 +610,14 @@ flow still work after VPS changes.
   Full `security-audit.sh`: **99 ok, 0 failures, 4 warnings** — the documented Keycloak
   rootfs exception and three operator-gated items: `playos-admin` TOTP enrollment,
   real SMTP credentials, offsite restic destination. CI `identity` workflow run `52157728525` on `0d3f31b` passed all steps (including second-tenant
-  import and `security-audit.sh --static`) after the automation lightweight-token fix; the `account` workflow
-  failure is pre-existing since `e11c50a` (daemon mock `TicketReply` unlinked, unrelated
-  to S120).
-- **Parked / operator actions (recorded in memorymap STATUS):** enroll TOTP for
-  `playos-admin`; configure a real SMTP provider and verify email verification/password
-  reset E2E; configure the offsite restic repository; confirm the Hetzner Cloud Firewall
-  in the console; S118 must preserve/complete the pre-landed hardening (import
-  `playos_security_headers` in the store site, give `marketplaced` the hardening/limits/
-  logging and `/srv/marketplace` + store-key ownership 65532). `store.playos.dev` smoke
-  is not applicable until S118 lands.
+  import and `security-audit.sh --static`) after the automation lightweight-token fix; the
+  `account` workflow failure since `e11c50a` (S112 `ServiceTicket` test used the just-unlinked
+  `default` profile) was fixed in `playos-cloud` `0234e89` and the account workflow is green.
+- **Parked / operator actions (recorded in memorymap STATUS):** configure a real SMTP
+  provider and verify email verification/password reset E2E; configure the offsite restic
+  repository (`playos-admin` TOTP enrollment and Hetzner Cloud Firewall confirmation were
+  completed by the operator 2026-12-27); S118 preserved/completed the pre-landed
+  hardening and deployed `store.playos.dev` (see Sprint 118 Result).
 - **Docs / specs:** `playos-cloud/docs/security-hardening.md` (new runbook),
   `identity-vps-deploy.md` §3/§7/§8/§8a/§10, `identity-selfhost.md`, `AGENTS.md`,
   `.env.example`; Sprint 118 updated with the pre-landed constraints; roadmap/SUMMARY

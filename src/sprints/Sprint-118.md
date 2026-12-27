@@ -723,8 +723,9 @@ Caddy`), TLS, and `/admin`/`/realms/master` 404; re-run `public-smoke.sh` for
   Local `test-public-local.sh` PASS including the marketplace service + store site smoke
   (18 contract tests, 2 skipped; auth/BFF flows green); `test-public-config.sh`,
   `check-secrets.sh`, `security-audit.sh --static`, Caddy 2.11.9 `caddy validate` clean;
-  CI `identity` workflow run `52170851631` on `554c614` passed. (The `account` workflow
-  failure remains pre-existing since `e11c50a`.)
+  CI `identity` workflow run `52170851631` on `554c614` passed and the pre-existing
+  `account` workflow failure since `e11c50a` is fixed in `playos-cloud` `0234e89`
+  (account CI green).
 - **Parked/operator actions (memorymap STATUS):** offsite restic destination (also
   enables package-blob backup; Hetzner volumes have no snapshots), SMTP credentials
   (`playos-admin` TOTP enrollment and Hetzner Cloud Firewall confirmation were completed
