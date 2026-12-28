@@ -17,7 +17,7 @@ signed `deltas.json` sibling advertises deltas to updated clients. Host tooling
 marketplace support and the C99 worker update path are covered by host tests and Ally E2E
 evidence.
 
-**Status:** 🟡 Specified (2026-12-28) — implementation not started.
+**Status:** ✅ Done (2026-12-28) — host/Go/C tests and local Docker/Postgres E2E verified; VPS deploy and ROG Ally E2E parked.
 
 **Sequencing:** After S93 (`.gpk` package format/tooling, done), S117/S118 (hosted
 marketplace upload/storage/deploy, done), S24/S119/S121 (device worker, Store screens,
@@ -489,13 +489,13 @@ are unchanged; players see lower downloads; fallback keeps every update working.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S132-T1 | Spec `.gpd`/`gpd-1` container/header/CDC/verification, separate signed `deltas.json` (`store-deltas-v1`) + endpoints/storage/retention, worker delta-first/entitlement/fallback, store-tooling commands/flags and error names; add `schemas/{gpd-header-v1,store-deltas-v1}.json`; keep `catalog-v1` unchanged; update docs/SUMMARY/roadmap | `playos-spec` | not started |
-| S132-T2 | Implement `playos_cli/delta.py` streaming deterministic CDC `.gpd` generator/verifier/signer, `playos pkg delta`, `playos pkg verify-delta`; golden/determinism/chunk-reuse/threshold/tamper tests; keep GPK1 golden bytes unchanged; bundled schemas + SHA pins | `playos-tools` | not started |
-| S132-T3 | Implement marketplace Go delta support: `0002` migration/repo, `internal/delta` parser/builder, upload/verify/storage, `GET deltas.json` + `/deltas/...`, retention/prune/unpublish cleanup, API/OpenAPI/docs/tests + local compose smoke (old catalog parser compatibility tests) | `playos-marketplace` | not started |
-| S132-T4 | Extend `libplayos-verify` (`playos_verify_delta`/`playos_verify_delta_apply`, `deltas-v1` parser) and C99 worker delta selection/apply/catalog+entitlement bindings/atomic swap/fallback + `PLAYOS_STORE_FAULT_TEST=delta`; C tests/tamper/fallback/worker README | `playos-runtime`, `playos-marketplace` | not started |
-| S132-T5 | Implement hosted/static `playos publish` auto/`--delta-from`/`--no-delta`/`--key` flow, previous-version fetch, delta upload/`deltas.json`, `delta_skipped` warnings, fake-server/local-store tests; update docs/quickstart/packaging/checker/CI and `playos-skills` | `playos-tools`, `playos-skills` | not started |
-| S132-T6 | VPS/local Docker deployment + real E2E delta validation: Caddy `/deltas`, migration/storage/cleanup docs/smoke; publish a real base→target delta, update on Ally via delta and prove bytes/logs/saves/rollback; force base modification/delta tamper to prove full fallback; record evidence | `playos-marketplace`, `playos-cloud`, `playos-refdistro` | not started |
-| S132-T7 | Close-out: Result with command/test/hash/Ally evidence, pins, roadmap/STATUS/MODULES updates, parked checks | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S132-T1 | Spec `.gpd`/`gpd-1` container/header/CDC/verification, separate signed `deltas.json` (`store-deltas-v1`) + endpoints/storage/retention, worker delta-first/entitlement/fallback, store-tooling commands/flags and error names; add `schemas/{gpd-header-v1,store-deltas-v1}.json`; keep `catalog-v1` unchanged; update docs/SUMMARY/roadmap | `playos-spec` | done |
+| S132-T2 | Implement `playos_cli/delta.py` streaming deterministic CDC `.gpd` generator/verifier/signer, `playos pkg delta`, `playos pkg verify-delta`; golden/determinism/chunk-reuse/threshold/tamper tests; keep GPK1 golden bytes unchanged; bundled schemas + SHA pins | `playos-tools` | done |
+| S132-T3 | Implement marketplace Go delta support: `0002` migration/repo, `internal/delta` parser/builder, upload/verify/storage, `GET deltas.json` + `/deltas/...`, retention/prune/unpublish cleanup, API/OpenAPI/docs/tests + local compose smoke (old catalog parser compatibility tests) | `playos-marketplace` | done |
+| S132-T4 | Extend `libplayos-verify` (`playos_verify_delta`/`playos_verify_delta_apply`, `deltas-v1` parser) and C99 worker delta selection/apply/catalog+entitlement bindings/atomic swap/fallback + `PLAYOS_STORE_FAULT_TEST=delta`; C tests/tamper/fallback/worker README | `playos-runtime`, `playos-marketplace` | done |
+| S132-T5 | Implement hosted/static `playos publish` auto/`--delta-from`/`--no-delta`/`--key` flow, previous-version fetch, delta upload/`deltas.json`, `delta_skipped` warnings, fake-server/local-store tests; update docs/quickstart/packaging/checker/CI and `playos-skills` | `playos-tools`, `playos-skills` | done |
+| S132-T6 | Local Docker/Postgres marketplace + real worker E2E: publish real base→target delta, verify signed `deltas.json`, worker `update delta`, force base mismatch full fallback, logs/downloads cleanup; VPS deploy + Ally image E2E documented/parked | `playos-marketplace`, `playos-cloud`, `playos-refdistro` | parked (local Docker E2E done; VPS deploy and Ally image update pending) |
+| S132-T7 | Close-out: Result with command/test/hash/local Docker evidence, pins, roadmap/STATUS/MODULES updates, parked checks | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -590,4 +590,66 @@ are unchanged; players see lower downloads; fallback keeps every update working.
 
 ## Result
 
-**Closed:** not started — specified 2026-12-28.
+**Closed:** 2026-12-28 on `playos-tools` `23468e0`, `playos-runtime` `53fc9e1`,
+`playos-marketplace` `dff3d52`, `playos-cloud` `22a84ee`, `playos-skills` `abe9d4b`
+(spec close-out commit and refdistro pins in the close-out commits).
+
+**Implemented**
+
+- **Spec/schemas:** `package-format.md` §7.1/§10 (`gpd-1` container, CDC copy/insert
+  recipes, limits, verification/error names, update/fallback flow), `marketplace.md`
+  §7.2 (separate store-signed `deltas.json`, upload/GET/storage/retention, Caddy/VPS
+  notes), `store-client.md`, `store-tooling.md`; new schemas `schemas/gpd-header-v1.json`
+  and `schemas/store-deltas-v1.json`; `catalog-v1`/`gpk-1` unchanged.
+- **playos-tools:** `sdk/py/playos_cli/delta.py` streaming deterministic CDC generator and
+  `.gpd` verify/apply plus `deltas-v1` index sign/verify; `playos pkg delta` /
+  `verify-delta`; `playos publish` automatic/`--delta-from`/`--no-delta`/`--delta-key`
+  hosted+static flow; `store add/verify` delta support; bundled schemas/SHA pins; docs/
+  checker/CI tests (`test_playos_s132.py`).
+- **playos-runtime:** streaming `playos_verify_delta` / `playos_verify_delta_apply`
+  (base tree validation, copy/insert apply, target hashes/Merkle/manifest, modes/cleanup)
+  and `playos_verify_deltas_index` with host tests/fixtures.
+- **playos-marketplace:** Go `internal/delta` verifier/index builder; migration
+  `0002_package_deltas.sql` + `package_deltas` repository methods; delta upload/verify/
+  storage/catalog index/retention/unpublish pruning; `GET /api/v1/marketplace/deltas.json`
+  and `/deltas/...` Range/ETag; OpenAPI/selfhost/vps docs; C99 worker `deltas.json`
+  fetch/match, entitlement package-sha binding, delta apply, atomic swap/entitlement,
+  `update delta`/`update full` logging, transparent fallback and `PLAYOS_STORE_FAULT_TEST=
+  delta`; delta fixtures/host tests.
+- **playos-cloud/playos-skills:** Caddy `/deltas/*` proxy route, `.env.example`
+  `PLAYOS_MARKETPLACE_DELTA_MAX_BASES=3`; skill references updated for delta publishing,
+  `deltas.json`, and worker fallback.
+
+**Evidence**
+
+- `python3 -m unittest discover -s sdk/tests` → **145/145 OK** (new `test_playos_s132.py`
+  + updated publish/store/schema tests).
+- `go test ./...` in `playos-marketplace` → all packages **ok** (new `internal/delta` and
+  `internal/httpapi` delta tests).
+- `ctest --test-dir build` in `playos-runtime` → **7/7 pass** (delta verify/apply/base
+  mismatch/tamper/index tests in `test_verify`); worker `ctest` → **1/1 pass** (delta
+  update, base mismatch fallback, forced `PLAYOS_STORE_FAULT_TEST=delta` fallback, existing
+  update/rollback/uninstall tests).
+- Local Docker/Postgres real E2E (`playos-mkt-s132` compose on `127.0.0.1:18080`, then
+  torn down): built `marketplaced`, published `com.playos.s24-delta` 1.0.0, installed via
+  real worker, published 1.1.0 with `--delta-from`/`--delta-key` (auto delta upload, size
+  2396 vs 201298 B package), verified signed `deltas.json`, updated via worker log
+  `update delta app=com.playos.s24-delta store=official from=1.0.0 version=1.1.0`,
+  verified manifest 1.1.0; modified base `bin/game` and proved `delta skip ... reason=
+  apply_failed (base_mismatch)` + `update full ... version=1.1.0`; downloads cleaned.
+- `tools/check-sdk-docs.sh` → **527 checks, 0 failures**; `check-sprints.sh` → **146
+  documents, 0 failures/0 warnings**; `mdbook build` pass; `playos-skills` check **0
+  failures**; `playos-cloud` `test-public-config.sh` **OK**.
+
+**Parked checks**
+
+- **VPS deployment:** updated `marketplaced` (migration 0002 + delta endpoints) and
+  `/srv/marketplace/deltas` + Caddy `/deltas/*` are documented/configured in-repo but were
+  not deployed to `2.31.11.15`; operator deploy/refresh remains pending (local Docker/
+  Postgres E2E covered the service behavior). Live store catalog/deltas unchanged.
+- **ROG Ally E2E:** the Ally runs dev `0.3.54`, whose image contains the pre-S132 worker;
+  on-device delta update/fallback and save/rollback checks require a new dev image build/
+  install (or worker hot-swap). Host worker CTest and local Docker E2E cover the behavior;
+  QEMU/emulator delta runs were not performed.
+- No new release/dev image build or `versions.lock` image pin bump beyond the component
+  pins in the close-out commit; no operator secrets or bundle keys were committed.

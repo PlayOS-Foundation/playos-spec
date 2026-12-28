@@ -17,6 +17,8 @@
 | `playos pkg package` | `playos-tools/sdk` | Developers (SDK-first, no device) | Build a `.gpk` |
 | `playos pkg verify` | `playos-tools` | CI, stores, developers | Verify a `.gpk` end-to-end |
 | `playos pkg inspect` | `playos-tools` | Developers, support | Print header + file list |
+| `playos pkg delta` | `playos-tools/sdk` | Developers, CI | Build a deterministic signed `.gpd` delta between two `.gpk` packages (Sprint 132) |
+| `playos pkg verify-delta` | `playos-tools` | CI, stores, developers | Verify a `.gpd` structure/signature/ops (and base/target with `--base-dir`) |
 | `playos store keygen` | `playos-tools` | Store operators | Generate a store Ed25519 keypair |
 | `playos store init` | `playos-tools` | Store operators | Create a store skeleton |
 | `playos store add` | `playos-tools` | Store operators | Add a `.gpk` to the catalog and re-sign |
@@ -83,6 +85,45 @@ Prints the JSON header (pretty) plus a table of `files[]` (path, size, sha256)
 without extracting. `--files` prints only the file list. Used by support and by
 store operators before `store add`.
 
+## 4a. `playos pkg delta --from old.gpk --to new.gpk -o out.gpd [--key KEY]`
+
+Sprint 132 deterministic delta builder:
+
+- Verifies both input `.gpk` packages (same key resolution as package signing:
+  `--key <seed>` > `PLAYOS_DEV_KEY` > `~/.playos/dev-key.sec`; the signing key's
+  derived public key verifies both packages; command fails with the GPK error if
+  either is invalid). Requires matching `app_id`/`architecture`,
+  `new.version != old.version`, and compatible graphics/API (target valid).
+- Builds `gpd-1` (§ Part X §7.1) with `base`/`target` identities (`package_sha256`
+  = `.gpk` digest, `merkle_root`, `files[]`), target `payload_size` and canonical
+  `installed_manifest`, `chunking` (`cdc-gear64` min 16384/avg 65536/max 262144).
+- Streams content-defined chunks (gear64 fixed table) over base/target files,
+  emits copy/insert recipes: unchanged files one copy op; changed files copy
+  matching base ranges + insert new bytes; deterministic output bytes for
+  identical inputs (fixed JSON key order/canonical JSON, sorted paths, stable
+  chunk matching and blob order). No compression.
+- Signs `GPD1` container with the platform/dev key and writes atomically.
+- Exit: 0 ok; 2 usage/input/unsupported package relation; 3 packaging/I/O;
+  4 signing. `--json` result includes `ok, from, to, output, size, sha256,
+  from_version, to_version, from_sha256, to_sha256, files, ops, inserts,
+  savings_percent, signing_key_source, public_key_b64`.
+
+## 4b. `playos pkg verify-delta <file.gpd> [--key PUB] [--base-dir DIR]`
+
+Verifies a `.gpd` file in canonical order: container structure/bounds → strict
+header schema → compatibility (`api_version`/`architecture`) → platform Ed25519
+signature (`--key` public key; default embedded dev key or sibling dev key) →
+file/path/recipe/insert-blob bounds and hashes. Without `--base-dir` it cannot
+validate copy sources; it reports header/ops/blob checks. With `--base-dir DIR`
+(the installed app directory), it validates base files against `base.files`,
+replays recipes into a temporary target directory, verifies target file sizes/
+SHA-256, target Merkle root and canonical manifest, then cleans up. Errors use
+the canonical delta names from `package-format.md` §10 (`unsupported_format`,
+`invalid_structure`, `invalid_header`, `unsafe_path`, `api_too_new`,
+`arch_mismatch`, `invalid_signature`, `size_mismatch`, `hash_mismatch`,
+`bad_merkle`, `base_mismatch`, `manifest_mismatch`). Exit 0/1/2; `--json`
+includes header summary and checks.
+
 ## 5. Store CLI
 
 ### `playos store keygen <store-dir> [--force]`
@@ -107,7 +148,7 @@ Generates the key pair if absent; `store_id` defaults to the store directory
 name (safe id) unless `--store-id` is given. Refuses to overwrite an existing
 catalog.
 
-### `playos store add <store-dir> <file.gpk> [--base-url URL] [--key PUB]`
+### `playos store add <store-dir> <file.gpk> [--base-url URL] [--key PUB] [--delta-from OLD.gpk]... [--delta-key SEED] [--no-delta]`
 
 1. Runs `pkg verify` (refuses unverified packages; `--key` selects the package
    verification public key, default dev key).
@@ -120,6 +161,15 @@ catalog.
    `api_version`); optional `name`/`description` from the manifest. Items are
    sorted by `(app_id, version)`; one item per `app_id`.
 4. Re-signs `catalog.json` with `store.key.sec` (`store sign-catalog`).
+5. **Delta support (Sprint 132):** when `--delta-from` is given (or auto mode
+   finds previous `<app_id>-<version>.gpk` files in the store directory),
+   generates signed `.gpd` deltas (key `--delta-key` > `PLAYOS_DEV_KEY` >
+   `~/.playos/dev-key.sec`; target verified with `--key`/dev key), writes them
+   under `<store>/deltas/<app_id>/<from>-to-<to>.gpd`, and updates/signs an
+   optional `deltas.json` sibling (`deltas-v1`, same store key/canonical rule;
+   `url` = base URL + relative delta path). If no deltas, `deltas.json` may be
+   absent or an empty signed index. Delta failures/absent key/previous version
+   never fail package add: result includes `delta_skipped` warning.
 
 ### `playos store sign-catalog <store-dir> [--generated-at TS]`
 
@@ -128,13 +178,18 @@ no trailing newline — with the `signature` key omitted) with the store key;
 updates `generated_at` to the current UTC time (`YYYY-MM-DDTHH:MM:SSZ`) unless
 `--generated-at` or `SOURCE_DATE_EPOCH` provides a deterministic value. The
 `signature` field is standard base64 of the raw 64-byte Ed25519 signature.
+If a `deltas.json` exists, it is re-signed with the same rules (`deltas-v1`,
+`signature` omitted, `generated_at` updated).
 
 ### `playos store verify <store-dir> [--key PUB]`
 
 Validates `catalog.json` against `schemas/catalog-v1.json`, verifies the store
 signature (default `store.key.pub`, `--key` override), and checks item
 `size`/`sha256` against local package files when present (missing local packages
-are reported as skipped). Exit 0/1/2.
+are reported as skipped). If `deltas.json` is present, validates it against
+`schemas/store-deltas-v1.json`, verifies its store signature and checks each
+referenced local `.gpd` size/SHA-256/format when present (missing local delta
+files are reported/skipped); catalog schema/signature remains unchanged. Exit 0/1/2.
 
 ### `playos store serve <store-dir> [--host 0.0.0.0] [--port 8080]`
 
@@ -149,25 +204,40 @@ prints one startup object and logs requests to stderr; `--port 0`/`--host
 SDK-side publisher (SDK-first: no device required):
 
 - **v1 (static stores):** `playos publish --store <store-dir> <file.gpk>
-  [--base-url URL] [--key PUB]` stages the package into a local store checkout,
-  runs `store add` and re-signs the catalog. It performs no git or network
-  operations; for a git-backed store such as GitHub Pages, clone the checkout
-  and commit/push separately (CI or operator). `--store <url>` returns
-  `unsupported_store_url`; no automatic commit/push.
-- **v2 (hosted API, Sprint 117):** `playos publish --store <http(s)-url>
-  --token <t> [--no-publish] [--json] <file.gpk>` streams the package as a
-  multipart upload to `<base>/api/v1/marketplace/packages` (`Authorization:
-  Bearer <t>`; `PLAYOS_MARKETPLACE_TOKEN` is the env fallback; token is never
-  printed) and, unless `--no-publish`, calls the `/publish` endpoint. The store
-  verifies the package signature/hashes against its allowed package-signer
-  keys (no server-side re-signing in v1) and signs `catalog.json` with its store
-  key. JSON result: `{ok, store, app_id, version, sha256, size, status,
-  catalog_url, filename, download_url}`. HTTP error codes map to CLI codes:
-  401→`unauthorized`, 403→`forbidden_publisher`, 404→`not_found`,
-  409→`package_conflict`, 413→`payload_too_large`, 400/422→the store's
-  validation code when in the stable list else `invalid_package`,
-  network/5xx→`store_error` (exit 1; usage 2). `--token` with a local store
-  directory is a usage error. Server contract:
+  [--base-url URL] [--key PUB] [--delta-from OLD.gpk]... [--delta-key SEED]
+  [--no-delta]` stages the package into a local store checkout, runs `store add`
+  and re-signs the catalog; with deltas it also copies/signs `deltas.json`.
+  It performs no git or network operations; for a git-backed store such as
+  GitHub Pages, clone the checkout and commit/push separately (CI or operator).
+  `--store <url>` returns `unsupported_store_url`; no automatic commit/push.
+  `--key` remains the package verification public key for static stores;
+  `--delta-key` is the delta signing seed (default `PLAYOS_DEV_KEY` >
+  `~/.playos/dev-key.sec`).
+- **v2 (hosted API, Sprint 117/132):** `playos publish --store <http(s)-url>
+  --token <t> [--no-publish] [--no-delta] [--delta-from OLD.gpk]... [--key SEED]
+  [--json] <file.gpk>` streams the package as a multipart upload to
+  `<base>/api/v1/marketplace/packages` (`Authorization: Bearer <t>`;
+  `PLAYOS_MARKETPLACE_TOKEN` is the env fallback; token is never printed) and,
+  unless `--no-publish`, calls the `/publish` endpoint. The store verifies the
+  package signature/hashes against its allowed package-signer keys (no
+  server-side re-signing) and signs `catalog.json` with its store key. After
+  full publish (unless `--no-publish`/`--no-delta`), it generates signed `.gpd`
+  deltas against `--delta-from` packages or auto-selected previous published
+  versions of the same app (catalog lookup + temporary `.gpk` download, max 3
+  previous versions, auto mode skips deltas >90% of target size), uploads each
+  to `/api/v1/marketplace/packages/{app_id}/{version}/deltas`, and reports a
+  `deltas` list. Key resolution for delta signing: `--key` > `PLAYOS_DEV_KEY` >
+  `~/.playos/dev-key.sec`; unavailable key/signing mismatch/previous version/
+  upload failure emits `delta_skipped`/warning and still returns full publish
+  success. JSON result adds `deltas` (array of `{from_version, to_version,
+  sha256, size, status/url}`) and optional `delta_skipped`.
+  HTTP error codes map to CLI codes: 401→`unauthorized`,
+  403→`forbidden_publisher`, 404→`not_found`, 409→`package_conflict`/
+  `delta_conflict`, 413→`payload_too_large`, 400/422→the store's validation
+  code (`invalid_signature`, `unsafe_path`, `invalid_header`, `hash_mismatch`,
+  `bad_merkle`, `delta_target_mismatch`, `delta_base_missing`, `delta_too_large`,
+  else `invalid_package`), network/5xx→`store_error` (exit 1; usage 2).
+  `--token` with a local store directory is a usage error. Server contract:
   `playos-marketplace/api/marketplace-v1.yaml` and `docs/selfhost.md`.
 
 ## 7. Key management
@@ -179,7 +249,10 @@ SDK-side publisher (SDK-first: no device required):
   with `--key playos-refdistro/keys/dev/manifest-key.sec` verifies by default.
   `pkg package` defaults to `~/.playos/dev-key.sec` (created on first use, with
   sibling `~/.playos/dev-key.pub`); packages signed with it verify with
-  `--key ~/.playos/dev-key.pub`.
+  `--key ~/.playos/dev-key.pub`. `pkg delta` signs `.gpd` with the same key
+  resolution; `publish` hosted uses `--key`/`PLAYOS_DEV_KEY`/default for delta
+  signing (static store `--key` remains package verification public key, use
+  `--delta-key` for signing).
 - **Official store:** the store key is a CI secret in the release/publish
   pipeline; the public half is baked into the device's default store record.
   Store keys (`store.key.sec`/`store.key.pub`) are separate from the platform
@@ -202,3 +275,6 @@ SDK-side publisher (SDK-first: no device required):
       `store verify`, **done**) and on a device client (P2, future).
 - [ ] `store serve` + the device HTTP dev override installs a package over the
       LAN end-to-end (P2 client, future).
+- [ ] Sprint 132: `.gpd` delta generation/verification determinism + tamper
+      matrix; `deltas.json`/delta upload serving and worker delta update with
+      full `.gpk` fallback verified (host + Ally E2E).

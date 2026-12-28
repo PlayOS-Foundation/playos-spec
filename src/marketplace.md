@@ -202,9 +202,13 @@ signatures) with these public and publisher endpoints (full contract:
 
 - `GET /healthz`; `GET /api/v1/marketplace/store` (store id/name, base64 store
   public key, fingerprint, catalog URL, API base); `GET
-  /api/v1/marketplace/catalog.json` (canonical, store-key-signed `catalog-v1`);
-  `GET /api/v1/marketplace/apps/{app_id}`; `GET/HEAD
-  /packages/{app_id}/{version}/<app_id>-<version>.gpk|icon.png` (range/ETag).
+  /api/v1/marketplace/catalog.json` (canonical, store-key-signed `catalog-v1`,
+  unchanged by Sprint 132); `GET
+  /api/v1/marketplace/deltas.json` (canonical, store-key-signed `deltas-v1`,
+  §7.2); `GET /api/v1/marketplace/apps/{app_id}`; `GET/HEAD
+  /packages/{app_id}/{version}/<app_id>-<version>.gpk|icon.png` (range/ETag);
+  `GET/HEAD /deltas/{app_id}/{from_version}/{to_version}/<app_id>-<from>-to-<to>.gpd`
+  (range/ETag).
 - Publisher endpoints require a Keycloak OIDC access token (RS256, issuer
   `https://auth.playos.dev/realms/playos`, allowed `azp`/`aud` clients
   `playos-web`/`playos-publisher`) with realm role `publisher` or `admin`:
@@ -216,12 +220,16 @@ signatures) with these public and publisher endpoints (full contract:
   status `published`, catalog regenerated/re-signed), `.../unpublish` (removed
   from catalog; blob retained), `GET /api/v1/marketplace/packages[?status=]` and
   `GET /api/v1/marketplace/packages/{app_id}/{version}` (own drafts for
-  publishers, all for admin).
+  publishers, all for admin), `POST
+  /api/v1/marketplace/packages/{app_id}/{version}/deltas` (multipart `.gpd`
+  upload for delta updates, §7.2; owner/admin auth, target package/base package
+  validation).
 - Package URLs in the catalog are
   `<public_base>/packages/<app_id>/<version>/<app_id>-<version>.gpk`; optional
   icons are `<public_base>/packages/<app_id>/<version>/icon.png` (device workers may cache them under `/data/stores/<store_id>/icons/<app_id>/<version>.png` per S121; icon failures never fail catalog refresh). Storage layout
-  under `PLAYOS_MARKETPLACE_DATA_DIR`: `packages/<app_id>/<version>/` and
-  `tmp/` staging (atomic same-filesystem rename). v1 is single-instance;
+  under `PLAYOS_MARKETPLACE_DATA_DIR`: `packages/<app_id>/<version>/`,
+  `deltas/<app_id>/<from_version>/<to_version>/` and `tmp/` staging (atomic
+  same-filesystem rename). v1 is single-instance;
   default max upload 1 GiB; `api_version`/architecture limits configurable
   (`PLAYOS_MARKETPLACE_MAX_API_VERSION`, `PLAYOS_MARKETPLACE_ARCHITECTURES`).
 - The catalog is signed by the store key (`PLAYOS_MARKETPLACE_STORE_KEY[_FILE]`,
@@ -234,9 +242,60 @@ signatures) with these public and publisher endpoints (full contract:
   `payload_too_large`, `invalid_signature`, `invalid_manifest`,
   `manifest_mismatch`, `hash_mismatch`, `bad_merkle`, `arch_mismatch`,
   `api_too_new`, `unsafe_path`, `unsupported_format`, `store_error`).
-- `playos publish --store <https-url> --token <t> [--no-publish] [--json]
-  <file.gpk>` uploads and (unless `--no-publish`) publishes; see
-  `store-tooling.md` §6.
+- `playos publish --store <https-url> --token <t> [--no-publish] [--no-delta]
+  [--delta-from old.gpk]... [--json] <file.gpk>` uploads and (unless
+  `--no-publish`) publishes; it then auto-generates/uploads deltas when
+  possible; see `store-tooling.md` §6 and §7.2.
+
+### 7.2 Delta packages and the signed `deltas.json` index (Sprint 132)
+
+Sprint 132 adds optional delta updates without changing `catalog-v1`:
+
+- **Why separate:** existing Go/Python/C catalog parsers reject unexpected
+  keys and require `catalog_version == 1`. `catalog.json`/`catalog-v1` stay
+  byte/schema-compatible so older devices continue to refresh and download full
+  `.gpk` packages.
+- **Index:** a sibling signed document `<catalog-dir>/deltas.json`
+  (`store-deltas-v1`, schema `schemas/store-deltas-v1.json`), signed with the
+  same store key/canonical JSON rule as `catalog.json` (`signature` omitted from
+  signing bytes):
+  `{deltas_version:1, store_id, generated_at, items:[{app_id, from_version,
+  from_sha256, to_version, to_sha256, format:"gpd-1", size, sha256, url}],
+  signature}`. Items are strict (no unknown keys). Hosted endpoint:
+  `GET /api/v1/marketplace/deltas.json`; static stores serve `<store>/deltas.json`.
+  Updated workers derive the sibling URL by replacing trailing `/catalog.json`
+  with `/deltas.json`; 404/missing/invalid index is non-fatal and means full
+  download.
+- **Upload/validation:** `POST /api/v1/marketplace/packages/{app_id}/{version}/deltas`
+  accepts multipart field `file` (published/draft target owner or admin),
+  verifies `.gpd` format/schema/bounds/platform signature against
+  `PLAYOS_MARKETPLACE_ALLOWED_PUBKEYS`, target version/`to_sha256` against the
+  stored package, and base package existence/matching `from_sha256`; stores the
+  blob under `deltas/<app_id>/<from_version>/<to_version>/<app_id>-<from>-to-<to>.gpd`
+  with metadata in Postgres (`package_deltas` table, migration 0002). Same
+  `(app_id, from_version, to_version, sha256)` is idempotent; different sha for
+  the same triple returns `409 delta_conflict`; invalid target/base returns
+  `delta_target_mismatch`/`delta_base_missing`; other validation errors reuse
+  package error names (`invalid_signature`, `unsafe_path`, `invalid_header`,
+  `hash_mismatch`, `bad_merkle`, `delta_too_large`).
+- **Serving/retention:** `GET /deltas/...` serves deltas only when the target
+  package is published, with Range/ETag; `deltas.json` lists deltas for
+  published target packages whose base package is retained. Keep at most
+  `PLAYOS_MARKETPLACE_DELTA_MAX_BASES` (default 3) base versions per target;
+  prune oldest on upload and remove index entries for unpublished targets or
+  removed bases. Unpublishing a package removes its deltas from the index (blobs
+  may be retained until operator cleanup); storage lives on the marketplace
+  volume under `/srv/marketplace/deltas` (owned 65532), with docs/backup/cleanup
+  and Caddy `/deltas/*` proxy route.
+- **Static stores:** `playos store init` may create/sign an empty `deltas.json`
+  (or lazily on first delta); `store add`/`publish --delta-from` copies `.gpd`
+  files under `deltas/` and updates/signs `deltas.json`; `store verify` validates
+  optional `deltas.json` schema/signature and local `.gpd` sizes/hashes;
+  `store serve` serves them with static HTTP. Catalog items remain unchanged.
+- **Device:** worker fetches `deltas.json`, matches installed
+  version/entitlement package sha to a delta, downloads/applies and verifies the
+  target tree, then atomic-swaps; any delta failure transparently falls back to
+  the full `.gpk` (Part X §7, Part XII). No public `libplayos`/Shell UI change.
 
 ## 8. Multi-store UX
 
@@ -252,7 +311,6 @@ signatures) with these public and publisher endpoints (full contract:
 - Payments, billing, subscriptions, DRM, accounts.
 - Ratings, reviews, moderation tooling.
 - Remote forced uninstall, usage telemetry.
-- Content delta downloads (Merkle hooks are reserved in Part X).
 
 ## 10. Delivery phasing
 
@@ -285,7 +343,8 @@ large.
 
 ### Community / OEM / private / LAN stores
 
-Any store is just the static layout:
+Any store is just the static layout (optional `deltas.json` + delta files are
+used only by Sprint 132 workers; `catalog.json` stays `catalog-v1`):
 
 ```
 catalog.json              (signed with that store's key)

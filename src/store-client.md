@@ -27,6 +27,9 @@ shell (Store screen, root/trusted)
 playos-store-worker          (built in playos-marketplace/worker)
   │  reads /data/config/stores.json, fetches catalog → verifies catalog signature
   │  writes verified cache /data/stores/<store_id>/catalog.json
+  │  update: fetch signed deltas.json → match installed version/entitlement sha
+  │    → download/apply .gpd → verify target hashes/Merkle/manifest → swap
+  │    → fallback to full .gpk on any delta failure
   │  download .gpk → verify platform key + hashes + Merkle + manifest
   │  extract/swap/rollback → HMAC entitlement record → events on event fd
   ▼
@@ -38,6 +41,21 @@ playos-init / playos-shell   (launch the installed app exactly as today)
   libplayos store client in the shell (not by init; no new control-socket message
   types). init only creates dirs and seeds the default store record; the game
   launch path is unchanged (v1 launch gating is deferred, see §6).
+- **Delta updates (Sprint 132):** `update` first fetches the optional
+  store-signed sibling `deltas.json` (replace trailing `/catalog.json` with
+  `/deltas.json`; 404/missing/invalid is non-fatal), matches the installed
+  `/data/games/<app_id>/manifest.json` version and the entitlement record's
+  `package_sha256` to a delta entry whose `to_version`/`to_sha256` equal the
+  selected catalog item, checks free space (delta + target payload + margin),
+  downloads `.gpd`, verifies/applies into `/data/games/<app-id>.new/` with
+  `libplayos-verify`, verifies target file hashes/Merkle/canonical manifest,
+  then atomic-swaps and writes the entitlement target package sha (rollback on
+  failure). Any delta/index/download/signature/base/op/hash/space/apply failure
+  deletes delta/staging and transparently continues with the existing full
+  `.gpk` update path; no user-visible error is raised solely for delta failure.
+  Shell events/API are unchanged; the worker log distinguishes `update delta
+  ... from=<version>` vs `update full ...`. `PLAYOS_STORE_FAULT_TEST=delta`
+  forces a delta-stage failure for fallback tests.
 - The worker CLI accepts `--data-dir DIR` (default `/data`) and
   `--allow-http` (or `/data/config/allow-http-store` marker) for LAN/dev HTTP
   stores. It receives line-delimited JSON events on the fd in
@@ -175,7 +193,7 @@ Media Bar port as another Media Bar list screen:
 | `/data/config/stores.json` | Configured store sources (JSON array; seeded from `/usr/share/playos/stores-default.json` if missing) |
 | `/data/stores/<store-id>/catalog.json` | Verified catalog cache written by the worker (root-only dir, `0600` file) |
 | `/data/stores/<store-id>/icons/<app-id>/<version>.png` | Worker-cached catalog icons (root-only `0700` dirs, `0600` files; S121) |
-| `/data/downloads/` | Staged `.gpk` files (Part X §6) |
+| `/data/downloads/` | Staged `.gpk` files and transient `.gpd` delta files (Part X §6/§7.1; delta files are deleted after update/fallback) |
 | `/data/games/<app-id>/` | Installed content (existing) |
 | `/data/entitlements/` | Device-local HMAC-protected entitlement records (`0700` root) |
 | `/data/system/store-entitlement.key` | Per-device 32-byte HMAC key (`0600` root, generated on first use) |
@@ -198,6 +216,13 @@ install intact:
 | `insufficient_space` | Not enough `/data` space |
 | `not_entitled` | Entitlement record missing/corrupt for an update (v1 update check; launch gating deferred, see §6 of marketplace.md) |
 | `install_failed` | Extract/swap failure; previous version restored |
+
+Delta updates add no new user-visible Shell error: any `.gpd`/index/base/target
+failure falls back to the full package path and is logged. Host/tooling delta
+error names are in `package-format.md` §10 (`base_mismatch`, `catalog_mismatch`
+plus shared structure/signature/hash/Merkle names); server delta upload errors
+include `delta_target_mismatch`, `delta_base_missing`, `delta_conflict`,
+`delta_too_large`.
 
 Host tooling (`playos pkg verify`) reports the canonical `package-format.md`
 §10 host error names (`unsupported_format`, `invalid_structure`, `invalid_header`,

@@ -1,8 +1,8 @@
 # Part X — Package Format (`.gpk`)
 
 > **Status:** v1 — host tooling implemented in Sprint 93 (`playos pkg
-> package|verify|inspect` in `playos-tools/sdk`); the on-device install client is
-> not implemented yet (S24+/future). This chapter is the contract that
+> package|verify|inspect` in `playos-tools/sdk`); on-device install/update is
+> implemented by S24/S119/S121, and delta updates by Sprint 132 (§7.1). This chapter is the contract that
 > `playos-tools`, `playos-sdk`, `playos-marketplace` and the on-device client
 > implement against.
 >
@@ -136,8 +136,9 @@ The tree makes partial verification and future delta updates possible.
 - `merkle_root` is the lowercase hex SHA-256 of the root node. Leaves are taken
   in the sorted `files` order; implementations may stream blob bytes through the
   hashes (no whole-blob buffering required).
-- v1 installs verify every leaf hash and recompute the root; delta updates are
-  future work but must not change the tree construction. The host tooling locks
+- v1 installs verify every leaf hash and recompute the root; Sprint 132 delta
+  updates use a separate `.gpd` container with content-defined chunk recipes
+  (§7.1) and do **not** change this tree construction. The host tooling locks
   the construction with a golden fixture in `playos-tools/sdk/tests/test_playos_pkg.py`.
 
 ## 5. Signature
@@ -180,9 +181,123 @@ for one version. Save data is never moved by install/rollback.
 
 ## 7. Update flow
 
-Whole-package replacement in v1: the client compares the installed version with
-the catalog's version and downloads the new `.gpk`. The Merkle root is the
-future hook for block-level deltas (unchanged assets are re-downloaded today).
+When an app has an available update (catalog highest version != installed
+version), the worker may use a signed delta package (`.gpd`, §7.1) from the
+store's signed `deltas.json` index (Part XI §7.2) when the installed version and
+package identity match a delta base and all delta/base checks pass:
+
+1. read installed version from `/data/games/<app-id>/manifest.json` and the
+   installed full-package `sha256` from its entitlement record;
+2. match a `deltas.json` entry for `(app_id, from_version, from_sha256,
+   to_version == catalog version, to_sha256 == catalog item sha256)`;
+3. download the `.gpd` (free-space check: delta size + target `payload_size` +
+   safety margin), verify structure/schema/compatibility/platform signature and
+   catalog/entitlement bindings;
+4. validate installed base files against the signed base file table, apply
+   copy/insert recipes into `/data/games/<app-id>.new/`, verify target file
+   hashes, target Merkle root and canonical manifest;
+5. atomically swap `<app-id>` → `.old`, `.new` → `<app-id>`, and write the
+   entitlement record with the target package `sha256` (rolling back the swap on
+   entitlement failure).
+
+**Fallback:** any missing/invalid/unusable delta (no index/entry, download/
+signature/base/hash/Merkle/op/space/apply error) leaves the installed app
+untouched, removes delta/staging and transparently completes via full-package
+replacement: catalog version download → `.gpk` verification/extraction/swap →
+entitlement. Saves/cache stay untouched. Full-package `.gpk` remains the
+canonical install artifact.
+
+### 7.1 Delta package format (`.gpd`, `gpd-1`)
+
+Sprint 132 adds a separate signed delta container; `gpk-1` bytes/verification
+are unchanged. Header schema: `schemas/gpd-header-v1.json`.
+
+```text
+[ 4B magic "GPD1" ]
+[ 4B header_len u32 LE ]
+[ canonical JSON header ]
+[ concatenated insert blobs in recipe order ]
+[ 4B sig_len u32 LE = 64 ]
+[ 64B Ed25519 signature over bytes 0 .. start of sig_len ]
+```
+
+Header fields (canonical JSON; strict schema, no unknown keys):
+
+```json
+{
+  "format": "gpd-1",
+  "sig_alg": "ed25519",
+  "app_id": "com.example.game",
+  "api_version": 1,
+  "architecture": "x86_64",
+  "base": {
+    "version": "1.2.0",
+    "package_sha256": "…base .gpk sha256…",
+    "merkle_root": "…base merkle_root…",
+    "files": [{"path": "bin/game", "size": 1834224, "sha256": "…"}]
+  },
+  "target": {
+    "version": "1.3.0",
+    "package_sha256": "…target .gpk sha256 (matches catalog item sha256)…",
+    "payload_size": 2000000,
+    "merkle_root": "…target merkle_root…",
+    "installed_manifest": {"…canonical target manifest…": "…"},
+    "graphics": "gles3",
+    "files": [{
+      "path": "bin/game",
+      "size": 1840000,
+      "sha256": "…",
+      "recipe": [
+        {"op": "copy", "source": "bin/game", "offset": 0, "length": 65536},
+        {"op": "insert", "size": 2048, "sha256": "…"}
+      ]
+    }]
+  },
+  "chunking": {"algorithm": "cdc-gear64", "min": 16384, "avg": 65536, "max": 262144}
+}
+```
+
+Rules:
+
+- `base.files` and `target.files` are sorted byte-wise by UTF-8 path; paths are
+  safe relative paths (no absolute/`..`/backslash/control characters). Target
+  `files` cover the exact target tree; `target.payload_size` is the sum of
+  target file sizes; `target.merkle_root` uses the existing per-file Merkle
+  construction (§4); `target.installed_manifest` is the canonical
+  `manifest.json` blob and `id` equals `app_id`.
+- **Recipes:** each target file has a non-empty ordered recipe of `copy` /
+  `insert` ops. `copy` references a `source` path present in `base.files` plus
+  `offset`/`length` (0 ≤ offset, length > 0, offset+length ≤ source size);
+  `insert` references `size` bytes from the container's insert blob stream in
+  recipe order with a matching `sha256`. A recipe must produce exactly
+  `target.files[].size` bytes. Unchanged files are one copy op; changed files
+  mix base range copies and inserts.
+- **CDC:** host tooling chunks target/base files with deterministic gear-based
+  content-defined chunking (`cdc-gear64`, min 16 KiB, average 64 KiB, max 256
+  KiB, fixed parameter/gear table constants) and matches chunk hashes to base
+  chunks; no compression is used in v1. The device applier only interprets
+  copy/insert ops (no CDC/bsdiff library).
+- **Limits:** header ≤ 16 MiB; ≤ 4096 base/target files; ≤ 1,000,000 total ops;
+  insert blob totals ≤ 4 GiB; reject unsafe paths, unknown header/op fields,
+  out-of-range ranges and size/order violations before any write.
+- **Signature/identity:** the platform package key (same Ed25519 trust root as
+  `.gpk`) signs the delta bytes before the trailing `sig_len`. Verification
+  order: structure/bounds → header schema → compatibility (`api_version` ≤
+  running `PLAYOS_API_VERSION`, `architecture` matches) → signature → bindings
+  (`app_id`; `target.version`/`target.package_sha256` match the catalog item;
+  `base.version`/`base.package_sha256` match installed manifest + entitlement) →
+  base file table vs installed tree → streaming apply to `<app-id>.new/` →
+  target file sizes/SHA-256 + target Merkle root + canonical manifest →
+  atomic swap. Target package `package_sha256` is the full target `.gpk` digest
+  (catalog item `sha256`); it is bound through the signed delta header and
+  catalog, while the reconstructed tree is verified via per-file hashes +
+  target Merkle root + canonical manifest.
+- **Delta error names (canonical):** `unsupported_format`, `invalid_structure`,
+  `invalid_header`, `invalid_manifest`, `manifest_mismatch`, `unsafe_path`,
+  `api_too_new`, `arch_mismatch`, `invalid_signature`, `size_mismatch`,
+  `hash_mismatch`, `bad_merkle`, `base_mismatch`, `catalog_mismatch`.
+  `playos pkg verify-delta` reports these; the worker treats any delta failure
+  as internal and falls back to the full `.gpk`.
 
 ## 8. Save-data separation and migrations
 
@@ -201,6 +316,8 @@ future hook for block-level deltas (unchanged assets are re-downloaded today).
 | `playos pkg package` | `playos-tools/sdk` | Build a `.gpk` from a project directory on any machine (SDK-first, no device) |
 | `playos pkg verify` | `playos-tools/sdk` | Verify signature + hashes + Merkle root; used by CI and stores |
 | `playos pkg inspect` | `playos-tools/sdk` | Print the header + file list without extracting |
+| `playos pkg delta` | `playos-tools/sdk` | Build a deterministic signed `.gpd` delta between two `.gpk` packages (Sprint 132) |
+| `playos pkg verify-delta` | `playos-tools/sdk` | Verify `.gpd` structure/signature/ops; with `--base-dir`, validate base files and reconstruct/verify target |
 
 The package builder must be deterministic: canonical JSON (sorted keys), stable
 blob order (files sorted by path), fixed mtimes, no compression. The host
@@ -245,3 +362,9 @@ Part XII §6 client error names map to these: `package_unsupported_format` ←
 `package_hash_mismatch` ← `size_mismatch`/`hash_mismatch`/`bad_merkle`;
 `api_too_new` and `arch_mismatch` are unchanged. The store catalog errors use
 `invalid_catalog`, `invalid_catalog_signature`.
+
+Delta packages use the same structure/header/signature/size/hash/Merkle error
+names where applicable, plus `base_mismatch` (installed base tree/identity
+differs from `base.files`/`base.package_sha256`) and `catalog_mismatch` (target
+version/package_sha256 differs from the catalog item). The worker maps all delta
+failures to full-download fallback rather than surfacing a new Shell error.
