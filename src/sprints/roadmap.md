@@ -167,7 +167,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [118](Sprint-118.md) | Marketplace Storage Provisioning and Public VPS Deployment | Dedicated Hetzner volume for packages + `store.playos.dev` HTTPS deploy on the existing VPS (compose/Caddy/Postgres/Keycloak, backups, smoke) — **done 2026-12-27** (100 GB `/srv/marketplace` 65532, hardened `marketplaced`, signed catalog publish/download/verify + negatives, restic/restore; operator volume snapshot/offsite/TOTP/SMTP parked) |
 | [119](Sprint-119.md) | PlayOS Store Shell Screens, Navigation and Download/Install UX | Real Store screens in `playos-shell` (catalog, detail, sources, downloads), controller+touch navigation, Download & Install / Update / Play / Uninstall UX, persisted global queue integration and Ally validation — **done 2026-12-28** (real catalog/detail/sources/downloads, QUEUED queue, real Library provider, Ally install→Play→Uninstall + reboot queue evidence; touch/OSK-typed/error-state device checks parked) |
 | [120](Sprint-120.md) | VPS and Keycloak Security Hardening | Close the 2026-12-27 VPS/Keycloak audit findings: pending reboot + patched pinned images, master/realm admin hardening + MFA + audit events, SSH/firewall/Docker hardening, Caddy security headers, hardened containers, encrypted offsite backups + restore drill, SMTP-gated email verification/reset, read-only `security-audit.sh` gate — **done 2026-12-27** (live VPS audit 0 failures; TOTP enrollment/SMTP/offsite operator-gated) |
-| [121](Sprint-121.md) | Store Catalog Icons and Device Icon Cache | Worker-managed bounded HTTPS icon cache for catalog `icon_url`s, additive libplayos icon-path API, real Store list/detail icons with installed-Library/Lucide fallbacks and refresh invalidation, plus `sdk-reference` icon/republish — **specified 2026-12-28** |
+| [121](Sprint-121.md) | Store Catalog Icons and Device Icon Cache | Worker-managed bounded HTTPS icon cache for catalog `icon_url`s, additive libplayos icon-path API, real Store list/detail icons with installed-Library/Lucide fallbacks and refresh invalidation, plus `sdk-reference` icon/republish — **done 2026-12-28** (23/26 valid catalog icons cached on Ally; 3 legacy 1×1 placeholders rejected fail-open; distinct icons in list/detail, offline/reboot/fallback + install/uninstall verified) |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -485,7 +485,7 @@ change (SDK export uses existing payload).
 ### Remaining implementation order (revised 2026-12-27)
 
 The lane tables above remain the dependency contract. Everything outside this list is done
-or parked. Remaining work is the Store icon follow-up (S121), the SDK content/docs chain (S95) plus optional items; S117, S118, S120, S24 P2 and S119 are **done** (S119 2026-12-28). This is the recommended best
+or parked. Remaining work is the SDK content/docs chain (S95) plus optional items; S117, S118, S120, S24 P2, S119 and S121 are **done** (S121 2026-12-28). This is the recommended best
 order, chosen by user value (users download/install on the Ally from the live store),
 dependency fan-out, and parallel safety.
 
@@ -498,8 +498,8 @@ dependency fan-out, and parallel safety.
 | 3 | [120](Sprint-120.md) — VPS and Keycloak Security Hardening | B/VPS (security ops) | **done** (2026-12-27, executed before S118; live VPS audit 0 failures/4 operator warnings; SMTP/TOTP/offsite operator-gated) | Patched pins (Keycloak 26.8.4/Caddy 2.11.9/Postgres 16.16), reboot/kernel, SSH/cloud-init, Caddy headers snippet, hardened non-root containers/limits/logging, restic backups+restore drill, automation client/TOTP action, `security-audit.sh`; S118 rebases on it |
 | 4 | [24](Sprint-24.md) — Marketplace v1 P2: Device Store Client (worker, `playos_verify_*`, `playos_store.h`, default store, device E2E) | C (device client) | **done** (2026-12-27; spec `2d68b36`/close-out, runtime `ecd53c7`, marketplace `16bf22c`, platform-api `a997d57`, init `258fbfc`, dev 0.3.42/0.3.43) | Verify/worker/API/list-items/entitlements seeded and validated on the Ally against `store.playos.dev` + LAN store; shell UI is S119 |
 | 5 | [119](Sprint-119.md) — PlayOS Store Shell Screens, Navigation and Download/Install UX | C (shell UX) | **done** (2026-12-28; `playos-shell` `d678ec6`..`c55ea4e`, init `e272920`; Ally 0.3.43 E2E) | Real Store catalog/detail/sources/downloads screens, controller+touch navigation, Download & Install/Update/Play/Uninstall, QUEUED single-worker queue, real Library provider (T7), six Lucide icons, docs; parked touch/OSK-typed/LAN UI error device checks |
-| 6 | [121](Sprint-121.md) — Store Catalog Icons and Device Icon Cache | C (Store UX) | **next / order 1**; depends on S24/S119 and marketplace icon serving (done); small Store UX follow-up | Worker caches validated `icon_url` icons (bounded/offline/pruned), additive libplayos icon path API, Store list/Detail real icons with installed→Lucide fallback, `sdk-reference` icon + republish |
-| 7 | [95](Sprint-95.md) — SDK Developer Content, API Cookbook and Agent Integration | M (SDK content) | **order 2**; hosted-publish + S24/S119/S121 store docs unblocked (S24 + S119 done) | Task-based cookbook/API/porting/CI docs, richer starters, updated skills/MCP/agent path; include `playos publish --store` hosted flow and S24/S119/S121 store developer/user docs |
+| 6 | [121](Sprint-121.md) — Store Catalog Icons and Device Icon Cache | C (Store UX) | **done** (2026-12-28; worker icon cache + libplayos 0.9.0 `playos_store_icon_path` + shell Store icons/fallbacks/tests; Ally 0.3.50 E2E, 23/26 valid icons cached, 3 legacy 1×1 rejected fail-open) | Worker caches validated `icon_url` icons (bounded/offline/pruned), additive libplayos icon path API, Store list/Detail real icons with installed→Lucide fallback, `sdk-reference` icon + republish |
+| 7 | [95](Sprint-95.md) — SDK Developer Content, API Cookbook and Agent Integration | M (SDK content) | **next / order 1**; hosted-publish + S24/S119/S121 store docs unblocked (S24/S119/S121 done) | Task-based cookbook/API/porting/CI docs, richer starters, updated skills/MCP/agent path; include `playos publish --store` hosted flow and S24/S119/S121 store developer/user docs |
 | 8 | [65](Sprint-65.md) → [66](Sprint-66.md) — Opt-in profiling image → optional on-device performance HUD | D (optional) | optional / order 3; after the above or to fill a gap | Separate defconfig only; HUD after S65 (user value lower than SDK docs) |
 | — | [20](Sprint-20.md) — Native media/browser client strategy | — | assessment only, unscheduled | No implementation work approved |
 
@@ -510,12 +510,11 @@ dependency fan-out, and parallel safety.
   official + LAN E2E on dev 0.3.42/0.3.43).
 - **Wave 1–4 (done):** S117, S118, S120, S24 P2 and **S119** Store shell screens/navigation/
   downloads UX are complete (Ally 0.3.43 E2E; see Sprint 119 Result).
-- **Next wave:** **S121** Store catalog icons and device icon cache (S24/S119 Store follow-up;
-  worker cache + libplayos API + shell rendering + `sdk-reference` icon); then **S95** SDK
-  developer content/API cookbook/agent integration; then optional **S65 → S66**; **S20**
-  remains assessment-only.
+- **Next wave:** **S95** SDK developer content/API cookbook/agent integration (hosted-publish
+  + S24/S119/S121 store docs); then optional **S65 → S66**; **S20** remains
+  assessment-only. S121 Store catalog icons/device icon cache is **done** (2026-12-28).
 
-**Critical path:** S24 (done) → S119 (done) → S121 (next) → S95.
+**Critical path:** S24 (done) → S119 (done) → S121 (done) → S95 (next).
 
 **Recommended execution notes:**
 
@@ -529,11 +528,11 @@ dependency fan-out, and parallel safety.
   and publish/download smoke verified. Remaining operator actions: Hetzner volume
   snapshot schedule/restore verification, offsite restic destination, `playos-admin`
   TOTP enrollment, real SMTP credentials, Hetzner firewall console confirmation.
-  S24 P2 (device store client) and S119 (Store shell screens) are done; next implementation is S121 (Store catalog icons), then S95 (SDK content/API cookbook).
+  S24 P2 (device store client), S119 (Store shell screens) and S121 (Store catalog icons) are done; next implementation is S95 (SDK content/API cookbook).
 - **Optional/assessment:** S65 → S66, then S20 assessment only; do these only after the
   critical path or to fill a gap.
 - **Done and not in the queue:** S0–S103 (except parked checks), Lane L (S86–S89), Lane O
-  (S104–S108), S96–S100, S115, S116 and S90–S94 (2026-12-26); S114/S115/S116 shell follow-ups, S117/S118/S119 and S120 are done; S121 (Store catalog icons) is specified.
+  (S104–S108), S96–S100, S115, S116 and S90–S94 (2026-12-26); S114/S115/S116 shell follow-ups, S117/S118/S119, S120 and S121 (Store catalog icons) are done.
 
 **Reverted 2026-12-23:** [S81](Sprint-81.md) and [S82](Sprint-82.md) (screen transitions)
 were implemented and then reverted after UX feedback — the shell uses instant screen cuts.
