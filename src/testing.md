@@ -29,6 +29,61 @@ and the external-tool policy live in `playos-tools/docs/benchmarking.md`.
 
 ---
 
+## Game contract checks (Sprint 122)
+
+Before a game reaches Layer 2 or a device, the SDK CLI can check it against the game
+contract with `playos check <game> --json` and record the result in
+`playos test <game> --report FILE`. These checks are read-only and must not modify game
+files.
+
+**Fixed check IDs (in order):**
+
+| Check ID | Severity | Meaning |
+|---|---|---|
+| `manifest.valid` | error | `game-manifest-v1` schema, safe id, fields, cloud arrays |
+| `manifest.assets` | error | icon declared, safe relative path, file present |
+| `manifest.executable` | error | executable missing and project has no build system; CMake/Meson source projects with unstaged `bin/game` produce the warning `executable_not_staged` |
+| `paths.safe` | error | package-collection path/symlink rules |
+| `package.hygiene` | warning | build directories, stray `.gpk` files, large files |
+| `security.secrets` | error | `.env`, private keys, credential-like filenames |
+| `source.forbidden_runtime` | error | hard markers (`/run/playos`, `control.sock`, `compositor.sock`, `/dev/dri`, `drmOpen`, `DRM_IOCTL_`, private `playos_*_v1` interfaces) in comment-stripped C/C++/Rust/Zig sources; raw `/dev/input` is a warning |
+| `sdk.api_compatibility` | error | manifest `api_version` against SDK headers/bundle manifest; records `sdk.exported` |
+
+Check status is one of `pass`, `fail`, `warn`, `parked`, `skip` (dependent checks are
+`skip` when an earlier required check fails). `ok` is true iff no `error`-severity check
+failed; warnings never fail the command. Static findings are lint-level; runtime
+enforcement remains Landlock/seccomp and the sandbox tests — a check never relaxes them.
+
+**Report schema `playos-test-report-v1`** (deterministic, no timestamps):
+
+- `schema`: `"playos-test-report-v1"`, `ok`, `command`
+- `project`: `{"id","name","version","root","build_system"}`
+- `sdk`: `{"version","libplayos_version","api_version","api_minor","exported"}`
+- `tiers`: `static`, `build`, `host`, `device` status strings
+- `checks`: `[{"id","severity","status","message","evidence"?}]` in fixed check-ID order
+- `profiles`: per-profile build result (`profile`, `status`, `artifact`, `abi`, `size`,
+  `build_dir`), plus legacy `manifest`, `profiles_tested`, `results` fields on
+  `playos test`
+- `warnings`, `parked`: string lists (`"<id>: <message>"`)
+
+`playos test` runs the static tier first (a static failure skips builds), then builds
+the requested `--profile device|desktop|emulator` profiles (default device + desktop for
+CMake, device for Meson). `--runtime [--runtime-timeout SECONDS]` is opt-in: a bounded
+desktop startup probe under the current display or `xvfb-run -a`, where a timeout without
+a crash is a pass, a nonzero exit or signal is a fail, and a missing display/`xvfb-run`
+is `parked`. The `device` tier is always `parked` in automated test runs; device
+lifecycle/sandbox checks require explicit `playos deploy`/`playos run --profile device`/
+`playos logs` against a dev image.
+
+`playos ci init` generates the portable GitHub Actions workflow
+(`.github/workflows/playos-ci.yml`) implementing this contract against a standalone SDK
+bundle. Exported-SDK CI in `playos-refdistro` runs the same contract against the bundle it
+builds (`doctor --verify-checksums`, `sdk info`, `playos check` on a template, `smoke.sh`,
+`playos test --report` on `sdk-reference`, package/verify round-trip) and records the SDK
+version without requiring a device.
+
+---
+
 ## Layer 1 — Host Unit Tests
 
 Each repository has a native host build with unit tests:
@@ -279,10 +334,9 @@ playos-ctl reboot
 
 Not present in production builds.
 
-> **Status 2026-09-12:** `playos-ctl` is specified here but **not implemented** —
-> `playos-tools` currently holds only docs and the SDK skeleton. On-device
-> lifecycle testing therefore needs a human at the device (or a new tool).
-> Tracked as gap P7 below.
+> **Status 2026-12-28:** `playos-ctl` is still not implemented; on-device lifecycle
+> testing uses `playos-dev` (`dev_games`/`games` actions) on dev images and remains
+> device-only. Tracked as gap P7 below.
 
 ### Useful third-party tools (development image)
 

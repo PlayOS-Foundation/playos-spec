@@ -12,12 +12,13 @@ forbidden paths, build profiles, saved-state/cleanup guardrails), `playos ci ini
 working GitHub Actions workflow, and PlayOS CI runs the documented SDK/game path against a
 real exported SDK with no device required.
 
-**Status:** 🟡 Specified (2026-12-28) — implementation not started.
+**Status:** 🟢 Done (2026-12-28) — contract checks, test report/runtime tiers, `ci init` and exported-SDK CI smoke implemented and verified.
 
-**Sequencing:** Builds on S91 (CLI/JSON contract), S94 (deploy/run/log), S95-T1 (richer
-starter) and S121 (current ABI/Store docs); can start immediately after S95-T1 or in
-parallel with S95 docs. Touches `playos-tools`, `playos-samples`, `playos-spec`,
-`playos-refdistro` CI, `playos-memorymap` close-out. No image, ABI or runtime change.
+**Sequencing:** **Next / order 1** after S95 (done 2026-12-28). Builds on S91
+(CLI/JSON contract), S94 (deploy/run/log), S95 (richer `raylib-2d-starter` and docs) and
+S121 (current ABI/Store docs). Touches `playos-tools`, `playos-samples`, `playos-spec`,
+`playos-refdistro` CI, `playos-skills` (agent docs), `playos-memorymap` close-out. No
+image, ABI or runtime change.
 
 ---
 
@@ -52,9 +53,18 @@ Read in this order: `playos-tools/docs/sdk.md` (CLI/machine contract), `playos-t
   and template manifest validation. It does **not** run an exported SDK or build a game.
   `playos-refdistro` release workflows build the SDK bundle; `sdk/scripts/smoke.sh` is
   manual.
-- `playos-samples` has 20 samples; `sdk-reference` is the canonical reference. Templates
-  are `gl-wsi`, `raylib-game`, `sdl3-game`, `vulkan-wsi`; manifests follow
+- `playos-samples` has 20 samples; `sdk-reference` is the canonical reference. Five
+  canonical templates live in `playos-tools/templates/`: `gl-wsi`, `raylib-game`,
+  `raylib-2d-starter` (S95 richer starter), `sdl3-game`, `vulkan-wsi`; manifests follow
   `game-manifest-v1`; `.gpk` packaging embeds a verified manifest + icon + files.
+  `sdk-reference` source has no checked-in `bin/game` (build output), so static `check`
+  must treat an unstaged executable in a buildable source project as a warning, while a
+  project without a build system (or an installed/packaging target) with a missing
+  executable is an error.
+- S95 added the cookbook/API-reference/troubleshooting docs (checker **396 checks**),
+  95 SDK tests (including `test_agent_path.py`), five-template/11-variant validation,
+  and the `raylib-2d-starter`; S122 must keep those green and update checker tokens for
+  new `check`/`ci init` docs and behavior.
 - `playos_perf.h` is optional header-only telemetry; `PLAYOS_BACKEND=stub` desktop builds
   exist for host tests, but CI currently does not run a game binary. `playos-dev` has
   fake-devd tests and a device `--profile device` path; hardware/device tests remain
@@ -121,20 +131,50 @@ playos-tools/sdk/tests`, `tools/check-sdk-docs.sh`, spec checks and mdbook befor
    safe relative paths, package-content hygiene (no build dirs/secrets/oversized junk),
    API-minor compatibility against the SDK, and a scoped source scan for forbidden runtime
    access (`/run/playos` IPC, raw DRM/KMS, compositor internals, reserved-button bypass).
-   Findings carry severity `error`/`warning`/`info` and stable codes.
-2. **`playos test` keeps its meaning (validate + build)** and gains `--report FILE` plus
-   explicit `--profile` selection. The report records tiers: `static`, `build`, `host`
-   (only when a safe headless runtime probe is available) and `device` (marked `pending`
-   unless a live devd target is explicitly supplied). No implicit device/network access.
-3. **Versioned report schema `playos-test-report-v1`:** top-level `schema`, `ok`, `project`,
-   `sdk` (`version`, `api_version`, `api_minor`), `checks` (id/severity/status/message/
-   evidence), `profiles` (artifact/ABI/size), `warnings`, `parked`. Keep it deterministic
-   and documented in `playos-spec/src/testing.md` and `playos-tools/docs/sdk.md`.
-4. **`playos ci init [dir] [--provider github] [--json]`** writes a minimal GitHub Actions
-   workflow using `playos validate`, `playos check`, `playos test`, `playos pkg package` and
-   `playos pkg verify`; the workflow takes an SDK bundle path/version input (no secrets) and
-   never attempts hardware tests in standard CI. It must be idempotent and refuse to
-   overwrite a non-generated file without `--force`.
+   Findings carry severity `error`/`warning`/`info`, stable check IDs and
+   `pass`/`fail`/`warn`/`parked`/`skip` statuses. Fixed check IDs (in this order):
+   `manifest.valid` (error), `manifest.assets` (error; icon declared/safe/present),
+   `manifest.executable` (error when missing with no build system; warning
+   `executable_not_staged` when a CMake/Meson source project has not staged `bin/game`),
+   `paths.safe` (error; package-collection symlink/path rules),
+   `package.hygiene` (warning; build dirs/stray `.gpk`/large files),
+   `security.secrets` (error; `.env`/private-key/credential-like filenames),
+   `source.forbidden_runtime` (error for hard markers `/run/playos`, `control.sock`,
+   `compositor.sock`, `/dev/dri`, `drmOpen`/`DRM_IOCTL_` in comment-stripped C/C++/Rust/
+   Zig sources; raw `/dev/input` is a warning), `sdk.api_compatibility` (error;
+   `manifest.api_version <= PLAYOS_API_VERSION`, with SDK headers fallback 1 and
+   `sdk.exported` recorded). `ok` is true iff no `error`-severity check failed; warnings
+   do not fail the command.
+2. **`playos test` keeps its meaning (validate + build)** and gains `--report FILE`,
+   repeatable `--profile device|desktop|emulator`, and opt-in `--runtime [--runtime-timeout
+   SECONDS]` (default 3 s). The report records tiers: `static` (the `check` checks),
+   `build` (per-profile builds, artifact/ABI/size), `host` (only when `--runtime` is
+   requested and a display or `xvfb-run`/stub host path is available; a timeout without a
+   crash is a pass, nonzero/signal/tool failure is a fail; missing display/Tool is
+   `parked`), and `device` (always `parked` in S122 — device lifecycle/sandbox checks use
+   explicit `playos deploy/run/logs`, not implicit test targets). No implicit device/network
+   access. Preserve the existing `--json` top-level fields `ok`, `manifest`,
+   `profiles_tested`, `results` alongside the new schema fields for existing consumers.
+3. **Versioned report schema `playos-test-report-v1`:** top-level `schema`, `ok`,
+   `project` (`{"id","name","version","root","build_system"}`), `sdk` (`version`,
+   `libplayos_version`, `api_version`, `api_minor`, `exported`), `tiers` (`static`,
+   `build`, `host`, `device` status strings), `checks` (`id`, `severity`, `status`,
+   `message`, optional `evidence`), `profiles` (`profile`, `status`, `artifact`, `abi`,
+   `size`, `build_dir`; plus legacy `results`/`profiles_tested` for test), `warnings`,
+   `parked`. No timestamps; deterministic ordering; documented in
+   `playos-spec/src/testing.md` and `playos-tools/docs/sdk.md`. `playos check --report`
+   writes the same schema (profiles empty, tiers static/others parked/empty as appropriate).
+4. **`playos ci init [dir] [--provider github] [--sdk-version VERSION] [--force] [--json]`**
+   writes `<dir>/.github/workflows/playos-ci.yml` with a generated marker, using
+   `playos doctor --verify-checksums`, `playos sdk info`, `playos validate`,
+   `playos check`, `playos test`, `playos pkg package` and `playos pkg verify` (verify uses
+   the generated `~/.playos/dev-key.pub` for the implicit dev key). It installs Linux host
+   prerequisites, downloads/verifies the SDK bundle from a `workflow_dispatch`-overridable
+   `SDK_VERSION` (default from `--sdk-version` or the current SDK manifest/fallback
+   `0.3.51`) and never attempts hardware/emulator tests. Re-running with identical content
+   is byte-identical (`unchanged`); existing generated files may be refreshed; a
+   non-generated workflow is refused without `--force` (`workflow_exists` error). The
+   generated file has no secrets.
 5. **Exported-SDK CI smoke:** extend the PlayOS CI so at least one workflow builds/exports
    the SDK from the image output (or consumes the release SDK artifact), runs
    `sdk/scripts/smoke.sh`, `playos check` on a template, `playos test` on `sdk-reference`
@@ -153,16 +193,20 @@ playos-tools/sdk/tests`, `tools/check-sdk-docs.sh`, spec checks and mdbook befor
 {
   "schema": "playos-test-report-v1",
   "ok": true,
-  "project": {"id": "com.example.game", "version": "1.0.0"},
-  "sdk": {"version": "0.3.51", "api_version": 1, "api_minor": 9},
+  "command": "test",
+  "project": {"id": "com.example.game", "name": "Game", "version": "1.0.0",
+              "root": "/path/game", "build_system": "cmake"},
+  "sdk": {"version": "0.3.51", "libplayos_version": "0.9.0",
+          "api_version": 1, "api_minor": 9, "exported": true},
+  "tiers": {"static": "pass", "build": "pass", "host": "skip", "device": "parked"},
   "checks": [
     {"id": "manifest.valid", "severity": "error", "status": "pass"},
-    {"id": "assets.icon", "severity": "error", "status": "pass"},
+    {"id": "manifest.assets", "severity": "error", "status": "pass"},
     {"id": "package.hygiene", "severity": "warning", "status": "pass"}
   ],
   "profiles": [{"profile": "device", "abi": "musl", "status": "pass"}],
   "warnings": [],
-  "parked": ["device.lifecycle: no devd target supplied"]
+  "parked": ["device.lifecycle: device checks are explicit (playos deploy/run/logs)"]
 }
 ```
 
@@ -191,12 +235,12 @@ display, emit `parked` rather than a false failure.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S122-T1 | Define `playos-test-report-v1`, check IDs/severities and CLI flags; document in `testing.md` and `sdk.md`; add unit tests for report serialization/negative fixtures | `playos-tools`, `playos-spec` | not started |
-| S122-T2 | Implement `playos check` static contract checks (manifest, assets, paths, package hygiene, source lint) and `--report` output | `playos-tools` | not started |
-| S122-T3 | Extend `playos test` with tiers/host probe/parked semantics; add `playos ci init` workflow generation with tests | `playos-tools` | not started |
-| S122-T4 | Add exported-SDK CI smoke job and verify it on a clean runner; document it in CI/release docs | `playos-refdistro`, `playos-tools` | not started |
-| S122-T5 | Update agent skill references and sample evidence/negative fixtures; run doc checker, template validation and full test suites | `playos-skills`, `playos-samples` | not started |
-| S122-T6 | Close-out: Result with report/test/CI evidence, pins, roadmap/STATUS/MODULES, parked checks | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S122-T1 | Define `playos-test-report-v1`, fixed check IDs/severities/statuses and CLI flags (`check`, `test --profile/--report/--runtime`, `ci init`); document in `testing.md` and `docs/sdk.md`/`quickstart.md`; add report serialization tests | `playos-tools`, `playos-spec` | done |
+| S122-T2 | Implement `playos check` static contract checks (manifest, assets, executable/build-system rule, paths, package hygiene, secrets, comment-stripped source lint, API compatibility) and `--report` output | `playos-tools` | done |
+| S122-T3 | Extend `playos test` with legacy-compatible report fields, `--profile/--report/--runtime` tiers and parked semantics; implement `playos ci init` workflow generation/idempotence/refusal tests | `playos-tools` | done |
+| S122-T4 | Add exported-SDK CI smoke job and verify it on a clean runner; document it in CI/release docs | `playos-refdistro`, `playos-tools` | done |
+| S122-T5 | Update agent skill references and sample evidence/negative fixtures; run doc checker, template validation and full test suites | `playos-skills`, `playos-samples` | done |
+| S122-T6 | Close-out: Result with report/test/CI evidence, pins, roadmap/STATUS/MODULES, parked checks | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -211,8 +255,10 @@ display, emit `parked` rather than a false failure.
 3. `playos ci init` writes a valid GitHub Actions workflow that runs validate/check/test and
    package verify with an SDK bundle input; generated workflow is tested in the repo fixture
    and documented in `docs/sdk.md`/`quickstart.md`.
-4. PlayOS CI runs an exported-SDK smoke (`smoke.sh`, template check, `sdk-reference` test,
-   package round-trip) and records the SDK manifest/version; no Ally required.
+4. PlayOS release/dev-release CI runs an exported-SDK smoke from the built bundle
+   (`doctor --verify-checksums`, `sdk info`, `check` on a template, `smoke.sh`,
+   `test` on `sdk-reference`, package/verify round-trip) and records the SDK
+   manifest/version; no Ally required.
 5. Host unit tests (`sdk/tests`), fake-devd tests, template validation, doc checker,
    `tools/check-sprints.sh` and `mdbook build` pass; no platform ABI/runtime change.
 6. Result records all evidence and every unverified hardware/emulator check is parked.
@@ -226,8 +272,9 @@ display, emit `parked` rather than a false failure.
 - **Exported SDK:** CI smoke and `playos check`/`playos test` against the exported payload
   from the build; verify generated workflows parse with `actionlint` if available.
 - **Emulator/QEMU:** build-only smoke optional; no requirement for every PR.
-- **On device (ROG Ally):** optional manual `playos check --host` report against the dev
-  Ally; hardware lifecycle/sandbox claims remain parked unless explicitly collected.
+- **On device (ROG Ally):** optional manual `playos check` report and explicit
+  `playos deploy`/`playos run --profile device`/`playos logs` against the dev Ally;
+  hardware lifecycle/sandbox claims remain parked unless explicitly collected.
 ---
 
 ## Risks
@@ -239,3 +286,52 @@ display, emit `parked` rather than a false failure.
 | Static forbidden-path scan has false positives | Scoped checks with warning/info severities and documented patterns; runtime enforcement stays authoritative. |
 | Exported-SDK CI is slow/flaky | Run it in the release/refdistro job with cached Buildroot output; keep PR unit tests fast. |
 | Agents treat warnings as failures or ignore critical checks | `ok` is derived from `error` severities only; document action mapping and include code IDs. |
+
+---
+
+## Result
+
+**Closed:** 2026-12-28 — `playos-tools` `ad83334` (`playos check`, `playos-test-report-v1`,
+`test --profile/--report/--runtime`, `ci init`, checker/CI/docs/tests),
+`playos-samples` `a76fc41` (`sdk-reference` check/test docs), `playos-skills` `9dae75d`
+(S122 agent contract), plus refdistro exporter/smoke/CI changes and this spec close-out;
+pins/memorymap updated in close-out.
+
+- **`playos check`:** read-only; fixed check IDs in order (`manifest.valid`,
+  `manifest.assets`, `manifest.executable`, `paths.safe`, `package.hygiene`,
+  `security.secrets`, `source.forbidden_runtime`, `sdk.api_compatibility`); statuses
+  `pass/fail/warn/parked/skip`; `ok` true iff no error-severity check failed; `--report`
+  writes the same schema. Negative fixture tests cover bad icon + `/run/playos` access,
+  missing executable with/without a build system, hygiene/secrets, and symlink paths.
+  All five templates and `sdk-reference` pass (one `executable_not_staged` warning).
+- **`playos test`:** preserves legacy `manifest`/`profiles_tested`/`results`, adds
+  deterministic `playos-test-report-v1` (`project`, `sdk`, `tiers`, `checks`, `profiles`,
+  `warnings`, `parked`), repeatable `--profile`, `--report`, and opt-in `--runtime`
+  (bounded desktop probe under `xvfb-run`; timeout pass, nonzero/signal fail, missing
+  display `parked`). `device.lifecycle` remains `parked`; static failures skip builds.
+  Manual `--runtime` probe on `raylib-2d-starter` passed under `xvfb-run`.
+- **`playos ci init`:** generates `.github/workflows/playos-ci.yml` with a generated
+  marker, SDK-bundle download/verify and doctor/sdk info/validate/check/test-report/pkg
+  package+verify; deterministic/`unchanged` on re-run, refuses non-generated workflow
+  (`workflow_exists`, exit 1) unless `--force`; tests cover default version, bad provider,
+  idempotence/refusal/force.
+- **Exported-SDK CI smoke:** `playos-refdistro/scripts/sdk-bundle-smoke.sh` runs doctor
+  `--verify-checksums`, `sdk info`, `playos check` on a template, `smoke.sh`, `playos test
+  --report` on `sdk-reference` and a clean staged package/verify round-trip; wired into
+  `dev-release.yml` and `release.yml` with uploaded smoke reports. Local run against an
+  exported `output/ally` bundle (`sdk 0.3.52`, API 1.9, libplayos 0.9.0, 6716 files)
+  passed: doctor ok, `smoke.sh` ok (11 template variants, samples, SDL3/C++ checks),
+  report device+desktop `pass` (host/device `parked`), package verified (`43,348 B`,
+  sha256 `8ab80814…`). The smoke exposed and fixed two S95 bundle gaps in
+  `export-sdk-bundle.sh`: `sdk-manifest.json` omitted `raylib-2d-starter`, and
+  `sdk/tests/cpp_headers.cpp` was not staged.
+- **Validation:** SDK tests **108/108** (13 new in `test_playos_check.py`), `playos-dev`
+  **45/45**, `tools/check-sdk-docs.sh` **412 checks / 0 failures** (13 headers / 81 API
+  symbols), `playos-skills/scripts/check-repo.sh` 0 failures, `check-sprints.sh` 145
+  docs / 0 failures / 0 warnings, `mdbook build` pass (pre-existing S106 HTML-tag warning).
+- **Parked checks:** GitHub Actions run of the new dev/prod release smoke (first exercised
+  on the next tag/dispatch; local exported-bundle evidence collected instead); the full
+  `export-sdk-bundle.sh` rebuild with the fixes (staged bundle manifest/checksums and
+  smoke verified locally); device/emulator lifecycle checks stay `parked` in reports and
+  use explicit `playos deploy`/`run --profile device`/`logs`; `playos-memorymap/check-map.sh`
+  retains the pre-existing token-budget failures for `STATUS.md`/`08-gotchas.md`.
