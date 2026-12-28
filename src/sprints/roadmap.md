@@ -176,7 +176,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [126](Sprint-126.md) | Publisher Self-Service and Release Channels | Publisher application/approval, CLI auth login/token cache, draft/private beta/prod channels metadata, compatible production catalog — **specified 2026-12-28** |
 | [127](Sprint-127.md) | Cloud Saves and PlayOSUniverse SDK Expansion | Local-first cloud-save API/queue/conflict model, self-hostable save service + daemon ticket path, sample/deploy evidence — **specified 2026-12-28** |
 | [128](Sprint-128.md) | SDK Versioning, Lockfile and Cross-Platform Hosts | `playos.lock.json`, `playos sdk install/use/update`, compatibility checks, Linux/WSL2 host matrix + native-host assessment — **done 2026-12-28** |
-| [129](Sprint-129.md) | Raylib and SDL Starter Expansion | SDL3 desktop profile, C++/Raylib starter, Rust/Zig FFI starters against libplayos + SDL3/Raylib, template matrix — **specified 2026-12-28** |
+| [129](Sprint-129.md) | Raylib and SDL Starter Expansion | SDL3 desktop profile, C++/Raylib starter, Rust/Zig FFI starters against libplayos + SDL3/Raylib, template matrix — **done 2026-12-28** (`playos-tools` `04f3974`, `playos-samples` `b023712`, `playos-refdistro` `53b2218`, `playos-skills` `e049fc9`; 140/140 SDK tests, 15 template variants, doc checker 508/0; FFI cargo/zig checks parked; no engine kits) |
 | [130](Sprint-130.md) | Asset, Audio and Localization Pipeline | `playos asset check`/optional tool-gated optimize, asset/shader/audio/locale validation and template conventions — **specified 2026-12-28** (optional) |
 | [131](Sprint-131.md) | Crash Reporting, Diagnostics and Support Bundles | `playos crash`/`report` bounded redacted support bundles, runner/devd/MCP parity, optional opt-in cloud ingest — **specified 2026-12-28** (optional) |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
@@ -496,7 +496,7 @@ change (SDK export uses existing payload).
 ### Remaining implementation order (revised 2026-12-28)
 
 The lane tables above remain the dependency contract. Everything outside this list is done
-or parked. Remaining work is the SDK developer-platform follow-ups (S129–S131, with S130/S131 optional); S122, S123 and S128 are **done** (2026-12-28) after S95 (done 2026-12-28), and S117, S118, S120, S24 P2, S119 and S121 are **done**. This is the recommended best
+or parked. Remaining work is the SDK developer-platform follow-ups (S125–S131, with S130/S131 optional); S129, S122, S123 and S128 are **done** (2026-12-28) after S95 (done 2026-12-28), and S117, S118, S120, S24 P2, S119 and S121 are **done**. This is the recommended best
 order, chosen by user value (users download/install on the Ally from the live store),
 dependency fan-out, and parallel safety.
 
@@ -529,28 +529,28 @@ with optional authoring/diagnostics last. S130/S131 are optional follow-ups.
 | — | [122](Sprint-122.md) — PlayOS Game Contract Test Kit and CI Automation | SDK quality (agents/humans) | **done 2026-12-28** (`playos-tools` `ad83334`, `playos-samples` `a76fc41`, `playos-skills` `9dae75d`); executable contract checks/report/CI test every later sprint |
 | — | [123](Sprint-123.md) — Developer Workbench and Remote Iteration Loop | SDK workflow | **done 2026-12-28** (`playos-tools` `5cbdd03`, `playos-skills` `2e7d379`, `playos-refdistro` `a6bd45d`); `playos dev` watch loop, profile/bench/crash wrappers, MCP parity, emulator fetch/cache |
 | — | [128](Sprint-128.md) — SDK Versioning, Lockfile and Cross-Platform Hosts | SDK distribution | **done 2026-12-28** (`playos-tools` `fef63fe`, `playos-skills` `b2100ee`, `playos-refdistro` `2c772c5`); lockfile/compat, SDK manager/cache, Linux/WSL2 matrix, ADR-0026 |
-| 1 | [129](Sprint-129.md) — Raylib and SDL Starter Expansion | SDK accessibility | **next**; after S128/S95; adds SDL3 desktop, C++/Raylib starter and Rust/Zig FFI starters on the locked SDK/templates; no engine kits/runtimes |
-| 2 | [125](Sprint-125.md) — Power, Thermal and Display-Aware Game Runtime | SDK hardware | After S129 or parallel with S128; low-risk additive `platform-api` helper using existing S98 power/thermal/display data |
-| 3 | [124](Sprint-124.md) — Gamepad Haptics, Hotplug and Input Capabilities | SDK hardware | After S125 (same `platform-api`/device-profile/security files, second additive ABI bump; FF/Landlock risk assessed) |
-| 4 | [126](Sprint-126.md) — Publisher Self-Service and Release Channels | Ecosystem/dev onboarding | After S128 (CLI stable); marketplace/cloud/foundation work, external developer unlock |
-| 5 | [127](Sprint-127.md) — Cloud Saves and PlayOSUniverse SDK Expansion | Cloud/SDK | After S126 (sequences playos-cloud/identity work); local-first saves + service + daemon + image pins |
-| 6 | [130](Sprint-130.md) — Asset, Audio and Localization Pipeline *(optional)* | SDK content tooling | After S129; read-only asset checks/localization conventions; optional tool-gated optimize |
-| 7 | [131](Sprint-131.md) — Crash Reporting, Diagnostics and Support Bundles *(optional)* | SDK diagnostics | After S128/S123 (and S126/S127 if optional cloud ingest); redacted support bundles + crash summaries |
+| — | [129](Sprint-129.md) — Raylib and SDL Starter Expansion | SDK accessibility | **done 2026-12-28** (`playos-tools` `04f3974`, `playos-samples` `b023712`, `playos-refdistro` `53b2218`, `playos-skills` `e049fc9`); SDL3 desktop host framework/Meson profile, eight templates incl. cpp-game/rust-game/zig-game, `check-ffi-starters.sh`; no engine kits/runtimes |
+| 1 | [125](Sprint-125.md) — Power, Thermal and Display-Aware Game Runtime | SDK hardware | **next**; low-risk additive `platform-api` helper using existing S98 power/thermal/display data |
+| 2 | [124](Sprint-124.md) — Gamepad Haptics, Hotplug and Input Capabilities | SDK hardware | After S125 (same `platform-api`/device-profile/security files, second additive ABI bump; FF/Landlock risk assessed) |
+| 3 | [126](Sprint-126.md) — Publisher Self-Service and Release Channels | Ecosystem/dev onboarding | After S128 (CLI stable); marketplace/cloud/foundation work, external developer unlock |
+| 4 | [127](Sprint-127.md) — Cloud Saves and PlayOSUniverse SDK Expansion | Cloud/SDK | After S126 (sequences playos-cloud/identity work); local-first saves + service + daemon + image pins |
+| 5 | [130](Sprint-130.md) — Asset, Audio and Localization Pipeline *(optional)* | SDK content tooling | After S129/S125; read-only asset checks/localization conventions; optional tool-gated optimize |
+| 6 | [131](Sprint-131.md) — Crash Reporting, Diagnostics and Support Bundles *(optional)* | SDK diagnostics | After S128/S123 (and S126/S127 if optional cloud ingest); redacted support bundles + crash summaries |
 
 **Recommended SDK follow-up waves (single owner = strict order above; multiple owners can
 parallelize only where repos/files do not collide):**
 
-- **Wave A (S95/S122/S123/S128 done 2026-12-28):** S129 next (Raylib/SDL starter expansion
-  on the locked SDK/templates; S128 landed lockfile/SDK manager/host matrix).
-- **Wave B:** S129 next (SDK accessibility); **S125** can run in parallel once S129 lands
-  (platform-api/samples vs CLI/templates), but keep S125→S124 sequential.
-- **Wave C:** S125 → S124 (hardware runtime; shared platform-api/device-profile files).
-- **Wave D:** S126 → S127 (ecosystem/cloud; shared playos-cloud/identity files).
-- **Optional Wave E:** S130 (after S129) → S131 (after S123, plus S127 for optional cloud
-  ingest).
+- **Wave A (S95/S122/S123/S128/S129 done 2026-12-28):** SDK distribution and
+  starter/accessibility surface complete (S129 landed SDL3 desktop + C++/Rust/Zig
+  starters).
+- **Wave B (next):** S125 (power/thermal/display-aware runtime) then S124 (haptics/input) —
+  keep sequential (shared platform-api/device-profile files).
+- **Wave C:** S126 → S127 (ecosystem/cloud; shared playos-cloud/identity files).
+- **Optional Wave D:** S130 (after S129/S125) → S131 (after S123, plus S127 for optional
+  cloud ingest).
 
 **Critical path (from 2026-12-28):** S122 (done 2026-12-28) → S123 (done 2026-12-28) →
-S128 (done 2026-12-28) → S129 (next) → S125 → S124 → S126 → S127; S130/S131 optional.
+S128 (done 2026-12-28) → S129 (done 2026-12-28) → S125 (next) → S124 → S126 → S127; S130/S131 optional.
 
 **Parallel execution plan (multiple owners/sessions):**
 
@@ -559,13 +559,13 @@ S128 (done 2026-12-28) → S129 (next) → S125 → S124 → S126 → S127; S130
   official + LAN E2E on dev 0.3.42/0.3.43).
 - **Wave 1–4 (done):** S117, S118, S120, S24 P2 and **S119** Store shell screens/navigation/
   downloads UX are complete (Ally 0.3.43 E2E; see Sprint 119 Result).
-- **Next wave:** **S129** Raylib and SDL starter expansion, then **S125 → S124 →
+- **Next wave:** **S125** Power, thermal and display-aware game runtime, then **S124 →
   S126 → S127** (optional **S130 → S131**), plus optional **S65 → S66**; **S20** remains
   assessment-only. S122 (contract test kit/CI), S123 (developer workbench/MCP/emulator
-  fetch), S128 (lockfile/SDK manager/host matrix), S95 (SDK content/starter/docs) and
-  S121 (Store catalog icons) are **done** (2026-12-28).
+  fetch), S128 (lockfile/SDK manager/host matrix), S129 (Raylib/SDL starter expansion), S95
+  (SDK content/starter/docs) and S121 (Store catalog icons) are **done** (2026-12-28).
 
-**Critical path:** S24 (done) → S119 (done) → S121 (done) → S95 (done 2026-12-28) → S122 (done 2026-12-28) → S123 (done 2026-12-28) → S128 (done 2026-12-28) → S129 (next) → S125 → S124 → S126 → S127; S130/S131 optional.
+**Critical path:** S24 (done) → S119 (done) → S121 (done) → S95 (done 2026-12-28) → S122 (done 2026-12-28) → S123 (done 2026-12-28) → S128 (done 2026-12-28) → S129 (done 2026-12-28) → S125 (next) → S124 → S126 → S127; S130/S131 optional.
 
 **Recommended execution notes:**
 
@@ -581,8 +581,9 @@ S128 (done 2026-12-28) → S129 (next) → S125 → S124 → S126 → S127; S130
   TOTP enrollment, real SMTP credentials, Hetzner firewall console confirmation.
   S24 P2 (device store client), S119 (Store shell screens), S121 (Store catalog icons), S95
   (SDK content/starter/docs), S122 (game contract test kit/CI), S123 (developer
-  workbench/MCP/emulator fetch) and S128 (lockfile/SDK manager/host matrix) are done;
-  next implementation is S129 (Raylib and SDL starter expansion).
+  workbench/MCP/emulator fetch), S128 (lockfile/SDK manager/host matrix) and S129 (Raylib
+  and SDL starter expansion) are done; next implementation is S125 (power/thermal/
+  display-aware game runtime).
 - **Optional/assessment:** S65 → S66, then S20 assessment only; do these only after the
   critical path or to fill a gap.
 - **Done and not in the queue:** S0–S103 (except parked checks), Lane L (S86–S89), Lane O

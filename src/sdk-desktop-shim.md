@@ -111,9 +111,10 @@ their own laptop anyway.
 The SDK is split into a Platform Core and optional frameworks. The desktop profile only
 provides the host-native pieces behind that boundary:
 
-- `sdk/desktop/install/{include,lib}/` — the host `libplayos` stub shim built with
-  `PLAYOS_BACKEND=stub` (the only thing a desktop non-raylib project needs from the
-  desktop directory).
+- `sdk/desktop/install/{include,lib,pkgconfig}/` — the host `libplayos` stub shim built
+  with `PLAYOS_BACKEND=stub` and, since Sprint 129, the desktop `playos.pc` so CMake and
+  Meson desktop builds resolve `playos` through pkg-config (the only thing a desktop
+  non-raylib project needs from the desktop directory).
 - `sdk/include/`, `sdk/lib/`, `sdk/pkgconfig/` — Platform Core: musl toolchain,
   `libplayos`, and system graphics/audio headers, link inputs and pkg-config (Wayland,
   EGL, GLES, desktop GL/GLVND, Vulkan, ALSA). These are musl artifacts and are never
@@ -122,10 +123,15 @@ provides the host-native pieces behind that boundary:
   `pkgconfig/raylib-playos.pc`).
 - `sdk/frameworks/raylib/desktop/{include,lib}/` — host-built raylib used by desktop
   builds that opt into the framework.
+- `sdk/frameworks/sdl3/desktop/{include,lib,pkgconfig}/` — host-built SDL3 3.4.20
+  framework plus the host static `playos_sdl` bridge and `sdl3.pc`/`playos-sdl.pc`
+  (Sprint 129). `build-desktop.sh` builds Meson projects (`templates/sdl3-game`) against
+  it with host pkg-config when present, falling back to a host `sdl3` + `playos-sdl`
+  installation; `playos doctor` reports `sdl3_desktop`.
 
 Desktop builds of raw graphics projects (e.g. the Sprint 56 `gl-wsi-demo`) link the host
 system's EGL/GLES/GL/Vulkan/Wayland development libraries and the host shim, with no SDK
-raylib and no musl SDK libs. `build-desktop.sh` therefore requires only the desktop shim,
+raylib/device SDL3 and no musl SDK libs. `build-desktop.sh` therefore requires only the desktop shim,
 passes `RAYLIB_DIR` pointing at the desktop raylib framework when that framework exists
 (non-raylib projects ignore the cache variable), and passes `WAYLAND_PROTOCOLS_DIR`
 pointing at the SDK XML so protocol generation stays
