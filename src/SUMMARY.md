@@ -200,6 +200,7 @@
 - [Sprint 118 — Marketplace Storage Provisioning and Public VPS Deployment](sprints/Sprint-118.md)
 - [Sprint 119 — PlayOS Store Shell Screens, Navigation and Download/Install UX](sprints/Sprint-119.md)
 - [Sprint 120 — VPS and Keycloak Security Hardening](sprints/Sprint-120.md)
+- [Sprint 121 — Store Catalog Icons and Device Icon Cache](sprints/Sprint-121.md)
 - [Post-MVP Features](post-mvp.md)
 - [Networking Options — Wi-Fi & Bluetooth](sprints/network-options.md)
 - [ROG Ally Input Handling](sprints/input-handling.md)
