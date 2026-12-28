@@ -135,6 +135,16 @@ prerequisite, along with the host graphics development packages installed by
 
 Migration table and profile details: `playos-tools/docs/sdk.md`.
 
+
+## Host support and SDK lockfile (Sprint 128)
+
+Linux x86_64 is the primary SDK host; WSL2 Ubuntu x86_64 is the documented Windows workflow
+(WSLg for desktop windows, LAN SSH to a dev Ally). Native Windows/macOS host builds are out of
+scope and recorded in [ADR-0026](adr/ADR-0026-sdk-host-support-matrix.md); `playos doctor`
+reports `host_platform`, and host-dependent actions fail with `unsupported_host` guidance.
+Projects record their SDK/image/API identity in `playos.lock.json`; see
+[`sdk-lockfile.md`](sdk-lockfile.md).
+
 ## Decisions
 
 - **raylib for the desktop profile: the SDK builds it from the vendored source.**

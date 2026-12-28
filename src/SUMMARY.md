@@ -244,6 +244,7 @@
 - [ADR-0023 — Shared Durable Store for Global and Per-Profile Persistence](adr/ADR-0023-shared-durable-store.md)
 - [ADR-0024 — SDL3 as a First-Class Framework (Runtime + SDK) and Third-Party SDL Ports](adr/ADR-0024-sdl3-framework.md)
 - [ADR-0025 — Private Trusted-Zone D-Bus for BlueZ (Bluetooth)](adr/ADR-0025-private-trusted-dbus-bluetooth.md)
+- [ADR-0026 — SDK Host Support Matrix: Linux and WSL2 First; Native Windows/macOS Deferred](adr/ADR-0026-sdk-host-support-matrix.md)
 
 ---
 
@@ -255,3 +256,4 @@
 - [Performance Metrics Contract (v1)](performance-metrics.md)
 - [The Desktop Shim (SDK design)](sdk-desktop-shim.md)
 - [The Emulator Profile (SDK design)](sdk-emulator-profile.md)
+- [PlayOS Project Lockfile and SDK Manager](sdk-lockfile.md)
