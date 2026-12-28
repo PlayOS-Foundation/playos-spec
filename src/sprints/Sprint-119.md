@@ -15,7 +15,7 @@ confirmations, add/remove a LAN or hosted store source via OSK, and see friendly
 errors with Retry for offline/bad-signature/disk/install failures. B always returns to the
 logical parent (Store Detail/Sources/Downloads → Store → Home).
 
-**Status:** 🟡 Specified (2026-12-27) — readiness reviewed/patched 2026-12-27; implementation not started.
+**Status:** ✅ Done (2026-12-28) — implemented in `playos-shell` `d678ec6`..`c55ea4e`; host + Ally 0.3.43 E2E verified (see Result).
 
 **Sequencing:** S24 P2 (worker, `libplayos-verify`, `playos_store.h` 0.8.0/minor 8, init
 dirs/seed, default official store) is **done** (2026-12-27; Ally dev 0.3.42/0.3.43 and
@@ -616,16 +616,16 @@ shell builds against libplayos 0.8.0 already in the 0.3.43 image).
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S119-T1 | Spec/design refresh: `playos-shell-spec.md` Store + Downloads sections, `docs/stitch-screen-contract.md` map/gap register + debug/PERF names, `AGENTS.md`, icon/touch/themes checklist | `playos-spec`, `playos-shell` | not started (contract locked by this readiness patch) |
-| S119-T2 | Pure `store_model` + `store_backend` seam/mock: API struct→view mapping, status/action from `installed`/`installed_version` + queue state, source validation helpers, error→friendly text, selection/scroll/grid, size labels; mock fixture provider; host tests | `playos-shell` | not started |
-| S119-T3 | `SCREEN_STORE` real catalog screen: source pill/hero/grid/list, loading/empty/error/offline states + Retry, auto-refresh on `-ENOENT`/missing cache, navigation (A detail, X downloads, Y sources, B home, source Left/Right, D-pad/topbar/touch) | `playos-shell` | not started |
-| S119-T4 | `SCREEN_STORE_DETAIL`: item detail, Download & Install / Update / Play / View Downloads / Retry actions, `not_entitled` fallback, Uninstall confirm, progress/errors, launch/library hooks | `playos-shell` | not started |
-| S119-T5 | `SCREEN_STORE_SOURCES`: list/select+refresh/add (ID+Name+URL+key OSK validation)/remove sources, active mark, empty/error states, back navigation | `playos-shell` | not started |
-| S119-T6 | `SCREEN_STORE_DOWNLOADS` + queue integration: `SHELL_DOWNLOAD_QUEUED` + source/action/version fields (v1-compatible persistence), one worker request at a time + auto-start next, worker event/progress mapping in `main.c` (`shell_store_tick`), game vs update action rules/shared helper, reboot persistence, Library refresh | `playos-shell` | not started |
-| S119-T7 | Real installed-library provider: replace `library_placeholder_provider()` in `screen_library_view.c` with provider over `screen_library_load(s,true)`/`s->game_*` (icons, size, A→`SCREEN_GAME_DETAIL`, filters, empty state), remove fictional entries/Strings, update tests/docs; offline drop-in unchanged | `playos-shell` | not started |
-| S119-T8 | Wiring/visual/accessibility pass: enum/prototypes/main/PERF/debug/hud/busy/state resets, shared touch tap helper + Store hit rects, `check-screen-wiring.sh`, tokens/theme/text size/add six Lucide SVGs/touch/reduce-motion, remove all placeholder strings, docs/contract/AGENTS, full host ctest | `playos-shell` | not started |
-| S119-T9 | Device E2E on the Ally (0.3.43+ image with S24 worker + `store.playos.dev` + LAN store): screenshots/OCR every screen/state, controller+touch walkthrough, Download & Install/Update/Play/Uninstall, queue persistence across shell reboot, tamper/offline/space/not_entitled errors, library visibility; record evidence/parked | `playos-shell`, `playos-spec` | not started |
-| S119-T10 | Close-out: Result write-up, pins, roadmap/SUMMARY/STATUS, parked checks | `playos-spec`, `playos-memorymap` | not started |
+| S119-T1 | Spec/design refresh: `playos-shell-spec.md` Store + Downloads sections, `docs/stitch-screen-contract.md` map/gap register + debug/PERF names, `AGENTS.md`, icon/touch/themes checklist | `playos-spec`, `playos-shell` | done |
+| S119-T2 | Pure `store_model` + `store_backend` seam/mock: API struct→view mapping, status/action from `installed`/`installed_version` + queue state, source validation helpers, error→friendly text, selection/scroll/grid, size labels; mock fixture provider; host tests | `playos-shell` | done |
+| S119-T3 | `SCREEN_STORE` real catalog screen: source pill/hero/grid/list, loading/empty/error/offline states + Retry, auto-refresh on `-ENOENT`/missing cache, navigation (A detail, X downloads, Y sources, B home, source Left/Right, D-pad/topbar/touch) | `playos-shell` | done |
+| S119-T4 | `SCREEN_STORE_DETAIL`: item detail, Download & Install / Update / Play / View Downloads / Retry actions, `not_entitled` fallback, Uninstall confirm, progress/errors, launch/library hooks | `playos-shell` | done |
+| S119-T5 | `SCREEN_STORE_SOURCES`: list/select+refresh/add (ID+Name+URL+key OSK validation)/remove sources, active mark, empty/error states, back navigation | `playos-shell` | done |
+| S119-T6 | `SCREEN_STORE_DOWNLOADS` + queue integration: `SHELL_DOWNLOAD_QUEUED` + source/action/version fields (v1-compatible persistence), one worker request at a time + auto-start next, worker event/progress mapping in `main.c` (`shell_store_tick`), game vs update action rules/shared helper, reboot persistence, Library refresh | `playos-shell` | done |
+| S119-T7 | Real installed-library provider: replace `library_placeholder_provider()` in `screen_library_view.c` with provider over `screen_library_load(s,true)`/`s->game_*` (icons, size, A→`SCREEN_GAME_DETAIL`, filters, empty state), remove fictional entries/Strings, update tests/docs; offline drop-in unchanged | `playos-shell` | done |
+| S119-T8 | Wiring/visual/accessibility pass: enum/prototypes/main/PERF/debug/hud/busy/state resets, shared touch tap helper + Store hit rects, `check-screen-wiring.sh`, tokens/theme/text size/add six Lucide SVGs/touch/reduce-motion, remove all placeholder strings, docs/contract/AGENTS, full host ctest | `playos-shell` | done |
+| S119-T9 | Device E2E on the Ally (0.3.43+ image with S24 worker + `store.playos.dev` + LAN store): screenshots/OCR every screen/state, controller+touch walkthrough, Download & Install/Update/Play/Uninstall, queue persistence across shell reboot, tamper/offline/space/not_entitled errors, library visibility; record evidence/parked | `playos-shell`, `playos-spec` | done (Ally E2E; touch/OSK-typed/LAN UI/error-state device checks parked — Result) |
+| S119-T10 | Close-out: Result write-up, pins, roadmap/SUMMARY/STATUS, parked checks | `playos-spec`, `playos-memorymap` | done |
 
 ---
 
@@ -740,6 +740,46 @@ shell builds against libplayos 0.8.0 already in the 0.3.43 image).
 
 ## Result
 
-**Closed:** _pending_ — fill at close-out with screen commits, test counts, wiring check,
-Ally screenshots/OCR, controller+touch walkthrough, queue persistence evidence, hosted +
-LAN E2E results and parked checks.
+**Closed:** 2026-12-28 — `playos-shell` `d678ec6` (Store screens/model/backend/runtime/
+queue/touch/real Library/Lucide/docs/tests), `46c3216` (Store heading/source-pill overlap),
+`11aa1f8` (uninstall gated on installed items; Sources/Downloads spacing; cleaner Store
+subtitle), `687462c` (Library paging beyond 16 real entries), `c55ea4e` (clear uninstall
+message on completion/error). Companion fix: `playos-init` `e272920` clears the compositor's
+expected game when a program exits before presenting; this was exposed by the S24 test
+package (which exits without a Wayland frame) leaving the foreground stuck in
+`GAME_STARTING` and refusing shell OSK requests. Close-out: spec/memorymap/pins.
+
+- **Host:** `playos-shell` builds cleanly and **28/28 ctest suites** pass (`store_model`,
+  `downloads` with QUEUED/fields/v1-compatible round-trip/eviction, `shell_state` four Store
+  reset hooks, `library_model`/`library_view`, `screen_wiring`); `check-screen-wiring.sh`
+  reports 23/23 enum screens wired (prototypes, enter/update/draw, PERF scene, debug route,
+  state reset). `playos-init` **18/18** tests pass after `e272920`.
+- **Ally device E2E** (0.3.43, kernel 7.4.0, hot-swapped shell sha `89a24566…` + assets;
+  debug routes used one at a time and removed afterwards):
+  - Real `store.playos.dev` official catalog loaded (PlayOS Store Test 1.2.0, 14.3 KB,
+    INSTALL); Store, Store Detail, Store Sources and Store Downloads screenshots/OCR
+    verified; controller A opened Detail, B/back worked.
+  - Download & Install: toast "Game installed", badge INSTALLED, Play/Uninstall actions;
+    worker log `installed app=com.playos.s24-devtest store=official version=1.2.0`.
+  - Play: trusted launch accepted (`LaunchGameAck`, init spawned PID 959, exited code 0).
+  - Real Library: 25 installed `/data/games` titles rendered with real icons/sizes/source
+    `Local` (placeholder provider removed); "PlayOS Store Test" appeared and A opened
+    Game Detail; fixed grid paging to full 64-entry capacity.
+  - Uninstall: confirm modal → worker `uninstalled` → `/data/games/com.playos.s24-devtest`
+    removed, badge/actions reverted to INSTALL, stale message cleared.
+  - Sources/Downloads: official source URL/key prefix/Active shown; Add Store raised OSK
+    ("Add Store ? Store ID (1/4)"); queue persisted across a full Ally reboot
+    (`/data/config/downloads.json`, System Update v0.3.41 completed).
+  - Layout bugs found and fixed on device: heading/source-pill overlap, Sources/Downloads
+    subtitle-card collisions, Uninstall offered on not-installed items.
+- **Parked checks:** touch injection (devd has no touchscreen injection; tap latch/rect
+  parity covered by host tests and code review); completing the four OSK Add Store fields /
+  remove-source validation on device (virtual keyboard/gamepad input is not delivered to the
+  overlay OSK; host `store_model` validation tests cover safe id/URL/key/duplicate paths, and
+  the OSK request/raise was verified); LAN source add/refresh/install and tamper/offline/
+  space/`not_entitled` UI error states in the S119 shell (worker/API verified in S24; shell
+  mapping covered by `test_store_model`); Update action on device (official item already at
+  latest 1.2.0; host model covers update); QUEUED auto-start/reboot persistence on device
+  (completed queue persistence verified across reboot; `test_downloads` covers QUEUED
+  encode/decode/activate/requeue/eviction); production image rebuild carrying S119 and
+  `playos-init` `e272920` (pinned; build next).
