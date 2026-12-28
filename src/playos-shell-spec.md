@@ -187,6 +187,8 @@ sort_games_by_name(&games);
 
 Game icons are loaded as Raylib `Texture2D` from `<install_path>/assets/icon.png`. A placeholder texture is used when no icon is present.
 
+**Store icons (S121):** Store list rows and Store Detail use the worker-cached catalog icon resolved through `playos_store_icon_path()` (keyed by store/app/version, bounded texture cache, refreshed/invalidated on catalog refresh/version change/reset). Fallback order is cached Store icon → installed Library icon → Lucide `package`/`store` glyph; missing/failed icons are cached as fallback and never block UI or network. No new Store screens/routes are added.
+
 ---
 
 ## Launch Flow (Shell Side)

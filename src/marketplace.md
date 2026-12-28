@@ -219,7 +219,7 @@ signatures) with these public and publisher endpoints (full contract:
   publishers, all for admin).
 - Package URLs in the catalog are
   `<public_base>/packages/<app_id>/<version>/<app_id>-<version>.gpk`; optional
-  icons are `<public_base>/packages/<app_id>/<version>/icon.png`. Storage layout
+  icons are `<public_base>/packages/<app_id>/<version>/icon.png` (device workers may cache them under `/data/stores/<store_id>/icons/<app_id>/<version>.png` per S121; icon failures never fail catalog refresh). Storage layout
   under `PLAYOS_MARKETPLACE_DATA_DIR`: `packages/<app_id>/<version>/` and
   `tmp/` staging (atomic same-filesystem rename). v1 is single-instance;
   default max upload 1 GiB; `api_version`/architecture limits configurable

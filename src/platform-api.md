@@ -493,8 +493,8 @@ int playos_cloud_shell_get(const char *profile_id, const char *service,
 - The account daemon's `TicketReply` and trusted-shell `ServiceTicketReply`
   carry the additive `base_url` (and `title` for game tickets) fields; the
   companion `ServiceTicket` request requires a trusted peer.
-- `PLAYOS_API_VERSION` stays 1; `PLAYOS_API_VERSION_MINOR` is 7 and the library
-  version is 0.7.0 (additive symbols, SONAME `libplayos.so.0` unchanged).
+- `PLAYOS_API_VERSION` stays 1; `PLAYOS_API_VERSION_MINOR` is 9 and the library
+  version is 0.9.0 (additive symbols, SONAME `libplayos.so.0` unchanged).
 
 ### 5.11 `playos_store.h` (Sprint 24, additive — implemented)
 
@@ -508,6 +508,7 @@ process, whose JSON-line events are drained with `playos_store_poll()`.
 #include <stdint.h>
 
 #define PLAYOS_STORE_SOURCE_MAX 512
+#define PLAYOS_STORE_ICON_PATH_MAX 512
 
 typedef struct PlayOSStoreSource {
     char store_id[64];
@@ -545,6 +546,8 @@ int playos_store_add_source(const PlayOSStoreSource *src);
 int playos_store_remove_source(const char *store_id);
 int playos_store_list_items(const char *store_id,
                             PlayOSStoreItem *out, int max);
+int playos_store_icon_path(const char *store_id, const char *app_id,
+                           const char *version, char *out, size_t out_size);
 int playos_store_refresh_catalog(const char *store_id);
 int playos_store_install(const char *store_id, const char *app_id);
 int playos_store_update(const char *app_id);
@@ -564,6 +567,12 @@ int playos_store_poll(PlayOSStoreEvent *ev);
   `/data/stores/<store_id>/catalog.json` and derives `installed` and
   `installed_version` from `/data/games/<app_id>/manifest.json`; missing cache
   returns `-ENOENT`.
+- `playos_store_icon_path` (S121) returns the worker-cached icon path
+  `/data/stores/<store_id>/icons/<app_id>/<version>.png` when a regular
+  non-symlink file exists, `-ENOENT` when absent, `-EINVAL` for unsafe/short
+  arguments or too-small output buffer, `-EACCES` non-root and `-EIO` on
+  filesystem errors. It is read-only on the data root (`PLAYOS_STORE_DATA_DIR`
+  for host tests); the shell never constructs `/data/stores` paths itself.
 - Async calls spawn the configured worker (`/usr/bin/playos-store-worker`,
   overridable for host tests via `PLAYOS_STORE_DATA_DIR`/
   `PLAYOS_STORE_WORKER`), allow one active request (`-EBUSY` otherwise) and
@@ -574,8 +583,8 @@ int playos_store_poll(PlayOSStoreEvent *ev);
   `catalog_signature_invalid`, `package_unsupported_format`,
   `package_signature_invalid`, `package_hash_mismatch`, `api_too_new`,
   `arch_mismatch`, `insufficient_space`, `not_entitled`, `install_failed`).
-- `PLAYOS_API_VERSION` stays 1; `PLAYOS_API_VERSION_MINOR` is 8 and the library
-  version is 0.8.0 (additive symbols, SONAME `libplayos.so.0` unchanged).
+- `PLAYOS_API_VERSION` stays 1; `PLAYOS_API_VERSION_MINOR` is 9 and the library
+  version is 0.9.0 (additive symbols, SONAME `libplayos.so.0` unchanged).
 
 ---
 

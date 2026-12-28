@@ -54,6 +54,7 @@ Add to libplayos (`playos-platform-api`) once P2 starts. Weak-symbol hooks as in
 
 ```c
 #define PLAYOS_STORE_SOURCE_MAX 512
+#define PLAYOS_STORE_ICON_PATH_MAX 512
 
 typedef struct PlayOSStoreSource {
     char store_id[64];
@@ -85,6 +86,10 @@ int  playos_store_remove_source(const char *store_id);
 /* Verified catalog cache (call after CATALOG_READY); sync, trusted only */
 int  playos_store_list_items(const char *store_id,
                              PlayOSStoreItem *out, int max);
+
+/* S121: worker-cached icon path; trusted only, returns 0 or -ENOENT/-EINVAL/-EACCES/-EIO */
+int  playos_store_icon_path(const char *store_id, const char *app_id,
+                            const char *version, char *out, size_t out_size);
 
 /* Catalog + install (async; results arrive via playos_store_poll) */
 int  playos_store_refresh_catalog(const char *store_id);
@@ -129,6 +134,18 @@ int playos_store_poll(PlayOSStoreEvent *ev);
   is a JSON array of these records, written atomically without overwriting user
   edits; the baked default is seeded only when the file is absent.
 
+- **Icon cache (S121):** on an explicit `refresh-catalog` request the worker
+  fetches each catalog item's signed `icon_url` (HTTPS; HTTP only with the dev
+  `--allow-http`/marker, ≤2 MiB, PNG/JPEG header with 16–1024 px dimensions,
+  per-icon connect ≤5 s / overall ≤15 s, ≤256 icons and 30 s total phase) and
+  writes `/data/stores/<store_id>/icons/<app_id>/<version>.png` (root-only
+  `0700` dirs/`0600` files, atomic). Icon failures are skipped/logged and never
+  fail catalog refresh or emit `ERROR`; `install`/`update` keep catalog-only
+  fetches. The icon phase runs after `catalog_ready` and before `complete`.
+  `store_id` ≤63 chars, `app_id` ≤127 chars and `version` 1–31 chars use the
+  safe alphabet; other versions fall back. `playos_store_icon_path()` returns
+  the cached path (or `-ENOENT`) without creating dirs or fetching; the shell
+  never constructs `/data/stores` paths or performs network I/O.
 - `refresh_catalog` / `install` / `update` / `uninstall` are fire-and-forget
   requests to the worker; the UI drains `playos_store_poll()` every frame, the
   same pattern as the OSK's `playos_input_poll_text()`.
@@ -142,7 +159,11 @@ Media Bar port as another Media Bar list screen:
 
 - **Source list** — configured stores, add-store row.
 - **Catalog list** — items with icon, name, version; badge `INSTALLED` /
-  `UPDATE`; A opens detail.
+  `UPDATE`; A opens detail. Store list rows and Detail draw each item's square
+  icon (56u row / 132u detail) from the cached Store icon via
+  `playos_store_icon_path()`, falling back to the installed Library icon and
+  then the Lucide `package`/`store` glyph; textures are cached in a bounded
+  cache and invalidated on catalog refresh/version change/reset.
 - **Detail** — description, size, Install/Update/Uninstall; confirm dialogs.
 - **Progress** — bar + percent during download/install; cancel for downloads.
 - **Errors** — mapped to user text (see §6).
@@ -152,7 +173,8 @@ Media Bar port as another Media Bar list screen:
 | Path | Purpose |
 |---|---|
 | `/data/config/stores.json` | Configured store sources (JSON array; seeded from `/usr/share/playos/stores-default.json` if missing) |
-| `/data/stores/<store-id>/catalog.json` | Verified catalog cache written by the worker (root-only dir) |
+| `/data/stores/<store-id>/catalog.json` | Verified catalog cache written by the worker (root-only dir, `0600` file) |
+| `/data/stores/<store-id>/icons/<app-id>/<version>.png` | Worker-cached catalog icons (root-only `0700` dirs, `0600` files; S121) |
 | `/data/downloads/` | Staged `.gpk` files (Part X §6) |
 | `/data/games/<app-id>/` | Installed content (existing) |
 | `/data/entitlements/` | Device-local HMAC-protected entitlement records (`0700` root) |
