@@ -69,8 +69,9 @@ Then read, in this order:
   `wk_http_get_memory()` enforces HTTPS (HTTP only with `--allow-http`), protocol and
   redirect limits, TLS verification and a byte cap. `install`/`update` also fetch and
   verify the catalog internally before operating on a package.
-- The current official catalog has 26 items; 25 have `icon_url`. The exception is
-  `com.playos.sdk-reference`, whose manifest has no `icon` field yet.
+- The current official catalog has 26 items; 25 have `icon_url`. The only exception is
+  `com.playos.sdk-reference` 1.0.0, whose manifest has no `icon` field yet (the published
+  1.0.1 task below adds it and unpublishes the legacy 1.0.0 catalog entry).
 - Library icons live at `/data/games/<app_id>/assets/icon.png`; `screen_library.c`
   caches them in `s_game_icons[64]` and draws via `screen_library_draw_icon()` /
   `screen_library_icon_valid()`/`library_live` index helpers.
@@ -93,9 +94,11 @@ Then read, in this order:
 - **`list_items` collapses multi-version catalogs to the highest version per app_id.**
   Cache icons per `(app_id, version)` and pass the item version to the API; never rely
   on the catalog iteration order for the file name.
-- **Path safety.** `app_id` is a safe id; catalog `version` strings are not guaranteed
-  to be path-safe. Validate both against the fixed character set before creating cache
-  paths; the API must validate the same way so shell and worker agree.
+- **Path/length safety.** Use the existing safe-id alphabet, but also respect the ABI
+  buffer sizes: `store_id` is 64 bytes, `PlayOSStoreItem.app_id` is 128 bytes and
+  `PlayOSStoreItem.version` is **32 bytes** (so cached versions are limited to 31
+  characters; longer catalog versions are skipped with fallback). Validate all three in
+  both worker and API so path names cannot escape `/data/stores/<store_id>/icons/`.
 - **Decompression bombs.** A tiny PNG can decode to a huge image. The worker must
   validate PNG/JPEG magic and dimensions before accepting a file (see Decision 4);
   never pass arbitrary bytes to Raylib without a dimension cap.
@@ -107,13 +110,17 @@ Then read, in this order:
   Detail icon tile is 132u at `screen_store_detail.c`; preserve the current spacing,
   layout and inline hints. Rounded-corner clipping/alpha must work on dark/OLED themes.
 - **`sdk-reference` has no icon.** Its manifest currently lacks `icon`; task S121-T6 adds
-  one and republishes so every official catalog item has `icon_url`.
-- **Dev environment.** The Ally is reachable at `192.168.0.115` (devd SSH); use
-  `playos-dev` for hot-swap/screenshots and remember the S119 rule: after shell
-  hot-swap/restart, reattach `playos-dev input attach` before injecting controller input.
-  Keep `/data/config/shell-debug-screen` removed after visual checks. The 0.3.43 dev
-  image currently has S119 shell hot-swapped; a new image is needed for worker/libplayos
-  changes to persist through reboot.
+  one, publishes 1.0.1 and unpublishes legacy 1.0.0 so no published catalog item lacks
+  `icon_url`. Publishing needs a publisher token; build/verify the `.gpk` first and park
+  only the remote republish if no token/network is available.
+- **Dev environment and image needed for T7.** The Ally is reachable at `192.168.0.115`
+  (devd SSH); use `playos-dev` for hot-swap/screenshots and remember the S119 rule: after
+  shell hot-swap/restart, reattach `playos-dev input attach` before injecting controller
+  input. Keep `/data/config/shell-debug-screen` removed after visual checks. The current
+  0.3.49 image has only a hot-swapped S119 shell; S121 changes `playos-store-worker`,
+  `libplayos` (0.9.0) and the shell, so **T7 needs a rebuilt dev image** (or a
+  devd/manual bind of worker + libplayos + shell) before device evidence is real; build
+  the image once the code tasks are green and record the image/pin hashes.
 
 ---
 
@@ -175,11 +182,15 @@ shell CTest + tools/check-screen-wiring.sh before finishing.
    before writing. Per-icon fetch has a bounded timeout (connect ≤ 5 s, overall ≤ 15 s);
    at most **256 icons** and a **30 s** total icon phase per refresh; remaining icons are
    skipped and counted. Never decode full pixels in the worker.
-5. **Safe record rule:** `store_id` and `app_id` use the existing safe-id rules
-   (`[A-Za-z0-9][A-Za-z0-9._-]{0,63}`); `version` must match
-   `[A-Za-z0-9][A-Za-z0-9._+-]{0,31}` for caching (other versions are skipped with
-   fallback; catalog/install behavior is unchanged). The API validates all three with
-   the same rules.
+5. **Safe record rule (aligned with existing structures):**
+   - `store_id`: non-empty, at most 63 characters (field is 64 bytes), first
+     `[A-Za-z0-9]`, rest `[A-Za-z0-9._-]`, no `".."`.
+   - `app_id`: existing `safe_id` rules (`playos-platform-api`), at most 127 characters
+     (field is 128 bytes), same alphabet, no `".."`.
+   - `version`: 1–31 characters (matches `PlayOSStoreItem.version[32]`), first
+     `[A-Za-z0-9]`, rest `[A-Za-z0-9._+-]`, no `".."`. Catalog versions failing this
+     rule are skipped for icon caching with fallback; catalog/install behavior is
+     unchanged. The API validates all three with the same rules.
 6. **Additive libplayos API, no struct or ABI break:**
 
    ```c
@@ -193,9 +204,11 @@ shell CTest + tools/check-screen-wiring.sh before finishing.
                               const char *version, char *out, size_t out_size);
    ```
 
-   Keep `PLAYOS_API_VERSION` at 1; bump the library/pkg-config version from `0.8.0` to
-   `0.9.0` in `playos-platform-api` and `playos-tools/sdk/pkgconfig/playos.pc`. Do not
-   add fields to `PlayOSStoreItem`/`PlayOSStoreEvent`.
+   Keep `PLAYOS_API_VERSION` at 1; bump the library/pkg-config version and API minor
+   from `0.8.0`/minor 8 to `0.9.0`/minor 9 in `playos-platform-api`
+   (`CMakeLists.txt` + `include/playos/playos.h`) and
+   `playos-tools/sdk/pkgconfig/playos.pc`; update the SDK/version docs. Do not add fields
+   to `PlayOSStoreItem`/`PlayOSStoreEvent`.
 7. **Shell rendering and fallback order.** Store list row and Store Detail draw a
    rounded-square icon tile (existing sizes 56u and 132u) using, in order:
    1. cached Store icon for `(store_id, app_id, item.version)` via
@@ -212,8 +225,11 @@ shell CTest + tools/check-screen-wiring.sh before finishing.
    behavior stay consistent with S119 and `docs/stitch-screen-contract.md`. No new
    screens, debug routes or PERF scenes are added.
 9. **Completeness:** add a 64×64 `assets/icon.png` and `"icon": "assets/icon.png"` to
-   `playos-samples/sdk-reference`, bump its package version to `1.0.1`, rebuild/verify and
-   publish the update so every item in the official catalog has `icon_url`.
+   `playos-samples/sdk-reference`, bump its package version to `1.0.1`, rebuild/verify,
+   publish 1.0.1 and unpublish legacy `com.playos.sdk-reference` 1.0.0 so no published
+   official catalog item lacks `icon_url`. Build/verify is always done; the remote
+   publish/unpublish step uses a publisher token and is parked only if credentials/network
+   are unavailable (record which).
 10. **No new runtime/init responsibilities:** `/data/stores` already exists (`0700`);
     the worker creates the `icons/` subdirectory. `playos-runtime` catalog verification
     already copies/validates `icon_url`; no new runtime field is needed.
@@ -250,31 +266,45 @@ device shell Store:
 - Add a bounded icon-fetch helper in `worker/src/http.c` (or extend
   `wk_http_get_memory()` with an explicit timeout) that uses the same TLS, protocol,
   redirect and `allow_http` checks as catalog/package transport, with the Decision 4
-  per-icon limits.
+  per-icon limits (connect ≤5 s / overall ≤15 s, ≤2 MiB; icon phase wall-clock budget
+  30 s and count cap 256).
+- Refactor the call sites: `wk_cmd_refresh()` currently calls `wk_fetch_catalog()` and
+  frees `cat` immediately; keep `cat` alive to run `wk_cache_icons()` after the
+  `catalog_ready` event and before `wk_success()` (which emits `complete`).
+  `wk_cmd_install_update()` must call the catalog-only path (no icon phase).
 - Parse the verified `struct playos_verify_catalog` items (`app_id`, `version`,
-  `icon_url`) after `catalog_ready`; skip items without `icon_url` or with unsafe ids.
+  `icon_url`) after `catalog_ready`; skip items without `icon_url` or with unsafe ids/
+  versions (Decision 5).
 - Validate PNG (`\x89PNG\r\n\x1a\n` + IHDR width/height) or JPEG (SOI + SOF dimensions)
   before atomic cache write. Reject anything else; never execute/decode pixels in the
-  worker.
+  worker. Keep the header parser in a small pure helper (host-testable) with strict
+  bounds checks.
 - Write `icons/<app_id>/<version>.png` under the existing `/data/stores/<store_id>`
-  directory; remove stale `icons/` entries not present in this catalog. Keep worker log
-  lines bounded and include counts (`icons cached=N failed=M skipped=K`).
+  directory (`0700` dirs / `0600` files, atomic `wk_write_atomic`), creating/validating
+  `icons/` safely; remove stale files/app dirs not present in this catalog without
+  following symlinks. Keep worker log lines bounded and include counts
+  (`icons cached=N failed=M skipped=K`).
 - On `install`/`update`'s internal `wk_fetch_catalog()` call, do not run the icon phase
   (pass an explicit flag or call a catalog-only helper). A catalog refresh in progress
   has one worker process; the existing event/complete protocol remains unchanged.
+  `catalog_ready` is still emitted before the icon phase and `complete` after it; the
+  shell must not depend on a new event type.
 
 ### libplayos API and cache lookup
 
 - Implement `playos_store_icon_path()` in `playos-platform-api/src/playos_store.c`
-  using the same trusted-caller check and safe-input rules as `list_items`; compose the
-  deterministic path under the configured data root (tests use an isolated data dir)
-  and `stat()` a regular file to return 0 or `-ENOENT`.
+  using the same trusted-caller check (`caller_trusted()`) and Decision 5 validators as
+  `list_items`; compose the deterministic path under `store_data_dir()` (the existing
+  `PLAYOS_STORE_DATA_DIR` test override, default `/data`) and use `lstat()` to require a
+  regular non-symlink file, returning 0 or `-ENOENT`; reject a short output buffer with
+  `-EINVAL`.
 - Keep the API read-only (it never creates directories or fetches anything). Because
   `list_items` returns the highest catalog version per app, the shell passes
   `item.version`; old-version files are harmless and are pruned by the worker refresh.
-- Update `playos-platform-api/include/playos/playos_store.h`, `playos-platform-api`
-  CMake library version (0.9.0) and `playos-tools/sdk/pkgconfig/playos.pc` (0.8.0 →
-  0.9.0); keep `PLAYOS_API_VERSION` 1. Update `playos-spec/src/platform-api.md` §5.11.
+- Update `playos-platform-api/include/playos/playos_store.h`, `include/playos/playos.h`
+  (`PLAYOS_API_VERSION_MINOR` 8 → 9), `CMakeLists.txt` library version 0.9.0,
+  `playos-tools/sdk/pkgconfig/playos.pc` 0.8.0 → 0.9.0 and the SDK version docs; keep
+  `PLAYOS_API_VERSION` 1. Update `playos-spec/src/platform-api.md` §5.11.
 
 ### Shell icon cache and rendering
 
@@ -284,16 +314,25 @@ device shell Store:
     (missing/failed/loaded);
   - lookup/load from a path returned by `playos_store_icon_path()`, using Raylib
     `LoadTexture()` (or `LoadImage`/`LoadTextureFromImage` with explicit failure
-    checks); unload on clear/reset and refresh;
-  - helper to resolve the installed Library index by `app_id` for fallback;
-  - pure/testable key/fallback state helper if useful for host tests.
+    checks); unload on clear/reset and refresh; clear also on source change if the
+    capacity is approached;
+  - expose an installed-Library lookup helper from `screen_library.c`/`shell.h` (for
+    example `int screen_library_find_index(const struct playos_shell *s, const char *app_id)`)
+    rather than reaching into a static helper in `screen_library_view.c`; use it for the
+    installed-icon fallback;
+  - pure/testable key/fallback state helper for host tests (`tests/test_store_icons.c`
+    or extension of `test_store_model.c`, registered in CMake).
 - `screen_store.c` row: draw the cached Store icon in the existing 56u rounded tile
   with fit/letterbox and subtle border; fallback to installed Library icon, then current
   Lucide glyph. `screen_store_detail.c`: same for the 132u tile. Do not alter row
   heights/text positions/badges/actions.
-- Invalidate/clear Store icon textures when a catalog refresh completes/starts, when
-  `shell_store_load_items()` sees a different version, and on Store state reset/logout;
-  do not unload textures while they are referenced by a draw call.
+- Hook invalidation precisely: clear/collect textures in `store_runtime.c` when a
+  refresh terminal event completes (before/around `shell_store_load_items()`), when
+  `shell_store_load_items()` sees a catalog version change, in `shell_store_init()`/
+  shell initialization, and when Store state resets; the Store Detail screen uses
+  `d->store_id` / item version when available, else falls back. Do not unload textures
+  while referenced by a draw call; cap entries and reload only on catalog/version
+  changes.
 - Icons are drawn with texture alpha; add a dark tile background consistent with
   `XMB_SURF_LOW`/existing Library cover tiles so light/dark icons remain visible on all
   theme palettes (blue/dark/high-contrast/oled/midnight).
@@ -305,12 +344,13 @@ device shell Store:
 | Repo | Work |
 |---|---|
 | `playos-marketplace` | Worker icon fetch/validate/cache/prune phase in `worker/src/{main.c,http.c,http.h}` (explicit `refresh-catalog` only), bounded transport/timeouts, bounded log summary; extend `worker/tests/test_worker.c` + fixtures for valid PNG/JPEG, missing `icon_url`, 404/malformed/oversize/dimension rejection, HTTPS/HTTP policy, cache prune, and refresh success when icon fetches fail. Verify existing server icon serving/`icon_url` behavior unchanged. |
-| `playos-platform-api` | Add `playos_store_icon_path()` + `PLAYOS_STORE_ICON_PATH_MAX` in `include/playos/playos_store.h`/`src/playos_store.c`; validate safe ids/version and trusted caller; extend `tests/test_store.c`; bump library version `0.8.0` → `0.9.0` (keep `PLAYOS_API_VERSION` 1). |
-| `playos-tools` | Bump `sdk/pkgconfig/playos.pc` version to `0.9.0`; update any SDK/platform-api version references that track the library minor. |
+| `playos-platform-api` | Add `playos_store_icon_path()` + `PLAYOS_STORE_ICON_PATH_MAX` in `include/playos/playos_store.h`/`src/playos_store.c`; validate safe ids/version and trusted caller; extend `tests/test_store.c` (use `PLAYOS_STORE_DATA_DIR` temp fixture); bump library version `0.8.0` → `0.9.0` and `PLAYOS_API_VERSION_MINOR` 8 → 9 (keep `PLAYOS_API_VERSION` 1). |
+| `playos-tools` | Bump `sdk/pkgconfig/playos.pc` version to `0.9.0`; update SDK docs/version references that track the library minor. |
 | `playos-shell` | Add bounded Store icon texture cache (`src/store_icon_cache.c/.h` or equivalent) + tests; render real icons in `screen_store.c` rows and `screen_store_detail.c` detail card with cached→installed→Lucide fallback; invalidate on refresh/version/reset; wire CMake; update `AGENTS.md`, `docs/stitch-screen-contract.md` and `docs` notes. |
-| `playos-samples` | Add `sdk-reference/assets/icon.png` (64×64 PNG) and `"icon": "assets/icon.png"` to `sdk-reference/manifest.json`; bump version to `1.0.1` for republishing. |
+| `playos-samples` | Add `sdk-reference/assets/icon.png` (64×64 PNG) and `"icon": "assets/icon.png"` to `sdk-reference/manifest.json`; bump version to `1.0.1`, build/verify `.gpk`; publish 1.0.1 and unpublish legacy 1.0.0 with a publisher token (build/verify always; remote step parked only if credentials/network unavailable). |
 | `playos-spec` | This sprint, `store-client.md` (icon cache layout/API/limits/fallback), `playos-shell-spec.md` (Store icons + fallback), `platform-api.md` §5.11 (new function), `marketplace.md` (icon serving note if needed), roadmap/SUMMARY, Result. |
-| `playos-refdistro` | Close-out pins only (`versions.lock` for spec/shell/platform-api/marketplace/tools/samples); no source/package/image changes expected. |
+| `playos-skills` | Close-out update of consolidated references (`marketplace.md`/`sdk.md`/`setup.md`): icon cache/API version 0.9.0, real Store icon behavior, S121 status/evidence; local installed skill refresh. |
+| `playos-refdistro` | Close-out pins only (`versions.lock` for spec/shell/platform-api/marketplace/tools/samples); no source/package/image changes expected. Device T7 requires a dev image rebuild carrying the worker/libplayos/shell changes. |
 | `playos-runtime`, `playos-init`, `playos-cloud` | No changes required; catalog verification already carries/validates `icon_url`; `/data/stores` is already root-only. |
 
 ---
@@ -320,13 +360,13 @@ device shell Store:
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
 | S121-T1 | Spec/contract refresh: `store-client.md` icon cache layout/limits/API/fallback, `playos-shell-spec.md` Store icons, `platform-api.md` §5.11, `marketplace.md` notes; register in roadmap/SUMMARY | `playos-spec` | not started |
-| S121-T2 | Worker icon phase: bounded HTTPS fetch + PNG/JPEG/dimension validation + atomic per-app/version cache + prune + fail-open log summary, explicit `refresh-catalog` only; HTTP/worker tests with fixtures and error negatives | `playos-marketplace` | not started |
-| S121-T3 | Additive `playos_store_icon_path()` API + `PLAYOS_STORE_ICON_PATH_MAX`, trusted/id/version validation, `test_store` coverage, library/pkg-config version 0.9.0 | `playos-platform-api`, `playos-tools` | not started |
-| S121-T4 | Shell Store icon cache module: keyed store/app/version, bounded textures, load/unload/failure fallback, installed-Library fallback helper, pure host tests + CMake | `playos-shell` | not started |
+| S121-T2 | Worker icon phase: bounded HTTPS fetch/timeouts + PNG/JPEG header/dimension validation + atomic per-app/version cache + prune + fail-open log summary, `wk_cmd_refresh` keeps catalog alive and emits icons before `complete`, install/update stay catalog-only; HTTP/worker tests with fixtures and error negatives | `playos-marketplace` | not started |
+| S121-T3 | Additive `playos_store_icon_path()` API + `PLAYOS_STORE_ICON_PATH_MAX`, trusted/id/version validation (`lstat` regular file, `PLAYOS_STORE_DATA_DIR`), `test_store` coverage, version 0.9.0/minor 9 in platform-api + pkg-config/docs | `playos-platform-api`, `playos-tools` | not started |
+| S121-T4 | Shell Store icon cache module: keyed store/app/version, bounded textures, load/unload/failure fallback, installed-Library lookup helper in `screen_library.c`, pure host tests + CMake | `playos-shell` | not started |
 | S121-T5 | Shell Store list/detail rendering + refresh/version/reset invalidation + visual/theme checks; update `AGENTS.md`/`docs/stitch-screen-contract.md`; `check-screen-wiring.sh` + full shell ctest | `playos-shell` | not started |
-| S121-T6 | Add `sdk-reference` icon asset/manifest field, bump 1.0.1, build/verify/republish so every official catalog item has `icon_url` | `playos-samples` | not started |
-| S121-T7 | Ally device E2E: refresh official catalog, distinct icons in Store list/detail, update icon switch (Creepy Cavern 1.0.0→1.0.1), missing/invalid/offline fallbacks, reboot persistence, worker log/frame checks; screenshots/OCR + parked notes | `playos-shell`, `playos-spec` | not started |
-| S121-T8 | Close-out: Result write-up, pins, roadmap/SUMMARY/STATUS/MODULES, parked checks | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S121-T6 | Add `sdk-reference` icon asset/manifest field, bump 1.0.1, build/verify `.gpk`, publish 1.0.1 and unpublish legacy 1.0.0 (token/network prerequisite; park only remote step if absent) | `playos-samples` | not started |
+| S121-T7 | Rebuild dev image carrying updated worker + libplayos 0.9.0 + shell; Ally device E2E: refresh official catalog, distinct icons in Store list/detail, update icon switch (Creepy Cavern 1.0.0→1.0.1), missing/invalid/offline fallbacks, reboot persistence, worker log/frame checks; screenshots/OCR + parked notes | `playos-shell`, `playos-spec` | not started |
+| S121-T8 | Close-out: Result write-up, pins, roadmap/SUMMARY/STATUS/MODULES, `playos-skills` reference update + local skill refresh, parked checks | `playos-spec`, `playos-refdistro`, `playos-memorymap`, `playos-skills` | not started |
 
 ---
 
@@ -349,15 +389,18 @@ device shell Store:
    missing icons are cached as fallback and do not retry per frame; catalog refresh/
    version change/reset invalidates and unloads textures; no shell network I/O or
    direct `/data/stores` path construction; host ctest + `check-screen-wiring.sh` pass.
-4. All items in the official `store.playos.dev` catalog have `icon_url` and their
-   `/packages/<app_id>/<version>/icon.png` URLs serve valid images;
-   `com.playos.sdk-reference` 1.0.1 includes its new icon; signed catalog verifies.
-5. On the Ally: Store list and Detail screenshots/OCR show distinct per-game icons for
-   at least six published samples; Creepy Cavern Crawl 1.0.0→1.0.1 shows the catalog
-   version's icon; removing/blocking icon cache or going offline yields the installed
-   Library icon then Lucide fallback without UI stalls; cached icons persist across a
-   full reboot; worker log summary is bounded; install/update/uninstall/queue/60 fps
-   behavior is unchanged; evidence and parked checks are recorded in the Result.
+4. All published items in the official `store.playos.dev` catalog have `icon_url`
+   (including `com.playos.sdk-reference` 1.0.1; legacy 1.0.0 is unpublished) and their
+   `/packages/<app_id>/<version>/icon.png` URLs serve valid images; signed catalog
+   verifies. If the publisher token/network was unavailable, the local `.gpk` is built
+   and verified and the remote publish/unpublish is explicitly recorded as parked.
+5. On the Ally running a rebuilt dev image carrying the new worker, libplayos and shell:
+   Store list and Detail screenshots/OCR show distinct per-game icons for at least six
+   published samples; Creepy Cavern Crawl 1.0.0→1.0.1 shows the catalog version's icon;
+   removing/blocking icon cache or going offline yields the installed Library icon then
+   Lucide fallback without UI stalls; cached icons persist across a full reboot; worker
+   log summary is bounded; install/update/uninstall/queue/60 fps behavior is unchanged;
+   evidence and parked checks are recorded in the Result.
 6. Spec docs/Result/roadmap/SUMMARY and close-out pins/memory map are updated;
    `tools/check-sprints.sh` and `mdbook build` (or the spec render check) pass.
 
@@ -373,11 +416,13 @@ device shell Store:
   existing `store_model`, `store_icons`/`screen_wiring`, and full shell suite.
 - **QEMU:** not required for the icon code path; run a boot smoke only if an image build
   is already part of the close-out; worker/shell host tests cover the contract.
-- **On device (ROG Ally, dev image with updated worker/libplayos/shell):** refresh the
-  official catalog over `store.playos.dev`, capture Store list/Detail screenshots/OCR,
-  compare icons to package `assets/icon.png`, verify version change (Creepy Cavern
-  1.0.0→1.0.1), delete/rename cached files and block network to exercise fallbacks,
-  reboot and verify offline cache persistence, inspect bounded worker logs, and check
+- **On device (ROG Ally, rebuilt dev image with updated worker/libplayos/shell):**
+  build the dev image after T2–T5 pass (the current 0.3.49 image has only the hot-swapped
+  S119 shell, not worker/libplayos 0.9.0), then refresh the official catalog over
+  `store.playos.dev`, capture Store list/Detail screenshots/OCR, compare icons to
+  package `assets/icon.png`, verify version change (Creepy Cavern 1.0.0→1.0.1),
+  delete/rename cached files and block network to exercise fallbacks, reboot and verify
+  offline cache persistence, inspect bounded worker logs, and check
   install/update/uninstall/60 fps behavior. Production image rebuild/lint remains a
   parked check unless explicitly built.
 
@@ -396,7 +441,9 @@ device shell Store:
 | Store icons remain generic for a package without `icon_url` | Documented fallback chain (installed Library icon then Lucide); add the missing `sdk-reference` icon and republish as part of the sprint. |
 | URLs/transport bypass TLS or fetch unsafe schemes (`file://`) | Reuse worker `wk_http_get_memory` scheme allowlist/TLS/redirect policy and `--allow-http` dev gating; catalog verifier validates `icon_url`; tests cover HTTP rejection without dev marker. |
 | ABI/version churn breaks existing consumers | Additive function only; no struct changes; keep `PLAYOS_API_VERSION` 1; bump library/pkg-config minor to 0.9.0 and update SDK; run all existing tests. |
-| Multi-version catalog lists collapse to one row | Cache per app/version and pass `item.version`; tests cover multi-version entries and prune behavior. |
+| Multi-version catalog lists collapse to one row | Cache per app/version and pass `item.version`; versions longer than 31 characters are skipped; tests cover multi-version entries and prune behavior. |
+| Device test run lacks updated worker/libplayos | T7 requires a rebuilt dev image (or explicit bind-mount deployment of worker + libplayos + shell) with hashes recorded; hot-swapping only the shell cannot prove the new cache/API path. |
+| `sdk-reference` 1.0.0 remains in the public catalog without `icon_url` | Publish 1.0.1 and unpublish 1.0.0 with the publisher token; if unavailable, explicitly park and record the catalog exception rather than claiming all items have icons. |
 
 ---
 
