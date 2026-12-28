@@ -1,7 +1,7 @@
 # Dev Companion Protocol (v1)
 
 > **scope** wire protocol between `playos-dev` hosts tooling and `playos-devd` in development images ·
-> **status** implemented (Sprint 30; extended by Sprints 31, 41–48, 94) ·
+> **status** implemented (Sprint 30; extended by Sprints 31, 41–48, 94; S123 adds SDK CLI/MCP clients over existing ops) ·
 > **source of truth** this page for the wire format; [ADR-0015](adr/ADR-0015-dev-companion.md) for the decision and boundaries; [Sprint 30](sprints/Sprint-30.md) for the implementation plan
 
 This protocol is **dev-image only**. It is not the product control plane and must never be

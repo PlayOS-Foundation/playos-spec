@@ -11,12 +11,13 @@ against a live dev target, and get the same operations through the MCP server wi
 machine-readable JSON; `playos run --profile emulator` works from a documented/fetched
 emulator payload when available.
 
-**Status:** 🟡 Specified (2026-12-28) — implementation not started.
+**Status:** 🟢 Done (2026-12-28) — workbench watch loop, device queries, MCP parity, emulator fetch/cache and bundle exporter implemented and verified.
 
-**Sequencing:** After S94 (deploy/run/log loop) and S123 can start alongside S95/S122.
-Touches `playos-tools` (SDK CLI + `tools/playos-dev`), `playos-refdistro` (devd/emulator
-release asset and CI), `playos-spec` (dev-companion-protocol/sdk docs), `playos-memorymap`.
-No new ABI; dev-only functionality.
+**Sequencing:** **Next / order 1** after S122 (done 2026-12-28). Builds on S94
+(deploy/run/log loop) and S122 (`check`/test report/CI baseline). Touches `playos-tools`
+(SDK CLI + `tools/playos-dev`), `playos-refdistro` (optional emulator bundle packaging +
+pins), `playos-skills`, `playos-spec` (docs), `playos-memorymap`. No new ABI; dev-only
+functionality.
 
 ---
 
@@ -38,17 +39,23 @@ and [`Sprint-94.md`](Sprint-94.md).
 
 ### State of the world (condensed — still authoritative)
 
-- `playos` CLI commands are `templates/new/validate/build/run/deploy/logs/test/doctor/sdk/
-  pkg/store/publish`. `run --profile device` builds/deploys/launches the game via devd; `logs`
-  fetches `/data/log/game-<id>-stderr.log`; `deploy` handles project or verified `.gpk`.
+- `playos` CLI commands are `templates/new/validate/check/build/run/deploy/logs/test/ci/
+  doctor/sdk/pkg/store/publish`. `run --profile device` builds/deploys/launches the game via
+  devd; `logs` fetches `/data/log/game-<id>-stderr.log`; `deploy` handles project or verified
+  `.gpk`. `sdk/py/playos_cli/device.py` has a stdlib devd client with push/logs follow but no
+  profile/bench/crash wrappers; `deploy.py` has reusable `prepare_project`/`deploy_with_client`
+  and `run_device`.
 - `playos-dev` already exposes device operations including `doctor/status/targets/push/
   hotswap/deploy/shot/logs/restart/display/wifi/time/config/games/slots/rollback/discover/
   crashes/perf/stream/input/seq/test/bench/profile/tune/monitor/compare/update/
-  device-profile/mcp`. Its MCP server exposes 28 tools. The SDK CLI does not yet expose
-  watch mode, profiling, benchmarking, crash triage or device emulator discovery.
-- `playos run --profile emulator` requires an external `PLAYOS_REFDISTRO` checkout and
-  `output/emulator` image; `build-emulator.sh` is build-only. Emulator images are not in
-  the standalone SDK bundle.
+  device-profile/mcp`. Its MCP server exposes 28 tools (`TOOLS` in
+  `playos_dev_mcp.py`; stdio JSON-RPC, host/SSH args from the `playos-dev` invocation). The
+  SDK CLI does not yet expose watch mode, profiling, benchmarking, crash triage or device
+  emulator discovery.
+- `playos run --profile emulator` resolves `PLAYOS_REFDISTRO` (and sibling refdistro
+  layouts) and needs `scripts/emulator-run.sh` plus `output/emulator/images/{bzImage,
+  rootfs.cpio}`; `build-emulator.sh` is build-only. Emulator images are not in the standalone
+  SDK bundle, and `output/emulator/images` exists locally from `make emulator-build`.
 - Device deploy/run/log is dev-image only (`/etc/playos/devd.enable`, SSH tunnel/per-boot
   token); production images have no devd/SSH. Hot-swap is for shell/compositor/overlay, not
   arbitrary games; `games_deploy` is atomic `/data/games/<id>` install.
@@ -107,25 +114,72 @@ doc checker, spec checks and mdbook before finishing.
 ## Decisions locked
 
 1. **`playos dev <project> --profile desktop|device [--host HOST]`** is a watch-loop
-   workbench: initial validate/build/run, filesystem watch with a debounce (default 300 ms,
-   bounded build queue), rebuild, and on device deploy/run with explicit
-   `--replace-running`; Ctrl-C stops watchers/children cleanly. It reuses existing build
-   and deploy/run code paths, not a second implementation.
-2. **Structured developer queries:** add `playos profile [--target ...] [--seconds ...]`,
-   `playos bench [--target ...] [--duration-ms ...]`, and `playos crash [--json]` (plus
-   `playos logs --bundle` if not deferred to S131) as thin wrappers over devd's existing
-   `profile`, `bench`, `crashes`, `logs` ops, preserving JSON schemas and requiring a dev
-   `--host`. No new devd op is required unless a missing field is proven; any new op goes
-   into `dev-companion-protocol.md` first.
-3. **MCP parity:** expose the workbench actions through `playos_dev_mcp.py` (device
-   select/profile/bench/crash/log/deploy) using the same client helpers and JSON shape;
-   document the tool catalog. MCP remains stdio-only and dev-target only.
-4. **Emulator payload discovery:** `playos run --profile emulator` resolves an explicitly
-   configured `PLAYOS_EMULATOR_IMAGE`/`PLAYOS_REFDISTRO` first; add a verified
-   `playos sdk fetch-emulator` (or equivalent documented download command) that takes an
-   explicit bundle/URL + SHA-256, verifies it, caches under `~/.cache/playos/emulator`, and
-   refuses unverified artifacts. Publishing an emulator asset from release CI is a preferred
-   source, but no hosted URL is assumed to exist until the workflow adds it.
+   workbench. Options: required `--profile desktop|device`, `--variant`, `--build-dir`,
+   `--debounce-ms` (default 300), `--once` (one iteration then exit), `--max-builds N`
+   (stop after N iterations, 0 = unlimited, default 0; includes the initial cycle),
+   `--replace-running` (device only), the shared device args (`--host/--direct/--port/
+   --token/--token-file/--ssh-*`), and `--json`. It performs an initial validate +
+   build + run, then watches project files with polling (~100 ms; stdlib only, no inotify),
+   resets a debounce timer on changes and runs one rebuild/relaunch per quiet period
+   (single active build queue; changes during a build schedule one follow-up rebuild).
+   Ignored paths: `.git`, `build*`/`build-*`, `dist`, `out`, `cmake-build*`, `__pycache__`,
+   `*.pyc`, `*.gpk`, `.playos-*`. Desktop: spawn/terminate/relaunch the built binary (same
+   `no_display` / `PLAYOS_SDK` behavior as `playos run --profile desktop`). Device: reuse
+   `deploy.prepare_project` + `deploy_with_client` + `games_launch` per cycle, never pass
+   `replace_running` unless `--replace-running` is set. Build/deploy failures after the
+   initial cycle are recorded in `iterations[]` and the loop keeps watching; Ctrl-C/SIGINT
+   stops cleanly, terminates desktop children and closes tunnels. Human progress goes to
+   stderr. `--json` emits exactly one final object at exit:
+   `{"ok": bool, "command": "dev", "profile": ..., "project": ..., "iterations": [{
+   "iteration", "ok", "build": {...}, "deploy"?: {...}, "run"?: {...}, "error"?: {...}}],
+   "builds": N, "stopped": "once"|"max_builds"|"sigint"|"error"}`; exit `0` iff all
+   iterations succeeded, `1` on a failed iteration, `2` usage. Reuses existing build/deploy
+   code paths, not a second implementation.
+2. **Structured developer queries:** add `playos profile [--target shell|game|overlay|
+   game:<id>]... [--seconds S] [--label L] [--out FILE] [--csv FILE]`,
+   `playos bench [--duration-ms N] [--target T]`, and `playos crash [--lines N]` (defaults:
+   profile 10 s/all targets, bench 2000 ms/shell, crash 200 lines). Each accepts the shared
+   device args and `--json`, requires the corresponding devd capability (`profile`/`bench`/
+   `crashes`), extends the request timeout beyond the capture duration (duration + 20 s,
+   minimum 30 s), and returns every devd result field verbatim plus additive
+   `"ok": true` and `"command": "profile"|"bench"|"crash"`; `--out`/`--csv` download the
+   profile report files and add `downloaded_json`/`downloaded_csv`. `playos logs` keeps its
+   current fields; `logs --bundle` is deferred to S131. No new devd op is required; any new
+   op goes into `dev-companion-protocol.md` first.
+3. **MCP parity:** expose the workbench actions through `playos_dev_mcp.py` using the same
+   client helpers and JSON shape. Add `dev_select` (`{"target": "id|host (optional; default
+   last)"}`) which resolves a registered target or explicit host, remembers it in-process
+   for subsequent MCP tool calls, and returns `{"ok": true, "command": "select", "target":
+   {...}}`. `dev_profile` (`seconds`, `label`, `target`), `dev_bench` (`duration_ms`,
+   `target`) and `dev_crashes` (`lines`) return the same additive `ok`/`command` fields as
+   the CLI plus their existing tool-specific fields (`dev_profile` keeps inline `report`);
+   `dev_logs` and `dev_games` deploy stay their existing schemas and actions. Document the
+   tool catalog and CLI↔MCP mapping (`dev_*.md`/`sdk.md`), preserving all existing 28 tool
+   names/schemas. MCP remains stdio-only and dev-target only.
+4. **Emulator payload discovery:** add `playos sdk fetch-emulator <url|path> --sha256 HEX
+   [--version V] [--force] [--json]`. Sources: `https://`, `file://`, an existing local
+   archive path, or loopback `http://127.0.0.1`/`localhost` for local tests; other schemes
+   are rejected (`invalid_url`, exit 2). Download to a temp file with a bounded size
+   (2 GiB), verify SHA-256 before extraction (`checksum_mismatch`, exit 1), and reject
+   unverified artifacts. Archives are `.tar.xz`/`.tar.gz`/`.tar` with a payload root
+   containing `scripts/emulator-run.sh` and `output/emulator/images/bzImage` +
+   `rootfs.cpio`; extraction rejects absolute paths, `..`, symlinks/hardlinks, devices and
+   enforces member/size bounds (`invalid_emulator_bundle`/`unsafe_path`, exit 1). Cache
+   under `$PLAYOS_EMULATOR_CACHE`, else `$XDG_CACHE_HOME/playos/emulator` or
+   `~/.cache/playos/emulator`, as `<version-or-sha12>/` with `meta.json` (`sha256`,
+   `version`, `source`, `runner`, `images_dir`) and a `current` pointer file; reuse a
+   valid cached entry when `meta.json` matches the requested SHA-256 (unless `--force`).
+   `--json` returns `{"ok": true, "command": "sdk fetch-emulator", "version", "sha256",
+   "cached": bool, "cache_dir", "runner", "images_dir"}`. `playos run --profile emulator`
+   resolves in order: `PLAYOS_EMULATOR_IMAGE` (extracted payload/refdistro-compatible
+   directory) → `PLAYOS_REFDISTRO` checkout → cached `current` payload → sibling refdistro;
+   it runs `scripts/emulator-run.sh` from that root with `PLAYOS_REFDISTRO` set to it.
+   `playos-refdistro` adds a deterministic `scripts/export-emulator-bundle.sh` (stages
+   `scripts/emulator-run.sh` + `output/emulator/images/{bzImage,rootfs.cpio}` into the
+   fetch-compatible archive + `.sha256`) for manual/CI use. Release-workflow attachment is
+   **parked** with reason: release/dev-release workflows build Ally images and do not build
+   `output/emulator`; document the manual command until a release job builds the emulator
+   target.
 5. **Dev-only boundary:** all remote commands check devd capability/`--host`; no production
    image, SSH key handling, or security relaxation is added. Keep existing transport/tunnel
    and token-file behavior.
@@ -154,9 +208,10 @@ adds concise progress text on stderr only.
 
 | Repo | Work |
 |---|---|
-| `playos-tools` | Add `dev`/`profile`/`bench`/`crash` commands and emulator fetch/resolution; factor shared device helpers; extend MCP tools; tests in `sdk/tests` and `tools/playos-dev/tests`; docs/skills references; checker tokens. |
-| `playos-refdistro` | Optional emulator asset publication in release workflow; devd protocol doc/any verified additive op; CI for any devd changes; no production image change. |
-| `playos-spec` | `dev-companion-protocol.md` (if ops/fields added), `sdk.md`, close-out Result/roadmap. |
+| `playos-tools` | Add `dev`/`profile`/`bench`/`crash` commands and emulator fetch/resolution; extend `device.py` request timeouts/capability checks; add `dev_select` + MCP parity fields; tests in `sdk/tests` and `tools/playos-dev/tests`; docs/checker tokens. |
+| `playos-refdistro` | Add deterministic `scripts/export-emulator-bundle.sh` and document the parked release-attachment decision; pins at close-out; no production image or devd protocol change. |
+| `playos-skills` | Update SDK/device-debug references for the workbench commands/MCP catalog and next sprint. |
+| `playos-spec` | `testing.md`/protocol cross-references as needed, SDK docs pointer, close-out Result/roadmap. |
 | `playos-memorymap` | Close-out STATUS/MODULES/pins. |
 
 ---
@@ -165,28 +220,31 @@ adds concise progress text on stderr only.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S123-T1 | Implement `playos dev` watch/rebuild/redeploy and shared device helpers; fake-device tests | `playos-tools` | not started |
-| S123-T2 | Add `profile`/`bench`/`crash` CLI wrappers over devd with JSON schemas and timeouts | `playos-tools` | not started |
-| S123-T3 | Add MCP tool parity and tool-catalog tests; preserve existing MCP tools | `playos-tools` | not started |
-| S123-T4 | Add emulator image fetch/verify/cache flow and document release asset publication; support local `PLAYOS_REFDISTRO` fallback | `playos-tools`, `playos-refdistro` | not started |
-| S123-T5 | Docs/skills/checker updates; test watch/debounce/error paths and no-secret logging | `playos-tools`, `playos-skills`, `playos-spec` | not started |
-| S123-T6 | Close-out: Result/evidence, pins, roadmap/STATUS/MODULES, parked device/emulator checks | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S123-T1 | Implement `playos dev` watch/rebuild/redeploy and shared device helpers; fake-device tests | `playos-tools` | done |
+| S123-T2 | Add `profile`/`bench`/`crash` CLI wrappers over devd with JSON schemas and timeouts | `playos-tools` | done |
+| S123-T3 | Add MCP tool parity and tool-catalog tests; preserve existing MCP tools | `playos-tools` | done |
+| S123-T4 | Add emulator image fetch/verify/cache flow and document release asset publication; support local `PLAYOS_REFDISTRO` fallback | `playos-tools`, `playos-refdistro` | done |
+| S123-T5 | Docs/skills/checker updates; test watch/debounce/error paths and no-secret logging | `playos-tools`, `playos-skills`, `playos-spec` | done |
+| S123-T6 | Close-out: Result/evidence, pins, roadmap/STATUS/MODULES, parked device/emulator checks | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
 ## Acceptance Criteria (exit)
 
 1. `playos dev <game> --profile desktop` rebuilds once per debounced change and stops
-   cleanly on SIGINT; `--profile device --host` deploys/launches/redeploys with
-   `--replace-running` behavior covered by fake-device tests.
+   cleanly on SIGINT; `--profile device --host` deploys/launches/redeploys with explicit
+   `--replace-running` behavior; `--once`/`--max-builds`/debounce/ignore rules and the
+   final JSON object are covered by fake-SDK/fake-device tests.
 2. `playos profile`, `playos bench` and `playos crash` return the documented JSON shape
    from a fake devd test and from a live dev Ally (or are explicitly parked if no device);
-   no secret/token appears in logs or stdout.
-3. MCP exposes the workbench operations and its tests pass; existing 28 tools keep their
-   schemas/behavior (or documented additive changes).
-4. `playos run --profile emulator` works with explicit local image config; verified fetch
-   flow rejects bad SHA/unsafe names and caches a valid payload; release workflow decision
-   is recorded (published or parked with reason).
+   capability gating, duration timeouts, `--out`/`--csv`, and no-token-logging are tested.
+3. MCP exposes `dev_select` plus parity fields for profile/bench/crash and its tests pass;
+   existing 28 tools keep their names/schemas with additive fields only; the tool catalog
+   and CLI↔MCP mapping are documented.
+4. `playos sdk fetch-emulator` rejects bad SHA/unsafe archives/URL schemes, caches a valid
+   archive, reuses the cache, and `playos run --profile emulator` resolves
+   `PLAYOS_EMULATOR_IMAGE`/`PLAYOS_REFDISTRO`/cached payload; `export-emulator-bundle.sh`
+   packages a valid fetchable archive; release-workflow attachment is parked with reason.
 5. CLI/SDK tests, playos-dev fake-devd tests, doc checker, spec checks and mdbook pass.
 6. Result records live/fake evidence, emulator/device parked checks and pins.
 
@@ -211,3 +269,62 @@ adds concise progress text on stderr only.
 | Emulator download is unauthenticated/unsafe | Require SHA-256/size validation, HTTPS allowlist, bounded extraction, no auto-execution. |
 | Dev-only checks leak to production | Capability/host gating in every command; CI tests assert failure without dev marker/host. |
 | Profiling commands slow or block the game | Bounded timeouts, explicit duration caps, stderr progress only; never call from game runtime. |
+
+---
+
+## Result
+
+**Closed:** 2026-12-28 — `playos-tools` `5cbdd03` (`workbench.py`, `emulator.py`, CLI
+`dev`/`profile`/`bench`/`crash` + `sdk fetch-emulator`, device download/timeout/capability
+helpers, MCP `dev_select`/parity, docs/checker/CI/tests), `playos-skills` `2e7d379`
+(workbench/MCP references), `playos-refdistro` `a6bd45d`
+(`scripts/export-emulator-bundle.sh`), plus this spec close-out; pins/memorymap updated in
+close-out.
+
+- **`playos dev`:** required `--profile desktop|device`, `--debounce-ms` (default 300),
+  `--once`, `--max-builds`, `--replace-running`, shared device args and `--json` final
+  object; polling watcher ignores `.git`/`build*`/`dist`/`out`/`cmake-build*`/
+  `__pycache__`/`*.pyc`/`*.gpk`/`.playos-*`; one rebuild per debounced change (including
+  changes during the initial build), later build/deploy failures recorded per iteration,
+  SIGINT stops cleanly and desktop children are terminated. Tests cover desktop
+  once/debounce/SIGINT/child cleanup, later build failure/max-builds, device deploy/launch
+  with explicit `replace_running`, and snapshot ignores. Real smoke:
+  `playos dev templates/gl-wsi --profile desktop --once --json` under Xvfb built the real
+  template and launched the desktop binary (`ok:true`, glibc artifact, pid returned).
+- **Structured dev-device queries:** `playos profile` (seconds 1–300, repeatable targets,
+  `--label`, `--out`/`--csv`), `playos bench` (100–300000 ms, target), `playos crash`
+  (10–500 lines) reuse existing devd ops, require capabilities (`not_a_dev_device`),
+  extend request timeouts, return verbatim devd fields plus `ok`/`command`, and never print
+  the token. Fake-devd tests cover JSON/downloads/capability gating/usage/no-token. **Live
+  Ally `192.168.0.115`:** `crash --lines 20` ok; `bench --duration-ms 500 --target shell`
+  ok (`source metrics`, fps_avg 15.3); `profile --seconds 1 --target shell --out/--csv`
+  ok (report JSON 3886 B, CSV 151 B downloaded).
+- **MCP parity:** `playos_dev_mcp.py` now exposes 29 tools (all 28 existing names/schemas
+  preserved); `dev_select` resolves id/host/last, stores the selected target in-process and
+  feeds `_connection_params`; `dev_profile`/`dev_bench`/`dev_crashes` return matching
+  `ok`/`command` fields (plus existing inline `report` for profile) and `dev_crashes`
+  accepts `lines`; `dev_games deploy` adds `ok`/`command`. Tests: `playos-dev` **50/50**
+  (5 new MCP/catalog/select/parity tests, stdio `tools/list`). Live MCP stdio against the
+  Ally: `dev_select last` + `dev_crashes lines=10` both ok (dmesg 10 lines).
+- **Emulator payload flow:** `playos sdk fetch-emulator <url|path> --sha256 HEX
+  [--version] [--force]` accepts https/file/local/loopback http, enforces 2 GiB download /
+  4 GiB extract / 20000 member bounds, rejects bad checksums, unsafe paths and links
+  (`checksum_mismatch`/`unsafe_path`/`invalid_emulator_bundle`), caches under
+  `PLAYOS_EMULATOR_CACHE`/`XDG_CACHE_HOME`/`~/.cache` with `meta.json` + `current`, and
+  reuses valid entries. `playos run --profile emulator` resolves `PLAYOS_EMULATOR_IMAGE` →
+  `PLAYOS_REFDISTRO` → cached `current` → sibling refdistro and reports `emulator_root`.
+  Tests cover fetch/cache/reuse/bad SHA/URL/unsafe archives/missing payload and run
+  resolution via cache/explicit image. `scripts/export-emulator-bundle.sh` packages
+  `output/emulator` into a deterministic fetch-compatible archive; its integration test
+  builds a bundle and fetches it successfully.
+- **Validation:** SDK tests **121/121** (13 new `test_playos_workbench.py`), `playos-dev`
+  **50/50**, `tools/check-sdk-docs.sh` **436 checks / 0 failures**, `playos-skills/scripts/
+  check-repo.sh` 0 failures, `check-sprints.sh` 145 docs / 0 failures / 0 warnings,
+  `mdbook build` pass (pre-existing S106 HTML-tag warning).
+- **Parked checks:** live `playos dev --profile device` watch redeploy on hardware (fake
+  devd covers deploy/launch/replacement; live read-only device queries verified above and
+  avoid modifying Ally state); real QEMU emulator run with a fetched payload (resolution,
+  extraction and fake-runner execution are tested; no emulator image was built for this
+  sprint); release-workflow emulator bundle attachment (dev/prod release jobs build Ally
+  images only — manual `export-emulator-bundle.sh` documented); `playos-memorymap/
+  check-map.sh` retains the pre-existing token-budget failures for `STATUS.md`/`08-gotchas.md`.
