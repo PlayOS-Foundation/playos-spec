@@ -14,7 +14,7 @@ a C++ header compile/link check and API-symbol/doc checks pass; and the consolid
 `playos-skills` references accurately describe the current CLI, SDK, cloud, store and
 device-debug loops.
 
-**Status:** 🟡 Specified (2026-12-24; readiness-patched 2026-12-28) — implementation not started.
+**Status:** 🟢 Done (2026-12-28) — implemented, host/template/emulator-validated; Ally deployment of the new starter parked (see Result).
 
 **Sequencing:** After [Sprint 90](Sprint-90.md)–[Sprint 94](Sprint-94.md) (docs baseline,
 CLI, standalone bundle, packaging, deploy loop), plus completed S104–S106 (SDL3),
@@ -329,11 +329,11 @@ samples/
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S95-T1 | Design/add `raylib-2d-starter` (lifecycle/input/storage/audio/assets/guarded perf/manifest/icon), registry/tests, build/validate via CLI and templates/smoke | `playos-tools` | not started |
-| S95-T2 | Update quickstart and write cookbook, API reference, troubleshooting, CI and porting/FFI docs; link normative spec; add doc/API-symbol checks | `playos-tools`, `playos-spec` (docs) | not started |
-| S95-T3 | Add C++ header compile/link compatibility check; verify all public headers/API symbols; refresh `sdk-reference`/`cloud-demo` evidence and sample docs | `playos-platform-api` (tests/docs), `playos-tools`, `playos-samples` | not started |
-| S95-T4 | Update consolidated `playos-skills` references + installed skill; document CLI/MCP/JSON contract; add agent-path fixture/runbook test; clean stale AGENTS/docs | `playos-skills`, `playos-tools` | not started |
-| S95-T5 | Close-out: run full validation matrix, Result evidence, pins, roadmap/STATUS/MODULES updates, parked checks | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S95-T1 | Design/add `raylib-2d-starter` (lifecycle/input/storage/audio/assets/guarded perf/manifest/icon), registry/tests, build/validate via CLI and templates/smoke | `playos-tools` | done |
+| S95-T2 | Update quickstart and write cookbook, API reference, troubleshooting, CI and porting/FFI docs; link normative spec; add doc/API-symbol checks | `playos-tools`, `playos-spec` (docs) | done |
+| S95-T3 | Add C++ header compile/link compatibility check; verify all public headers/API symbols; refresh `sdk-reference`/`cloud-demo` evidence and sample docs | `playos-platform-api` (tests/docs), `playos-tools`, `playos-samples` | done |
+| S95-T4 | Update consolidated `playos-skills` references + installed skill; document CLI/MCP/JSON contract; add agent-path fixture/runbook test; clean stale AGENTS/docs | `playos-skills`, `playos-tools` | done |
+| S95-T5 | Close-out: run full validation matrix, Result evidence, pins, roadmap/STATUS/MODULES updates, parked checks | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -397,3 +397,40 @@ samples/
 | C++/FFI changes accidentally break C ABI | Compile-only header test, C99/C++11 matrix, no struct/signature changes without ADR. |
 | Duplicating normative spec or overlapping S122/S123/S128/S129 | Link `platform-api.md`/graphics/SDL3/cloud docs; explicitly document only current commands; defer check/CI generator, workbench/MCP, lockfile and engine starters to their sprints. |
 | Emulator/device validation unavailable | Host/compile/doc checks + explicit parked notes in Result/STATUS; never claim hardware evidence without hashes/logs. |
+
+---
+
+## Result
+
+**Closed:** 2026-12-28 — `playos-tools` `b6c3951` (`raylib-2d-starter`, updated
+quickstart/cookbook/API-reference/porting/CI/troubleshooting docs, C++ header check,
+agent-path test, checker/CI/AGENTS updates), `playos-samples` `1a63d43` (sdk-reference/
+cloud-demo/AGENTS evidence refresh), `playos-skills` `6393a66` (consolidated SDK/raylib
+references + agent contract) and this spec close-out; pins/memorymap updated in close-out.
+
+- **Host:** `python3 -m unittest discover -s sdk/tests` **95/95** (includes new
+  `test_agent_path`: new `raylib-2d-starter` → validate → package → verify round-trip);
+  `playos-dev` fake-devd tests **45/45**; `tools/check-sdk-docs.sh` **396 checks, 0 failures**
+  (five-template/docs coverage, markdown links, API header/symbol consistency `13 headers /
+  81 symbols`); `playos-skills/scripts/check-repo.sh` **0 failures** (installed skill
+  refreshed via `install-skill.sh`); spec `check-sprints.sh` 145 docs/0 failures/0 warnings
+  and `mdbook build` pass.
+- **Templates/exports:** refreshed workspace SDK from `output/ally` (`libplayos` 0.9.0 /
+  API 1) and `validate-templates.sh` built **11 variants**: `gl-wsi` GLES3/GL46/desktop,
+  `vulkan-wsi` device+SPIR-V, `raylib-game` ES3/GL43/desktop, `raylib-2d-starter`
+  ES3/GL43/desktop, `sdl3-game` device/Meson. Full `smoke.sh` passes (sdk-reference
+  device/desktop, raw WSI samples, all templates, SDL3 framework smoke, `cpp-headers`).
+- **C++ check:** `sdk/scripts/check-cpp-headers.sh` compiles/links/runs all public headers
+  as C++11 with host `g++` and compiles/links the device musl `g++` probe (both pass).
+- **Samples/docs:** `sdk-reference` re-verified 2026-12-28: device build musl, desktop
+  build glibc + Xvfb start smoke (raylib/OpenGL/font initialized, timeout-killed after
+  8 s), emulator build/run **PASSED** (`emulator run PASSED`, game spawned and compositor
+  rendered) on the current 0.9.0 stack; README/cloud-demo/AGENTS refreshed. New starter
+  desktop smoke under Xvfb renders with audio device unavailable → graceful fallback
+  warning; new docs live in `playos-tools/docs/` and are listed in README/AGENTS/copilot and
+  the SDK skill; stale on-device-store/S95 wording corrected.
+- **Parked checks:** Ally device deploy/run of `raylib-2d-starter` and a visual human
+  controller/audio check (host Xvfb + emulator sdk-reference evidence collected instead);
+  full standalone bundle/release CI run after S95 (S122 owns automated exported-SDK
+  compliance/CI); interactive desktop window review; `playos-memorymap/check-map.sh`
+  retains the pre-existing token-budget failures for `STATUS.md`/`08-gotchas.md`.
