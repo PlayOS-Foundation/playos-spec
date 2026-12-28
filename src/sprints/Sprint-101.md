@@ -476,3 +476,15 @@ container if no host Go), daemon CTest + mock integration, platform-api CTest, s
 - Full Buildroot image/OTA update containing S101 (libplayos 0.5.0, new daemon/shell) is parked on the dev image build; the Ally verification above used bind-mounted hot-swap components on 0.3.25.
 - Navigation follow-up (`playos-shell` `0f92378`): **B on Home no longer opens the user picker/login screen** — it only clears an active library search; switching users remains an explicit action (System → Switch User / Profile → switch). Verified on the Ally hot-swap (Home scene stayed after B; no picker).
 - Download-queue persistence follow-up: the Downloads queue is now a **device-global** persisted store in `/data/config/downloads.json` (versioned JSON, atomic temp+fsync+rename, `.bak`, corrupt fallback; active transfers reload as paused/interrupted). Verified on host (`test_downloads`) and on the Ally: seeded store loaded into Network → Downloads across a shell restart (paused 45% + completed), X clear-completed rewrote the store and produced `.bak`.
+
+
+### QR follow-up (2026-12-28)
+
+The device-code link state now renders a scannable QR code (with a 4-module quiet
+zone) encoding the activation URL with `user_code` appended (`url[?&]user_code=CODE`),
+so a phone camera opens the link with the code already filled in and no manual typing
+is needed; the short code and URL remain visible as a fallback. QR encoding is done
+once on `AccountLinkStart` via a vendored Nayuki MIT QR generator (`qr_codegen.c`,
+`account_qr.c`); no platform API or daemon change is required because the daemon's
+configured activation URL plus `code` reconstructs the complete link. Host test:
+`account_qr` (URL composition, QR size/finder checks, long URL).
