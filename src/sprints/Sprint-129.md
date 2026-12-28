@@ -1,20 +1,20 @@
-# Sprint 129 — Engine and Language Starter Expansion
+# Sprint 129 — Raylib and SDL Starter Expansion
 
-**Goal:** Make the SDK productive beyond C/C++-with-raylib: bring SDL3 desktop parity, add
-buildable C++ and Rust/Zig starter paths with C ABI/FFI guidance, and provide concrete
-engine export kits (Godot/LOVE/Unity checklists/templates) without adding engine runtimes to
-the OS.
+**Goal:** Expand the PlayOS SDK within its supported **Raylib 6.0 and SDL3** surfaces:
+bring SDL3 desktop parity, add a buildable C++/Raylib starter and Rust/Zig FFI starters with
+C ABI guidance, and keep third-party engine runtimes out of the PlayOS image and SDK.
 
-**Primary outcome:** `playos new`/`build`/`run` works for an SDL3 desktop project and a C++
-template across desktop/device profiles; Rust and Zig starter/FFI skeletons compile-check
-against the same headers on hosts with those toolchains and document device cross-build
-prerequisites; engine developers have a tested import/packaging playbook for Godot/LOVE/
-Unity that produces a valid PlayOS manifest/`.gpk`.
+**Primary outcome:** `playos new`/`build`/`run` works for an SDL3 desktop project and a
+C++/Raylib template across desktop/device profiles; Rust and Zig starter/FFI skeletons
+compile-check against the same `libplayos` + SDL3/Raylib headers on hosts with those
+toolchains and document device cross-build prerequisites; all Raylib/SDL3 templates and
+starters validate/package through the existing CLI and contract checks.
 
-**Status:** 🟡 Specified (2026-12-28) — implementation not started.
+**Status:** 🟡 Specified (2026-12-28; scope narrowed 2026-12-28 to Raylib/SDL3 starters) — implementation not started.
 
-**Sequencing:** Requires S95-T2/T4 (C++ compile compatibility check, porting guide), S104–S106
-(SDL3 framework/bridge), S57–S59/S129 does not change platform ABI; independent of S122–S127.
+**Sequencing:** **Next / order 1** after S128 (done 2026-12-28). Requires S95-T2/T4 (C++
+compile compatibility check, porting guide), S104–S106 (SDL3 framework/bridge) and S128
+(lockfile/SDK manager/host matrix); S57–S59/S129 does not change platform ABI.
 Touches `playos-tools`, `playos-samples`, `playos-refdistro` (SDK export helper if needed),
 `playos-platform-api` (header compatibility/tests only), `playos-spec`, `playos-memorymap`.
 
@@ -30,34 +30,37 @@ cd ~/playos && for d in playos-tools playos-samples playos-platform-api playos-r
 ```
 
 Read: `playos-tools/docs/sdk.md`, `docs/sdl3-porting.md`, `docs/graphics.md`,
-`playos-tools/templates/` (raylib-game, gl-wsi, sdl3-game, vulkan-wsi),
+`playos-tools/templates/` (raylib-game, raylib-2d-starter, gl-wsi, sdl3-game, vulkan-wsi),
 `playos-tools/sdk/py/playos_cli/build.py`/`cli.py`/`doctor.py`,
 `playos-tools/sdk/scripts/build-{device,desktop,emulator}.sh`, `lib-meson-device.sh`,
 `playos-tools/sdk/frameworks-src/` (if present), `playos-platform-api/include/playos/*.h`,
-`playos-spec/src/platform-api.md` §7 C++/engine wrappers,
+`playos-spec/src/platform-api.md` §7 C++/FFI wrappers,
 `playos-spec/src/sdk-desktop-shim.md`, `Sprint-95.md`, `Sprint-104.md`–`Sprint-108.md`.
 
 ### State of the world (condensed — still authoritative)
 
-- Templates: `raylib-game` (CMake, ES3/GL43), `gl-wsi` (CMake), `vulkan-wsi` (CMake),
-  `sdl3-game` (Meson, device/emulator only; **desktop profile unsupported**). No C++,
-  Rust or Zig starter; no engine export kit beyond the SDL3 porting playbook/docs.
+- Templates: `raylib-game` (CMake, ES3/GL43), `raylib-2d-starter` (CMake, S95),
+  `gl-wsi`/`vulkan-wsi` (CMake), `sdl3-game` (Meson, device/emulator only; **desktop profile
+  unsupported**). No C++, Rust or Zig starter. Raylib 6.0 and SDL3 are the supported SDK
+  engine/framework surfaces; third-party engine runtimes are out of scope.
 - SDK frameworks: raylib 6.0 (device + desktop?), SDL3 3.4.20 device framework + `playos_sdl`
   bridge/cglm; standalone bundle `sdk/frameworks/{raylib,sdl3}`, host prerequisites listed
   in `docs/quickstart.md`. C headers are C99 with C++ guards; S95 plans a C++ compile test.
 - `playos` CLI currently supports `--profile desktop|device|emulator` and variants per
   template; `sdl3-game` desktop intentionally exits 2. Unknown tools/profiles exit 2.
 - `playos-platform-api` ABI is 1/0.9.0; new headers must remain C99 and C++11-consumable.
-  Engine porting guidance exists in `docs/sdl3-porting.md`/`docs/graphics.md`; no engine
-  runtime is bundled and none may be added to the OS image.
+  Porting guidance exists in `docs/sdl3-porting.md`/`docs/graphics.md`; no engine runtime
+  is bundled and none may be added to the OS image or SDK. S129 does not add Godot/LOVE/
+  Unity or other engine export kits or runtimes.
 - Agent skill references are in `playos-skills` (`sdk.md`, `raylib.md`, `stitch-screen.md`
   etc.); checker `playos-tools/tools/check-sdk-docs.sh` enforces paths/tokens.
 
 ### Gotchas that will cost hours
 
-- **Do not bundle or promise an engine runtime.** Engine templates/examples may be runnable
-  projects or scripts, but the SDK/OS image must not add Godot/Unity/LOVE binaries as
-  system packages; document third-party toolchain/prerequisites and license constraints.
+- **Stay within the Raylib/SDL3 SDK surfaces.** S129 adds Raylib/SDL3 language starters and
+  SDL3 desktop parity only. Do not add engine runtimes, engine export kits, or new graphics
+  frameworks; third-party engine integration (Godot/LOVE/Unity or others) is deferred to a
+  separate spike/ADR if ever pursued.
 - **SDL3 desktop must be explicit about where SDL3 comes from.** Either export a host
   framework build with SDK-relative pkg-config or require documented host SDL3-dev; keep
   device/emulator on the bundled framework and never leak host `/usr` paths into device
@@ -83,7 +86,7 @@ Read: `playos-tools/docs/sdk.md`, `docs/sdl3-porting.md`, `docs/graphics.md`,
 ## Paste-ready agent prompt
 
 ```text
-You are implementing Sprint 129 — Engine and Language Starter Expansion.
+You are implementing Sprint 129 — Raylib and SDL Starter Expansion.
 
 START HERE: read /home/nikmes/playos/playos-spec/src/sprints/Sprint-129.md,
 playos-tools/docs/{sdk,sdl3-porting,graphics}.md; read templates/, SDK CLI/builder scripts,
@@ -94,10 +97,10 @@ playos-samples and playos-spec; platform-api header tests/docs only; close-out S
 coordinator-owned. No engine runtime in the OS image and no ABI break.
 
 DELIVERABLE: SDL3 desktop profile support with a documented/verified host SDL3 path; a
-buildable C++ starter; Rust/Zig FFI starters/header checks with explicit external-tool
-prerequisites; tested Godot/LOVE/Unity export/import/packaging kits (docs/examples) that
-produce valid manifests/.gpk; all four existing templates still build; CLI/doctor/checker/
-tests/docs updated and evidence recorded.
+buildable C++/Raylib starter; Rust/Zig FFI starters/header checks against libplayos +
+SDL3/Raylib with explicit external-tool prerequisites; all existing templates plus the new
+starters validate/package through the CLI; CLI/doctor/checker/tests/docs updated and
+evidence recorded. No engine export kits or engine runtimes.
 
 FIRST ACTIONS: cd /home/nikmes/playos && git -C playos-tools status -sb && git -C playos-tools log --oneline -3,
 then read the templates and SDK build scripts. Commit per task. Run CLI tests, template
@@ -112,25 +115,29 @@ validation/smoke, sample builds, doc checker, spec checks and mdbook before fini
    SDL3 path (prefer an SDK-exported host framework with SDK-relative pkg-config; otherwise
    require `sdl3`/deps pkg-config and fail with an actionable doctor hint). Device/emulator
    keep the bundled framework; VM/GL/audio behavior follows existing desktop shim rules.
-2. **C++ starter:** add a copyable `cpp-game` template (CMake, C++11/17, raylib or raw GL
-   as appropriate) that builds desktop/device through the normal CLI/scripts, uses only
-   `libplayos`, includes manifest/icon/README and passes validate/smoke/template checks.
-3. **Rust/Zig FFI starters:** add lightweight starter/FFI skeletons with correctness-first
-   headers/build docs; they must use the same `libplayos` C ABI and produce the same game
-   layout. External toolchains (`cargo`, `zig`/C cross compiler) are prerequisites, not
-   bundled SDK obligations; tests compile-check on hosts where tools exist and park
-   explicitly otherwise. No new language runtime bindings beyond starter/FFI examples unless
-   trivially generated from headers.
-4. **Engine export kits:** deliver practical, tested guides/templates for Godot, LOVE and
-   Unity covering export layout, manifest/icon, `libplayos`/audio/window requirements,
-   packaging `.gpk`, and a sample/smoke project where feasible; no engine binaries shipped
-   in the OS/SDK. Document unsupported engine features honestly.
+2. **C++ starter:** add a copyable `cpp-game` template (CMake, C++17, **raylib 6.0** as the
+   rendering framework) that builds desktop/device through the normal CLI/scripts, uses
+   only `libplayos`/Raylib, includes manifest/icon/README and passes validate/smoke/template
+   checks. C++ consumers of SDL3 remain covered by the `sdl3-game` template plus the C++
+   header compatibility check.
+3. **Rust/Zig FFI starters:** add lightweight starter/FFI skeletons targeting the same
+   `libplayos` C ABI plus **SDL3 and/or Raylib C libraries** (documented SDK pkg-config/
+   framework paths) and the same game layout. External toolchains (`cargo`, `zig`/C cross
+   compiler) are prerequisites, not bundled SDK obligations; tests compile-check on hosts
+   where tools exist and park explicitly otherwise. No new language runtime bindings beyond
+   starter/FFI examples unless trivially generated from headers.
+4. **Raylib/SDL3 scope; engine kits deferred:** S129 delivers the Raylib 6.0 and SDL3
+   starter/language paths only. Godot/LOVE/Unity or other third-party engine export kits and
+   runtimes are explicitly out of scope for S129 (and remain out of the OS/SDK image);
+   any future engine integration requires a separate timeboxed spike/ADR. Existing engine
+   compatibility notes in the porting docs stay informational.
 5. **Compatibility/versioning:** new template ids are additive and appear in
    `templates list --json`; existing template/profile behavior/exit codes stay compatible
    except the intentional new SDL3 desktop support (documented). No ABI changes.
 6. **Documentation/agent surface:** update `docs/sdk.md`, `graphics.md`, `sdl3-porting.md`,
-   quickstart, skills and checker tokens; examples must compile/run in evidence or be
-   explicitly parked.
+   `porting.md`, quickstart, skills and checker tokens; Raylib/SDL3 examples must
+   compile/run in evidence or be explicitly parked. Remove any promise of engine export
+   kits from S129 docs/roadmap.
 
 ---
 
@@ -138,10 +145,9 @@ validation/smoke, sample builds, doc checker, spec checks and mdbook before fini
 
 ```text
 templates/
-  gl-wsi, raylib-game, vulkan-wsi, sdl3-game (desktop enabled)
-  cpp-game/          (new)
-  rust-game/, zig-game/ (FFI starter/check, external toolchains)
-engine kits/         (Godot/LOVE/Unity export examples/docs)
+  gl-wsi, raylib-game, raylib-2d-starter, vulkan-wsi, sdl3-game (desktop enabled)
+  cpp-game/          (new; C++17 + Raylib 6.0)
+  rust-game/, zig-game/ (FFI starter/check against libplayos + SDL3/Raylib, external toolchains)
 ```
 
 `playos build` selects the right SDK/bridge/pkg-config per template/profile; all device
@@ -153,11 +159,11 @@ builds stay musl and rely only on SDK pkg-config/frameworks.
 
 | Repo | Work |
 |---|---|
-| `playos-tools` | SDL3 desktop support/doctor/host framework path; `cpp-game`/Rust/Zig starter skeletons + build docs/scripts; engine kit docs/examples; CLI/template tests/checker updates. |
-| `playos-samples` | Add or update a sample proving C++/FFI/SDL3 desktop/engine path; keep manifest/icon/docs. |
+| `playos-tools` | SDL3 desktop support/doctor/host framework path; `cpp-game`/Rust/Zig starter skeletons + build docs/scripts; CLI/template tests/checker updates. |
+| `playos-samples` | Add or update a sample proving C++/FFI/SDL3 desktop path (Raylib/SDL3 only); keep manifest/icon/docs. |
 | `playos-platform-api` | Header C++ compile test/docs only; no ABI changes. |
-| `playos-refdistro` | Export-sdk host framework packaging/CI if SDL3 desktop framework is SDK-exported; pins at close-out; no runtime image engine additions. |
-| `playos-spec` | `sdk-desktop-shim.md`, `platform-api.md` wrappers, graphics/porting docs, close-out Result/roadmap. |
+| `playos-refdistro` | Export-sdk host framework packaging/CI if SDL3 desktop framework is SDK-exported; pins at close-out; no runtime image or engine additions. |
+| `playos-spec` | `sdk-desktop-shim.md`, graphics/porting docs, S129 scope/results, close-out Result/roadmap (no engine-kit promise). |
 | `playos-memorymap` | Close-out STATUS/MODULES/pins. |
 
 ---
@@ -167,9 +173,9 @@ builds stay musl and rely only on SDK pkg-config/frameworks.
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
 | S129-T1 | Enable SDL3 desktop profile with chosen host SDL3 path, doctor guidance, docs and build/test fixtures | `playos-tools`, `playos-refdistro` | not started |
-| S129-T2 | Add C++ starter template and verify desktop/device builds, validation/manifest/icon/docs | `playos-tools`, `playos-samples` | not started |
-| S129-T3 | Add Rust/Zig FFI starter skeletons/header checks and explicit external-toolchain documentation/parked handling | `playos-tools`, `playos-samples` | not started |
-| S129-T4 | Add Godot/LOVE/Unity export kits (templates/examples/docs) with packaging/manifest/launch validation where feasible | `playos-tools`, `playos-samples` | not started |
+| S129-T2 | Add C++/Raylib starter template and verify desktop/device builds, validation/manifest/icon/docs | `playos-tools`, `playos-samples` | not started |
+| S129-T3 | Add Rust/Zig FFI starter skeletons against libplayos + SDL3/Raylib, header checks and external-toolchain documentation/parked handling | `playos-tools`, `playos-samples` | not started |
+| S129-T4 | Validate the Raylib/SDL3 starter matrix (existing templates + cpp/rust/zig) through CLI/validate-templates/smoke and sample packaging; confirm no engine runtimes/kits are added | `playos-tools`, `playos-samples` | not started |
 | S129-T5 | Update SDK docs/graphics/porting/skills/checker; run template matrix/smoke and C++ header checks | `playos-tools`, `playos-skills`, `playos-spec` | not started |
 | S129-T6 | Close-out: Result with build/CI/device evidence, pins, roadmap/STATUS/MODULES, parked engine/toolchain checks | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
 
@@ -185,9 +191,10 @@ builds stay musl and rely only on SDK pkg-config/frameworks.
 3. Rust and Zig starter/FFI skeletons compile-check where toolchains are available and fail
    with clear prerequisite messages otherwise; headers remain C99/C++11 compatible; no fake
    success or bundled runtime claim.
-4. Godot/LOVE/Unity export kits produce valid manifests/.gpk (or documented parked engine
-   export test with exact blocker) and clearly state OS/SDK boundaries; no engine binaries
-   added to the image.
+4. Raylib 6.0 and SDL3 remain the only SDK engine/framework paths: no engine export kits
+   or engine runtimes are added in S129; all existing Raylib/SDL3 templates plus new
+   starters validate/package cleanly, and engine kits are documented as deferred to a
+   separate spike/ADR.
 5. CLI/template tests, smoke/validation, doc checker, spec checks and mdbook pass; Result
    records evidence and parked checks.
 
@@ -197,7 +204,7 @@ builds stay musl and rely only on SDK pkg-config/frameworks.
 
 - **Host:** CLI unit tests, template manifest validation, `validate-templates.sh`/`smoke.sh`,
   C++ header compile/link test, SDL3 desktop CMake/Meson build, Rust/Zig compile checks
-  when tools exist, engine kit fixture packaging/inspection.
+  when tools exist, and packaging/inspection of the Raylib/SDL3 starters/samples.
 - **Emulator/QEMU:** optional build/run smoke for new templates.
 - **On device (ROG Ally):** C++/SDL3/engine sample deploy/run where applicable; park with
   exact reason if hardware/toolchain unavailable.
@@ -210,5 +217,5 @@ builds stay musl and rely only on SDK pkg-config/frameworks.
 | Host SDL3 dependency breaks offline/clean builds | Export SDK-relative host framework or require documented pkg-config with `doctor` checks; device uses bundled framework. |
 | C++/FFI drift from C ABI | Compile tests for every public header, C99/C++11 matrix, no ABI signature changes. |
 | Rust/Zig toolchain variability | Treat as external prerequisites, compile-check when available, explicit parked results, no bundled runtime promise. |
-| Engine kits become stale or violate packaging/sandbox | Keep minimal tested examples, validate manifests/.gpk/game launch, no engine runtime in image, document limits. |
+| Scope creep into third-party engines | S129 is locked to Raylib/SDL3 starters; engine integration (Godot/LOVE/Unity or others) requires a separate spike/ADR and never adds runtimes to the image/SDK. |
 | Template matrix expands maintenance/CI cost | Shared template checks/smoke tokens, keep starters copyable and small; CI runs matrix once. |

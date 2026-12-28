@@ -208,7 +208,7 @@
 - [Sprint 126 — Publisher Self-Service and Release Channels](sprints/Sprint-126.md)
 - [Sprint 127 — Cloud Saves and PlayOSUniverse SDK Expansion](sprints/Sprint-127.md)
 - [Sprint 128 — SDK Versioning, Lockfile and Cross-Platform Hosts](sprints/Sprint-128.md)
-- [Sprint 129 — Engine and Language Starter Expansion](sprints/Sprint-129.md)
+- [Sprint 129 — Raylib and SDL Starter Expansion](sprints/Sprint-129.md)
 - [Sprint 130 — Asset, Audio and Localization Pipeline](sprints/Sprint-130.md)
 - [Sprint 131 — Crash Reporting, Diagnostics and Support Bundles](sprints/Sprint-131.md)
 - [Post-MVP Features](post-mvp.md)
