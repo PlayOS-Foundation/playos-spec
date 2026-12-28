@@ -211,6 +211,7 @@
 - [Sprint 129 — Raylib and SDL Starter Expansion](sprints/Sprint-129.md)
 - [Sprint 130 — Asset, Audio and Localization Pipeline](sprints/Sprint-130.md)
 - [Sprint 131 — Crash Reporting, Diagnostics and Support Bundles](sprints/Sprint-131.md)
+- [Sprint 132 — Delta and Patch-Based App Updates](sprints/Sprint-132.md)
 - [Post-MVP Features](post-mvp.md)
 - [Networking Options — Wi-Fi & Bluetooth](sprints/network-options.md)
 - [ROG Ally Input Handling](sprints/input-handling.md)
