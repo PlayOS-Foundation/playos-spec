@@ -397,13 +397,16 @@ and accepts only same-store HTTP(S) URLs for icons and package downloads. A rest
 the auth origin) is carried by the pages; no external fonts, CDNs or trackers.
 
 **Signed-out front page:** a visitor without an authenticated PlayOSUniverse session sees a
-PlayOS-themed front page with Sign in / Create account calls to action (routed through
-`https://playos.dev/signin.html` / `signup.html` with `?next=<portal URL>`) and a
-"Browse the catalog without signing in" option. An authenticated visitor (`GET
-/auth/session` true) lands directly in the catalog with their username and Log out.
-The Foundation site links to the Store through a session-aware `Store` link: signed-in
-visitors go straight to `https://store.playos.dev/`, everyone else to the PlayOS sign-in
-page, which returns to the Store after login.
+PlayOS-themed front page with Sign in / Create account calls to action (routed to the
+PlayOS-themed Keycloak login/register page via
+`https://auth.playos.dev/auth/login|register?next=<portal URL>`: no email-only
+intermediate form) and a "Browse the catalog without signing in" option. An authenticated
+visitor (`GET /auth/session` true) lands directly in the catalog with their username and
+Log out. The Foundation site links to the Store through a session-aware `Store` link:
+signed-in visitors go straight to `https://store.playos.dev/`, everyone else to the hosted
+PlayOS sign-in page with `next=https://store.playos.dev/`; the Foundation
+`signin.html`/`signup.html?next=` pages redirect authenticated sessions to `next` and
+otherwise forward immediately to the hosted login/register flow.
 
 **Auth contract (PlayOSUniverse BFF at `auth.playos.dev`):**
 

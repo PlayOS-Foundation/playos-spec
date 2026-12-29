@@ -170,19 +170,18 @@ tools/check-sprints.sh and mdbook before finishing.
    collapsed client-side to the highest version using the same ordering as the device
    client (`playos_store_list_items`), and the card links to the package `url` from the
    catalog. Icons use `icon_url` with a local fallback tile on failure.
-3. **Player auth reuses `auth.playos.dev` (and the playos.dev sign-in page).** No new
-   auth service, no new Keycloak client, no self-service publisher flow. Portal Sign in /
-   Sign up link to the Foundation sign-in/sign-up pages
-   (`https://playos.dev/signin.html?next=<portal URL>` and `signup.html?next=...`), which
-   forward to `auth.playos.dev/auth/login|register?next=<portal URL>` (configurable via
-   `PLAYOS_SIGNIN_URL`/`PLAYOS_SIGNUP_URL`; the BFF login/register URLs are the fallback).
-   The BFF returns to the allowlisted portal origin after the existing OIDC callback.
-   Portal session state comes from `GET https://auth.playos.dev/auth/session` with
-   `credentials: 'include'`. Log out links to `https://auth.playos.dev/auth/logout`
-   (existing Keycloak end-session flow; realm post-logout URIs stay on the auth origin).
-   The Foundation `signin.html`/`signup.html` accept `?next=` (relative path or the
-   allowlisted `https://store.playos.dev` origin only), redirect an already-authenticated
-   session straight to `next`, and carry `next` through the login/register redirect.
+3. **Player auth reuses `auth.playos.dev`.** No new auth service, no new Keycloak client,
+   no self-service publisher flow, and no email-only intermediate form: credentials are
+   entered on the PlayOS-themed Keycloak login/register page. Portal Sign in / Sign up
+   link to `https://auth.playos.dev/auth/login|register?next=<portal URL>` (configurable
+   via `PLAYOS_SIGNIN_URL`/`PLAYOS_SIGNUP_URL`); `playos.dev` `signin.html`/`signup.html`
+   accept `?next=` (relative path or the allowlisted `https://store.playos.dev` origin
+   only), redirect an authenticated session straight to `next`, and otherwise forward
+   immediately to `auth.playos.dev/auth/login|register?next=...`. The BFF returns to the
+   allowlisted portal origin after the existing OIDC callback. Portal session state comes
+   from `GET https://auth.playos.dev/auth/session` with `credentials: 'include'`. Log out
+   links to `https://auth.playos.dev/auth/logout` (existing Keycloak end-session flow;
+   realm post-logout URIs stay on the auth origin).
 4. **BFF cross-origin support is env-gated and exact.**
    - `PLAYOS_WEB_ALLOWED_NEXT_ORIGINS` (comma-separated absolute origins, default empty):
      `cleanNext` accepts a relative path as today, or an absolute `https` URL whose origin
@@ -379,11 +378,13 @@ Keycloak realm clients, or any image defconfig.
     sticky nav and footer styling from the Foundation site (no external font/CDN
     requests), verified by a desktop + mobile visual check.
 12. Signed-out portal `/` shows the PlayOS Store front page (Sign in / Create account
-    through `playos.dev/signin.html|signup.html?next=…`, plus "Browse the catalog without
-    signing in"); signed-in sessions go straight to the catalog with username + Log out.
-    The playos.dev nav/hero/footer `Store` link checks `/auth/session`: signed-in →
-    `https://store.playos.dev/`, signed-out → `signin.html?next=…`; the sign-in/sign-up
-    pages redirect authenticated sessions to `next` and return to the Store after login.
+    going to the PlayOS-themed Keycloak login/register page with `?next=`, plus "Browse
+    the catalog without signing in"); signed-in sessions go straight to the catalog with
+    username + Log out. The playos.dev nav/hero/footer `Store` link checks
+    `/auth/session`: signed-in → `https://store.playos.dev/`, signed-out → the hosted
+    login page with `next=https://store.playos.dev/`; `signin.html`/`signup.html?next=`
+    redirect authenticated sessions to `next`, otherwise forward immediately to the
+    hosted login/register flow, which returns to the Store after login.
 
 ---
 
