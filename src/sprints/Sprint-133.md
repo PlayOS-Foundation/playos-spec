@@ -12,7 +12,7 @@ latest version, details, `.gpk` download), and a player can Sign in / Sign up vi
 `auth.playos.dev` and return to the portal signed in, verified by local stack tests and a
 live VPS smoke run. Publisher self-service stays out of scope (Sprint 126).
 
-**Status:** 🟢 In progress (2026-12-29; T1–T2 landed in `playos-marketplace` `ae80a16`) — portal UI + embedded serving done; BFF auth, VPS config and deploy remain.
+**Status:** 🟢 In progress (2026-12-29; T1–T4, T6–T7 landed) — portal + signed-out front page, embedded serving, BFF allowlisted `next`/CORS, Caddy/compose/scripts, spec contract and Foundation Store link done; local E2E, VPS deploy and close-out remain.
 
 **Sequencing:** Requires S117 (marketplaced), S118/S120 (public VPS + hardening),
 S103/S101/S27 (public identity + web BFF), S24/S119/S121 (device Store catalog/icons) and
@@ -170,14 +170,19 @@ tools/check-sprints.sh and mdbook before finishing.
    collapsed client-side to the highest version using the same ordering as the device
    client (`playos_store_list_items`), and the card links to the package `url` from the
    catalog. Icons use `icon_url` with a local fallback tile on failure.
-3. **Player auth reuses `auth.playos.dev`.** No new auth service, no new Keycloak client,
-   no self-service publisher flow. Portal Sign in / Sign up are links to
-   `https://auth.playos.dev/auth/login?next=<absolute portal URL>` and
-   `/auth/register?next=...`; the BFF returns to the allowlisted portal origin after the
-   existing OIDC callback. Portal session state comes from
-   `GET https://auth.playos.dev/auth/session` with `credentials: 'include'`. Log out links
-   to `https://auth.playos.dev/auth/logout` (existing Keycloak end-session flow; realm
-   post-logout URIs stay on the auth origin).
+3. **Player auth reuses `auth.playos.dev` (and the playos.dev sign-in page).** No new
+   auth service, no new Keycloak client, no self-service publisher flow. Portal Sign in /
+   Sign up link to the Foundation sign-in/sign-up pages
+   (`https://playos.dev/signin.html?next=<portal URL>` and `signup.html?next=...`), which
+   forward to `auth.playos.dev/auth/login|register?next=<portal URL>` (configurable via
+   `PLAYOS_SIGNIN_URL`/`PLAYOS_SIGNUP_URL`; the BFF login/register URLs are the fallback).
+   The BFF returns to the allowlisted portal origin after the existing OIDC callback.
+   Portal session state comes from `GET https://auth.playos.dev/auth/session` with
+   `credentials: 'include'`. Log out links to `https://auth.playos.dev/auth/logout`
+   (existing Keycloak end-session flow; realm post-logout URIs stay on the auth origin).
+   The Foundation `signin.html`/`signup.html` accept `?next=` (relative path or the
+   allowlisted `https://store.playos.dev` origin only), redirect an already-authenticated
+   session straight to `next`, and carry `next` through the login/register redirect.
 4. **BFF cross-origin support is env-gated and exact.**
    - `PLAYOS_WEB_ALLOWED_NEXT_ORIGINS` (comma-separated absolute origins, default empty):
      `cleanNext` accepts a relative path as today, or an absolute `https` URL whose origin
@@ -187,15 +192,22 @@ tools/check-sprints.sh and mdbook before finishing.
      `Access-Control-Allow-Origin: <exact request origin>` + `Access-Control-Allow-Credentials: true`
      + `Vary: Origin` only when the request `Origin` is allowlisted; otherwise emit no CORS
      headers. Never wildcard.
-   - VPS `.env`/compose sets both to `https://store.playos.dev`; local/LAN stacks set their
-     local portal origin. Missing/empty env keeps today's same-origin-only behavior.
-5. **Portal scope (players only).** Browse/search/filter catalog, app detail with package
-   download link, Sign in / Sign up / account chip / Log out, and static informational
-   links (playos.dev, docs, "Publisher onboarding is coming"). No publisher upload, no
-   drafts, no billing, no entitlements/library UI, no device pairing beyond a link to
-   `https://auth.playos.dev/activate`. Desktop and mobile responsive; accessible
-   keyboard/focus and labels; no external CDNs, fonts or trackers (system/self-hosted
-   assets).
+   - VPS `.env`/compose sets `PLAYOS_WEB_ALLOWED_NEXT_ORIGINS=https://store.playos.dev` and
+     `PLAYOS_WEB_CORS_ORIGINS=https://store.playos.dev,https://playos.dev` (the Foundation
+     needs CORS for the session-aware Store link); local/LAN stacks set their local portal
+     origin. Missing/empty env keeps today's same-origin-only behavior.
+5. **Portal scope (players only) with a signed-out front page.** Signed-out visitors to
+   `/` see a PlayOS-themed front page asking them to sign in (Sign in / Create account
+   through the playos.dev sign-in pages with `?next=`) with a "Browse the catalog without
+   signing in" option; authenticated visitors land directly in the catalog with username
+   + Log out in the nav. Catalog browse/search/filter, app detail with package download
+   link, and static informational links (playos.dev, docs, "Publisher onboarding is
+   coming"). No publisher upload, no drafts, no billing, no entitlements/library UI, no
+   device pairing beyond a link to `https://auth.playos.dev/activate`. Desktop and mobile
+   responsive; accessible keyboard/focus and labels; no external CDNs, fonts or trackers
+   (system/self-hosted assets). The Foundation site's `Store` link is session-aware:
+   signed-in visitors go straight to `https://store.playos.dev/`, everyone else to the
+   PlayOS sign-in page (`signin.html?next=...`), which returns to the Store after login.
 6. **Security posture.** Catalog fields are untrusted: escape via `textContent`, validate
    `app_id` and URLs (same-origin `https`), never `innerHTML`/`eval`/dynamic script.
    Portal pages carry a restrictive CSP meta (`default-src 'self'; img-src 'self' data:;
@@ -262,13 +274,18 @@ empty catalog, fetch error with Retry, app not found.
 ### Sign-in flow
 
 ```text
-store.playos.dev  →  https://auth.playos.dev/auth/login?next=https%3A%2F%2Fstore.playos.dev%2F
-   └ BFF sets state cookie (Path=/auth), redirects to Keycloak (playos-web, PKCE S256)
-      └ callback https://auth.playos.dev/auth/callback → sets playos_session (auth.playos.dev)
-         └ redirects to allowlisted next = https://store.playos.dev/
-portal JS: fetch('https://auth.playos.dev/auth/session', {credentials:'include'})
-   └ BFF replies with ACAO: https://store.playos.dev + ACAC: true + Vary: Origin
-      └ {authenticated:true, username, email} → header shows username + Log out
+playos.dev "Store" link → session check (auth.playos.dev/auth/session, CORS for playos.dev)
+   ├ authenticated → https://store.playos.dev/ (catalog, username + Log out)
+   └ signed out    → signin.html?next=https%3A%2F%2Fstore.playos.dev%2F
+                      └ Continue → https://auth.playos.dev/auth/login?next=<encoded store URL>
+                                   └ Keycloak (playos-web, PKCE S256)
+                                      └ callback → playos_session (auth.playos.dev)
+                                         └ redirect to allowlisted next = https://store.playos.dev/
+
+store.playos.dev (signed-out front page):
+   Sign in / Create account → playos.dev/signin.html|signup.html?next=<portal URL>
+   "Browse the catalog without signing in" → catalog
+   signed in (fetch auth.playos.dev/auth/session, credentials include) → catalog + username
 ```
 
 `handleLogout` keeps clearing the cookie and redirecting to Keycloak's end-session endpoint
@@ -291,7 +308,7 @@ at the auth origin; portal "Log out" navigates there. The portal re-reads
 |---|---|
 | `playos-marketplace` | Static player portal (`web/`) with PlayOS theme tokens + self-hosted fonts from playos.dev, `go:embed` serving in `marketplaced` with route/cache/error tests, docs/AGENTS update |
 | `playos-cloud` | BFF env-gated CORS + allowlisted absolute `next` (+ tests/docs); Caddy store route handles; compose env; smoke/security-audit updates; deploy docs |
-| `playos-foundation` | Link the live Store portal from playos.dev (nav/hero/footer CTA) |
+| `playos-foundation` | Session-aware Store link on playos.dev (nav/hero/footer) → store or sign-in page; `signin.html`/`signup.html` `?next=` + authenticated redirect; keep `check-public-auth.sh` green |
 | `playos-spec` | This sprint; add the web-portal contract section to `marketplace.md`; close-out result |
 | `playos-refdistro` | Close-out only: `PLAYOS_MARKETPLACE_COMMIT` (+ spec pin per convention) |
 | `playos-memorymap` | Close-out: `STATUS.md` row/parked checks |
@@ -306,13 +323,13 @@ Keycloak realm clients, or any image defconfig.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S133-T1 | Build the static player portal in `playos-marketplace/web/` with the PlayOS theme copied from playos.dev (tokens + self-hosted Space Grotesk / IBM Plex fonts, nav/footer/cards/buttons), catalog grid + search/filter, latest-version collapse, app detail, `.gpk` download, loading/empty/error/not-found states, responsive/accessible, restrictive CSP, local preview | `playos-marketplace` | done |
+| S133-T1 | Build the static player portal in `playos-marketplace/web/` with the PlayOS theme copied from playos.dev (tokens + self-hosted Space Grotesk / IBM Plex fonts, nav/footer/cards/buttons), signed-out front page (Sign in / Create account via playos.dev sign-in + browse-without-signing-in), catalog grid + search/filter, latest-version collapse, app detail, `.gpk` download, loading/empty/error/not-found states, responsive/accessible, restrictive CSP, local preview | `playos-marketplace` | done |
 | S133-T2 | Embed and serve the portal from `marketplaced` (`go:embed`, `/`, `/app/*`, `/assets/*`, cache headers, API/404 semantics preserved, Go tests + JS/asset checks) | `playos-marketplace` | done |
-| S133-T3 | Add env-gated BFF cross-origin support in `playos-cloud/internal/web` (`PLAYOS_WEB_ALLOWED_NEXT_ORIGINS`, `PLAYOS_WEB_CORS_ORIGINS`, exact-origin CORS on `/auth/session`/`/auth/logout`, negative tests, docs) | `playos-cloud` | not started |
-| S133-T4 | Update VPS deployment config and checks: Caddy store portal handles, compose env for both BFF vars, `marketplace-smoke.sh`/`security-audit.sh` portal + CORS + next-allowlist checks, `docs/vps-deploy.md`/`docs/selfhost.md` | `playos-cloud`, `playos-marketplace` | not started |
+| S133-T3 | Add env-gated BFF cross-origin support in `playos-cloud/internal/web` (`PLAYOS_WEB_ALLOWED_NEXT_ORIGINS`, `PLAYOS_WEB_CORS_ORIGINS`, exact-origin CORS on `/auth/session`/`/auth/logout`, negative tests, docs) | `playos-cloud` | done |
+| S133-T4 | Update VPS deployment config and checks: Caddy store portal handles, compose env for both BFF vars, `marketplace-smoke.sh`/`security-audit.sh` portal + CORS + next-allowlist checks, `docs/vps-deploy.md`/`docs/selfhost.md` | `playos-cloud`, `playos-marketplace` | done |
 | S133-T5 | Local end-to-end verification of browse/detail/download and cross-origin Sign in/Register/Log out on the local Compose/BFF stack (real browser or documented curl+browser evidence); wire tests into CI (`marketplace-verify`, `sdk`/cloud checks as appropriate) | `playos-marketplace`, `playos-cloud` | not started |
-| S133-T6 | Document the web-portal contract in `playos-spec/src/marketplace.md` (URL/routes, read-only catalog use, auth/CORS/return-URL contract, out of scope) and update repo AGENTS/README pointers | `playos-spec` | not started |
-| S133-T7 | Link `store.playos.dev` from the Foundation site (nav/hero/footer CTA, "Browse the Store") and keep `check-public-auth.sh` green | `playos-foundation` | not started |
+| S133-T6 | Document the web-portal contract in `playos-spec/src/marketplace.md` (URL/routes, read-only catalog use, auth/CORS/return-URL contract, out of scope) and update repo AGENTS/README pointers | `playos-spec` | done |
+| S133-T7 | Link the Store from the Foundation site (nav/hero/footer Store link, session-aware → store or sign-in page), add `?next=` + authenticated-redirect support to signin/signup, keep `check-public-auth.sh` green | `playos-foundation` | done |
 | S133-T8 | **Operator-gated:** deploy rebuilt `marketplaced` + `web` images, Caddyfile and compose env to the VPS; run live smoke/security-audit and a real Sign in/Sign up/Log out + browse evidence; record rollback | `playos-cloud` (ops) | not started |
 | S133-T9 | Close-out: result write-up, pin bumps (`PLAYOS_MARKETPLACE_COMMIT`, spec), `STATUS.md`/roadmap status, `check-sprints.sh` + `mdbook build` + `check-map.sh` | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
 
@@ -361,6 +378,12 @@ Keycloak realm clients, or any image defconfig.
     self-hosted Space Grotesk + IBM Plex Sans/Mono fonts, glass cards, gradient buttons,
     sticky nav and footer styling from the Foundation site (no external font/CDN
     requests), verified by a desktop + mobile visual check.
+12. Signed-out portal `/` shows the PlayOS Store front page (Sign in / Create account
+    through `playos.dev/signin.html|signup.html?next=…`, plus "Browse the catalog without
+    signing in"); signed-in sessions go straight to the catalog with username + Log out.
+    The playos.dev nav/hero/footer `Store` link checks `/auth/session`: signed-in →
+    `https://store.playos.dev/`, signed-out → `signin.html?next=…`; the sign-in/sign-up
+    pages redirect authenticated sessions to `next` and return to the Store after login.
 
 ---
 

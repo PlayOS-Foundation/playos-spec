@@ -372,3 +372,54 @@ never blocks downloads from the CDN.
    not sign.
 3. The official store can move hosts (Pages → Cloudflare → anything) with no
    client change beyond the baked-in `catalog_url`.
+
+## 12. Store web portal (Sprint 133)
+
+The official store serves a static player storefront on `https://store.playos.dev`
+embedded in `marketplaced` (same origin as the API, packages and icons).
+
+**Routes (server):**
+
+| Path | Meaning |
+|---|---|
+| `/` | Store catalog UI; reads the signed `/api/v1/marketplace/catalog.json` same-origin |
+| `/app/<app_id>` | App detail page (alias; cards link `app.html?id=<app_id>`); unknown or invalid ids return the themed 404 page with HTTP 404 |
+| `/assets/*` | Embedded static CSS/JS/fonts (PlayOS theme); traversal rejected |
+| `/api/v1/marketplace/*`, `/packages/*`, `/deltas/*`, `/healthz` | Unchanged Store API |
+
+**Catalog consumption:** the portal is read-only against `catalog-v1`; it does not change
+the schema, canonicalization or signature, and it collapses multiple versions of an
+`app_id` to the highest version using the device's ordering (`ps_version_cmp`). Catalog
+`name`, `description`, `icon_url`, `url` and `app_id` are untrusted publisher input: the
+portal renders text via `textContent`, validates `app_id` (`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
+and accepts only same-store HTTP(S) URLs for icons and package downloads. A restrictive CSP
+(`default-src 'self'`, `script-src 'self'`, `style-src 'self'`, `connect-src 'self'` +
+the auth origin) is carried by the pages; no external fonts, CDNs or trackers.
+
+**Signed-out front page:** a visitor without an authenticated PlayOSUniverse session sees a
+PlayOS-themed front page with Sign in / Create account calls to action (routed through
+`https://playos.dev/signin.html` / `signup.html` with `?next=<portal URL>`) and a
+"Browse the catalog without signing in" option. An authenticated visitor (`GET
+/auth/session` true) lands directly in the catalog with their username and Log out.
+The Foundation site links to the Store through a session-aware `Store` link: signed-in
+visitors go straight to `https://store.playos.dev/`, everyone else to the PlayOS sign-in
+page, which returns to the Store after login.
+
+**Auth contract (PlayOSUniverse BFF at `auth.playos.dev`):**
+
+- `/auth/login` and `/auth/register` accept `?next=` as a relative path (existing) or an
+  absolute `https://` URL whose origin is in `PLAYOS_WEB_ALLOWED_NEXT_ORIGINS`
+  (official value `https://store.playos.dev`); anything else falls back to `/`.
+- `/auth/session` and `/auth/logout` (and `OPTIONS` preflight) emit
+  `Access-Control-Allow-Origin: <exact origin>` + `Access-Control-Allow-Credentials: true`
+  + `Vary: Origin` only when the request `Origin` is in `PLAYOS_WEB_CORS_ORIGINS`
+  (official value `https://store.playos.dev,https://playos.dev`); never a wildcard, and no
+  CORS on other endpoints. Both env lists default to empty (same-origin only).
+- No new Keycloak client, token, cookie domain or session store: the existing host-only
+  `SameSite=Lax` `playos_session` cookie at `auth.playos.dev` is read cross-origin
+  (same-site `playos.dev`) with `credentials: 'include'`. Sessions remain in-memory; a BFF
+  restart signs players out.
+
+**Out of scope:** publisher self-service (Sprint 126), payments, entitlement/library UI,
+device install flows (the in-device Store remains canonical), and any catalog/format or
+worker/device change. `deltas.json` availability on the VPS stays governed by Sprint 132.
