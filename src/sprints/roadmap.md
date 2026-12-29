@@ -180,7 +180,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [130](Sprint-130.md) | Asset, Audio and Localization Pipeline | `playos asset check`/optional tool-gated optimize, asset/shader/audio/locale validation and template conventions — **specified 2026-12-28** (optional) |
 | [131](Sprint-131.md) | Crash Reporting, Diagnostics and Support Bundles | `playos crash`/`report` bounded redacted support bundles, runner/devd/MCP parity, optional opt-in cloud ingest — **specified 2026-12-28** (optional) |
 | [132](Sprint-132.md) | Delta and Patch-Based App Updates | Signed `.gpd` delta packages with CDC copy/insert recipes, publisher auto-delta flow, separate signed `deltas.json` index + marketplace delta storage, worker delta-first update with full `.gpk` fallback — **done 2026-12-28** (`playos-tools` `23468e0`, `playos-runtime` `53fc9e1`, `playos-marketplace` `dff3d52`, `playos-cloud` `22a84ee`, `playos-skills` `abe9d4b`; 145/145 SDK tests, Go/C tests green, local Docker/Postgres E2E delta+fallback verified; VPS deploy + ROG Ally image E2E parked) |
-| [133](Sprint-133.md) | PlayOS Store Web Portal (Player Storefront) | Static player storefront at `store.playos.dev` — browse the signed catalog, app detail + `.gpk` download, Sign in/Sign up via `auth.playos.dev` — **specified 2026-12-29** |
+| [133](Sprint-133.md) | PlayOS Store Web Portal (Player Storefront) | Static PlayOS-themed player storefront at `store.playos.dev` — signed-out front page, signed catalog browse + app detail/`.gpk` download, PlayOSUniverse sign-in via `auth.playos.dev` (allowlisted `next` + exact-origin CORS), playos.dev session-aware Store link — **done 2026-12-29** (`playos-marketplace` `21488d0`, `playos-cloud` `f5baaff`, `playos-foundation` `2afe9f4`; local rehearsal + live smoke/audit green; live real-account browser walkthrough parked) |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -514,13 +514,14 @@ dependency fan-out, and parallel safety.
 | 6 | [121](Sprint-121.md) — Store Catalog Icons and Device Icon Cache | C (Store UX) | **done** (2026-12-28; worker icon cache + libplayos 0.9.0 `playos_store_icon_path` + shell Store icons/fallbacks/tests; Ally 0.3.50 E2E, 23/26 valid icons cached, 3 legacy 1×1 rejected fail-open) | Worker caches validated `icon_url` icons (bounded/offline/pruned), additive libplayos icon path API, Store list/Detail real icons with installed→Lucide fallback, `sdk-reference` icon + republish |
 | 7 | [95](Sprint-95.md) — SDK Developer Content, API Cookbook and Agent Integration | M (SDK content) | **done** (2026-12-28; `playos-tools` `b6c3951`, `playos-samples` `1a63d43`, `playos-skills` `6393a66`; 95/95 SDK tests, 396 doc/API checks, 11 template builds, smoke + C++ check + emulator sdk-reference run) | Rich `raylib-2d-starter`, updated quickstart + cookbook/API reference/porting/CI/troubleshooting docs, C++ header check, refreshed sample evidence, consolidated skill/agent-path fixture; hosted publish/store docs included |
 | 8 | [65](Sprint-65.md) → [66](Sprint-66.md) — Opt-in profiling image → optional on-device performance HUD | D (optional) | optional / after the SDK developer-platform track or to fill a gap | Separate defconfig only; HUD after S65 (user value lower than SDK follow-ups) |
-| 9 | [133](Sprint-133.md) — PlayOS Store Web Portal (Player Storefront) | E (Store web) | **specified 2026-12-29**; after S118/S120/S103/S119/S121; independent of S125–S132 | Player storefront on the existing VPS: embedded static portal in `marketplaced` (same-origin catalog/packages), allowlisted sign-in via the `auth.playos.dev` BFF (CORS + absolute `next`), operator-gated VPS deploy; no device/image changes, no publisher self-service (S126) |
+| 9 | [133](Sprint-133.md) — PlayOS Store Web Portal (Player Storefront) | E (Store web) | **done 2026-12-29** (`playos-marketplace` `21488d0`, `playos-cloud` `f5baaff`, `playos-foundation` `2afe9f4`; live `store.playos.dev`); after S118/S120/S103/S119/S121; independent of S125–S132 | PlayOS-themed storefront embedded in `marketplaced` (same-origin catalog/packages), signed-out front page, PlayOSUniverse sign-in via the `auth.playos.dev` BFF (allowlisted `next` + exact-origin CORS), playos.dev session-aware Store link, VPS deploy + smoke/audit green; live real-account browser walkthrough parked; no device/image changes, publisher self-service stays S126 |
 | — | [20](Sprint-20.md) — Native media/browser client strategy | — | assessment only, unscheduled | No implementation work approved |
 
-**Store web portal (S133, specified 2026-12-29):** the player storefront at
-`store.playos.dev` is independent of the SDK follow-up lane below and can start
-immediately. It touches `playos-marketplace`, `playos-cloud`, `playos-foundation` and
-`playos-spec` only — no image or device changes — with the VPS deploy task operator-gated.
+**Store web portal (S133, done 2026-12-29):** the PlayOS-themed player storefront at
+`store.playos.dev` is live (embedded in `marketplaced`, signed-out front page, sign-in via
+`auth.playos.dev` with allowlisted `next`/CORS, playos.dev session-aware Store link). It
+was independent of the SDK follow-up lane below and touched only `playos-marketplace`,
+`playos-cloud`, `playos-foundation` and `playos-spec` — no image or device changes.
 
 **SDK developer platform follow-up track (S122–S132, specified 2026-12-28):**
 

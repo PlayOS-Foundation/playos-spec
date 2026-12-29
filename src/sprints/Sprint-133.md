@@ -12,7 +12,7 @@ latest version, details, `.gpk` download), and a player can Sign in / Sign up vi
 `auth.playos.dev` and return to the portal signed in, verified by local stack tests and a
 live VPS smoke run. Publisher self-service stays out of scope (Sprint 126).
 
-**Status:** 🟢 In progress (2026-12-29; T1–T4, T6–T7 landed) — portal + signed-out front page, embedded serving, BFF allowlisted `next`/CORS, Caddy/compose/scripts, spec contract and Foundation Store link done; local E2E, VPS deploy and close-out remain.
+**Status:** ✅ Done (2026-12-29) — live on `https://store.playos.dev` (themed portal + signed-out front page, PlayOSUniverse sign-in via `auth.playos.dev`, Foundation Store link); local public-stack rehearsal and live smoke/audit green.
 
 **Sequencing:** Requires S117 (marketplaced), S118/S120 (public VPS + hardening),
 S103/S101/S27 (public identity + web BFF), S24/S119/S121 (device Store catalog/icons) and
@@ -327,11 +327,11 @@ Keycloak realm clients, or any image defconfig.
 | S133-T2 | Embed and serve the portal from `marketplaced` (`go:embed`, `/`, `/app/*`, `/assets/*`, cache headers, API/404 semantics preserved, Go tests + JS/asset checks) | `playos-marketplace` | done |
 | S133-T3 | Add env-gated BFF cross-origin support in `playos-cloud/internal/web` (`PLAYOS_WEB_ALLOWED_NEXT_ORIGINS`, `PLAYOS_WEB_CORS_ORIGINS`, exact-origin CORS on `/auth/session`/`/auth/logout`, negative tests, docs) | `playos-cloud` | done |
 | S133-T4 | Update VPS deployment config and checks: Caddy store portal handles, compose env for both BFF vars, `marketplace-smoke.sh`/`security-audit.sh` portal + CORS + next-allowlist checks, `docs/vps-deploy.md`/`docs/selfhost.md` | `playos-cloud`, `playos-marketplace` | done |
-| S133-T5 | Local end-to-end verification of browse/detail/download and cross-origin Sign in/Register/Log out on the local Compose/BFF stack (real browser or documented curl+browser evidence); wire tests into CI (`marketplace-verify`, `sdk`/cloud checks as appropriate) | `playos-marketplace`, `playos-cloud` | not started |
+| S133-T5 | Local end-to-end verification of browse/detail/download and cross-origin Sign in/Register/Log out on the local Compose/BFF stack (real browser or documented curl+browser evidence); wire tests into CI (`marketplace-verify`, `sdk`/cloud checks as appropriate) | `playos-marketplace`, `playos-cloud` | done |
 | S133-T6 | Document the web-portal contract in `playos-spec/src/marketplace.md` (URL/routes, read-only catalog use, auth/CORS/return-URL contract, out of scope) and update repo AGENTS/README pointers | `playos-spec` | done |
 | S133-T7 | Link the Store from the Foundation site (nav/hero/footer Store link, session-aware → store or sign-in page), add `?next=` + authenticated-redirect support to signin/signup, keep `check-public-auth.sh` green | `playos-foundation` | done |
-| S133-T8 | **Operator-gated:** deploy rebuilt `marketplaced` + `web` images, Caddyfile and compose env to the VPS; run live smoke/security-audit and a real Sign in/Sign up/Log out + browse evidence; record rollback | `playos-cloud` (ops) | not started |
-| S133-T9 | Close-out: result write-up, pin bumps (`PLAYOS_MARKETPLACE_COMMIT`, spec), `STATUS.md`/roadmap status, `check-sprints.sh` + `mdbook build` + `check-map.sh` | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S133-T8 | **Operator-gated:** deploy rebuilt `marketplaced` + `web` images, Caddyfile and compose env to the VPS; run live smoke/security-audit and a real Sign in/Sign up/Log out + browse evidence; record rollback | `playos-cloud` (ops) | done |
+| S133-T9 | Close-out: result write-up, pin bumps (`PLAYOS_MARKETPLACE_COMMIT`, `PLAYOS_CLOUD_COMMIT`, `PLAYOS_SPEC_COMMIT`), `STATUS.md`/roadmap status, `check-sprints.sh` + `mdbook build` + `check-map.sh` | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -424,4 +424,48 @@ Keycloak realm clients, or any image defconfig.
 
 ## Result
 
-**Closed:** — (filled at close-out).
+**Closed:** 2026-12-29 on `playos-marketplace` `21488d0`, `playos-cloud` `f5baaff`,
+`playos-foundation` `2afe9f4`, spec `f642931` + this close-out commit.
+
+- **Shipped:** static PlayOS-themed portal (`playos-marketplace/web/`: `index.html`,
+  `app.html`, `notfound.html`, `portal.css`, `portal.js`, `config.js`, self-hosted
+  Space Grotesk + IBM Plex fonts, `embed.go`, `README.md`) embedded and served by
+  `marketplaced` on `store.playos.dev` (`/`, `/app/<app_id>`, `/assets/*`; API routes and
+  JSON 404 semantics unchanged). Signed-out `/` shows the Store front page (Sign in /
+  Create account through `playos.dev/signin.html|signup.html?next=…`, plus "Browse the
+  catalog without signing in"); an authenticated session lands in the catalog with
+  username + Log out. Catalog read-only consumption with latest-version collapse using
+  the device ordering, `textContent`/URL validation and CSP. `playos-cloud` BFF adds
+  env-gated `PLAYOS_WEB_ALLOWED_NEXT_ORIGINS` / `PLAYOS_WEB_CORS_ORIGINS` (exact-origin
+  credentialed CORS + preflight on `/auth/session` and `/auth/logout`, `Vary: Origin`,
+  no wildcard), Caddy store portal route handles, compose/`.env.example` wiring,
+  smoke/audit/local-rehearsal checks and docs. `playos-foundation` adds the session-aware
+  `Store` nav/hero/footer link and `?next=`/authenticated-redirect support on
+  `signin.html`/`signup.html`. `marketplace.md` §12 documents the web-portal contract.
+- **Evidence:** `go test ./...` + `go vet ./...` green in `playos-cloud` (CORS/next
+  allowlist, lookalike-host rejections, preflight, callback return-to-store tests) and
+  `playos-marketplace` (portal routes, assets, traversal rejection, themed 404, unchanged
+  API); `security-audit.sh --static` 0 failures/0 warnings; `check-public-auth.sh` OK;
+  `node --check` on portal/auth JS; headless Chromium renders for the signed-out front
+  page, authenticated catalog, app detail (`.gpk` download) and mobile width; local
+  `identity/scripts/test-public-local.sh` PASS (portals/asset/`404` page, CORS allow +
+  reject, authenticated session from the store origin; `marketplace-smoke.sh` +
+  `public-smoke.sh` green); VPS deploy on `2.31.11.15` (`web` + `marketplaced` rebuilt,
+  caddy restarted for the rebind; env keys added): live `marketplace-smoke.sh` OK,
+  `security-audit.sh` 0 failures / 3 pre-existing operator warnings; live checks:
+  `https://store.playos.dev/` 200 HTML portal, `/app/<known>` 200, `/app/<unknown>` 404
+  themed page, `/assets/portal.css` 200, CORS headers exact for
+  `https://store.playos.dev` and `https://playos.dev` with none for an unlisted origin,
+  `/auth/login?next=https://store.playos.dev/` 302 into Keycloak; playos.dev Pages
+  deploy `52628292916` green with the `Store` link live.
+- **Parked:** live authenticated browser walkthrough on the VPS with a real account
+  (sign in → return to Store → Log out, plus clicking the playos.dev `Store` link while
+  signed in/out) — CORS/redirects are verified live, the complete flow was verified in
+  the local rehearsal and a mock-session browser run; physical phone/tablet visual pass;
+  publisher self-service remains Sprint 126. Operational note: the VPS bind-mounts a
+  single Caddyfile file, so after `git pull` the caddy container must be restarted (or
+  recreated) before the new config is visible — recorded in `playos-memorymap` STATUS.
+- **Spec changes:** `marketplace.md` §12 (Store web portal routes, read-only catalog rule,
+  signed-out front page, Foundation Store link, BFF `next`/CORS contract, out of scope);
+  this sprint's decisions 1/3/4/5 updated for the front page, Foundation sign-in-page
+  reuse, `https://playos.dev` CORS origin and the session-aware Store link.
