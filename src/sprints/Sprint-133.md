@@ -12,7 +12,7 @@ latest version, details, `.gpk` download), and a player can Sign in / Sign up vi
 `auth.playos.dev` and return to the portal signed in, verified by local stack tests and a
 live VPS smoke run. Publisher self-service stays out of scope (Sprint 126).
 
-**Status:** 🟡 Specified (2026-12-29) — implementation not started.
+**Status:** 🟢 In progress (2026-12-29; T1–T2 landed in `playos-marketplace` `ae80a16`) — portal UI + embedded serving done; BFF auth, VPS config and deploy remain.
 
 **Sequencing:** Requires S117 (marketplaced), S118/S120 (public VPS + hardening),
 S103/S101/S27 (public identity + web BFF), S24/S119/S121 (device Store catalog/icons) and
@@ -209,17 +209,41 @@ tools/check-sprints.sh and mdbook before finishing.
 8. **VPS deployment is a separate, operator-gated task.** Implement and verify locally
    first; deploy the rebuilt `marketplaced` + `web` images, Caddyfile and compose env on
    the VPS only after explicit go-ahead, then run the live smoke/audit and record evidence.
+9. **PlayOS theme parity with playos.dev.** The portal uses the Foundation website's
+   visual identity (`playos-foundation/site/assets/style.css`): the OpenXMB palette
+   (`--bg: #06142e`, `--bg-soft: #0a1d3d`, `--accent: #5cc8ff`, `--accent-strong: #38b6ff`,
+   `--accent2: #8ea6ff`, `--accent3: #ffd68a`, glass `--surface`/`--border` tokens,
+   `--accent-grad` primary buttons), the same self-hosted fonts — **Space Grotesk**
+   (display), **IBM Plex Sans** (body), **IBM Plex Mono** (mono) — copied from
+   `playos-foundation/site/assets/fonts` with their OFL licenses into
+   `playos-marketplace/web/assets/fonts`, the same dark navy gradient/aurora backdrop,
+   glass cards with rounded corners, sticky translucent nav, pill status/kicker markers,
+   footer layout and focus ring. No external fonts, CDNs or trackers; the theme tokens live
+   in the portal's own stylesheet (copied/adapted, not a runtime cross-repo fetch) so the
+   embedded portal stays self-contained.
 
 ---
 
 ## Design
+
+### Visual theme (PlayOS / OpenXMB, same as playos.dev)
+
+Copy the Foundation site's design tokens and fonts into the portal so it reads as the same
+product: dark navy gradient background with blue aurora glows, `Space Grotesk` display
+headings, `IBM Plex Sans` body copy, `IBM Plex Mono` metadata (version/size/sha256/SHA
+labels), glass cards (`--surface` gradient + `1px` `--border`, `22px` radius), sticky
+translucent nav with the PlayOS play-mark and **PlayOS / Store** brand suffix, blue
+gradient primary buttons (`Sign up`, `Download .gpk`), ghost buttons, gamepad focus ring,
+and the website's footer grid (brand blurb + Store / PlayOSUniverse / Developers columns +
+legal line). Self-host the OFL font files (`SpaceGrotesk-*`, `IBMPlexSans-*`,
+`IBMPlexMono-*` + license texts) under `web/assets/fonts/`; no external requests.
 
 ### Routes and files
 
 | Path | Served by | Purpose |
 |---|---|---|
 | `/` | marketplaced (embedded) | Catalog grid, search, auth header |
-| `/app/<app_id>` | marketplaced (embedded) | App detail + `.gpk` download; unknown id → 404 page |
+| `/app/<app_id>` | marketplaced (embedded) | App detail + `.gpk` download; unknown/invalid id → 404 page. Cards link `app.html?id=<app_id>` (static-preview friendly); `/app/<app_id>` is the server alias |
 | `/assets/*` | marketplaced (embedded) | `portal.css`, `portal.js`, local icons |
 | `/api/v1/marketplace/*`, `/packages/*`, `/deltas/*`, `/healthz` | marketplaced (existing) | Unchanged Store API |
 | Other paths | Caddy fallback | `404` (unchanged) |
@@ -265,7 +289,7 @@ at the auth origin; portal "Log out" navigates there. The portal re-reads
 
 | Repo | Work |
 |---|---|
-| `playos-marketplace` | Static player portal (`web/`), `go:embed` serving in `marketplaced` with route/cache/error tests, docs/AGENTS update |
+| `playos-marketplace` | Static player portal (`web/`) with PlayOS theme tokens + self-hosted fonts from playos.dev, `go:embed` serving in `marketplaced` with route/cache/error tests, docs/AGENTS update |
 | `playos-cloud` | BFF env-gated CORS + allowlisted absolute `next` (+ tests/docs); Caddy store route handles; compose env; smoke/security-audit updates; deploy docs |
 | `playos-foundation` | Link the live Store portal from playos.dev (nav/hero/footer CTA) |
 | `playos-spec` | This sprint; add the web-portal contract section to `marketplace.md`; close-out result |
@@ -282,8 +306,8 @@ Keycloak realm clients, or any image defconfig.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S133-T1 | Build the static player portal in `playos-marketplace/web/` (catalog grid + search/filter, latest-version collapse, app detail, `.gpk` download, loading/empty/error/not-found states, responsive/accessible, restrictive CSP, local preview) | `playos-marketplace` | not started |
-| S133-T2 | Embed and serve the portal from `marketplaced` (`go:embed`, `/`, `/app/*`, `/assets/*`, cache headers, API/404 semantics preserved, Go tests + JS/asset checks) | `playos-marketplace` | not started |
+| S133-T1 | Build the static player portal in `playos-marketplace/web/` with the PlayOS theme copied from playos.dev (tokens + self-hosted Space Grotesk / IBM Plex fonts, nav/footer/cards/buttons), catalog grid + search/filter, latest-version collapse, app detail, `.gpk` download, loading/empty/error/not-found states, responsive/accessible, restrictive CSP, local preview | `playos-marketplace` | done |
+| S133-T2 | Embed and serve the portal from `marketplaced` (`go:embed`, `/`, `/app/*`, `/assets/*`, cache headers, API/404 semantics preserved, Go tests + JS/asset checks) | `playos-marketplace` | done |
 | S133-T3 | Add env-gated BFF cross-origin support in `playos-cloud/internal/web` (`PLAYOS_WEB_ALLOWED_NEXT_ORIGINS`, `PLAYOS_WEB_CORS_ORIGINS`, exact-origin CORS on `/auth/session`/`/auth/logout`, negative tests, docs) | `playos-cloud` | not started |
 | S133-T4 | Update VPS deployment config and checks: Caddy store portal handles, compose env for both BFF vars, `marketplace-smoke.sh`/`security-audit.sh` portal + CORS + next-allowlist checks, `docs/vps-deploy.md`/`docs/selfhost.md` | `playos-cloud`, `playos-marketplace` | not started |
 | S133-T5 | Local end-to-end verification of browse/detail/download and cross-origin Sign in/Register/Log out on the local Compose/BFF stack (real browser or documented curl+browser evidence); wire tests into CI (`marketplace-verify`, `sdk`/cloud checks as appropriate) | `playos-marketplace`, `playos-cloud` | not started |
@@ -333,6 +357,10 @@ Keycloak realm clients, or any image defconfig.
    `playos-memorymap/STATUS.md`.
 10. Spec result section filled; `SUMMARY.md`/roadmap updated; pins and status updated;
     `tools/check-sprints.sh`, `mdbook build` and `check-map.sh` pass.
+11. Visual parity with playos.dev: the portal uses the OpenXMB/PlayOS palette tokens,
+    self-hosted Space Grotesk + IBM Plex Sans/Mono fonts, glass cards, gradient buttons,
+    sticky nav and footer styling from the Foundation site (no external font/CDN
+    requests), verified by a desktop + mobile visual check.
 
 ---
 
