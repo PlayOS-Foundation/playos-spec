@@ -383,7 +383,7 @@ embedded in `marketplaced` (same origin as the API, packages and icons).
 | Path | Meaning |
 |---|---|
 | `/` | Store catalog UI; reads the signed `/api/v1/marketplace/catalog.json` same-origin |
-| `/app/<app_id>` | App detail page (alias; cards link `app.html?id=<app_id>`); unknown or invalid ids return the themed 404 page with HTTP 404 |
+| `/app/<app_id>` and `/app.html?id=<app_id>` | App detail page (both routes; catalog cards link `/app.html?id=<app_id>`); unknown or invalid ids return the themed 404 page with HTTP 404 |
 | `/assets/*` | Embedded static CSS/JS/fonts (PlayOS theme); traversal rejected |
 | `/api/v1/marketplace/*`, `/packages/*`, `/deltas/*`, `/healthz` | Unchanged Store API |
 
