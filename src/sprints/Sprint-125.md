@@ -10,9 +10,7 @@ and SDK samples/docs demonstrate polling power/thermal/display state and adaptin
 and frame pacing on the Ally; host tests verify classification boundaries and a device
 sample shows the recommendation changing with power/thermal state without blocking frames.
 
-**Status:** 🟢 Ready for implementation (reviewed 2026-12-30 against `playos-platform-api`
-`33ac09f`; baseline host tests 10/10). S126 (publisher) and S133 (Store web portal) landed
-2026-12-30 with no overlapping files; this sprint is next in the roadmap.
+**Status:** ✅ Done (2026-12-30) — implemented, host/desktop/ROG Ally validated; see Result.
 
 **Sequencing:** Builds on S98 (power/thermal/display sysfs + profile), S88 (device
 capabilities), S62/S63 (perf metrics/bench), S96 (profile read); S124 (haptics/input)
@@ -384,7 +382,7 @@ host values. Every classifier branch is covered by pure host tests with construc
 | `playos-tools` | `sdk/pkgconfig/playos.pc` `Version: 0.10.0`; docs: `docs/benchmarking.md` (frame-cap helper + cadence + uncached display), `docs/api-reference.md` (new symbol + enum/thresholds; required by the symbol checker), `docs/cookbook.md` (quality example/frame pacing), `docs/sdk.md` (minor 10 / libplayos 0.10.0 + power API row), `README.md`, `docs/troubleshooting.md`, `docs/sdl3-porting.md`, `docs/cloud-services.md`; update `tools/check-sdk-docs.sh` required `0.10.0` token, README date token, new API token; run `tools/check-sdk-docs.sh` + SDK tests. |
 | `playos-spec` | `platform-api.md` §3 example + §5.4/§5.7 contract + §5.10/§5.11 current-version statements, `performance-metrics.md` quality/frame-pacing guidance, close-out Result/roadmap. |
 | `playos-skills` | Update `skills/playos/references/sdk.md` current stack (minor 10, libplayos 0.10.0, quality API) and `marketplace.md` libplayos version references; refresh the installed skill (`scripts/install-skill.sh`); run `scripts/check-repo.sh`. |
-| `playos-refdistro` | Close-out pins only (`PLAYOS_PLATFORM_API_COMMIT`, `PLAYOS_TOOLS_COMMIT`, `PLAYOS_SAMPLES_COMMIT`, `PLAYOS_SPEC_COMMIT`); no source/kernel/defconfig change. Local (uncommitted) `output/ally` `playos-platform-api` rebuild + `scripts/export-sdk.sh output/ally` is a build prerequisite for T3/T4. |
+| `playos-refdistro` | `br2-external/package/playos-platform-api/playos-platform-api.mk` package version `0.9.0` → `0.10.0` + close-out pins (`PLAYOS_PLATFORM_API_COMMIT`, `PLAYOS_TOOLS_COMMIT`, `PLAYOS_SAMPLES_COMMIT`, `PLAYOS_SPEC_COMMIT`); no kernel/defconfig change. Local (uncommitted) `output/ally` `playos-platform-api` rebuild + `scripts/export-sdk.sh output/ally` is the device/desktop build prerequisite. |
 | `playos-memorymap` | Close-out STATUS/pins/parked checks (record the `playos-skills` commit in STATUS notes; no `versions.lock` skills pin exists). |
 
 ---
@@ -393,12 +391,12 @@ host values. Every classifier branch is covered by pure host tests with construc
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S125-T1 | Document the locked API, classifier matrix/thresholds (including fail-safe edges), polling cadence and display/pacing guidance in `platform-api.md` (§3, §5.4, §5.7, §5.10/§5.11 version statements) and `performance-metrics.md`; keep `playos_perf.h` untouched | `playos-spec` | not started |
-| S125-T2 | Implement `PlayOSGameQuality` + `playos_power_get_quality_recommendation()` + pure `playos__quality_recommend()`; bump 0.10.0/minor 10 (`CMakeLists.txt` project+target, `playos.h`, `playos.pc`, `AGENTS.md`); extend `tests/test_power.c` with the full matrix, battery boundaries (20/21, 40/41, -1/-2/101), invalid profile/thermal, unknown/default snapshot, API NULL `-1` and internal NULL `BALANCED`; verify stub and evdev builds + CTest | `playos-platform-api`, `playos-tools` | not started |
-| S125-T3 | Extend `sdk-reference` with ≤1 Hz power/display/quality polling (cache `PlayOSDisplayInfo` + tier in state), HUD, workload scaling (2000/1000/500 particles), `quality_frame_cap_ms` + `SetTargetFPS` applied on tier/refresh change (60 Hz fallback when `display_get_info` fails/<30 Hz); bump REFERENCE_VERSION+manifest to `1.0.3`; update README API table/date; add snippet/cadence to `playos-tools/docs/benchmarking.md`; rebuild `output/ally` platform-api package + `export-sdk.sh output/ally` before device/desktop builds | `playos-samples`, `playos-tools`, `playos-refdistro` | not started |
-| S125-T4 | Validate on Ally: ensure the device carries `libplayos` 0.10.0 (refreshed dev image/update or library hot-swap; `playos deploy` only installs the game), then `playos deploy . --host <ally>` / `playos run . --profile device --host <ally>` with `playos logs`; exercise AC/battery and Settings power-profile transitions (Balanced/Performance/Power Save), record recommendation/profile/refresh/cap and `PERF`/perf output; park impossible thermal states precisely; verify Ally SSH first | `playos-samples`, `playos-spec` | not started |
-| S125-T5 | Update SDK docs/API reference/cookbook/benchmarking/version rows, `check-sdk-docs.sh` tokens (0.10.0 + README date + new API), `playos-skills` references; verify sample device+desktop builds against refreshed SDK, platform-api CTest (stub + evdev compile), SDK tests, `check-sdk-docs.sh`, `playos-skills/scripts/check-repo.sh`, `check-sprints.sh`, mdbook | `playos-tools`, `playos-skills`, `playos-samples` | not started |
-| S125-T6 | Close-out: Result/evidence, pins (platform-api, tools, samples, spec), roadmap/STATUS/MODULES, parked checks (record skills commit in STATUS) | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S125-T1 | Document the locked API, classifier matrix/thresholds (including fail-safe edges), polling cadence and display/pacing guidance in `platform-api.md` (§3, §5.4, §5.7, §5.10/§5.11 version statements) and `performance-metrics.md`; keep `playos_perf.h` untouched | `playos-spec` | done |
+| S125-T2 | Implement `PlayOSGameQuality` + `playos_power_get_quality_recommendation()` + pure `playos__quality_recommend()`; bump 0.10.0/minor 10 (`CMakeLists.txt` project+target, `playos.h`, `playos.pc`, `AGENTS.md`); extend `tests/test_power.c` with the full matrix, battery boundaries (20/21, 40/41, -1/-2/101), invalid profile/thermal, unknown/default snapshot, API NULL `-1` and internal NULL `BALANCED`; verify stub and evdev builds + CTest | `playos-platform-api`, `playos-tools` | done |
+| S125-T3 | Extend `sdk-reference` with ≤1 Hz power/display/quality polling (cache `PlayOSDisplayInfo` + tier in state), HUD, workload scaling (2000/1000/500 particles), `quality_frame_cap_ms` + `SetTargetFPS` applied on tier/refresh change (60 Hz fallback when `display_get_info` fails/<30 Hz); bump REFERENCE_VERSION+manifest to `1.0.3`; update README API table/date; add snippet/cadence to `playos-tools/docs/benchmarking.md`; rebuild `output/ally` platform-api package + `export-sdk.sh output/ally` before device/desktop builds | `playos-samples`, `playos-tools`, `playos-refdistro` | done |
+| S125-T4 | Validate on Ally: ensure the device carries `libplayos` 0.10.0 (refreshed dev image/update or library hot-swap; `playos deploy` only installs the game), then `playos deploy . --host <ally>` / `playos run . --profile device --host <ally>` with `playos logs`; exercise AC/battery and Settings power-profile transitions (Balanced/Performance/Power Save), record recommendation/profile/refresh/cap and `PERF`/perf output; park impossible thermal states precisely; verify Ally SSH first | `playos-samples`, `playos-spec` | done |
+| S125-T5 | Update SDK docs/API reference/cookbook/benchmarking/version rows, `check-sdk-docs.sh` tokens (0.10.0 + README date + new API), `playos-skills` references; verify sample device+desktop builds against refreshed SDK, platform-api CTest (stub + evdev compile), SDK tests, `check-sdk-docs.sh`, `playos-skills/scripts/check-repo.sh`, `check-sprints.sh`, mdbook | `playos-tools`, `playos-skills`, `playos-samples` | done |
+| S125-T6 | Close-out: Result/evidence, pins (platform-api, tools, samples, spec), roadmap/STATUS/MODULES, parked checks (record skills commit in STATUS) | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -470,3 +468,75 @@ host values. Every classifier branch is covered by pure host tests with construc
 | Sample links new symbol but device has libplayos 0.9.0 | Rebuild/refresh the SDK payload and ensure the Ally carries libplayos 0.10.0 (new dev image/update or library hot-swap) before `playos deploy`/`run --profile device`; `playos deploy` installs only the game. |
 | Uncached display read in the render loop | `playos_display_get_info()` reads sysfs/EDID per call; cache the result and poll at ≤1 Hz in the sample, with 60 Hz fallback on `-1`/`<30 Hz`. |
 | Stale generated/legacy artifacts confuse the bump | Ignore tracked legacy `playos-platform-api/install/` (0.3) and gitignored `sdk/{include,lib,desktop,...}`/`docs/api/html`; update source + re-export. |
+
+---
+
+## Result
+
+**Closed:** 2026-12-30 — implemented and validated on host, desktop and the ROG Ally.
+
+### Implemented
+
+- **`playos-platform-api` (`c47ecc1`)** — `PlayOSGameQuality` (`LOW=0`/`BALANCED=1`/`HIGH=2`),
+  `PLAYOS_QUALITY_BATTERY_LOW_PERCENT` (20) / `_MEDIUM_PERCENT` (40) and
+  `playos_power_get_quality_recommendation()` in `playos_power.h`; pure
+  `playos__quality_recommend()` in `playos_power.c`/`playos_power_internal.h` (min of
+  profile base, thermal cap, battery cap; invalid profile → BALANCED, invalid thermal →
+  LOW, unknown/out-of-range battery → no cap; NULL snapshot → BALANCED while public NULL
+  `out` → -1); library **0.10.0 / `PLAYOS_API_VERSION_MINOR 10`** (API 1, SONAME 0) in
+  `CMakeLists.txt` (project + target), `include/playos/playos.h`, `AGENTS.md`; full
+  classifier matrix in `tests/test_power.c`.
+- **`playos-samples` (`8c6fe2b`)** — `sdk-reference` 1.0.3 polls quality + **cached**
+  `PlayOSDisplayInfo` at ≤1 Hz, logs context changes, shows quality/profile/thermal/power/
+  display/refresh/cap on the HUD, scales particles 500/1000/2000, computes
+  `quality_frame_cap_ms()` (60 Hz fallback on `-1`/`<30 Hz`, 120 Hz clamp) and applies
+  `SetTargetFPS` only when the tier/refresh changes; manifest/README/API-surface updated.
+- **`playos-tools` (`d6a843f`)** — `sdk/pkgconfig/playos.pc` 0.10.0; docs updates
+  (`sdk.md`, `api-reference.md` 82 symbols, `cookbook.md`, `benchmarking.md` quality
+  section, `README.md`, troubleshooting/sdl3-porting/cloud-services); `check-sdk-docs.sh`
+  tokens updated (`0.10.0`, sample README date, new API/type); `playos-skills` `41ab23b`
+  references updated + installed skill refreshed.
+- **`playos-spec`** — `platform-api.md` §3 example, §5.4 display (uncached/policy),
+  §5.7 power (API + classifier matrix), §5.10/§5.11 version statements (minor 10/0.10.0);
+  `performance-metrics.md` §6 quality-aware pacing guidance; sprint/roadmap close-out.
+- **`playos-refdistro` (`playos-platform-api.mk` 0.10.0 + pins)** — Buildroot package
+  version bumped; local `output/ally` `playos-platform-api` rebuilt and
+  `scripts/export-sdk.sh output/ally` refreshed (gitignored payload). No kernel/defconfig
+  change; `playos_perf.h` mirrors byte-identical (unchanged).
+
+### Evidence
+
+- **Host:** `playos-platform-api` stub CTest **10/10** (incl. full quality matrix),
+  evdev build OK, no new warnings in `-Wall -Wextra -Wpedantic`; perf mirrors `cmp`
+  identical; SDK tests **153/153**; `check-sdk-docs.sh` **533/0** (13 headers, 82
+  symbols); `check-sprints.sh` **147/0**; `mdbook build` OK; `playos-skills/scripts/
+  check-repo.sh` 0 failures.
+- **Sample builds:** device (musl, NEEDED `libplayos.so.0` + `libraylib.so.600`, undefined
+  `playos_power_get_quality_recommendation`) and desktop both build with zero
+  `-Wall -Wextra` warnings against the refreshed SDK (`libplayos` 0.10.0); desktop bounded
+  Xvfb run logged `quality BALANCED profile BALANCED thermal NORMAL power UNKNOWN battery
+  -1% display fallback 60.0 Hz cap 16.7 ms target 60 fps particles 1000`.
+- **ROG Ally** (dev `0.3.55`, AC CHARGING 79%, thermal NORMAL, display EDID 60.0 Hz;
+  temporarily bind-mounted `libplayos` 0.10.0 over the shipped 0.9.0 path, restored after
+  with SHA-256 match `a4d915a6…`): `playos deploy` 1.0.3 + `playos run --profile device`;
+  profile changes via the same control-socket IPC as Settings (`setprof`) produced
+  `quality BALANCED` → `HIGH`/PERFORMANCE (2000 particles) → `LOW`/POWER_SAVE (500
+  particles, cap 33.3 ms, 30 fps) → `BALANCED`; HUD screenshot OCR confirmed
+  `quality: LOW profile: POWER_SAVE thermal: NORMAL ... display: EDID 60.0 Hz cap 33.3 ms
+  (30 fps, 500 particles)`; PERF windows recorded (LOW p50 33.33 ms; BALANCED p50
+  ~19.4 ms / ~53 fps), no errors beyond the expected touch-panel warning.
+- **Commits:** platform-api `c47ecc1`, samples `8c6fe2b`, tools `d6a843f`, skills `41ab23b`,
+  refdistro package/pins + spec/memorymap close-out in this change set.
+
+### Parked checks
+
+- **AC/DC unplug on the Ally:** the device stayed on AC (`CHARGING 79%`); profile
+  transitions were exercised live and `ON_BATTERY` battery caps/boundaries (0/15/20/21/40/
+  41/80/-1/-2/101) are covered by host tests. A physical unplug/replug run remains open.
+- **Thermal HOT/CRITICAL on hardware:** not induced (unsafe); host matrix covers WARM/HOT/
+  CRITICAL and invalid enums; the Ally reported NORMAL during the run.
+- **Device image:** the Ally image `0.3.55` still ships `libplayos` 0.9.0; 0.10.0 was
+  validated through a reversible bind-mount. The next dev image must bundle 0.10.0
+  (`make ally-build`/release); no image rebuild was run in S125.
+- **Emulator:** 1.0.3 was not re-run in QEMU (prior 1.0.2 run PASSED 2026-12-28; S125
+  treats emulator as build-only/no hardware claims).

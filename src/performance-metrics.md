@@ -217,3 +217,14 @@ Numbers from different runs are only comparable under the same conditions:
    roughly 1 fps (rendered idle ticks); devd is single-threaded, so a blocking profile does
    not inject concurrent input. Scene attribution is additive and older shell/consumer
    builds without `scene` remain usable.
+8. **Quality-aware pacing (Sprint 125):** games may call
+   `playos_power_get_quality_recommendation()` (derived from the 1 s-cached
+   `playos_power_get_info()`; `LOW`/`BALANCED`/`HIGH`) and scale workload/frame cap with
+   it. `playos_display_get_info()` is uncached (sysfs/EDID per call) — cache the
+   `PlayOSDisplayInfo` and refresh it + the recommendation at ≤1 Hz (or on state changes),
+   falling back to 60 Hz on `-1`/`refresh_rate < 30 Hz`; apply `SetTargetFPS` only when
+   the tier or refresh changes. `PERF` records still measure actual rendered frames: keep
+   the recommendation, active profile, power state and thermal state in the run context
+   and do not compare frame stats across different quality tiers or profiles. A tier change
+   inside a measurement window makes that window a transition sample, not a steady-state
+   baseline.

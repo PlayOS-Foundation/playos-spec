@@ -92,7 +92,7 @@ extern "C" {
 ```c
 /* include/playos/playos.h — master version header */
 #define PLAYOS_API_VERSION_MAJOR  0
-#define PLAYOS_API_VERSION_MINOR  3
+#define PLAYOS_API_VERSION_MINOR  10
 #define PLAYOS_API_VERSION_PATCH  0
 #define PLAYOS_API_VERSION        1  /* integer for runtime checks */
 ```
@@ -277,6 +277,16 @@ int playos_display_get_info(PlayOSDisplayInfo *info);
 int playos_display_set_vsync(int enabled);
 ```
 
+- Read-only: games never configure resolution, refresh policy, HDR or VRR; the
+  compositor owns display policy. `hdr_supported` is 0 (post-MVP) and
+  `playos_display_set_vsync()` is a no-op stub (-1).
+- `playos_display_get_info()` reads the connected DRM connector's EDID preferred
+  timing (`refresh_rate` is the EDID-derived rate, e.g. 60.0/120.0). It is **uncached**
+  (sysfs/EDID is read on every call), zeroes `*info`, and returns **-1** when no
+  connected connector/EDID is available (common on headless/desktop hosts). Callers must
+  cache the result, treat `refresh_rate < 30.0f` as unusable, and fall back to 60 Hz; poll
+  at ≤1 Hz rather than per frame.
+
 ---
 
 ### 5.5 `playos_storage.h`
@@ -375,12 +385,52 @@ typedef struct {
     PlayOSPerfProfile  active_profile;
 } PlayOSPowerInfo;
 
+typedef enum {
+    PLAYOS_QUALITY_LOW = 0,      /* reduce workload / frame cap under pressure */
+    PLAYOS_QUALITY_BALANCED = 1, /* default balanced quality */
+    PLAYOS_QUALITY_HIGH = 2      /* full quality for the active profile/state */
+} PlayOSGameQuality;
+
+#define PLAYOS_QUALITY_BATTERY_LOW_PERCENT    20
+#define PLAYOS_QUALITY_BATTERY_MEDIUM_PERCENT 40
+
 int playos_power_get_info(PlayOSPowerInfo *info);
+
+/* Deterministic quality recommendation derived from the cached power snapshot.
+   0 on success, -1 if out is NULL. Never changes system profile or display policy. */
+int playos_power_get_quality_recommendation(PlayOSGameQuality *out);
 
 /* Request a performance profile. PlayOS may deny or override based on thermal state.
    Returns 0 if accepted, -1 if denied. */
 int playos_power_request_profile(PlayOSPerfProfile profile);
 ```
+
+- `playos_power_get_info()` is best-effort with a process-wide **1 s monotonic cache**:
+  it returns 0 for non-NULL `info` and fills defaults when sysfs is absent
+  (`battery_percent = -1`, `power_state = UNKNOWN`, `thermal_state = NORMAL`,
+  `active_profile` from platform_profile/EPP with `BALANCED` fallback). Do not add another
+  cache layer; poll at ≤1 Hz.
+- `playos_power_get_quality_recommendation()` (Sprint 125) derives a `PlayOSGameQuality`
+  tier from `playos_power_get_info()`: tier values `LOW=0`, `BALANCED=1`, `HIGH=2`, result
+  = `min(base, thermal_cap, battery_cap)`:
+
+  | Input | Contribution |
+  |---|---|
+  | `active_profile == PERFORMANCE` / `BALANCED` / `POWER_SAVE` | base `HIGH` / `BALANCED` / `LOW` |
+  | any other `active_profile` value | base `BALANCED` (fail-safe) |
+  | `thermal_state == NORMAL` / `WARM` / `HOT` or `CRITICAL` | thermal cap `HIGH` / `BALANCED` / `LOW` |
+  | any out-of-range thermal enum | thermal cap `LOW` (fail-safe) |
+  | `ON_BATTERY` and `0 <= battery_percent <= 20` | battery cap `LOW` |
+  | `ON_BATTERY` and `21 <= battery_percent <= 40` | battery cap `BALANCED` |
+  | `ON_BATTERY` and `battery_percent > 40` or battery out of `0..100` (incl. `-1`) | battery cap `HIGH` (no cap) |
+  | `power_state != ON_BATTERY` (CHARGING/CHARGED/UNKNOWN or any other value) | battery cap `HIGH` |
+
+  The recommendation is advisory only: it never changes the system profile or display
+  policy, never fails for missing hardware (defaults classify to `BALANCED`), and the
+  pure classifier treats a NULL snapshot as `BALANCED` while the public API returns -1 only
+  for a NULL `out`. See `performance-metrics.md` §6 for quality-aware pacing guidance.
+- `playos_power_request_profile()` remains policy-gated: PlayOS may deny or override based
+  on thermal state; treat denial as final and never retry in a tight loop.
 
 ---
 
@@ -493,8 +543,8 @@ int playos_cloud_shell_get(const char *profile_id, const char *service,
 - The account daemon's `TicketReply` and trusted-shell `ServiceTicketReply`
   carry the additive `base_url` (and `title` for game tickets) fields; the
   companion `ServiceTicket` request requires a trusted peer.
-- `PLAYOS_API_VERSION` stays 1; `PLAYOS_API_VERSION_MINOR` is 9 and the library
-  version is 0.9.0 (additive symbols, SONAME `libplayos.so.0` unchanged).
+- `PLAYOS_API_VERSION` stays 1; `PLAYOS_API_VERSION_MINOR` is 10 and the library
+  version is 0.10.0 (additive symbols, SONAME `libplayos.so.0` unchanged).
 
 ### 5.11 `playos_store.h` (Sprint 24, additive — implemented)
 
@@ -583,8 +633,8 @@ int playos_store_poll(PlayOSStoreEvent *ev);
   `catalog_signature_invalid`, `package_unsupported_format`,
   `package_signature_invalid`, `package_hash_mismatch`, `api_too_new`,
   `arch_mismatch`, `insufficient_space`, `not_entitled`, `install_failed`).
-- `PLAYOS_API_VERSION` stays 1; `PLAYOS_API_VERSION_MINOR` is 9 and the library
-  version is 0.9.0 (additive symbols, SONAME `libplayos.so.0` unchanged).
+- `PLAYOS_API_VERSION` stays 1; `PLAYOS_API_VERSION_MINOR` is 10 and the library
+  version is 0.10.0 (additive symbols, SONAME `libplayos.so.0` unchanged).
 
 ---
 
