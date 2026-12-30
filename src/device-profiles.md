@@ -104,6 +104,9 @@ Unknown capability ids are rejected at build time (v1 strict).
 | `power.tdp` | PPT/TDP power preset control (ROG Ally 7.4 lane) |
 | `wireless.bluetooth` | Bluetooth radio/controller support |
 | `system.overlay` | System overlay (in-game HUD/OSK) support |
+| `input.haptics` | Controller force-feedback rumble (`EV_FF`/`FF_RUMBLE`, Sprint 124) |
+| `input.hotplug` | Controller hotplug/identity detection (evdev node present, Sprint 124) |
+| `input.gyro` | Gyroscope declared/reserved (no gyro API in S124; probe is always 0) |
 
 The optional ROG Ally 7.4 hardware capabilities are declared by Sprints 96–100 as
 they are implemented/probed; S98/S99 consume them through the S88/S89 capability
@@ -183,7 +186,7 @@ an invalid profile, a missing profile id or a `device.id` mismatch. It writes:
   - `device` keys: `id`, `name`, `targetType`;
   - `input`: only fields present in the TOML, in schema property order;
   - `display` keys: `default_width`, `default_height`, `refresh_rate`;
-  - `capabilities`: all 15 ids in schema property order; capability ids omitted
+  - `capabilities`: all 18 ids in schema property order; capability ids omitted
     from the TOML are normalized to `false`;
   - UTF-8, two-space indentation, trailing newline.
 - `/usr/share/playos/device-profile.sha256` — sha256sum-compatible sidecar
@@ -214,7 +217,8 @@ name `Generic fallback`, schema 0, empty hash, 1920x1080@60, required `input.bas
 `display.info` only) and logs one warning; it never aborts. Unknown keys are tolerated at
 runtime; a profile can never make absent hardware effective because of the probe
 intersection. The public change is additive: integer `PLAYOS_API_VERSION` stays `1`,
-library/package version is `0.6.0` (SONAME `libplayos.so.0` unchanged). `playos-init`
+library/package version is `0.11.0` (SONAME `libplayos.so.0` unchanged; S124 adds the
+`input.haptics`/`input.hotplug`/`input.gyro` capability ids). `playos-init`
 reads the same identity/hash with a minimal static parser, logs
 `[device] device profile id=... schema_version=1 sha256=...` and exposes
 `device_profile`, `device_profile_schema`, `device_profile_hash` in `QueryStatus`.

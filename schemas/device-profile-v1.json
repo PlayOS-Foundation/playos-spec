@@ -81,7 +81,10 @@
         "power.battery_limit": { "type": "boolean" },
         "power.tdp": { "type": "boolean" },
         "wireless.bluetooth": { "type": "boolean" },
-        "system.overlay": { "type": "boolean" }
+        "system.overlay": { "type": "boolean" },
+        "input.haptics": { "type": "boolean" },
+        "input.hotplug": { "type": "boolean" },
+        "input.gyro": { "type": "boolean" }
       }
     }
   },

@@ -92,7 +92,7 @@ extern "C" {
 ```c
 /* include/playos/playos.h — master version header */
 #define PLAYOS_API_VERSION_MAJOR  0
-#define PLAYOS_API_VERSION_MINOR  10
+#define PLAYOS_API_VERSION_MINOR  11
 #define PLAYOS_API_VERSION_PATCH  0
 #define PLAYOS_API_VERSION        1  /* integer for runtime checks */
 ```
@@ -203,27 +203,32 @@ int playos_lifecycle_fd(void);
 
 ### 5.3 `playos_input.h`
 
-Logical controller state. Hardware-agnostic.
+Logical controller state, controller identity/hotplug and haptics. Hardware-agnostic.
+The excerpt below matches `include/playos/playos_input.h` (button bit positions,
+reserved buttons and the S124 additive API).
 
 ```c
-typedef enum {
-    PLAYOS_BUTTON_SOUTH       = (1 << 0),   /* A on Xbox layout */
-    PLAYOS_BUTTON_EAST        = (1 << 1),   /* B */
-    PLAYOS_BUTTON_WEST        = (1 << 2),   /* X */
-    PLAYOS_BUTTON_NORTH       = (1 << 3),   /* Y */
-    PLAYOS_BUTTON_START       = (1 << 4),
-    PLAYOS_BUTTON_SELECT      = (1 << 5),
-    PLAYOS_BUTTON_DPAD_UP     = (1 << 6),
-    PLAYOS_BUTTON_DPAD_DOWN   = (1 << 7),
-    PLAYOS_BUTTON_DPAD_LEFT   = (1 << 8),
-    PLAYOS_BUTTON_DPAD_RIGHT  = (1 << 9),
-    PLAYOS_BUTTON_L1          = (1 << 10),
-    PLAYOS_BUTTON_R1          = (1 << 11),
-    PLAYOS_BUTTON_L3          = (1 << 12),  /* left stick click */
-    PLAYOS_BUTTON_R3          = (1 << 13),  /* right stick click */
-    /* PLAYOS_BUTTON_SYSTEM and PLAYOS_BUTTON_QUICK_MENU are reserved
-       and are never delivered to games. */
-} PlayOSButton;
+typedef uint32_t playos_button_mask_t;
+
+enum {
+    PLAYOS_BUTTON_SOUTH       = 1u << 0,   /* A on Xbox layout */
+    PLAYOS_BUTTON_EAST        = 1u << 1,   /* B */
+    PLAYOS_BUTTON_WEST        = 1u << 2,   /* X */
+    PLAYOS_BUTTON_NORTH       = 1u << 3,   /* Y */
+    PLAYOS_BUTTON_START       = 1u << 4,
+    PLAYOS_BUTTON_SELECT      = 1u << 5,
+    PLAYOS_BUTTON_SYSTEM      = 1u << 6,   /* reserved; never delivered */
+    PLAYOS_BUTTON_QUICK_MENU  = 1u << 7,   /* reserved; never delivered */
+    PLAYOS_BUTTON_DPAD_UP     = 1u << 8,
+    PLAYOS_BUTTON_DPAD_DOWN   = 1u << 9,
+    PLAYOS_BUTTON_DPAD_LEFT   = 1u << 10,
+    PLAYOS_BUTTON_DPAD_RIGHT  = 1u << 11,
+    PLAYOS_BUTTON_L1          = 1u << 12,
+    PLAYOS_BUTTON_R1          = 1u << 13,
+    PLAYOS_BUTTON_L3          = 1u << 14,  /* left stick click */
+    PLAYOS_BUTTON_R3          = 1u << 15,  /* right stick click */
+    PLAYOS_BUTTON_POWER       = 1u << 16,  /* reserved; never delivered */
+};
 
 typedef enum {
     PLAYOS_AXIS_LEFT_X        = 0,
@@ -236,23 +241,75 @@ typedef enum {
 } PlayOSAxis;
 
 typedef struct {
-    uint32_t buttons;                /* bitmask of PlayOSButton flags */
-    float    axes[PLAYOS_AXIS_COUNT]; /* sticks: [-1.0, 1.0]; triggers: [0.0, 1.0] */
-    uint64_t timestamp_us;           /* microseconds since system boot */
+    playos_button_mask_t buttons;      /* bitmask of button flags */
+    float                axes[PLAYOS_AXIS_COUNT]; /* sticks [-1,1]; triggers [0,1] */
+    uint64_t             timestamp_us; /* microseconds since system boot */
 } PlayOSControllerState;
 
-/* Returns 1 if the primary controller is connected. */
 int playos_input_controller_connected(void);
-
-/* Fills *state with the current controller snapshot. Returns 0 on success. */
 int playos_input_get_controller_state(PlayOSControllerState *state);
-
-/* Helper: returns non-zero if the given button flag is set in state->buttons. */
 static inline int playos_input_button_down(const PlayOSControllerState *state,
-                                           PlayOSButton button) {
-    return (state->buttons & (uint32_t)button) != 0;
-}
+                                           playos_button_mask_t button);
+
+/* Sprint 124 — controller identity, hotplug and haptics (additive) */
+#define PLAYOS_CONTROLLER_ID_MAX       64
+#define PLAYOS_CONTROLLER_NAME_MAX     128
+#define PLAYOS_CONTROLLER_CAP_HAPTICS  (1u << 0)
+#define PLAYOS_RUMBLE_MAX_DURATION_MS  5000u
+
+typedef struct {
+    int      connected;                         /* 1 when primary controller connected */
+    char     id[PLAYOS_CONTROLLER_ID_MAX];      /* "<bus>:<vendor>:<product>" lowercase hex; "" disconnected */
+    char     name[PLAYOS_CONTROLLER_NAME_MAX];  /* controller name; "" disconnected */
+    uint32_t capabilities;                      /* PLAYOS_CONTROLLER_CAP_*; 0 disconnected */
+    uint32_t generation;                        /* current hotplug generation */
+} PlayOSControllerInfo;
+
+int      playos_input_haptics_supported(void);
+int      playos_input_set_rumble(float low, float high, uint32_t duration_ms);
+int      playos_input_stop_rumble(void);
+uint32_t playos_input_controller_generation(void);
+int      playos_input_get_controller_info(PlayOSControllerInfo *out);
 ```
+
+**S124 semantics:**
+
+- `PLAYOS_BUTTON_SYSTEM`, `PLAYOS_BUTTON_QUICK_MENU` and `PLAYOS_BUTTON_POWER`
+  are reserved and masked from game-facing snapshots; the EC/N-KEY nodes stay
+  `root:root 0600` and no raw evdev handle is exposed.
+- `playos_input_haptics_supported()` returns 1 when a controller reports
+  `EV_FF` + `FF_RUMBLE` and the library's `O_RDWR` haptic handle opens, else 0
+  (never negative; stub backend always 0). Poll at ≤1 Hz.
+- `playos_input_set_rumble(low, high, duration_ms)`: `low` is the strong/low-
+  frequency motor, `high` the weak/high-frequency motor. Non-finite inputs →
+  `-EINVAL`; finite values clamp to `0..1` and map to `strong_magnitude`/
+  `weak_magnitude` `0..65535` rounded. `duration_ms == 0` stops any active
+  rumble (intensities are still validated first); non-zero clamps to
+  `1..PLAYOS_RUMBLE_MAX_DURATION_MS` (5000). Returns `0` accepted, `-EINVAL`
+  bad intensity, `-ENOTSUP` stub/controller lacks haptics or `O_RDWR`
+  unavailable, `-ENODEV` no controller connected, `-EIO` evdev failure. A new
+  call replaces any active effect; never blocks (no threads).
+- `playos_input_stop_rumble()` stops/erases the active effect: `0` stopped or
+  already idle, `-ENOTSUP` stub/no haptics, `-ENODEV` no controller, `-EIO`
+  evdev failure. The library also stops rumble on `BACKGROUND`, `SUSPEND` and
+  `TERMINATE` lifecycle events (both `playos_lifecycle_poll()` and
+  `playos_lifecycle_wait()`); `FOREGROUND`/`RESUME` do not clear it.
+- `playos_input_controller_generation()` is a monotonic per-process `uint32_t`
+  starting at 0, incremented on primary-controller connect, disconnect,
+  reconnect or identity (`id`) change; never resets (compare `!=`). Stub
+  always returns 0. Changes are observed on the next input/haptics/info/
+  generation call (lazy probe; absent rescans throttle 2 s).
+- `playos_input_get_controller_info(out)` returns `-1` only for NULL `out`;
+  otherwise fills `out` (including disconnected state) and returns `0`.
+  `capabilities` bit 0 (`PLAYOS_CONTROLLER_CAP_HAPTICS`) is set when the
+  connected controller reports `EV_FF` + `FF_RUMBLE`; `id` is
+  `bustype:vendor:product` lowercase hex from `EVIOCGID`; `name` from
+  `EVIOCGNAME` (truncated/NUL-terminated). Disconnected info has
+  `connected=0`, empty `id`/`name`, `capabilities=0`, current `generation`.
+- Bounded playback: kernel `ff_effect.replay.length` stops the hardware and a
+  monotonic deadline lazily stops/erases the effect on the next input/haptics/
+  lifecycle call. The existing `O_RDONLY` node cache is untouched; haptics use
+  a separate `O_RDWR|O_NONBLOCK|O_CLOEXEC` handle.
 
 ---
 
@@ -543,8 +600,8 @@ int playos_cloud_shell_get(const char *profile_id, const char *service,
 - The account daemon's `TicketReply` and trusted-shell `ServiceTicketReply`
   carry the additive `base_url` (and `title` for game tickets) fields; the
   companion `ServiceTicket` request requires a trusted peer.
-- `PLAYOS_API_VERSION` stays 1; `PLAYOS_API_VERSION_MINOR` is 10 and the library
-  version is 0.10.0 (additive symbols, SONAME `libplayos.so.0` unchanged).
+- `PLAYOS_API_VERSION` stays 1; `PLAYOS_API_VERSION_MINOR` is 11 and the library
+  version is 0.11.0 (additive symbols, SONAME `libplayos.so.0` unchanged).
 
 ### 5.11 `playos_store.h` (Sprint 24, additive — implemented)
 
@@ -633,8 +690,8 @@ int playos_store_poll(PlayOSStoreEvent *ev);
   `catalog_signature_invalid`, `package_unsupported_format`,
   `package_signature_invalid`, `package_hash_mismatch`, `api_too_new`,
   `arch_mismatch`, `insufficient_space`, `not_entitled`, `install_failed`).
-- `PLAYOS_API_VERSION` stays 1; `PLAYOS_API_VERSION_MINOR` is 10 and the library
-  version is 0.10.0 (additive symbols, SONAME `libplayos.so.0` unchanged).
+- `PLAYOS_API_VERSION` stays 1; `PLAYOS_API_VERSION_MINOR` is 11 and the library
+  version is 0.11.0 (additive symbols, SONAME `libplayos.so.0` unchanged).
 
 ---
 

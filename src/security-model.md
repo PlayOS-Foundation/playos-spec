@@ -126,7 +126,7 @@ A normal game **must not** be able to:
 |---|---|---|---|
 | `/dev/dri/card*` | `root:drm` | `0660` | ❌ Not in `drm` group |
 | `/dev/dri/renderD*` | `root:render` | `0660` | ✅ In `render` group (needed for Wayland/EGL) |
-| `/dev/input/event*` — gamepad (`045e:028e`) | `root:input` | `0660` | ✅ In `input` group (built-in controller via libplayos evdev) |
+| `/dev/input/event*` — gamepad (`045e:028e`) | `root:input` | `0660` | ✅ In `input` group; readable for input and writable for `FF_RUMBLE` haptics via libplayos (`O_RDWR` haptic handle, S124) |
 | `/dev/input/event*` — ASUS EC (`0b05:1abe`) | `root:root` | `0600` | ❌ Reserved (Command Center/M1-M2/brightness/volume/power); compositor/shell read as root |
 | `/run/playos/*.sock` | `root:playos-trusted` | `0660` | ❌ Not in `playos-trusted` |
 
@@ -173,6 +173,11 @@ Device-node access is enforced by Landlock + group membership, not by
 `ioctl` filtering. `/dev/dri` (render node) and `/dev/input` are granted
 via the Landlock allowlist and `render`/`input` group membership;
 `/dev/dri/card*` (primary nodes) remain denied via the `drm` group.
+`/dev/input` is granted read-write in Landlock (Sprint 124): the gamepad
+node's `root:input 0660` DAC already permits group write, and libplayos
+needs `write(EV_FF)` on an `O_RDWR` handle to upload/play `FF_RUMBLE`
+effects. The ASUS EC/N-KEY nodes remain protected by their `root:root 0600`
+DAC permissions; seccomp is unchanged.
 
 ---
 
@@ -191,7 +196,7 @@ Requires Linux ≥ 5.13 (ROG Ally ships with kernels that support this). Falls b
 | `/run/playos/` | Read + execute (Wayland socket path) |
 | `/lib`, `/usr/lib` | Read + execute (musl dynamic loader + shared libraries) |
 | `/dev/snd` | Read + write (ALSA PCM/control nodes) |
-| `/dev/input` | Read (built-in controller evdev nodes) |
+| `/dev/input` | Read + write (built-in controller evdev nodes; write for `FF_RUMBLE` haptics via libplayos, S124) |
 | `/dev/dri` | Read + write (DRM render node for client-side rendering) |
 | `/dev/shm` | Read + write + create + remove (wl_shm fallback) |
 | `/etc/asound.conf` | Read (single-file rule, optional) |
@@ -223,20 +228,28 @@ reaches a client, and are stripped from the game's view by the `libplayos`
 snapshot mask (`playos_input.c`). On the ROG Ally the controls are split across
 two evdev nodes:
 
-- **Gamepad** (`Microsoft X-Box 360 pad`, `045e:028e`, `event5`): face buttons,
-  sticks, triggers, d-pad, and **HOME** (`BTN_MODE`). Games read this node via
-  raw evdev; it stays in the `input` group.
-- **ASUS embedded controller** (`Asus Keyboard`, `0b05:1abe`, `event6/7/8`):
-  Command Center (`KEY_PROG1`/`KEY_PROG2`), M1/M2, brightness, volume, and
-  power/sleep. `99-playos-input.rules` moves these nodes to `root:root 0600`,
-  so a game (in `input`) cannot open them; the compositor and shell run as root
-  and still read them.
+- **Gamepad** (`Microsoft X-Box 360 pad`, `045e:028e`, `event6` on the
+  S124 dev image): face buttons, sticks, triggers, d-pad, and **HOME**
+  (`BTN_MODE`). Games read this node via libplayos evdev; it stays in the
+  `input` group. Since Sprint 124 the node is also writable in the sandbox so
+  libplayos can open a separate `O_RDWR` haptic handle for `FF_RUMBLE`
+  playback (the read-only node cache stays `O_RDONLY`); `EVIOCSFF` plus a
+  `write(EV_FF)` event drive the motors, and the kernel `replay.length` plus a
+  libplayos deadline stop them.
+- **ASUS embedded controller** (`Asus Keyboard`, `0b05:1abe`, `event7/8/9` on
+  the S124 dev image): Command Center (`KEY_PROG1`/`KEY_PROG2`), M1/M2,
+  brightness, volume, and power/sleep. `99-playos-input.rules` moves these
+  nodes to `root:root 0600`, so a game (in `input`) cannot open them; the
+  compositor and shell run as root and still read them. Landlock lists the
+  `/dev/input` directory read-write, but DAC still denies these nodes.
 
 HOME (`BTN_MODE`) lives on the gamepad node, so it is kept out of the game's
 snapshot by the mask + seat intercept (not by udev). The i8042 "AT Translated
-Set 2 keyboard" (`event3`) is left in `input` — it carries only volume/power/
-sleep/wakeup, with power/sleep intercepted at the seat and `reboot`
-seccomp-blocked.
+Set 2 keyboard" is left in `input` (or `root:root 0600` when udev isolates it)
+— it carries only volume/power/sleep/wakeup, with power/sleep intercepted at
+the seat and `reboot` seccomp-blocked. The libplayos API never exposes raw
+evdev handles or node paths; `playos_input_set_rumble()`/`stop_rumble()` and
+`playos_input_get_controller_info()` are the only game-facing surface.
 
 **Input routing hierarchy:**
 ```
