@@ -525,18 +525,32 @@ host values. Every classifier branch is covered by pure host tests with construc
   `quality: LOW profile: POWER_SAVE thermal: NORMAL ... display: EDID 60.0 Hz cap 33.3 ms
   (30 fps, 500 particles)`; PERF windows recorded (LOW p50 33.33 ms; BALANCED p50
   ~19.4 ms / ~53 fps), no errors beyond the expected touch-panel warning.
+- **Dev image follow-up (2026-12-30 23:20 UTC):** local `make ally-build` rebuilt the Ally
+  dev image (`rootfs.squashfs` 81 MB; `libplayos.so.0.10.0` with
+  `playos_power_get_quality_recommendation`; build-info spec `d689bad`);
+  `scripts/build-install-kernel.sh ally` refreshed `bzImage.install`; a dev-signed v3
+  bundle `dev-s125-20261230` (184 MB rootfs + boot) was applied over devd to the Ally
+  slot b (active b; slot a `0.3.55` retained as rollback). The native slot-b run (no bind
+  mount) with `/data/games/com.playos.sdk-reference` 1.0.3 logged `quality BALANCED ...
+  cap 16.7 ms target 60 fps particles 1000` and the 80% charge-limit transition
+  (`CHARGING 79%` → `CHARGING 80%` → `power UNKNOWN 80%`). The shipped `playos-samples`
+  package does not contain `sdk-reference`, so the sample stays a `/data/games` deploy.
+  Generated `output/` payloads and bundle are uncommitted.
 - **Commits:** platform-api `c47ecc1`, samples `8c6fe2b`, tools `d6a843f`, skills `41ab23b`,
   refdistro package/pins + spec/memorymap close-out in this change set.
 
 ### Parked checks
 
-- **AC/DC unplug on the Ally:** the device stayed on AC (`CHARGING 79%`); profile
+- **AC/DC unplug on the Ally:** the device stayed on AC (`AC0 online=1`; the battery
+  reached the 80% charge limit and reported `Not charging`, which the existing power
+  reader maps to `UNKNOWN` — the sample logged `power UNKNOWN battery 80%`). Profile
   transitions were exercised live and `ON_BATTERY` battery caps/boundaries (0/15/20/21/40/
-  41/80/-1/-2/101) are covered by host tests. A physical unplug/replug run remains open.
+  41/80/-1/-2/101) are covered by host tests. The physical unplug/replug run remains open.
 - **Thermal HOT/CRITICAL on hardware:** not induced (unsafe); host matrix covers WARM/HOT/
   CRITICAL and invalid enums; the Ally reported NORMAL during the run.
-- **Device image:** the Ally image `0.3.55` still ships `libplayos` 0.9.0; 0.10.0 was
-  validated through a reversible bind-mount. The next dev image must bundle 0.10.0
-  (`make ally-build`/release); no image rebuild was run in S125.
+- **Device image:** done in the 2026-12-30 follow-up — local `make ally-build` image
+  (`libplayos` 0.10.0 native) is active on Ally slot b with slot a `0.3.55` as rollback;
+  `sdk-reference` 1.0.3 remains in `/data/games` (the image's `playos-samples` package
+  does not ship it). The next published dev release (`dev-v*`) must still be cut by CI.
 - **Emulator:** 1.0.3 was not re-run in QEMU (prior 1.0.2 run PASSED 2026-12-28; S125
   treats emulator as build-only/no hardware claims).
