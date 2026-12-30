@@ -12,8 +12,8 @@ the official `/api/v1/marketplace/catalog.json` stays production-only and catalo
 compatible, while explicit channel catalogs are signed and readable; release notes and
 categories are validated and readable via the developer API.
 
-**Status:** 🟢 Ready for implementation (reviewed 2026-12-30) — decisions locked with exact
-storage, endpoints, CLI client/grant, channel/DB model, validation limits and repo tasks.
+**Status:** ✅ Done (2026-12-30) — implemented, locally rehearsed and deployed to the live VPS;
+see Result.
 
 **Sequencing:** Requires S117 (marketplaced), S118/S120 (public VPS + hardening),
 S103/S101/S27 (public identity, BFF, realm roles/clients), S132 (delta index/upload is
@@ -493,13 +493,13 @@ image defconfig.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S126-T1 | Lock the contract in spec docs + OpenAPI: marketplace.md (publisher onboarding, channels, metadata), store-tooling.md (CLI auth + publish flags), identity docs (playos-cli/accountd clients), `api/marketplace-v1.yaml` schemas/paths, realm/env plan | `playos-spec`, `playos-marketplace` | not started |
-| S126-T2 | Implement marketplaced channels + metadata: migration 0003 + prod backfill, `package_channels`/audit repository methods (Postgres + memory), channel publish/unpublish/list + prod-only `catalog.json` + signed `?channel=` catalogs, metadata upload/PUT validation, DTO fields, admin audit list, Go tests (incl. legacy S117/S132/S133 invariants) | `playos-marketplace` | not started |
-| S126-T3 | Implement accountd publisher applications/approval: migration 0002, storage/validation/rate/audit, role parsing in `internal/auth`, `playos-accountd` Keycloak realm-role grant (least privilege + `apply-secrets.sh`), `/api/v1/publisher/*` endpoints + admin checks + tests; realm `playos-cli` client/mappers/render; env client lists (`PLAYOS_ALLOWED_CLIENTS`, `PLAYOS_MARKETPLACE_CLIENTS`) in compose/example/scripts/tests | `playos-cloud` | not started |
-| S126-T4 | Implement BFF session access/refresh token + roles and `/publisher` + `/publisher/api/*` proxy (me/apply/admin; same-origin CSRF check; redaction) with tests; Foundation `publish.html` + playos.dev publisher link; `check-public-auth.sh` green | `playos-cloud`, `playos-foundation` | not started |
-| S126-T5 | Implement CLI: `playos auth login/status/logout` (device grant, 0600 cache, refresh/revoke, JSON), `playos publish` cached token resolution + `--channel/--release-notes-file/--category`, deltas prod-only behavior, unit tests + docs/checker/AGENTS updates | `playos-tools` | not started |
-| S126-T6 | Verify end-to-end and (operator-gated) deploy: local `test-public-local.sh` rehearsal (apply → approve → publisher token → draft → channel catalogs → prod-only device catalog; permission negatives; CLI fixture), realm apply/drift, rebuild/redeploy `accountd`/`web`/`marketplaced` + VPS env/migrations, live smoke/audit/evidence and parked checks; docs/security audit updates | `playos-marketplace`, `playos-cloud`, `playos-tools` | not started |
-| S126-T7 | Close-out: Result write-up, pins, roadmap/STATUS/MODULES, `check-sprints.sh` + `mdbook build` + `check-map.sh` | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S126-T1 | Lock the contract in spec docs + OpenAPI: marketplace.md (publisher onboarding, channels, metadata), store-tooling.md (CLI auth + publish flags), identity docs (playos-cli/accountd clients), `api/marketplace-v1.yaml` schemas/paths, realm/env plan | `playos-spec`, `playos-marketplace` | done |
+| S126-T2 | Implement marketplaced channels + metadata: migration 0003 + prod backfill, `package_channels`/audit repository methods (Postgres + memory), channel publish/unpublish/list + prod-only `catalog.json` + signed `?channel=` catalogs, metadata upload/PUT validation, DTO fields, admin audit list, Go tests (incl. legacy S117/S132/S133 invariants) | `playos-marketplace` | done |
+| S126-T3 | Implement accountd publisher applications/approval: migration 0002, storage/validation/rate/audit, role parsing in `internal/auth`, `playos-accountd` Keycloak realm-role grant (least privilege + `apply-secrets.sh`), `/api/v1/publisher/*` endpoints + admin checks + tests; realm `playos-cli` client/mappers/render; env client lists (`PLAYOS_ALLOWED_CLIENTS`, `PLAYOS_MARKETPLACE_CLIENTS`) in compose/example/scripts/tests | `playos-cloud` | done |
+| S126-T4 | Implement BFF session access/refresh token + roles and `/publisher` + `/publisher/api/*` proxy (me/apply/admin; same-origin CSRF check; redaction) with tests; Foundation `publish.html` + playos.dev publisher link; `check-public-auth.sh` green | `playos-cloud`, `playos-foundation` | done |
+| S126-T5 | Implement CLI: `playos auth login/status/logout` (device grant, 0600 cache, refresh/revoke, JSON), `playos publish` cached token resolution + `--channel/--release-notes-file/--category`, deltas prod-only behavior, unit tests + docs/checker/AGENTS updates | `playos-tools` | done |
+| S126-T6 | Verify end-to-end and (operator-gated) deploy: local `test-public-local.sh` rehearsal (apply → approve → publisher token → draft → channel catalogs → prod-only device catalog; permission negatives; CLI fixture), realm apply/drift, rebuild/redeploy `accountd`/`web`/`marketplaced` + VPS env/migrations, live smoke/audit/evidence and parked checks; docs/security audit updates | `playos-marketplace`, `playos-cloud`, `playos-tools` | done |
+| S126-T7 | Close-out: Result write-up, pins, roadmap/STATUS/MODULES, `check-sprints.sh` + `mdbook build` + `check-map.sh` | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done |
 
 ---
 
@@ -597,4 +597,74 @@ image defconfig.
 
 ## Result
 
-**Closed:** — (filled at close-out).
+**Closed:** 2026-12-30 — see `playos-memorymap/STATUS.md` and the live VPS evidence below.
+
+### Implemented
+
+- **`playos-marketplace` (`5b7b863`)** — migration `0003_release_channels.sql`
+  (`package_channels` dev/beta/prod with prod backfill, `release_notes`, `categories`,
+  `marketplace_audit`), channel publish/unpublish/list + admin audit endpoints, signed
+  per-channel catalogs (`catalog.json?channel=beta|dev`, official catalog stays prod-only;
+  invalid channel → 400 `invalid_channel`), metadata validation + `PUT .../metadata` +
+  upload fields, DTO fields, OpenAPI and tests.
+- **`playos-cloud` (`e4564f0`, `20f0dd5`)** — accountd publisher applications/approval
+  (`internal/publisher`, migration `0002_publisher_applications.sql`,
+  `/api/v1/publisher/*`, admin list/approve/reject, Keycloak realm-role grant via the
+  `playos-accountd` service account with `kc-admin-api` client scope and `view-realm`,
+  append-only `publisher_application_events`); BFF in-memory access/refresh tokens +
+  realm roles and `/publisher`, `/publisher/api/{me,apply,admin/*}` proxy with same-origin
+  CSRF checks; public `playos-cli` device-grant client (no PKCE), `playos-cli` in the realm
+  template/rendered client-role map; `apply-secrets.sh` creates/normalizes `playos-cli`
+  user-preservingly; client env defaults; contract/smoke/audit/local-rehearsal updates.
+- **`playos-foundation` (`b9400ea`)** — PlayOS-themed `site/publish.html` +
+  `assets/publisher.js` + `assets/publish.css` (signed-out/sign-in, application form and
+  status, publisher quick start, admin approval queue) and the `index.html` "Become a
+  publisher" link to `https://auth.playos.dev/publisher`.
+- **`playos-tools` (`57d3a9c`)** — `playos auth login|status|logout` (OAuth 2.0 device
+  grant, atomic `0600` cache in a `0700` dir, token redaction, refresh, revoke),
+  `playos publish` cached-token resolution and `--channel`/`--release-notes-file`/
+  `--category`, multipart metadata fields, channel catalog URLs; tests and docs.
+- **`playos-spec` (`f71b1f6` + close-out)** — contract text in `marketplace.md`,
+  `store-tooling.md`, `identity-backbone.md` (§9 onboarding) and `cloud-services.md`.
+
+### Evidence
+
+- **Host:** `playos-cloud` go test/vet and `playos-marketplace` go test/vet green;
+  SDK tests **153/153**; `check-sdk-docs.sh` **529/0**; `security-audit.sh --static`
+  0 failures/0 warnings; `test-public-config.sh` OK; contract tests **20/20** (2 skipped:
+  second tenant + broker callback); `check-public-auth.sh` OK; `check-sprints.sh`
+  147/0; `mdbook build` OK.
+- **Local disposable public-stack rehearsal (`identity/scripts/test-public-local.sh`)
+  PASS** — apply → admin approve (role grant) → `playos auth login` device flow with
+  `playos-cli` (0600 cache) → `playos publish --channel beta` with release notes/category
+  → signed beta catalog contains the package while the official prod catalog stays
+  empty → promote to prod → official catalog contains it → channel unpublish removes
+  beta while prod remains → logout/`auth_required`; `marketplace_audit` has 2
+  `channel_publish` + 1 `channel_unpublish` rows and `publisher_application_events` has
+  `submitted,approved`.
+- **Live VPS (`2.31.11.15`, 2026-12-30):** PostgreSQL + restic backup taken
+  (`20261230T224741Z`); pulled cloud `e4564f0`/`20f0dd5`, marketplace `5b7b863`,
+  foundation `b9400ea`; `.env` client lists updated; `apply-secrets.sh` applied the realm
+  user-preservingly (created `playos-cli`, added `kc-admin-api` + `view-realm` to
+  accountd, normalized `playos-cli` redirect/web origins); `accountd`, `web`,
+  `marketplaced` rebuilt and healthy (migrations ran); `check-drift.sh` clean;
+  `public-smoke.sh` OK (`/publisher` 200, `/api/v1/publisher/application` 401);
+  `marketplace-smoke.sh` OK (official catalog 46 items, `?channel=beta|dev` signed 0
+  items, invalid channel 400, admin audit 401); `security-audit.sh` **0 failures /
+  4 warnings** (host packages upgradable, Keycloak writable-rootfs exception, SMTP and
+  offsite restic operator actions — pre-existing).
+- **Rollback:** previous commits (`cloud 405a8c7`, `marketplace 3bcbacf`,
+  `foundation 2afe9f4`) plus `docker compose up -d --build`; DB dumps from
+  `20261230T224741Z`; `.env.bak-s126` retained on the VPS.
+
+### Parked checks
+
+- Live production walkthrough with a real PlayOSUniverse account on the VPS (player
+  applies at `https://auth.playos.dev/publisher` → admin approves → `playos auth login`
+  → `playos publish --channel beta|prod`): covered end-to-end in the disposable local
+  public-stack rehearsal and CLI/Go tests; live smoke/drift/audit verify the routes,
+  client and catalogs without mutating production content.
+- VPS publisher-page visual pass (headless/static checks and local rehearsal cover the
+  page markup and assets; no browser screenshot on production).
+- `playos accountd` live registration/account-creation path unchanged and not re-tested
+  on the VPS beyond the client-credentials contract check.
