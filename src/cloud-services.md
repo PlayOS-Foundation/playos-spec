@@ -31,7 +31,7 @@
 
 | Service | Go binary | Database/role | Caddy route |
 |---|---|---|---|
-| Accounts/tickets (existing) | `cmd/accountd` | `playos_account` | `/api/v1/account*`, `/api/v1/accounts*`, `/api/v1/tickets`, `/api/v1/.well-known/jwks.json` |
+| Accounts/tickets (existing) | `cmd/accountd` | `playos_account` | `/api/v1/account*`, `/api/v1/accounts*`, `/api/v1/tickets`, `/api/v1/publisher/*`, `/api/v1/.well-known/jwks.json` |
 | Leaderboards (P4) | `cmd/leaderboardd` | `playos_leaderboards` | `/api/v1/leaderboards/*` |
 | Achievements (P5) | `cmd/achievementd` | `playos_achievements` | `/api/v1/achievements/*` |
 | Future P2/P3/P6 | `cmd/<service>d` | `playos_<service>` | `/api/v1/<service>/*` |
@@ -67,6 +67,16 @@ A service must:
 Browser/trusted-admin operations may use a Keycloak access token instead of a game
 ticket; role checks use the realm `roles` claim (`admin`, `publisher`). Game tickets never
 grant admin/publisher capabilities. v1 public game endpoints accept only service tickets.
+
+`accountd` also owns publisher onboarding (Sprint 126): `GET
+/api/v1/publisher/application`, `POST /api/v1/publisher/applications` (player),
+`GET /api/v1/publisher/applications` and `POST
+/api/v1/publisher/applications/{id}/approve|reject` (admin only). Approvals grant
+the Keycloak `publisher` realm role through the `playos-accountd` service
+account and append rows to `publisher_application_events`. The BFF at
+`auth.playos.dev` exposes the same flows to the browser at `/publisher` and
+`/publisher/api/*` using the session access token (see `identity-backbone.md`
+§9).
 
 ### 2.3 Request conventions
 

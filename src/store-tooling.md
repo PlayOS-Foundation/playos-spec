@@ -6,7 +6,9 @@
 > implements Part X (packaging) and Part XI (catalog + publishing) for P1. The
 > on-device client (P2) is specified in Sprint 24; the hosted API (v2) is implemented in
 > Sprint 117 (`marketplaced`, `playos publish --store <http(s)-url> --token`), with VPS
-> deployment in Sprint 118; this
+> deployment in Sprint 118 and publisher onboarding, CLI auth and release channels in
+> Sprint 126 (`playos auth login|status|logout`, `playos publish --channel
+> --release-notes-file --category`); this
 > chapter is the contract for `playos-tools` — the SDK lives at
 > `playos-tools/sdk/`, the standalone tools at `playos-tools/tools/`.
 
@@ -25,7 +27,8 @@
 | `playos store sign-catalog` | `playos-tools` | Store operators / CI | Re-sign `catalog.json` |
 | `playos store verify` | `playos-tools` | Store operators / CI | Validate catalog schema, signature and local package hashes/sizes |
 | `playos store serve` | `playos-tools` | Developers | Serve a store over HTTP on the LAN |
-| `playos publish` | `playos-tools/sdk` | Developers | Publish a `.gpk` to a store (v1: stage local; later: hosted API) |
+| `playos publish` | `playos-tools/sdk` | Developers | Publish a `.gpk` to a static store or hosted API (channels, release metadata, cached auth) |
+| `playos auth login\|status\|logout` | `playos-tools/sdk` | Developers | Sign the CLI in to PlayOSUniverse (OAuth device grant, cached token) for hosted publishing |
 
 All commands accept `--json` and emit one JSON object on stdout for success and
 failure (diagnostics on stderr).
@@ -213,12 +216,23 @@ SDK-side publisher (SDK-first: no device required):
   `--key` remains the package verification public key for static stores;
   `--delta-key` is the delta signing seed (default `PLAYOS_DEV_KEY` >
   `~/.playos/dev-key.sec`).
-- **v2 (hosted API, Sprint 117/132):** `playos publish --store <http(s)-url>
-  --token <t> [--no-publish] [--no-delta] [--delta-from OLD.gpk]... [--key SEED]
-  [--json] <file.gpk>` streams the package as a multipart upload to
-  `<base>/api/v1/marketplace/packages` (`Authorization: Bearer <t>`;
-  `PLAYOS_MARKETPLACE_TOKEN` is the env fallback; token is never printed) and,
-  unless `--no-publish`, calls the `/publish` endpoint. The store verifies the
+- **v2 (hosted API, Sprint 117/132/126):** `playos publish --store <http(s)-url>
+  [--token <t>] [--channel dev|beta|prod]... [--release-notes-file FILE]
+  [--category SLUG]... [--no-publish] [--no-delta] [--delta-from OLD.gpk]...
+  [--key SEED] [--json] <file.gpk>` streams the package as a multipart upload
+  to `<base>/api/v1/marketplace/packages` (`Authorization: Bearer <t>`) and,
+  unless `--no-publish`, publishes the requested channels (default `prod`;
+  `prod` uses the legacy `/publish` endpoint, `dev`/`beta` use
+  `/channels/{channel}/publish`). Token resolution order is `--token` >
+  `PLAYOS_MARKETPLACE_TOKEN` > the `playos auth` cached access token
+  (refreshed once when expired or on 401); with no credential the command
+  fails with exit 1 and `auth_required` plus a hint to run `playos auth login`.
+  Tokens are never printed. Optional metadata: `--release-notes-file` (≤ 4000
+  UTF-8 bytes, `\n`/`\t` only) and repeated `--category` (≤ 8 slugs matching
+  `^[a-z0-9][a-z0-9-]{0,23}$`) are validated client-side and sent as multipart
+  fields (`release_notes`, comma-separated `categories`); invalid input fails
+  with exit 2 (`invalid_metadata`/`usage`). These flags are rejected for
+  static-store directories (usage error). The store verifies the
   package signature/hashes against its allowed package-signer keys (no
   server-side re-signing) and signs `catalog.json` with its store key. After
   full publish (unless `--no-publish`/`--no-delta`), it generates signed `.gpd`
@@ -236,9 +250,38 @@ SDK-side publisher (SDK-first: no device required):
   `delta_conflict`, 413→`payload_too_large`, 400/422→the store's validation
   code (`invalid_signature`, `unsafe_path`, `invalid_header`, `hash_mismatch`,
   `bad_merkle`, `delta_target_mismatch`, `delta_base_missing`, `delta_too_large`,
-  else `invalid_package`), network/5xx→`store_error` (exit 1; usage 2).
-  `--token` with a local store directory is a usage error. Server contract:
-  `playos-marketplace/api/marketplace-v1.yaml` and `docs/selfhost.md`.
+  `invalid_channel`, `invalid_metadata`, else `invalid_package`),
+  network/5xx→`store_error` (exit 1; usage 2).
+  `--token` with a local store directory is a usage error. JSON result gains
+  `channels`, `release_notes`, `categories` when present and
+  `channel_catalog_urls` for non-prod channel catalogs (`?channel=beta|dev`).
+  Server contract: `playos-marketplace/api/marketplace-v1.yaml` and
+  `docs/selfhost.md`.
+
+### `playos auth login|status|logout` (Sprint 126)
+
+CLI authentication uses the public Keycloak client `playos-cli` with the OAuth
+2.0 Device Authorization Grant (RFC 8628; no client secret, no loopback
+redirect):
+
+- `playos auth login [--issuer URL] [--store URL] [--no-browser] [--json]`
+  defaults the issuer to `https://auth.playos.dev` (realm
+  `<issuer>/realms/playos`), prints/emits `verification_uri_complete` (or the
+  verification URI and user code), opens the browser unless `--no-browser`, and
+  polls the token endpoint honoring `interval` and `authorization_pending`/
+  `slow_down`/`expired_token`/`access_denied`. The `--store` value is saved as
+  the default hosted store.
+- Token cache: `$XDG_CONFIG_HOME/playos/auth.json` (fallback
+  `~/.config/playos/auth.json`), directory `0700`, file `0600`, written
+  atomically (temp + rename): `{v:1, issuer, client_id:"playos-cli",
+  access_token, refresh_token, expires_at, default_store, username, subject}`.
+  Tokens are never printed (including `--json`) or logged.
+- `playos auth status [--json]` reports issuer, username/subject, expiry,
+  default store, cache path and whether the file mode is `0600`; it exits 1
+  with `auth_required` when not signed in.
+- `playos auth logout [--json]` best-effort revokes the refresh token at
+  `/protocol/openid-connect/revoke`, deletes the cache and succeeds when the
+  cache is absent.
 
 ## 7. Key management
 

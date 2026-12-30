@@ -211,7 +211,7 @@ signatures) with these public and publisher endpoints (full contract:
   (range/ETag).
 - Publisher endpoints require a Keycloak OIDC access token (RS256, issuer
   `https://auth.playos.dev/realms/playos`, allowed `azp`/`aud` clients
-  `playos-web`/`playos-publisher`) with realm role `publisher` or `admin`:
+  `playos-web`/`playos-publisher`/`playos-cli`) with realm role `publisher` or `admin`:
   `POST /api/v1/marketplace/packages` (multipart `.gpk`; the server re-verifies
   GPK1 structure, compatibility, signature against the configured allowed
   package-signer key(s), per-file SHA-256/Merkle and canonical manifest, then
@@ -246,6 +246,44 @@ signatures) with these public and publisher endpoints (full contract:
   [--delta-from old.gpk]... [--json] <file.gpk>` uploads and (unless
   `--no-publish`) publishes; it then auto-generates/uploads deltas when
   possible; see `store-tooling.md` §6 and §7.2.
+- **Publisher onboarding (Sprint 126):** a signed-in PlayOSUniverse player
+  applies for publisher access at `https://auth.playos.dev/publisher` (BFF
+  page served from the `playos-foundation` site; session proxy
+  `/publisher/api/*`) or directly at `accountd` `POST
+  /api/v1/publisher/applications`. An `admin` lists pending applications and
+  approves or rejects them (`/api/v1/publisher/applications...`). Approval
+  grants the Keycloak `publisher` realm role through the `playos-accountd`
+  service account and is audited in `publisher_application_events`; no manual
+  Keycloak administration is required. Contract details are in
+  `identity-backbone.md` §9 and `cloud-services.md` §2.
+- **Release channels (Sprint 126):** packages carry channel memberships
+  `dev`, `beta`, `prod` (`package_channels`). Upload creates a private draft
+  with no channel; the legacy `POST .../publish|unpublish` endpoints
+  publish/remove `prod`, and `POST
+  .../packages/{app_id}/{version}/channels/{channel}/publish|unpublish`
+  promote/demote a channel (`GET .../channels` lists memberships). A package
+  is `published` iff it has at least one active channel. Channel changes
+  append `marketplace_audit` rows readable by admins at
+  `GET /api/v1/marketplace/admin/audit`. `GET
+  /api/v1/marketplace/catalog.json` (or `?channel=prod`) stays the official
+  prod-only signed `catalog-v1`; `?channel=beta|dev` returns a store-key-signed
+  `catalog-v1` of that channel's active packages (same schema and signing;
+  invalid channel → 400 `invalid_channel`). `deltas.json` and delta downloads
+  stay prod-only. **Channel visibility is not confidentiality:** active
+  `dev`/`beta` packages remain downloadable by URL; only drafts and
+  unpublished packages are private (v1 free content has no DRM).
+- **Release metadata (Sprint 126):** optional `release_notes` (≤ 4000 UTF-8
+  bytes, no control chars except `\n`/`\t`, trimmed) and `categories` (≤ 8
+  unique slugs `^[a-z0-9][a-z0-9-]{0,23}$`) are accepted as multipart fields
+  on upload and via `PUT /api/v1/marketplace/packages/{app_id}/{version}/metadata`
+  (owner/admin, audited as `metadata_update`); invalid input → 400
+  `invalid_metadata`. They are returned on package DTOs (and public app
+  detail) and are never added to `catalog-v1`.
+- `playos publish` resolves credentials from `--token` >
+  `PLAYOS_MARKETPLACE_TOKEN` > the `playos auth` cached token (refreshed once
+  on expiry); `--channel dev|beta|prod` (repeatable, default `prod`),
+  `--release-notes-file FILE` and `--category SLUG` (repeatable, ≤ 8) are
+  available for hosted stores. See `store-tooling.md` §6.
 
 ### 7.2 Delta packages and the signed `deltas.json` index (Sprint 132)
 
@@ -423,6 +461,7 @@ otherwise forward immediately to the hosted login/register flow.
   (same-site `playos.dev`) with `credentials: 'include'`. Sessions remain in-memory; a BFF
   restart signs players out.
 
-**Out of scope:** publisher self-service (Sprint 126), payments, entitlement/library UI,
-device install flows (the in-device Store remains canonical), and any catalog/format or
-worker/device change. `deltas.json` availability on the VPS stays governed by Sprint 132.
+**Out of scope:** payments, moderation/ratings, entitlement/library UI, device install
+flows (the in-device Store remains canonical), and any catalog/format or worker/device
+change. `deltas.json` availability on the VPS stays governed by Sprint 132. Publisher
+self-service, channels and release metadata are Sprint 126 (§7.1).

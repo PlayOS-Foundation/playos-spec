@@ -15,7 +15,9 @@ One identity system, three consumers:
 |---|---|---|
 | Website SignUp/SignIn (Sprint 26) | `playos-web` | Authorization code + PKCE (public client) |
 | PlayOS device linking (Sprint 25) | `playos-device` | OAuth2 device authorization grant |
-| Publisher/SDK tooling (future) | `playos-sdk` | Client credentials (machine-to-machine) |
+| SDK CLI publishing (Sprint 126) | `playos-cli` | OAuth2 device authorization grant (public client) |
+| Publisher/SDK tooling (machine-to-machine) | `playos-publisher` | Client credentials |
+| Account service admin (Sprint 25/126) | `playos-accountd` | Client credentials (least-privilege realm-management service account) |
 
 ## 2. Realm and roles
 
@@ -23,8 +25,8 @@ One identity system, three consumers:
   documented scaling path).
 - Realm roles: **`admin`**, **`player`**, **`publisher`**.
   - `player` — default for every self-registration and social login.
-  - `publisher` — granted by an admin (later automated by marketplace
-    publisher onboarding, Sprint 24+).
+  - `publisher` — granted only after admin approval of a publisher
+    application (Sprint 126, §9); never self-assigned.
   - `admin` — bootstrapped out-of-band; never self-assignable.
 - Role claims: access tokens carry a `roles` claim (realm roles) so platform
   services authorize without extra calls.
@@ -61,7 +63,8 @@ provider), with scopes limited to `openid profile email`.
   `email`, `email_verified`, `preferred_username`, `roles`, `tenant`.
   The reference realm emits `tenant=playos`; per-tenant realms emit their own
   tenant value. Both tokens for both clients must carry the full claim set.
-- **Device authorization grant** (for `playos-device`) follows RFC 8628:
+- **Device authorization grant** (for `playos-device` and `playos-cli`)
+  follows RFC 8628:
   `device_code`, `user_code` (short, e.g. `ABCD-EFGH`), `verification_uri`,
   `verification_uri_complete`, `interval` (≥ 5 s), `expires_in`.
 - Refresh tokens are long-lived and revocable; the on-device daemon
@@ -97,8 +100,51 @@ provider), with scopes limited to `openid profile email`.
 3. No service other than the backbone stores passwords; the backbone itself
    never logs them.
 4. IdP callbacks require HTTPS except on localhost.
+5. Sprint 126: the SDK CLI uses `playos-cli` (public device grant) with
+   `preferred_username`, `email`, `email_verified`, `tenant` and `roles`
+   claims identical to `playos-web`; `playos-cli` is listed in accountd's
+   `PLAYOS_ALLOWED_CLIENTS` and marketplaced's `PLAYOS_MARKETPLACE_CLIENTS`.
 
 ## 8. Out of scope (v1)
 
 - Payments/billing, MFA (TOTP later), passkeys (later), custom admin UI,
   SCIM provisioning, federation protocols beyond OIDC/OAuth2.
+
+## 9. Publisher onboarding (Sprint 126)
+
+Publisher access is self-service to apply and admin-approved to grant:
+
+- **Application (`accountd`, Postgres `playos_accounts`):** migration
+  `0002_publisher_applications.sql` adds `publisher_applications` (pending,
+  approved, rejected; one pending row per tenant+subject) and the append-only
+  `publisher_application_events` audit trail (`submitted`, `approved`,
+  `rejected`, `role_grant_failed`).
+- **Endpoints (`https://auth.playos.dev/api/v1/publisher/...`, Bearer token
+  validated by accountd's existing validator with realm-role parsing):**
+  - `GET /application` — caller's `role` (`publisher`/`none`) and latest
+    application (any authenticated player).
+  - `POST /applications` — submit `{publisher_name (2–80), website? (https,
+    ≤ 200), reason (10–1000)}`; 409 `application_pending` /
+    `already_publisher`, 400 `invalid_request`.
+  - `GET /applications?status=&limit=` — `admin` only, newest first.
+  - `POST /applications/{id}/approve` — `admin` only; grants the Keycloak
+    realm role `publisher` to the applicant via the `playos-accountd` service
+    account, then marks the application approved (audited); idempotent for
+    approved rows; `502 role_grant_failed` leaves it pending and audited.
+  - `POST /applications/{id}/reject` — `admin` only, optional `{"reason"}`
+    (≤ 500 chars).
+- **BFF browser surface (`auth.playos.dev`, `playos-cloud` `internal/web`,
+  UI from `playos-foundation/site/publish.html`):** session now keeps
+  `access_token`/`refresh_token` in memory only (never rendered/logged, one
+  refresh on expiry) and parses realm roles from the ID token; routes
+  `GET /publisher`, `GET /publisher/api/me`, `POST /publisher/api/apply`, and
+  admin-only `GET /publisher/api/admin/applications` + `POST
+  /publisher/api/admin/applications/{id}/approve|reject` (same-origin
+  check; accountd re-checks the admin role). Caddy needs no change: `/api/*`
+  already reaches accountd and the default auth-host handler reaches the BFF.
+- **Eligibility:** any authenticated PlayOSUniverse account (`sub` present +
+  allowed client + tenant); `email_verified` is not required (SMTP not live).
+  Admin approval is the trust gate.
+- **Service account permissions:** `playos-accountd` keeps least privilege
+  (`manage-users`, `view-users`; `view-realm` is added only if role lookup
+  requires it); it never gets `manage-realm`.
