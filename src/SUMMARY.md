@@ -213,6 +213,7 @@
 - [Sprint 131 — Crash Reporting, Diagnostics and Support Bundles](sprints/Sprint-131.md)
 - [Sprint 132 — Delta and Patch-Based App Updates](sprints/Sprint-132.md)
 - [Sprint 133 — PlayOS Store Web Portal (Player Storefront)](sprints/Sprint-133.md)
+- [Sprint 134 — Cloud Saves Rollout, Release and Verification (S127 Follow-ups)](sprints/Sprint-134.md)
 - [Post-MVP Features](post-mvp.md)
 - [Networking Options — Wi-Fi & Bluetooth](sprints/network-options.md)
 - [ROG Ally Input Handling](sprints/input-handling.md)
