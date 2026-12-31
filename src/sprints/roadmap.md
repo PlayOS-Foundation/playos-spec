@@ -66,7 +66,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [17](Sprint-17.md) | Touch Input + On-Screen Keyboard (OSK) | Touch end-to-end (compositor → raylib backend) plus a reusable system OSK |
 | [18](Sprint-18.md) | LVGL Shell UI (themed) | Full LVGL widget-layer shell UI with Dark/Blue themes; raylib drawing path retired after on-device validation |
 | [19](Sprint-19.md) | Marketplace Assessment (Post-MVP) | Assessment and spec-first sequencing only — no marketplace code |
-| [20](Sprint-20.md) | Native Media & Browser Client Strategy (Post-MVP) | Assessment of native Spotify/YouTube/YouTube Music/browser clients — Netflix out of scope |
+| [20](Sprint-20.md) | Native Media & Native Browser Client Strategy (Post-MVP) | Assessment of native Spotify/YouTube/YouTube Music clients and a PlayOS-native browser app (WPE WebKit embed; foundation BF-1…BF-8) — Netflix out of scope — **assessment refreshed 2026-12-31** |
 | [21](Sprint-21.md) | Multiple Local User Profiles | Path-scoped console profiles: per-profile saves/settings/screenshots, shared games, `PLAYOS_PROFILE_ID` + profile-scoped Landlock |
 | [22](Sprint-22.md) | LVGL Shell UI Spike (Post-MVP) | Gated LVGL-via-raylib texture spike with controller navigation + go/no-go — no shell port |
 | [23](Sprint-23.md) | Internet Update Delivery (GitHub Releases) | Signed manifest + HTTPS download into the existing A/B engine; manual check, `playos-init`-owned |
@@ -518,7 +518,7 @@ dependency fan-out, and parallel safety.
 | 7 | [95](Sprint-95.md) — SDK Developer Content, API Cookbook and Agent Integration | M (SDK content) | **done** (2026-12-28; `playos-tools` `b6c3951`, `playos-samples` `1a63d43`, `playos-skills` `6393a66`; 95/95 SDK tests, 396 doc/API checks, 11 template builds, smoke + C++ check + emulator sdk-reference run) | Rich `raylib-2d-starter`, updated quickstart + cookbook/API reference/porting/CI/troubleshooting docs, C++ header check, refreshed sample evidence, consolidated skill/agent-path fixture; hosted publish/store docs included |
 | 8 | [65](Sprint-65.md) → [66](Sprint-66.md) — Opt-in profiling image → optional on-device performance HUD | D (optional) | optional / after the SDK developer-platform track or to fill a gap | Separate defconfig only; HUD after S65 (user value lower than SDK follow-ups) |
 | 9 | [133](Sprint-133.md) — PlayOS Store Web Portal (Player Storefront) | E (Store web) | **done 2026-12-29** (`playos-marketplace` `21488d0`, `playos-cloud` `f5baaff`, `playos-foundation` `2afe9f4`; live `store.playos.dev`); after S118/S120/S103/S119/S121; independent of S125–S132 | PlayOS-themed storefront embedded in `marketplaced` (same-origin catalog/packages), signed-out front page, PlayOSUniverse sign-in via the `auth.playos.dev` BFF (allowlisted `next` + exact-origin CORS), playos.dev session-aware Store link, VPS deploy + smoke/audit green; live real-account browser walkthrough parked; no device/image changes, publisher self-service stays S126 |
-| — | [20](Sprint-20.md) — Native media/browser client strategy | — | assessment only, unscheduled | No implementation work approved |
+| — | [20](Sprint-20.md) — Native media & native browser client strategy | — | assessment only, unscheduled (**refreshed 2026-12-31**: native-browser foundation BF-1…BF-8, WPE WebKit embed model, keyboard/mouse + sandbox + packaging gaps) | No implementation work approved |
 
 **Store web portal (S133, done 2026-12-29):** the PlayOS-themed player storefront at
 `store.playos.dev` is live (embedded in `marketplaced`, signed-out front page, sign-in via
@@ -621,7 +621,7 @@ refresh/workflow dispatch, on-device 3-strike rollback, older device/human check
 ### Housekeeping / later
 
 - [18](Sprint-18.md) — superseded by [28](Sprint-28.md)–[29](Sprint-29.md); T11/T12 cancelled
-- [20](Sprint-20.md) — media/browser assessment (not started)
+- [20](Sprint-20.md) — media & native-browser assessment (refreshed 2026-12-31; assessment only, BF-1…BF-8 foundation defined)
 - Device-verification closes: 13, 13.6, 13.7, 14.5, 9.5
 - 15 — parked check (desktop profile windowed run)
 - Release/CI housekeeping (T9 run, samples' BACKGROUND ack, P5/P6/P7)

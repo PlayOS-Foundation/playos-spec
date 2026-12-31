@@ -95,7 +95,7 @@
 - [Sprint 17 — Touch Input + On-Screen Keyboard (OSK)](sprints/Sprint-17.md)
 - [Sprint 18 — LVGL Shell UI (themed)](sprints/Sprint-18.md)
 - [Sprint 19 — Marketplace Assessment (Post-MVP)](sprints/Sprint-19.md)
-- [Sprint 20 — Native Media & Browser Client Strategy (Post-MVP)](sprints/Sprint-20.md)
+- [Sprint 20 — Native Media & Native Browser Client Strategy (Post-MVP)](sprints/Sprint-20.md)
 - [Sprint 21 — Multiple Local User Profiles (Post-MVP)](sprints/Sprint-21.md)
 - [Sprint 22 — LVGL Shell UI Spike (Post-MVP)](sprints/Sprint-22.md)
 - [Sprint 23 — Internet Update Delivery (umbrella)](sprints/Sprint-23.md)
