@@ -183,7 +183,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [133](Sprint-133.md) | PlayOS Store Web Portal (Player Storefront) | Static PlayOS-themed player storefront at `store.playos.dev` — signed-out front page, signed catalog browse + app detail/`.gpk` download, PlayOSUniverse sign-in via `auth.playos.dev` (allowlisted `next` + exact-origin CORS), playos.dev session-aware Store link — **done 2026-12-29** (`playos-marketplace` `21488d0`, `playos-cloud` `f5baaff`, `playos-foundation` `2afe9f4`; local rehearsal + live smoke/audit green; live real-account browser walkthrough parked) |
 | [134](Sprint-134.md) | Cloud Saves Rollout, Release and Verification (S127 Follow-ups) | Live `savesd` deploy on auth.playos.dev, dev image/release with libplayos 0.12.0, Ally `cloud-demo` validation, `s27-default` cross-account + crash-state recovery tests — **done 2026-12-31** (`playos-platform-api` `5937172`, `playos-cloud` `bb11921`/`f057034`/`e502a34`, `playos-init` `f20d296` Landlock `/run/resolv.conf` DNS fix, `playos-refdistro` pins + `dev-v0.3.57`; live saves round-trip + smoke/audit/restore; Ally offline+reboot persistence and online save round-trip; 12/12 CTest, 18/18 init; `dev-latest` verify completes with the tag CI run) |
 | [135](Sprint-135.md) | Desktop-Hosted PlayOS Session | Hosted compositor/shell/overlay/game window via `playos-session`, overridable runtime/data roots, SDK `session` profile, `playos session` launcher — **specified 2026-12-31** |
-| [136](Sprint-136.md) | Cloud Definitions Provisioning and Achievement Contract Alignment | Catalog reconcile (`identity/scripts/sync-cloud-defs.sh`) importing published `leaderboards`/`achievements` definitions into `leaderboardd`/`achievementd`; achievement defaults (`points`→0, `target`→1) matching the SDK validator; selfhost/VPS docs — **specified 2026-12-31** (follow-up to S134; live VPS already has `com.example.cloud-demo` definitions imported 2026-12-31) |
+| [136](Sprint-136.md) | Cloud Definitions Provisioning and Achievement Contract Alignment | Catalog reconcile (`identity/scripts/sync-cloud-defs.sh`) importing published `leaderboards`/`achievements` definitions into `leaderboardd`/`achievementd`; achievement defaults (`points`→0, `target`→1) + SDK validator/schema required-field alignment; timeout alignment; selfhost/VPS/tools docs — **ready for implementation (reviewed 2026-12-31)** (follow-up to S134; live VPS already has `com.example.cloud-demo` definitions imported 2026-12-31) |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -604,7 +604,7 @@ S128 (done 2026-12-28) → S129 (done 2026-12-28) → S125 (done 2026-12-30) →
   display-aware game runtime), S124 (gamepad haptics, hotplug and input capabilities) and
   S133 (Store web portal), S127 (cloud saves and PlayOSUniverse SDK expansion) are done;
   S134 (cloud saves rollout/release/verification) is done 2026-12-31; S136 cloud
-  definitions provisioning specified 2026-12-31; next is optional S130/S131.
+  definitions provisioning ready for implementation 2026-12-31; next is optional S130/S131.
 - **Optional/assessment:** S65 → S66, then S20 assessment only; do these only after the
   critical path or to fill a gap.
 - **Done and not in the queue:** S0–S103 (except parked checks), Lane L (S86–S89), Lane O
