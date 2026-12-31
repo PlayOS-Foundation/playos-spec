@@ -1,0 +1,260 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://playos.foundation/schemas/cloud-saves-result-v1.json",
+  "title": "PlayOS Cloud Saves JSON Result v1",
+  "description": "JSON out shapes returned by playos_cloud_save_* (Sprint 127). updated_at is Unix epoch seconds.",
+  "oneOf": [
+    {
+      "$ref": "#/definitions/list"
+    },
+    {
+      "$ref": "#/definitions/upload"
+    },
+    {
+      "$ref": "#/definitions/download"
+    },
+    {
+      "$ref": "#/definitions/sync"
+    }
+  ],
+  "definitions": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "slot": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+    },
+    "meta": {
+      "type": "object",
+      "required": [
+        "slot",
+        "version",
+        "sha256",
+        "size",
+        "updated_at"
+      ],
+      "properties": {
+        "slot": {
+          "$ref": "#/definitions/slot"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256": {
+          "$ref": "#/definitions/sha256"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "updated_at": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "server": {
+      "type": "object",
+      "required": [
+        "version",
+        "sha256",
+        "size",
+        "updated_at"
+      ],
+      "properties": {
+        "version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256": {
+          "$ref": "#/definitions/sha256"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "updated_at": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "list": {
+      "type": "object",
+      "required": [
+        "title",
+        "offline",
+        "slots",
+        "count"
+      ],
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "offline": {
+          "type": "boolean"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "slots": {
+          "type": "array",
+          "items": {
+            "allOf": [
+              {
+                "$ref": "#/definitions/meta"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "local",
+                  "pending",
+                  "conflict"
+                ],
+                "properties": {
+                  "local": {
+                    "type": "boolean"
+                  },
+                  "pending": {
+                    "type": "boolean"
+                  },
+                  "conflict": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "upload": {
+      "type": "object",
+      "required": [
+        "slot",
+        "status",
+        "conflict",
+        "local_preserved",
+        "version",
+        "sha256",
+        "size",
+        "pending",
+        "offline"
+      ],
+      "properties": {
+        "slot": {
+          "$ref": "#/definitions/slot"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "synced",
+            "queued",
+            "conflict"
+          ]
+        },
+        "conflict": {
+          "type": "boolean"
+        },
+        "local_preserved": {
+          "type": "boolean"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256": {
+          "$ref": "#/definitions/sha256"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pending": {
+          "type": "boolean"
+        },
+        "offline": {
+          "type": "boolean"
+        },
+        "server": {
+          "$ref": "#/definitions/server"
+        }
+      }
+    },
+    "download": {
+      "type": "object",
+      "required": [
+        "slot",
+        "version",
+        "sha256",
+        "size",
+        "updated_at",
+        "offline",
+        "local_preserved",
+        "payload_base64"
+      ],
+      "properties": {
+        "slot": {
+          "$ref": "#/definitions/slot"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256": {
+          "$ref": "#/definitions/sha256"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "updated_at": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "offline": {
+          "type": "boolean"
+        },
+        "local_preserved": {
+          "type": "boolean"
+        },
+        "payload_base64": {
+          "type": "string"
+        },
+        "previous_local_base64": {
+          "type": "string"
+        }
+      }
+    },
+    "sync": {
+      "type": "object",
+      "required": [
+        "synced",
+        "conflicts",
+        "pending",
+        "offline"
+      ],
+      "properties": {
+        "synced": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "conflicts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pending": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "offline": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

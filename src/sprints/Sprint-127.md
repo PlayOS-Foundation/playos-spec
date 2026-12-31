@@ -13,9 +13,10 @@ tenant/account/game/slot, enforces ticket auth and returns conflict metadata; a 
 local Compose round-trip prove upload→download→conflict→offline→second-device visibility
 without exposing credentials.
 
-**Status:** 🟢 Ready for implementation (reviewed 2026-12-31 against `playos-platform-api`
-`620b44e` / libplayos 0.11.0, `playos-cloud` `20f0dd5`, Go 1.22.2 and Docker 29.7.2 on the
-host). S124 is done (2026-12-31) and S127 is next in the roadmap.
+**Status:** ✅ Done (2026-12-31). Implemented across `playos-platform-api` `0281208`,
+`playos-cloud` `ef0b6cf`, `playos-samples` `673a0c8`, `playos-tools` `7e6e825`,
+`playos-skills` `f659132`, `playos-spec` (this close-out) and `playos-refdistro`
+package 0.12.0 + pins. See [Result](#result-2026-12-31).
 
 **Sequencing:** Requires S109 (Go service scaffold), S110/S111 (service auth/storage
 patterns), S112 (`playos_cloud.h` local-first queue + ticket transport), S25/S101/S102/S103
@@ -511,12 +512,12 @@ defconfigs. `playos-cloud/daemon` C source is expected unchanged.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S127-T1 | Lock spec: `platform-api.md` §3/§5.10 (exact API/macros/JSON/local state/errors/version 0.12.0/minor 12), `cloud-services.md` P3 section (routes/schema/quotas/offline/conflict), `playosuniverse.md` P3 conflict wording, `schemas/cloud-saves-result-v1.json`; add result-shape assertions in host tests | `playos-spec`, `playos-platform-api` | not started |
-| S127-T2 | Implement `saves` Go service: `internal/saves` model/store/server/migrations, in-memory + `PLAYOS_TEST_DATABASE_URL` Postgres tests (auth/audience/tenant/title negatives, version conflict, checksum/base64/validation, quota/rate limits), `cmd/savesd`, `Dockerfile.savesd`, `api/saves.yaml`; `go vet ./... && go test ./...` | `playos-cloud` | not started |
-| S127-T3 | Identity stack wiring: Compose savesd/service hardening/mem 256m/postgres env/caddy depends_on, Caddy `/api/v1/saves/*` before `/api/*`, `.env.example`, `init-cloud-db.sh saves`/fresh hook/backup verification, `public-smoke`/`test-public-config`/`test-public-local` updates, `security-audit` count/Dockerfile, workflow env/OpenAPI/Dockerfile builds, self-host docs; daemon integration `service:"saves"` assertion | `playos-cloud` | not started |
-| S127-T4 | Implement `playos_cloud_save_*` + local state/queue/conflict/sync + SHA-256/base64/HTTP PUT/DELETE/response-cap helpers; bump 0.12.0/minor 12 (CMake project+target, `playos.h`, `playos.pc`, AGENTS); extend `tests/test_cloud.c` matrix (validation, limits, offline/unlinked, sync, conflict/preserve, list merge, download online/offline/conflict, delete tombstone/409, error mapping); stub CTest + evdev compile zero warnings | `playos-platform-api`, `playos-tools` | not started |
-| S127-T5 | Extend `cloud-demo` 1.0.2 (save upload/list/download/delete/sync, offline output) + READMEs/AGENTS; rebuild `output/ally`/export SDK; build device+desktop; local Compose full-stack round-trip (ticket→upload→list→download→conflict→v2→delete, second user isolation, offline persistence); tools docs/checker/skills updates; run all host checks | `playos-samples`, `playos-tools`, `playos-cloud`, `playos-refdistro`, `playos-skills` | not started |
-| S127-T6 | Close-out: Result with host/Go/Postgres/Compose/sample/device or parked evidence, version/pins, roadmap/STATUS/MODULES, parked live VPS/device checks | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S127-T1 | Lock spec: `platform-api.md` §3/§5.10 (exact API/macros/JSON/local state/errors/version 0.12.0/minor 12), `cloud-services.md` P3 section (routes/schema/quotas/offline/conflict), `playosuniverse.md` P3 conflict wording, `schemas/cloud-saves-result-v1.json`; add result-shape assertions in host tests | `playos-spec`, `playos-platform-api` | done 2026-12-31 |
+| S127-T2 | Implement `saves` Go service: `internal/saves` model/store/server/migrations, in-memory + `PLAYOS_TEST_DATABASE_URL` Postgres tests (auth/audience/tenant/title negatives, version conflict, checksum/base64/validation, quota/rate limits), `cmd/savesd`, `Dockerfile.savesd`, `api/saves.yaml`; `go vet ./... && go test ./...` | `playos-cloud` | done 2026-12-31 |
+| S127-T3 | Identity stack wiring: Compose savesd/service hardening/mem 256m/postgres env/caddy depends_on, Caddy `/api/v1/saves/*` before `/api/*`, `.env.example`, `init-cloud-db.sh saves`/fresh hook/backup verification, `public-smoke`/`test-public-config`/`test-public-local` updates, `security-audit` count/Dockerfile, workflow env/OpenAPI/Dockerfile builds, self-host docs; daemon integration `service:"saves"` assertion | `playos-cloud` | done 2026-12-31 |
+| S127-T4 | Implement `playos_cloud_save_*` + local state/queue/conflict/sync + SHA-256/base64/HTTP PUT/DELETE/response-cap helpers; bump 0.12.0/minor 12 (CMake project+target, `playos.h`, `playos.pc`, AGENTS); extend `tests/test_cloud.c` matrix (validation, limits, offline/unlinked, sync, conflict/preserve, list merge, download online/offline/conflict, delete tombstone/409, error mapping); stub CTest + evdev compile zero warnings | `playos-platform-api`, `playos-tools` | done 2026-12-31 |
+| S127-T5 | Extend `cloud-demo` 1.0.2 (save upload/list/download/delete/sync, offline output) + READMEs/AGENTS; rebuild `output/ally`/export SDK; build device+desktop; local Compose full-stack round-trip (ticket→upload→list→download→conflict→v2→delete, second user isolation, offline persistence); tools docs/checker/skills updates; run all host checks | `playos-samples`, `playos-tools`, `playos-cloud`, `playos-refdistro`, `playos-skills` | done 2026-12-31 |
+| S127-T6 | Close-out: Result with host/Go/Postgres/Compose/sample/device or parked evidence, version/pins, roadmap/STATUS/MODULES, parked live VPS/device checks | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done 2026-12-31 |
 
 ---
 
@@ -613,6 +614,63 @@ defconfigs. `playos-cloud/daemon` C source is expected unchanged.
 
 ---
 
-## Result
+## Result (2026-12-31)
 
-_Filled in on close-out (S127-T6)._
+**Status: done.** Implemented across `playos-platform-api` `0281208`, `playos-cloud`
+`ef0b6cf`, `playos-samples` `673a0c8`, `playos-tools` `7e6e825`, `playos-skills`
+`f659132`, `playos-spec` close-out and `playos-refdistro` package/pins.
+
+### Evidence
+
+- **Host platform-api:** stub CTest **12/12** incl. new `test_cloud_saves` (validation of
+  slot/prefix/size, offline local-first queue, list merge/offline, download online/offline,
+  conflict `-EEXIST` with local preservation and base bump, acknowledged retry,
+  conflicting-download `previous_local_base64` + `conflicts/<slot>.local.bin`, delete
+  tombstone/409/idempotent, sync offline/online flushing tombstones+uploads, HTTP
+  413/409-quota/400/500 mapping, corrupt-download `-EIO`, NULL out forms); fresh
+  evdev build compiles clean; library **0.12.0 / minor 12**, SONAME `libplayos.so.0`.
+- **Go service:** `go vet ./...` and `go test ./...` pass; `internal/saves` handler tests
+  cover routes, missing/wrong-audience/unknown-tenant tickets, path-title mismatch,
+  version conflict `current`, checksum/base64/slot validation, size/slot quota, rate
+  limit and tenant/account isolation; `TestPostgresStoreIntegration` passed against a
+  disposable `postgres:16.16-alpine3.24` (`PLAYOS_TEST_DATABASE_URL`, migrations,
+  transactions, conflict/quota/delete); `api/saves.yaml` parses.
+- **Daemon/identity wiring:** daemon CTest **3/3**; `tests/daemon/test_integration.py`
+  **OK** (adds `ServiceTicket` `service:"saves"`); `test-public-config.sh` passes
+  (Caddy `/api/v1/saves/*` before `/api/*`, `.env.example` saves password);
+  `security-audit.sh --static` **0 failures/0 warnings** (10 services, `Dockerfile.savesd`
+  non-root); `test-public-local.sh` **PASS** on the disposable Compose stack incl. the
+  new saves round-trip (`playos-device` password grant → accountd ticket `service=saves`
+  → PUT v1 → list → download → stale-base 409 conflict → PUT v2 → DELETE → 404) over
+  Caddy HTTPS, plus existing realm/BFF/marketplace checks.
+- **Docs/skills/sample:** `check-sdk-docs.sh` **555/0** (13 headers, 92 symbols); SDK
+  tests **153/153**; `playos-skills/scripts/check-repo.sh` 0 failures + installed skill;
+  `check-sprints.sh` **147/0**; `mdbook build` OK; `schemas/cloud-saves-result-v1.json`
+  valid JSON.
+- **Image/sample:** local `make ally-build` produced `output/ally` with
+  `libplayos.so.0.12.0` exporting the five `playos_cloud_save_*` symbols and
+  `scripts/export-sdk.sh output/ally` refreshed the SDK; `cloud-demo` 1.0.2 built for
+  device (musl, undefined five save symbols) and desktop with zero warnings; desktop
+  offline run logged `save upload autosave: {"status":"queued",...,"pending":true,
+  "offline":true}`, local list/download payload `demo-save-v1`, `save sync` pending 1
+  and `save delete autosave: 0` alongside the leaderboard/achievement demo.
+- Generated `output/` payloads, the bundle and the exported SDK are uncommitted.
+
+### Parked checks
+
+- **Live VPS deployment:** operator-gated. Steps when authorized: rebuild/deploy the
+  `savesd` image, add `PLAYOS_SAVES_DB_PASSWORD` to `identity/.env`, run
+  `identity/scripts/init-cloud-db.sh saves`, `docker compose up -d savesd` and recreate
+  Caddy (bind-mounted Caddyfile), then `public-smoke.sh` + `security-audit.sh`.
+- **ROG Ally device run:** the Ally still runs `dev-s124-20261230` (libplayos 0.11.0);
+  `output/ally` was rebuilt with 0.12.0 but not bundled/applied. Plan:
+  `scripts/build-install-kernel.sh ally`, create a dev-signed v3 bundle and apply it to
+  the inactive slot, `scripts/export-sdk.sh output/ally`, then
+  `playos deploy ../playos-samples/cloud-demo` and launch `com.example.cloud-demo`. Online
+  round-trip needs a linked test profile; offline local-state persistence can be checked
+  without an account. Record image/bundle hashes.
+- **Multi-account local-stack E2E:** isolation is covered by Go handler/Postgres tests
+  (tenant and account subjects); the Compose rehearsal exercised one user's full
+  round-trip and conflict.
+- **Crash/disk-failure recovery:** atomic temp+fsync+rename and missing-payload index
+  recovery are implemented and unit-exercised; no power-loss injection was attempted.

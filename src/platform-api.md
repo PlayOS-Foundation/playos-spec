@@ -92,7 +92,7 @@ extern "C" {
 ```c
 /* include/playos/playos.h — master version header */
 #define PLAYOS_API_VERSION_MAJOR  0
-#define PLAYOS_API_VERSION_MINOR  11
+#define PLAYOS_API_VERSION_MINOR  12
 #define PLAYOS_API_VERSION_PATCH  0
 #define PLAYOS_API_VERSION        1  /* integer for runtime checks */
 ```
@@ -550,7 +550,7 @@ Passwords are zeroed and never stored. Full signatures and semantics are in
 
 ---
 
-### 5.10 `playos_cloud.h` (Sprint 112, additive — implemented)
+### 5.10 `playos_cloud.h` (Sprint 112 + Sprint 127, additive — implemented)
 
 PlayOSUniverse P4/P5 cloud services for games and the trusted shell, built on the
 P1 ticket transport. Games call the leaderboard/achievement functions over the
@@ -582,6 +582,18 @@ int playos_cloud_service_ticket(const char *profile_id, const char *service,
 int playos_cloud_shell_get(const char *profile_id, const char *service,
                            const char *title, const char *path,
                            char **json_out, size_t *len);
+
+/* Sprint 127: versioned cloud save slots (service "saves"). */
+#define PLAYOS_CLOUD_SAVE_SLOT_MAX      64u
+#define PLAYOS_CLOUD_SAVE_MAX_BYTES     (4u * 1024u * 1024u)
+#define PLAYOS_CLOUD_SAVE_MAX_SLOTS     32u
+#define PLAYOS_CLOUD_SAVE_SERVICE       "saves"
+int playos_cloud_save_list(const char *slot_prefix, char **json_out, size_t *len);
+int playos_cloud_save_upload(const char *slot, const void *data, size_t len,
+                             char **json_out, size_t *json_len);
+int playos_cloud_save_download(const char *slot, char **json_out, size_t *json_len);
+int playos_cloud_save_delete(const char *slot);
+int playos_cloud_save_sync(char **json_out, size_t *json_len);
 ```
 
 - Local-first: `<saves_path>/.playos/cloud/{leaderboards,achievements}.json` are
@@ -600,8 +612,32 @@ int playos_cloud_shell_get(const char *profile_id, const char *service,
 - The account daemon's `TicketReply` and trusted-shell `ServiceTicketReply`
   carry the additive `base_url` (and `title` for game tickets) fields; the
   companion `ServiceTicket` request requires a trusted peer.
-- `PLAYOS_API_VERSION` stays 1; `PLAYOS_API_VERSION_MINOR` is 11 and the library
-  version is 0.11.0 (additive symbols, SONAME `libplayos.so.0` unchanged).
+- **Cloud saves (Sprint 127):** slots are safe names
+  `^[a-z0-9][a-z0-9._-]{0,63}$` (prefix may be `""`/NULL for all); payloads are opaque
+  bytes up to `PLAYOS_CLOUD_SAVE_MAX_BYTES` (4 MiB, 0-byte allowed) with at most 32
+  local slots. State is local-first under `<saves_path>/.playos/cloud/saves/`
+  (`index.json`, `<slot>.bin`, `conflicts/<slot>.local.bin`, delete tombstones): upload
+  writes the local payload/index before network and returns `0` with
+  `{"status":"synced"|"queued",...}` (queued has `"pending":true,"offline":true` when
+  offline/unlinked); a server `409 conflict` returns `-EEXIST` with server metadata while
+  keeping the local payload and bumping the base version for an acknowledged retry.
+  Download verifies sha256/size, replaces the local copy and preserves a dirty/conflicting
+  local payload (`conflicts/` + `"previous_local_base64"`); offline returns the local
+  copy (`0`, `"offline":true`) or `-ENOENT`. Delete removes local state and queues a
+  tombstone; 409 conflict returns `-EEXIST` (server copy retained). Sync flushes
+  tombstones then pending uploads in sorted order (`{"synced","conflicts","pending",
+  "offline"}`) without auto-retrying conflicts. Validation/limits: invalid slot/prefix or
+  `data==NULL && len>0` → `-EINVAL`, `len > MAX_BYTES` or >32 slots → `-EFBIG`, server
+  `413 too_large` → `-EFBIG`, `409 quota_exceeded` → `-ENOSPC`, checksum/format error →
+  `-EIO`, missing saves path/title → `-ENOTSUP`, local I/O → `-EIO`/`-ENOSPC`. Service
+  routes are `/api/v1/saves/{title}[/{slot}]` (JSON+base64; `PUT` carries
+  `base_version`/`sha256`/`payload_base64`, `DELETE` takes `?base_version=N`) with
+  ticket `aud=saves`; tenant/account/title come only from verified claims, server keys
+  `(tenant, title, account_id, slot)`. Service quotas: 4 MiB/slot, 32 slots, 64 MiB per
+  account+title defaults; local profile isolation is via the per-profile account binding.
+  JSON result shapes: `schemas/cloud-saves-result-v1.json`.
+- `PLAYOS_API_VERSION` stays 1; `PLAYOS_API_VERSION_MINOR` is 12 and the library
+  version is 0.12.0 (additive symbols, SONAME `libplayos.so.0` unchanged).
 
 ### 5.11 `playos_store.h` (Sprint 24, additive — implemented)
 
@@ -690,8 +726,8 @@ int playos_store_poll(PlayOSStoreEvent *ev);
   `catalog_signature_invalid`, `package_unsupported_format`,
   `package_signature_invalid`, `package_hash_mismatch`, `api_too_new`,
   `arch_mismatch`, `insufficient_space`, `not_entitled`, `install_failed`).
-- `PLAYOS_API_VERSION` stays 1; `PLAYOS_API_VERSION_MINOR` is 11 and the library
-  version is 0.11.0 (additive symbols, SONAME `libplayos.so.0` unchanged).
+- `PLAYOS_API_VERSION` stays 1; `PLAYOS_API_VERSION_MINOR` is 12 and the library
+  version is 0.12.0 (additive symbols, SONAME `libplayos.so.0` unchanged).
 
 ---
 

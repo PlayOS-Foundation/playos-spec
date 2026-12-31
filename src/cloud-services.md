@@ -250,6 +250,61 @@ syncs when online. The service unique keys make repeated sync idempotent; a sync
 resolves toward unlocked/wider progress. Local trophies remain visible when the account
 is unlinked and are not deleted on unlink.
 
+## 4b. P3 — Cloud saves (Sprint 127)
+
+Slot-oriented, versioned save storage. A game's local saves remain authoritative on the
+device; the service is a conflict-safe sync store keyed by verified ticket claims
+`(tenant, title, account_id, slot)`. There is **no manifest field** for saves and no
+profile id in tickets (the local profile is implicit in its account link and saves path).
+
+### 4b.1 Storage
+
+```sql
+save_slots(tenant TEXT, title TEXT, account_id TEXT, slot TEXT,
+  version INTEGER NOT NULL CHECK (version >= 1),
+  sha256 TEXT NOT NULL CHECK (sha256 ~ '^[0-9a-f]{64}$'),
+  size INTEGER NOT NULL CHECK (size >= 0 AND size <= 16777216),
+  payload BYTEA NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant, title, account_id, slot));
+```
+
+Defaults: 4 MiB per slot (`PLAYOS_SAVES_MAX_BYTES`), 32 slots
+(`PLAYOS_SAVES_MAX_SLOTS`), 64 MiB total per account+title
+(`PLAYOS_SAVES_MAX_TOTAL_BYTES`); writes rate-limited
+(`PLAYOS_SAVES_RATE_LIMIT_PER_MINUTE`, default 120). Slots are
+`^[a-z0-9][a-z0-9._-]{0,63}$`.
+
+### 4b.2 API
+
+All endpoints require a ticket with `aud=saves`; `{title}` must equal the ticket title;
+JSON+base64 bodies, timestamps are Unix seconds.
+
+| Method | Path | Body / query | Response |
+|---|---|---|---|
+| `GET` | `/api/v1/saves/{title}` | — | `{title, slots:[{slot,version,sha256,size,updated_at}], count, total_bytes}` |
+| `GET` | `/api/v1/saves/{title}/{slot}` | — | metadata + `payload_base64`; 404 `not_found` |
+| `PUT` | `/api/v1/saves/{title}/{slot}` | `{base_version,sha256,payload_base64}` | metadata (version incremented); 409 `conflict` + `current`; 409 `quota_exceeded`; 413 `too_large`; 400 `invalid_request`/`checksum_mismatch` |
+| `DELETE` | `/api/v1/saves/{title}/{slot}?base_version=N` | — | 204 (also when absent); 409 `conflict` + `current` |
+
+Version starts at 1; `base_version` must equal the current version (`0` on create) or the
+server returns `409 conflict` with `current` metadata (null when absent) and never
+overwrites a stale slot. Canonical base64 is required; sha256 is recomputed over the
+decoded payload. OpenAPI: `api/saves.yaml`.
+
+### 4b.3 Offline/local-first path
+
+`libplayos` keeps `<saves_path>/.playos/cloud/saves/` (`index.json` with `version`,
+`sha256`, `size`, `updated_at`, `pending`, `conflict`, `conflict_version`,
+`conflict_sha256`, plus delete tombstones; `<slot>.bin` payloads;
+`conflicts/<slot>.local.bin` preserved copies). Upload/list/delete/sync write local state
+first and return `0` with offline/pending JSON when offline or unlinked; download falls
+back to the local copy. Upload conflict returns `-EEXIST` (local payload preserved, base
+bumped to the server version) with a `conflict` result; a later upload after
+acknowledgement or a download+merge resolves it. `sync` flushes tombstones then pending
+uploads and never auto-retries conflicts. Result JSON shapes are in
+`schemas/cloud-saves-result-v1.json`.
+
 ## 5. SDK and Platform API exposure (Sprint 112)
 
 `playos-platform-api` adds the additive header `playos_cloud.h` (implemented in Sprint
@@ -264,6 +319,11 @@ is unlinked and are not deleted on unlink.
   - `playos_achievement_unlock(achievement_id)`
   - `playos_achievement_progress(achievement_id, value)`
   - `playos_achievement_list(json_out, len)`
+  - `playos_cloud_save_list(slot_prefix, json_out, len)` (Sprint 127)
+  - `playos_cloud_save_upload(slot, data, len, json_out, json_len)` (Sprint 127)
+  - `playos_cloud_save_download(slot, json_out, json_len)` (Sprint 127)
+  - `playos_cloud_save_delete(slot)` (Sprint 127)
+  - `playos_cloud_save_sync(json_out, json_len)` (Sprint 127)
 - **Trusted shell calls** (over `/run/playos/account.sock`, peer-checked trusted gid):
   `playos_cloud_service_ticket(profile_id, service, title, ticket_out, n)` and
   `playos_cloud_shell_get(profile_id, service, title, path, &json, &len)` obtain a
@@ -274,12 +334,14 @@ is unlinked and are not deleted on unlink.
   field) to `libplayos`. No hardcoded `auth.playos.dev` in games or SDK samples.
 - **Offline queue files:** under `<saves_path>/.playos/cloud/` using atomic writes, plus
   the shared durable store where an always-writable trusted location is needed.
-- All calls have bounded timeouts (≤ 2 s for ticket/write, ≤ 5 s for reads); offline or
-  unlinked returns typed negative-errno/`offline` results and leaves local state intact.
+- All calls have bounded timeouts (≤ 2 s ticket/connect, ≤ 10 s write/read for cloud
+  saves; leaderboards/achievements ≤ 2 s write/≤ 5 s read); offline or unlinked returns
+  typed `offline`/pending results and leaves local state intact.
 - Games never call raw HTTP helpers to bypass ticket handling; SDK samples demonstrate
   the API and manifest definitions.
 - SDK docs/templates: `playos-tools/docs` cloud-services cookbook + updated starter
-  manifest schema/validator; `playos-platform-api` version bumps in a minor release.
+  manifest schema/validator; `playos-platform-api` version bumps in a minor release
+  (Sprint 127: library 0.12.0 / minor 12).
 
 ## 6. Shell integration (Sprint 113)
 
