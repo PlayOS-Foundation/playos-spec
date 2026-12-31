@@ -3,10 +3,10 @@
 **Goal:** Let a developer run the real PlayOS user experience — compositor, shell, overlay and a
 game — in a window on a Linux Wayland desktop (and in WSL2/WSLg on Windows 11) without an OS
 image, QEMU or a device. A host-built `playos-session` stands in for `playos-init` for the parts
-the compositor and shell use, a new SDK `session` build profile compiles the same game source for
-the real PlayOS Wayland/graphics path on the host, and the runtime/data roots become overridable
-so nothing in the session touches `/run/playos` or `/data`. Same shell, same compositor, same
-protocols, same Library/Game Detail/launch flow.
+the compositor, shell and overlay use, a new SDK `session` build profile compiles the same game
+source for the real PlayOS Wayland/graphics path on the host, and the runtime/data roots become
+overridable so nothing in the session touches `/run/playos` or `/data`. Same shell, same
+compositor, same protocols, same Library/Game Detail/launch flow.
 
 **Primary outcome:** `playos session` opens a window on a Linux Wayland desktop (or WSLg) showing
 the real `playos-shell`; a project built with `playos build --profile session` appears in the
@@ -18,9 +18,11 @@ the session state root — demonstrated on a Linux desktop and in WSL2+WSLg.
 
 **Sequencing:** Builds on the nested compositor backend (S2/S55), the shell's PlayOS raylib
 backend (S5.5), game launch/lifecycle/overlay (S7), OSK/text (S17), local profiles (S21),
-shared durable store (S102), the SDK export and desktop profile (S15, S57, S92, S128, S129) and
-the host wlroots build path (`scripts/build-host-deps.sh`, recipe 02). Independent of S127/S132
-and the optional S130/S131, and parallel-safe with them; no shared runtime/cloud files. Touches
+shared durable store (S102), the SDK export, desktop profile and test/report tooling (S15, S57,
+S92, S122, S128, S129) and the host wlroots build path (`scripts/build-host-deps.sh`,
+recipe 02). Code-wise independent of S127/S132/S134 and the optional S130/S131; the close-out
+files (`playos-spec` roadmap/STATUS, `playos-refdistro` pins, shared `playos-tools` docs/tests)
+are also touched by S134 and must be coordinated or landed sequentially (S134 is next). Touches
 `playos-compositor`, `playos-shell`, `playos-init`, `playos-runtime`, `playos-platform-api`,
 `playos-refdistro`, `playos-tools`, `playos-spec`, `playos-skills`, `playos-memorymap`. No
 kernel, Buildroot defconfig or device-image change.
@@ -41,10 +43,15 @@ Read, in this order: this sprint, [`desktop-session.md`](../desktop-session.md) 
 S135-T1), `playos-compositor/AGENTS.md` + `src/main.c`, `src/compositor.c`, `src/compositor_ipc.c`,
 `src/readiness.c`, `src/trusted_client.c`, `src/input.c`; `playos-shell/AGENTS.md` + `src/main.c`,
 `src/input.c`, `src/screencopy.c`, `src/store_backend.c`, `include/shell.h`; `playos-init/ipc/ipc.h`
-+ `src/ipc_handler.c` + `src/supervisor.c` (game env) + `src/profile.c` + `include/playos-init/profile.h`;
-`playos-runtime/src/trusted_control.c`; `playos-spec/src/sdk-desktop-shim.md`,
-`playos-spec/src/adr/ADR-0026-sdk-host-support-matrix.md`; `playos-tools/docs/sdk.md`,
-`playos-memorymap/RECIPES/02-build-compositor-host.md`, `17-sdk-build.md`.
++ `ipc/ipc_server.c` + `src/ipc_handler.c` + `src/supervisor.c` (game env) + `src/profile.c` +
+`include/playos-init/profile.h`; `playos-runtime/src/trusted_control.c`;
+`playos-refdistro/src/playos-overlay/{main.c,osk.c,CMakeLists.txt}` +
+`playos-refdistro/src/playos-lvgl/CMakeLists.txt` + `scripts/export-sdk.sh` +
+`scripts/export-sdk-bundle.sh`; `playos-tools/sdk/py/playos_cli/{build,run,cli}.py` +
+`sdk/scripts/{validate-templates.sh,smoke.sh}`; `playos-spec/src/sdk-desktop-shim.md`,
+`playos-spec/src/testing.md`, `playos-spec/src/adr/ADR-0026-sdk-host-support-matrix.md`;
+`playos-tools/docs/sdk.md`, `playos-memorymap/RECIPES/02-build-compositor-host.md`,
+`17-sdk-build.md`.
 
 ### State of the world (verified against code 2026-12-31)
 
@@ -54,7 +61,14 @@ S135-T1), `playos-compositor/AGENTS.md` + `src/main.c`, `src/compositor.c`, `src
   `/run/playos/compositor.sock` (`src/compositor_ipc.c:20`) and tolerates a missing server
   (exponential reconnect 100 → 5000 ms). It handles init→compositor messages `SetExpectedGame`,
   `ClearExpectedGame`, `ForceTerminateGame`, `ShowOverlay`, `HideOverlay`, and emits
-  `GameSurfaceReady` / `CompositorStateChanged` (`src/compositor_ipc.c:135-165`).
+  `GameSurfaceReady` / `CompositorStateChanged` (`src/compositor_ipc.c:135-165`). `SetExpectedGame`
+  carries `game_id` + `launch_token`.
+- **Nested output sizing is wlroots', not PlayOS's.** `handle_new_output` configures outputs only
+  for `headless` (`compositor_configure_output`) and `drm` (mode select); for `wayland` it commits
+  nothing, so the nested window uses the wlroots wl-backend default (1280×720, settable via
+  `WLR_WL_OUTPUTS`) and there is no resize handling. `c->output_width/height` stay 0, so
+  logical-size fallbacks remain 1920×1080 for scale/background math. The shell adopts the
+  compositor output size via `GetScreenWidth()/GetScreenHeight()`.
 - **`/run/playos` is hardcoded** in the compositor: `setenv("XDG_RUNTIME_DIR", "/run/playos", 0)`
   (`src/compositor.c:665`), socket chmod path (`src/compositor.c:683`), readiness file
   `/run/playos/compositor-ready` (`src/readiness.c`), diagnostics `mkdir /run/playos` and
@@ -64,68 +78,118 @@ S135-T1), `playos-compositor/AGENTS.md` + `src/main.c`, `src/compositor.c`, `src
   wins; no credential check in that file). Comments in `src/compositor.c:680` mention SO_PEERCRED
   against `playos-trusted` — verify before relying on either; a same-user session is expected to
   work.
+- **Control-socket server helpers are root/device specific.** `playos-init/ipc/ipc_server.c`
+  `playos_ipc_server_create()` does `chmod 0660` and **`chown(path, 0, 1000)`**, and
+  `playos_ipc_server_check_peer()` accepts only gid 1000 or uid 0. A normal-user session host
+  cannot call these as-is (EPERM on chown; same-user peers rejected). It needs a parameterized
+  same-uid server socket variant; `ipc/ipc_framing.c` + `ipc/ipc_client.c` are reusable as-is.
 - **Input:** the compositor forwards pointer + touch only (`src/input.c` header: keyboard
   forwarding is deliberately not implemented and the seat keyboard capability stays off);
   `src/system_button.c` intercepts reserved keys at the seat. The **shell reads controller
   input directly from `/dev/input/event*`** (`playos-shell/src/input.c`), which works on a
   desktop for the logged-in user (logind ACLs) when a controller is attached.
-- **Shell data paths are hardcoded `/data/...`** in ~24 places: `settings_init("/data/config")`
-  (`src/main.c`), `/data/profiles`, `/data/games`, `/data/log`, `/data/screenshots`,
-  `/data/playtime`, `/data/updates`, `/data/config/shell-debug-screen`,
-  `/data/config/cloud-last-seen.json`, `/data/config/allow-http-store` (`src/settings.c`,
-  `src/screen_*.c`, `src/cloud_seen.c`, `src/screen_gallery.c`, `src/screen_library_view.c`,
-  `src/screen_store_sources.c`). `PLAYOS_DEBUG_SCREEN` env override exists. The shell accepts
-  `SIGUSR1` for screenshots and uses `wlr-screencopy` over the current `WAYLAND_DISPLAY`
-  (`src/screencopy.c`) with raylib `LoadImageFromScreen()` fallback (`src/main.c:609`). Output
-  size is adopted from `GetScreenWidth()/GetScreenHeight()`.
+- **Shell data paths are hardcoded `/data/...`** in ~24 places: `settings.c` (`g_dir =
+  "/data/config"`, `g_profiles_root = "/data/profiles"`, and `:998` **resets the profiles root
+  to `/data/profiles`** — easy to miss), `main.c` (`settings_init("/data/config")`,
+  `/data/screenshots`, `/data/playtime`, `/data/updates/`, `/data/config/shell-debug-screen`),
+  `screen_about.c`/`screen_library_view.c`/`screen_settings.c` (`statvfs("/data")`,
+  `/data/updates`), `screen_recovery.c` (`/data/log`), `screen_gallery.c` (`/data/screenshots`),
+  `screen_installer.c` (`/data`), `screen_store_sources.c` (`/data/config/allow-http-store`),
+  `cloud_seen.c` (`/data/config/cloud-last-seen.json`), and
+  `screen_settings.c:331` (`/run/playos-payload-check`). `PLAYOS_DEBUG_SCREEN` env override
+  exists. The shell accepts `SIGUSR1` for screenshots and uses `wlr-screencopy` over the current
+  `WAYLAND_DISPLAY` (`src/screencopy.c`) with raylib `LoadImageFromScreen()` fallback
+  (`src/main.c:609`).
 - **Shell↔init contract:** `libplayos-trusted` on `/run/playos/control.sock` exposes ~56 calls
-  (`playos-runtime/include/playos-runtime/trusted_control.h`). The shell uses `QueryStatus`,
-  `register_shell` + listener (`GameStarted/GameExited/GameCrashed`), `LaunchGame`,
-  `TerminateGame`, `ListProfiles`/`CreateProfile`/`UpdateProfile`/`DeleteProfile`/
-  `SetActiveProfile`, `TimeStatus`/`SyncClock`/`SetClock`, network (`ScanNetworks`,
-  `ConnectNetwork`, `DisconnectNetwork`, `NetworkStatus`, `ForgetNetwork`, `RestartNetwork`),
-  Bluetooth (`BtStatus`, `BtSetPowered`, `BtStartDiscovery`, `BtStopDiscovery`, `BtPair`,
-  `BtConnect`, `BtDisconnect`, `BtForget`), update (`CheckForUpdate`, `StartDownload`,
-  `PauseDownload`, `StopDownload`, `ApplyUpdateEx`), hardware (`SetPerfProfile`,
-  `SetHardwarePolicy`), installer (`StartInstallerTarget`, `PrepareInstall`), dev
-  (`DevStatus`, `DevSetSsh`, `DevRestartSsh`, `DevSetDevd`, `DevRestartDevd`), `Suspend`,
-  `Shutdown`, `Reboot`, `RollbackSlot`, `FactoryReset`. `screen_profile.c`/`screen_users.c`
-  drive profiles only through this IPC; `profiles.json` lives at `/data/config/profiles.json`.
-  **Control-socket caveat:** `src/main.c` warns the server is single-connection; `QueryStatus`
-  opens its own connection and `register_shell` holds a persistent listener — the session host
-  must serve sequential request connections plus one listener fd without deadlocking.
+  (`playos-runtime/include/playos-runtime/trusted_control.h`; `CONTROL_SOCK_PATH` is hardcoded,
+  no env override). The shell uses `QueryStatus` (reply type **`StatusReport`**, fields `uptime,
+  compositor_pid, game_pid, game_id, profile_id, device_profile, device_profile_schema,
+  device_profile_hash, boot_stage, recovery`), **`ShellReady`** to promote a connection to the
+  persistent listener (there is no `RegisterShell` message; `playos_trusted_register_shell()`
+  sends `ShellReady` and keeps the fd open; init streams `GameStarted`/`GameExited`/`GameCrashed`
+  frames on it), `LaunchGame` (reply `LaunchGameAck{game_id,pid,launch_token}` or
+  `LaunchGameError{reason,game_id}`), `TerminateGame` (reply `TerminateGameAck`),
+  profiles (`ListProfiles`→`ProfilesReport`, `CreateProfile`→`ProfileCreated`,
+  `UpdateProfile`→`ProfileUpdated`, `DeleteProfile`→`ProfileDeleted`, `SetActiveProfile`→
+  `ActiveProfileChanged`, errors `ProfileError`), `TimeStatus`/`SyncClock`/`SetClock`, network
+  (`ScanNetworks`, `ConnectNetwork`, `DisconnectNetwork`, `NetworkStatus`, `ForgetNetwork`,
+  `RestartNetwork`), Bluetooth (`BtStatus`, `BtSetPowered`, `BtStartDiscovery`,
+  `BtStopDiscovery`, `BtPair`, `BtConnect`, `BtDisconnect`, `BtForget`), update
+  (`CheckForUpdate`, `StartDownload`, `PauseDownload`, `StopDownload`, `ApplyUpdateEx`),
+  hardware (`SetPerfProfile`, `SetHardwarePolicy`), installer (`StartInstallerTarget`,
+  `PrepareInstall`), dev (`DevStatus`, `DevSetSsh`, `DevRestartSsh`, `DevSetDevd`,
+  `DevRestartDevd`), `Suspend`, `Shutdown`, `Reboot`, `RollbackSlot`, `FactoryReset`.
+  `screen_profile.c`/`screen_users.c` drive profiles only through this IPC; `profiles.json`
+  lives at `/data/config/profiles.json`. **Control-socket caveat:** init serves one request
+  connection at a time and keeps the `ShellReady` fd as a separate persistent listener;
+  `QueryStatus` opens its own connection — the session host must serve sequential request
+  connections plus one listener fd without deadlocking.
+- **The overlay is a Raylib client** (`playos-refdistro/src/playos-overlay`: Raylib PlayOS
+  backend + `libplayos-trusted` + `libplayos` + playos-v1 bindings; **LVGL only for the OSK**
+  in `osk.c`). It is pre-spawned hidden and driven by the compositor via `playos_overlay_v1`
+  (`about_to_show/hide`, `osk_show/hide`, `request_dismiss`, `osk_commit`), and calls
+  `QueryStatus`, `TerminateGame`, `Suspend`, `Reboot`, `Shutdown`, `SetPerfProfile`. The OSK
+  path is shell/game `playos_text_v1` → compositor broker → overlay `osk_show` → overlay
+  `osk_commit`: **OSK requires the overlay running**.
 - **init game env contract** (`playos-init/src/supervisor.c:2961-2998`): `XDG_RUNTIME_DIR`,
   `WAYLAND_DISPLAY`, `PLAYOS_GAME_ID`, `PLAYOS_PROFILE_ID`, `PLAYOS_INSTALL_PATH`,
   `PLAYOS_SAVE_PATH`, `PLAYOS_CACHE_PATH`, `PLAYOS_LAUNCH_TOKEN`, `PLAYOS_LIFECYCLE_FD`
   (single-byte `FOREGROUND/BACKGROUND/SUSPEND/RESUME/TERMINATE`), `PLAYOS_ACCOUNT_FD`; dev-only
   `PLAYOS_METRICS` (`src/dev_env.c`). The **profile registry** (`src/profile.c` +
-  `include/playos-init/profile.h`) is root-parameterized and host-testable
-  (`playos_profiles_*` take the data root; only `playos_profiles_boot()` hardcodes `/data`).
-- **libplayos:** lifecycle reads `PLAYOS_LIFECYCLE_FD` (`playos-platform-api/src/playos_lifecycle.c:40`);
-  storage honors `PLAYOS_SAVE_PATH`/`PLAYOS_CACHE_PATH`/`PLAYOS_PROFILE_ID`/`PLAYOS_GAME_ID`,
-  with `XDG_DATA_HOME`/`HOME` fallback in the stub (`src/playos_storage.c:47-136`, `:41`
-  `#ifdef PLAYOS_BACKEND_STUB`); input backends are `evdev` (`backend_evdev.c`, Linux, reads
-  `/dev/input`) and `stub` (`backend_stub.c`; keyboard→pad map is `#if defined(__linux__)`).
-  Device-profile load falls back to the built-in generic profile when the installed JSON is absent.
+  `include/playos-init/profile.h`, depends on `init.h` + `store.c`) is root-parameterized and
+  host-testable (`playos_profiles_*` take the data root; only `playos_profiles_boot()` hardcodes
+  `/data`).
+- **libplayos:** lifecycle reads `PLAYOS_LIFECYCLE_FD`
+  (`playos-platform-api/src/playos_lifecycle.c:40`); input backends are `evdev`
+  (`backend_evdev.c`, Linux `/dev/input`) and `stub` (`backend_stub.c`; keyboard→pad map is
+  `#if defined(__linux__)`). **Existing path/env overrides to reuse:** storage
+  (`PLAYOS_SAVE_PATH`, `PLAYOS_CACHE_PATH`, `PLAYOS_PROFILE_ID`, `PLAYOS_GAME_ID`, stub
+  `XDG_DATA_HOME`/`HOME`, default `/data`, `playos_storage.c:47-136`), store
+  (`PLAYOS_STORE_DATA_DIR`, `PLAYOS_STORE_WORKER`, defaults `/data` and
+  `/usr/bin/playos-store-worker`), account (`PLAYOS_ACCOUNT_SOCKET`, `PLAYOS_ACCOUNT_FD`,
+  default `/run/playos/account.sock`). **Still hardcoded with no override:** `playos_power.c`
+  `/run/playos/control.sock`, `playos_logging.c` `/data/log/crash_marker`,
+  `trusted_control.c` `/run/playos/control.sock`; device profile reads
+  `/usr/share/playos/device-profile.json` (`playos_device.c:53`) with the built-in generic
+  fallback when absent.
 - **SDK profiles today:** `device` (musl cross, `sdk/frameworks/raylib` is musl `PLATFORM_PLAYOS`,
   libplayos musl evdev), `desktop` (host glibc, `PLAYOS_BACKEND=stub` shim at
   `sdk/desktop/install`, host raylib upstream GLFW backend at `sdk/frameworks/raylib/desktop` or
   host SDL3 at `sdk/frameworks/sdl3/desktop`), `emulator` (device build booted in QEMU by
-  `playos-refdistro/scripts/emulator-run.sh`). `build.py` calls `sh build-{device,desktop}.sh`
-  with `PKG_CONFIG_LIBDIR`/`PKG_CONFIG_PATH` isolation; `export-sdk.sh` builds the host desktop
-  artifacts on the Linux host. There is **no host glibc `PLATFORM_PLAYOS` raylib framework, no
-  host libplayos evdev build and no `session` profile** today.
+  `playos-refdistro/scripts/emulator-run.sh`). `build.py` `PROFILES=("device","desktop",
+  "emulator")`; `cli.py` `run`/`dev` validate explicit profile lists; `cmd_test` defaults
+  `["device","desktop"]`; `testing.md` documents the same three profiles and report tiers
+  `static/build/host/device`; `validate-templates.sh`/`smoke.sh` encode the template matrix.
+  `build.py` calls `sh build-{device,desktop}.sh` with `PKG_CONFIG_LIBDIR`/`PKG_CONFIG_PATH`
+  isolation; `export-sdk.sh` builds the host desktop artifacts on the Linux host. There is **no
+  host glibc `PLATFORM_PLAYOS` raylib framework (ES3 or GL43), no host libplayos evdev build and
+  no `session` profile** today. Raylib/C++ templates accept `PLAYOS_RAYLIB_VARIANT=es3|gl43`;
+  `gl-wsi`/`vulkan-wsi` are plain Wayland xdg-shell EGL/Vulkan clients
+  (`wl_display_connect`, `xdg_toplevel`, `eglCreateWindowSurface`) and `sdl3-game` uses SDL3's
+  video driver (host SDL3 desktop framework builds with system deps, Wayland auto-detected) —
+  all three can render inside the nested compositor via `WAYLAND_DISPLAY=playos-0`.
+- **SDK bundle/CI constraint (S92/S128):** `export-sdk-bundle.sh` stages committed scaffolding
+  dirs (`bin py scripts cmake meson frameworks-src perf`) and then runs `export-sdk.sh` into the
+  bundle stage; it sanitizes ELFs/paths and scans for host paths/secrets, and
+  `sdk-manifest-v1.json` has `additionalProperties:false` with `frameworks: ["raylib","sdl3"]`.
+  **No GitHub workflow builds `/opt/playos-deps`** (`build-host-deps.sh` is not referenced in
+  `.github/workflows`), so a mandatory session payload in `export-sdk.sh` would break
+  dev-release/release builds — the payload must be opt-in/gated or the workflow must build host
+  deps.
 - **Host builds exist and need the host wlroots stack:** `playos-refdistro/scripts/build-host-deps.sh`
   installs wlroots 0.20.2 etc. under `/opt/playos-deps` (recipe 02 builds the compositor on the
-  host); the shell has a host build (`-DBUILD_TESTS=ON`, libplayos + trusted IPC + vendored
-  raylib `PLATFORM_PLAYOS`); the overlay is `playos-refdistro/src/playos-overlay` (LVGL Wayland
-  client of `playos_overlay_v1`/text broker). All host builds are **glibc**; never link musl SDK
-  libs into a host process.
+  host); the shell has a host build (`-DBUILD_TESTS=ON` builds the `playos-shell` executable
+  plus 30 host suites; needs libplayos, trusted IPC, wayland/EGL/GLES host libs and vendored
+  raylib `PLATFORM_PLAYOS`); the overlay host build needs host raylib `PLATFORM_PLAYOS` + host
+  LVGL (`playos-refdistro/src/playos-lvgl/CMakeLists.txt`) + host trusted/libplayos. All host
+  builds are **glibc**; never link musl SDK libs into a host process.
 - **Windows story:** ADR-0026 -> Linux x86_64 primary, WSL2 Ubuntu x86_64 supported (WSLg gives
-  a Wayland display); no native Windows binaries are claimed.
+  a Wayland display); no native Windows binaries are claimed. WSL2 typically has no `/dev/input`
+  and may lack `/dev/uinput`; controllers via `usbipd-win` are the only native path there.
 - **Docs/checkers:** `playos-tools/tools/check-sdk-docs.sh` (tokens/paths/skills),
-  `playos-spec/tools/check-sprints.sh` (structure), `mdbook build`, template matrix in
-  `sdk/scripts/validate-templates.sh`.
+  `playos-spec/tools/check-sprints.sh` (structure), `mdbook build`; `sdk-desktop-shim.md`
+  declares the three-profile matrix and "no compositor, no overlay, no trusted IPC" for the
+  desktop profile (S135 adds a fourth `session` profile and updates that doc).
 
 ### Gotchas that will cost hours
 
@@ -136,31 +200,57 @@ S135-T1), `playos-compositor/AGENTS.md` + `src/main.c`, `src/compositor.c`, `src
 - **The compositor chmods `"/run/playos/%s"`** — with `XDG_RUNTIME_DIR` overridden but that path
   still hardcoded, the compositor aborts at "failed to chmod Wayland socket". Fix the path
   plumbing before trying a nested run.
-- **Mixed ABIs:** host compositor/shell/overlay/session are glibc builds against host Mesa and
-  `/opt/playos-deps`; the game for a session is a host glibc **session-profile** build (same
-  source, `PLATFORM_PLAYOS` raylib + evdev libplayos). Do not try to launch the musl device
-  binary inside the session in this sprint — that is the emulator/Ally path (see Decisions).
-- **Shell control socket is single-connection** (see State of the world): serve one
-  request/response per accepted connection and keep the `register_shell` listener fd separate;
-  never pre-open a second `playos_trusted_connect()`.
+- **Do not call `playos_ipc_server_create()`/`playos_ipc_server_check_peer()` from the session
+  host** — they `chown(root:1000)`/chmod 0660 and accept only gid 1000/uid 0; add a parameterized
+  same-uid server variant instead (keep init's behavior unchanged).
+- **The wire message is `ShellReady`** (no `RegisterShell`); its connection becomes the
+  persistent listener. `QueryStatus` replies `StatusReport`; `LaunchGame` replies
+  `LaunchGameAck{game_id,pid,launch_token}`/`LaunchGameError{reason,game_id}`; `TerminateGame`
+  replies `TerminateGameAck`. `playos_trusted_launch_game()` treats `Error`/`LaunchGameError`
+  as failure; success returns the body.
+- **Shell data paths include `settings.c:998`**, which rewrites the profiles root to
+  `/data/profiles` — fix `g_dir`/`g_profiles_root` initialization and every reset together.
+- **Nested output size is fixed by wlroots** (`WLR_WL_OUTPUTS`, default 1280×720); there is no
+  resize handling. Have the session host set `WLR_WL_OUTPUTS` from `PLAYOS_SESSION_SIZE`; do
+  not promise a resizable window in this sprint.
+- **Parent display must be Wayland** — the wlroots `wayland` backend needs `WAYLAND_DISPLAY`.
+  An X11-only host needs `weston` (or an `XWayland`-less Wayland session); the CLI must fail
+  with an actionable `no_wayland_display` error.
+- **Mixed ABIs and per-template linkage:** host compositor/shell/overlay/session are glibc builds
+  against host Mesa and `/opt/playos-deps`. Session-profile games are host glibc builds (raylib
+  family uses host `PLATFORM_PLAYOS` raylib ES3 or GL43; `gl-wsi`/`vulkan-wsi` use host
+  EGL/GLES/GL/Vulkan + wayland-client; `sdl3-game` uses host SDL3 + `playos_sdl`), all with host
+  `libplayos` evdev. Do not try to launch the musl device binary inside the session in this
+  sprint — that is the emulator/Ally path (see Decisions).
 - **First-frame rule:** the compositor hides a game until it commits a buffer; `playos-session`
-  must send `SetExpectedGame` (with a `launch_token`) on launch, relay `GameSurfaceReady`, and
+  must send `SetExpectedGame{game_id,launch_token}` on launch, relay `GameSurfaceReady`, and
   send `ClearExpectedGame` on exit or spawn failure (init `e272920`), or the game stays in
   `GAME_STARTING`/invisible.
 - **No compositor keyboard forwarding** — controller input comes from shell evdev; keyboard
-  play needs a uinput virtual gamepad helper (the `playos-dev input` pattern; `/dev/uinput`
-  permission/udev rule documented). Do not invent keyboard-as-seat input in this sprint.
+  play needs a `uinput` virtual gamepad helper (the `playos-dev input` pattern; `/dev/uinput`
+  permission/udev rule documented). On WSL2 `/dev/uinput` is usually absent: verify early and
+  document (usbipd-win controller or no input).
+- **OSK requires the overlay** — the compositor's `playos_text_v1` broker raises the overlay's
+  LVGL OSK; with `--no-overlay` the shell must report OSK unavailable.
 - **Shell idle ~8 fps is the idle policy**, not a defect; screens must mark themselves busy for
-  animation.
-- **Hardcoded `/data` and `/run/playos`** exist in shell, compositor, runtime (`store.c`) and
-  libplayos; add `PLAYOS_DATA_DIR`/`PLAYOS_RUNTIME_DIR` once in shared path helpers and grep the
-  tree for leftovers before claiming isolation.
-- **Store worker and cloud/account daemons are device-only**: `playos_store_*` spawns a
-  worker + libcurl, account uses `/run/playos/account.sock`; the session must not spawn them
-  and must show honest offline/unavailable states.
+  animation. Shell `PERF` emission is gated on `/etc/playos/devd.enable` (`main.c:1536`), so a
+  session emits no PERF unless a flag is added.
+- **Hardcoded `/data` and `/run/playos`** exist in shell, compositor, runtime
+  (`trusted_control.c`, `store.c`) and libplayos (`playos_storage.c`, `playos_store.c`,
+  `playos_account.c`, `playos_power.c`, `playos_logging.c`). Reuse existing envs and add
+  `PLAYOS_DATA_DIR`/`PLAYOS_RUNTIME_DIR` once in shared path helpers; grep the tree for leftovers
+  before claiming isolation.
+- **Store worker and cloud/account daemons are device-only**: `playos_store_*` spawns a worker
+  (`PLAYOS_STORE_WORKER`, default `/usr/bin/playos-store-worker`) + libcurl, account uses
+  `/run/playos/account.sock`; the session must not spawn them and must show honest
+  offline/unavailable states.
+- **Exporting the session payload is opt-in** — release CI runners do not build
+  `/opt/playos-deps`; `export-sdk.sh` must build `sdk/session` only when host deps are present
+  or `PLAYOS_EXPORT_SESSION=1`, otherwise warn and skip so existing release/dev builds stay
+  green. The bundle sanitizer strips ELFs and rewrites host paths — verify `$ORIGIN` rpaths and
+  the clean-path scan on the new binaries.
 - **WSLg:** the parent Wayland server is supplied by WSLg; verify early that the wlroots Wayland
-  backend creates a GL context there (Mesa d3d12). Controller USB forwarding needs `usbipd-win`;
-  otherwise use the keyboard→virtual-pad helper.
+  backend creates a GL context there (Mesa d3d12). `build-host-deps.sh` must run inside WSL.
 
 ---
 
@@ -171,8 +261,9 @@ You are implementing Sprint 135 — Desktop-Hosted PlayOS Session.
 
 START HERE: read /home/nikmes/playos/playos-spec/src/sprints/Sprint-135.md — the complete,
 agent-ready spec. Also read playos-spec/src/desktop-session.md (S135-T1), playos-compositor and
-playos-shell AGENTS.md + src/main.c, playos-init/ipc/ipc.h, playos-init/src/ipc_handler.c,
-playos-init/src/supervisor.c, playos-init/src/profile.c, playos-runtime/src/trusted_control.c,
+playos-shell AGENTS.md + src/main.c, playos-init/ipc/ipc.h + ipc/ipc_server.c,
+playos-init/src/ipc_handler.c, playos-init/src/supervisor.c, playos-init/src/profile.c,
+playos-runtime/src/trusted_control.c, playos-refdistro/src/playos-overlay,
 playos-tools/docs/sdk.md and playos-spec/src/sdk-desktop-shim.md.
 
 WORK ISOLATED: implement the tasks in order; a task's primary repo is the only repo you write
@@ -182,8 +273,9 @@ coordinator-owned — do NOT do it.
 DELIVERABLE: the real playos-compositor (nested PLAYOS_BACKEND=wayland), playos-shell,
 playos-overlay and a session-profile game in a window on a Linux Wayland desktop / WSLg, driven
 by a host playos-session service with overridable runtime/data roots; `playos build --profile
-session`, `playos session`, shell session states, docs/checker/CI smoke, and evidence on a
-desktop and WSL2+WSLg. No kernel/defconfig/device-image change.
+session` (raylib es3/gl43, raw WSI, SDL3 templates), `playos session`, `playos test/run/dev
+--profile session`, shell session states, docs/checker/CI smoke, and evidence on a desktop and
+WSL2+WSLg. No kernel/defconfig/device-image change.
 
 FIRST ACTIONS: cd /home/nikmes/playos && for d in playos-spec playos-compositor playos-shell playos-init playos-runtime playos-platform-api playos-refdistro playos-tools; do git -C "$d" status -sb && git -C "$d" log --oneline -3; done
 then read the files above. Commit per repo/task. Run host ctests, check-sprints.sh, check-sdk-docs.sh and mdbook before finishing.
@@ -195,29 +287,41 @@ then read the files above. Commit per repo/task. Run host ctests, check-sprints.
 
 1. **Real components only.** The session runs the real `playos-compositor` (nested
    `PLAYOS_BACKEND=wayland`), `playos-shell` and `playos-overlay`; there is no separate mock
-   shell or Windows UI port in this sprint.
+   shell or Windows UI port in this sprint. OSK/overlay fidelity requires the overlay; without
+   it the shell reports the OSK unavailable.
 2. **Host glibc session build; the musl device binary stays on emulator/Ally.** Compositor,
    shell, overlay and `playos-session` are host glibc builds (host Mesa + `/opt/playos-deps`).
-   Games use a new SDK **`session`** profile: same source, host glibc, `PLATFORM_PLAYOS` raylib
-   and host `libplayos` with the evdev backend. Running the musl device binary in the session is
-   out of scope; the emulator profile remains the device-binary check.
-3. **`playos-session` lives in `playos-init`.** It reuses `ipc/` framing, the profile registry
-   (`src/profile.c`) and the supervisor env contract; it implements only the init subset the
-   session needs. It never mounts, never runs as PID 1, and never applies Landlock, seccomp or
-   uid/gid drops.
-4. **Path roots are environment-overridable.** `PLAYOS_RUNTIME_DIR` (default `/run/playos`) and
-   `PLAYOS_DATA_DIR` (default `/data`) are honored by the compositor, shell, `libplayos-trusted`
-   and libplayos; defaults are unchanged on the device and no bind mounts or user namespaces are
-   required.
+   Games use a new SDK **`session`** profile: same source, host glibc, host `libplayos` with the
+   evdev backend, and per-template host linkage — raylib/C++ templates link host
+   `PLATFORM_PLAYOS` raylib (ES3 and GL43 variants); `gl-wsi`/`vulkan-wsi` link host
+   EGL/GLES/GL/Vulkan + wayland-client; `sdl3-game` links the host SDL3 + `playos_sdl`
+   framework. Rust/Zig external-toolchain starters are out of scope for `session`. Running the
+   musl device binary in the session is out of scope; the emulator profile remains the
+   device-binary check.
+3. **`playos-session` lives in `playos-init` as a separate host target.** It reuses `ipc/`
+   framing/client code, the profile registry (`src/profile.c` + `store.c`) and the supervisor
+   env contract; it implements only the init subset the session needs. It never mounts, never
+   runs as PID 1, and never applies Landlock, seccomp or uid/gid drops. A parameterized same-uid
+   server-socket helper is added to `ipc/ipc_server.c` (init keeps its current ownership/peer
+   rules).
+4. **Path roots are environment-overridable.** Existing libplayos envs (`PLAYOS_SAVE_PATH`,
+   `PLAYOS_CACHE_PATH`, `PLAYOS_PROFILE_ID`, `PLAYOS_GAME_ID`, `PLAYOS_STORE_DATA_DIR`,
+   `PLAYOS_STORE_WORKER`, `PLAYOS_ACCOUNT_SOCKET`, `PLAYOS_ACCOUNT_FD`) are kept; the compositor,
+   shell, `libplayos-trusted`, libplayos power/logging and the session host honor
+   `PLAYOS_RUNTIME_DIR` (default `/run/playos`) and `PLAYOS_DATA_DIR` (default `/data`) for the
+   remaining hardcoded paths. Defaults are unchanged on the device and no bind mounts or user
+   namespaces are required. An optional `PLAYOS_DEVICE_PROFILE` path override on
+   `playos_device.c` may simulate a target device profile.
 5. **Session state root.** `PLAYOS_SESSION_ROOT` defaults to
    `${XDG_DATA_HOME:-$HOME/.local/share}/playos/session`, containing `run/` and `data/`; games
    are staged into `data/games/<id>` using the device `/data/games` layout.
 6. **Windows is WSL2+WSLg only.** ADR-0026 is unchanged: the session needs a Wayland display;
-   Windows 11 WSLg supplies one. No native Windows binaries are claimed.
+   Windows 11 WSLg supplies one. No native Windows binaries are claimed. WSL2 input limitations
+   (`/dev/input`/`/dev/uinput`) are documented and parked honestly.
 7. **Unsupported services return typed results, never fake success.** OS-bound control-socket
-   requests (network, Bluetooth, update, installer, hardware policy, dev services,
-   rollback/factory-reset) return the existing `unsupported`/error shape, and `QueryStatus`
-   carries a `"session": true` marker so the shell shows honest session states.
+   requests (network, Bluetooth, update, installer, hardware policy, dev services, perf profile,
+   rollback/factory reset) return the existing `unsupported`/error shape, and `QueryStatus`'s
+   `StatusReport` carries a `"session": true` marker so the shell shows honest session states.
 8. **Input:** controllers use the existing evdev path (`/dev/input`); keyboard play uses an
    opt-in `uinput` virtual gamepad helper (same pattern as `playos-dev input`), with documented
    permissions. No compositor keyboard forwarding is added.
@@ -226,6 +330,13 @@ then read the files above. Commit per repo/task. Run host ctests, check-sprints.
    never run untrusted games in it.
 10. **No ABI change.** The `session` profile adds no public `libplayos` symbol; `PLAYOS_API_VERSION`
     and the SONAME are unchanged.
+11. **Session is a first-class fourth SDK profile.** `device`, `desktop`, `emulator`, `session`
+    are recognized by `playos build/run/dev/test`, template validation, smoke, `doctor`, docs
+    (`sdk.md`, `testing.md`, `sdk-desktop-shim.md`, new `docs/session.md`) and the checker.
+12. **Session runtime export is opt-in in `export-sdk.sh`.** The host `sdk/session` payload is
+    built when `/opt/playos-deps` is present or `PLAYOS_EXPORT_SESSION=1`; otherwise it is
+    skipped with a warning so existing release/dev bundle CI stays green. The bundle
+    sanitizer/manifest/checksums must cover the payload when present.
 
 ---
 
@@ -235,40 +346,48 @@ then read the files above. Commit per repo/task. Run host ctests, check-sprints.
 
 ```text
 Desktop Wayland (host "wayland-0", or WSLg on Windows 11)
-└─ playos-compositor   [host glibc, PLAYOS_BACKEND=wayland, window 1280x720 default]
+└─ playos-compositor   [host glibc, PLAYOS_BACKEND=wayland, output via WLR_WL_OUTPUTS (default 1280x720)]
    ├─ playos-shell     [host glibc, PlayOS raylib backend, playos-v1 trusted shell]
-   ├─ playos-overlay   [host glibc, LVGL, optional: in-game overlay + OSK]
-   └─ game             [SDK session profile: host glibc, PLATFORM_PLAYOS raylib, libplayos evdev]
+   ├─ playos-overlay   [host glibc, Raylib + LVGL OSK, optional: overlay + OSK]
+   └─ game             [SDK session profile: host glibc; raylib PLATFORM_PLAYOS | raw WSI | SDL3]
 playos-session         [host glibc, playos-init] control.sock + compositor.sock + launch/env
 env: WAYLAND_DISPLAY=playos-0  PLAYOS_RUNTIME_DIR=<root>/run  PLAYOS_DATA_DIR=<root>/data
 ```
 
-The parent display comes from `WAYLAND_DISPLAY` (host variable); session processes use the
-session's own `WAYLAND_DISPLAY=playos-0` and `XDG_RUNTIME_DIR=$PLAYOS_RUNTIME_DIR`.
+The parent display comes from `WAYLAND_DISPLAY` (host variable, mandatory; the CLI errors
+`no_wayland_display` otherwise); session processes use the session's own
+`WAYLAND_DISPLAY=playos-0` and `XDG_RUNTIME_DIR=$PLAYOS_RUNTIME_DIR`. The session host sets
+`WLR_WL_OUTPUTS` from `PLAYOS_SESSION_SIZE` (default `1280x720`); the nested window is fixed-size
+in this sprint.
 
 ### `playos-session` contract
 
 `playos-session` is the server on `$PLAYOS_RUNTIME_DIR/{control.sock,compositor.sock}` and the
-owner of the session game process. Minimum message subset (JSON bodies, `v:1`):
+owner of the session game and overlay processes. It has one request connection at a time plus
+the persistent `ShellReady` listener fd (same shape as init). Minimum message subset (JSON
+bodies, `v:1`):
 
 | Direction | Message | Behavior |
 |---|---|---|
-| shell → session | `QueryStatus` | Status JSON + `"session": true`; device model `PlayOS Session`; OS `session`; active profile from the session registry; no battery/thermal/update claims |
-| shell → session | `RegisterShell` (+ listener) | Store the persistent listener fd; send `GameStarted`/`GameExited`/`GameCrashed` on it |
-| shell → session | `LaunchGame{game_id}` | Validate the manifest under `data/games/<id>`, spawn the session binary with the init env contract (no `PLAYOS_ACCOUNT_FD`, no sandbox), send `SetExpectedGame{launch_token,game_id}` to the compositor, reply `LaunchGameAck` |
-| shell → session | `TerminateGame` | Send `TERMINATE` on the game lifecycle pipe, then SIGTERM; reply `TerminateGameAck` |
-| shell → session | `ListProfiles`/`CreateProfile`/`UpdateProfile`/`DeleteProfile`/`SetActiveProfile` | Serve from `data/config/profiles.json` + `data/profiles/<id>/` using the existing profile module; emit the existing profile events |
+| shell/overlay → session | `QueryStatus` | Reply `StatusReport` with the init fields + `"session": true`; device model `PlayOS Session`; OS `session`; active profile from the session registry; no battery/thermal/update claims |
+| shell → session | `ShellReady` | No reply; promote the connection fd to the persistent listener; stream `GameStarted`/`GameExited`/`GameCrashed` frames on it |
+| shell/overlay → session | `LaunchGame{game_id["manifest_path"]}` | Validate the manifest under `data/games/<id>`, spawn the session binary with the init env contract (no `PLAYOS_ACCOUNT_FD`, no sandbox), send `SetExpectedGame{game_id,launch_token}` to the compositor, reply `LaunchGameAck{game_id,pid,launch_token}` (or `LaunchGameError{reason,game_id}`) |
+| shell/overlay → session | `TerminateGame` | Send `TERMINATE` on the game lifecycle pipe, then SIGTERM; reply `TerminateGameAck` |
+| shell → session | `ListProfiles`/`CreateProfile`/`UpdateProfile`/`DeleteProfile`/`SetActiveProfile` | Serve from `data/config/profiles.json` + `data/profiles/<id>/` using the profile module; reply `ProfilesReport`/`ProfileCreated`/`ProfileUpdated`/`ProfileDeleted`/`ActiveProfileChanged`, errors `ProfileError` |
 | shell → session | `TimeStatus`/`SyncClock`/`SetClock` | Report host time; `SyncClock` is a no-op success; `SetClock` refused |
-| shell → session | `Shutdown`/`Reboot` | Stop the session (terminate game, stop overlay/shell/compositor); no power action |
-| shell → session | network, Bluetooth, update, installer, hardware policy, dev, rollback, factory reset | Typed `unsupported` failure with a reason string (no fake values) |
-| session → shell | `GameStarted`, `GameExited{code}`, `GameCrashed{signal_or_code}` | Mirror init's event shapes; `GameStarted` only after the compositor reports `GameSurfaceReady` |
-| session → compositor | `SetExpectedGame`, `ClearExpectedGame`, `ForceTerminateGame`, `ShowOverlay`, `HideOverlay` | Same message types/fields init sends |
-| compositor → session | `GameSurfaceReady`, `CompositorStateChanged` | Relay to shell as `GameStarted` / idle state |
+| shell/overlay → session | `Shutdown`/`Reboot` | Stop the session (terminate game, stop overlay/shell/compositor); no power action; no reply needed (match init's `send_only` contract for `Suspend`; `Shutdown`/`Reboot` reply ack where the client waits) |
+| overlay → session | `Suspend`, `SetPerfProfile` | Typed `unsupported`/no-op success per the client's expect-reply shape; never block the overlay |
+| shell/overlay → session | network, Bluetooth, update, installer, hardware policy, dev, rollback, factory reset | Typed `unsupported` failure with a reason string (no fake values) |
+| session → shell | `GameStarted`, `GameExited{code}`, `GameCrashed{signal_or_code}` | Mirror init's event frame shapes; `GameStarted` only after the compositor reports `GameSurfaceReady` |
+| session → compositor | `SetExpectedGame{launch_token,game_id}`, `ClearExpectedGame`, `ForceTerminateGame`, `ShowOverlay`, `HideOverlay` | Same message types/fields init sends |
+| compositor → session | `GameSurfaceReady`, `CompositorStateChanged` | Relay to shell as `GameStarted` / idle state; `ClearExpectedGame` on exit/spawn failure |
 
 `playos-session` also bootstraps the data tree on first start: `config/profiles.json` (default
 `Player 1`), `config/`, `profiles/<id>/{settings,saves,cache,screenshots}`, `games/`, `log/`,
 `screenshots/`, `playtime/`, `cache/`, and creates the default profile directory tree (mirror
-of `playos_profiles_boot` without mounts).
+of `playos_profiles_boot` without mounts). It spawns the overlay (unless `--no-overlay`) and
+maps it through the compositor's `ShowOverlay`/`HideOverlay` path; `SetExpectedGame`/game
+lifecycle drives `playos_overlay_v1` as on device.
 
 ### Session directory layout
 
@@ -286,33 +405,46 @@ $PLAYOS_SESSION_ROOT/                     # default ${XDG_DATA_HOME:-$HOME/.loca
 ### Session build profile
 
 `playos build --profile session` (new `sdk/scripts/build-session.sh`, CMake and Meson) builds a
-host glibc binary from the same project source:
+host glibc binary from the same project source with per-template linkage:
 
-- links the host session payload under `sdk/session/` (exported by `export-sdk.sh` from the
-  workspace): host `libplayos` built with `PLAYOS_BACKEND=evdev`, host raylib built with
-  `PLATFORM_PLAYOS` + `GRAPHICS_API_OPENGL_ES3`, and host EGL/GLES/Wayland system libs;
-- defines `PLAYOS_PROFILE=session`, `-DPLAYOS_SESSION=1` (CMake) / `-Dplayos_session=true`
-  (Meson) for templates that need it;
-- supported templates: `raylib-game`, `raylib-2d-starter`, `cpp-game`, `sdk-reference`,
-  `cloud-demo`; `sdl3-game`, `gl-wsi` and `vulkan-wsi` keep their desktop backend (own window)
-  and return `unsupported_profile` for `session`, documented.
+| Template family | Session linkage |
+|---|---|
+| `raylib-game`, `raylib-2d-starter`, `cpp-game`, `sdk-reference` | host `PLATFORM_PLAYOS` raylib framework (`raylib-playos` ES3 default + `raylib-playos-gl43`), host `libplayos` (evdev) |
+| `gl-wsi`, `vulkan-wsi` | host EGL/GLES/GL/Vulkan + wayland-client + wayland-protocols (desktop-style pkg-config), host `libplayos` (evdev); renders as a Wayland xdg client in the session compositor |
+| `sdl3-game` (Meson) | host SDL3 + `playos_sdl` framework (existing `sdk/frameworks/sdl3/desktop`, Wayland video driver) + host `libplayos` (evdev) |
+| `cloud-demo` | as raylib family if it uses raylib, else per its build system |
+| `rust-game`, `zig-game` | external Cargo/Zig toolchains — `session` not claimed; return `unsupported_profile` with guidance |
+
+- The profile exports `PLAYOS_PROFILE=session`, `PLAYOS_RUNTIME_DIR`/`PLAYOS_DATA_DIR`,
+  `WAYLAND_DISPLAY=playos-0` (set by the launcher, not baked in), and optionally
+  `-DPLAYOS_SESSION=1` (CMake) / `-Dplayos_session=true` (Meson) for templates that branch.
+- `build-session.sh` is the fourth build script beside device/desktop/emulator and uses the
+  host compiler with isolated pkg-config (never `PKG_CONFIG_LIBDIR` pointing at the musl SDK);
+  it requires the session runtime payload under `sdk/session/` (see below).
 
 ### Host session runtime payload
 
-`export-sdk.sh` gains a host `session` payload (built with the host toolchain against
-`/opt/playos-deps` and host graphics libs, `ldd`-closed into `sdk/session/lib` with an
-`$ORIGIN/../lib` rpath so a standalone bundle needs no system wlroots):
+`export-sdk.sh` gains an opt-in host `session` payload (built with the host toolchain against
+`/opt/playos-deps` and host graphics libs; non-system deps from `/opt/playos-deps` plus the
+PlayOS host libs are `ldd`-closed into `sdk/session/lib` with an `$ORIGIN/../lib` rpath; host
+Mesa/EGL/GLES/Wayland-client/ALSA stay documented system prerequisites like the desktop
+profile):
 
 ```text
 sdk/session/bin/playos-compositor  playos-shell  playos-overlay  playos-session
-sdk/session/lib/…                  host wlroots/deps + libplayos (evdev) + raylib (PLATFORM_PLAYOS)
-sdk/session/pkgconfig/             session playos.pc / raylib-playos.pc
+sdk/session/lib/…                  host wlroots/deps + LVGL + libplayos (evdev) + raylib (PLATFORM_PLAYOS ES3/GL43)
+sdk/session/pkgconfig/             session playos.pc / raylib-playos.pc / raylib-playos-gl43.pc
 ```
+
+`export-sdk.sh` skips the payload with a warning when `/opt/playos-deps` is absent and
+`PLAYOS_EXPORT_SESSION` is not set; `export-sdk-bundle.sh` must include it in inventory/checksums
+and pass the sanitizer (strip ELF, rewrite host paths in rpaths/strings, clean-path scan) and a
+documented size budget.
 
 ### Shell behavior in a session
 
-Session-aware behavior is driven by `"session": true` in `QueryStatus` (and an optional
-`PLAYOS_SESSION=1` env for startup before status arrives):
+Session-aware behavior is driven by `"session": true` in the `StatusReport` reply (and an
+optional `PLAYOS_SESSION=1` env for startup before status arrives):
 
 | Screen / action | Session behavior |
 |---|---|
@@ -323,12 +455,13 @@ Session-aware behavior is driven by `"session": true` in `QueryStatus` (and an o
 | Store screens | No worker/sources; offline/unavailable state, no worker spawn |
 | Account, Trophies, Leaderboards | Unlinked/offline states (no account daemon) |
 | About | Shows `PlayOS Session` and the no-sandbox fidelity note |
+| OSK / text entry | Available when the overlay runs; `--no-overlay` shows OSK unavailable |
 
 ### Fidelity contract
 
 | Real (same code) | Session-only difference | Not simulated |
 |---|---|---|
-| Compositor, shell, overlay, playos-v1/Wayland protocol, foreground state machine, first-frame rule, wlr-screencopy, raylib PlayOS backend, evdev input path, profiles/settings/saves/screenshot layouts, Library/Game Detail/launch/lifecycle, OSK (controller-driven) | Host GPU/Mesa instead of Ally RADV; window size/refresh from the parent display; no `/data` or `/run/playos`; no `PLAYOS_ACCOUNT_FD`; no device capabilities (generic profile) | Landlock/seccomp/uid sandbox; DRM/KMS/atomic modeset; 120 Hz vblank pacing; Wi-Fi/BT stacks; A/B updates/recovery/installer; Store worker/cloud/account daemons; battery/TDP/thermal; HDMI/4K output policy |
+| Compositor, shell, overlay, playos-v1/Wayland protocol, foreground state machine, first-frame rule, wlr-screencopy, raylib PlayOS backend, evdev input path, profiles/settings/saves/screenshot layouts, Library/Game Detail/launch/lifecycle, OSK (controller-driven, needs overlay) | Host GPU/Mesa instead of Ally RADV; fixed nested window size from `WLR_WL_OUTPUTS`; no `/data` or `/run/playos`; no `PLAYOS_ACCOUNT_FD`; device profile generic unless `PLAYOS_DEVICE_PROFILE` is set | Landlock/seccomp/uid sandbox; DRM/KMS/atomic modeset; 120 Hz vblank pacing; Wi-Fi/BT stacks; A/B updates/recovery/installer; Store worker/cloud/account daemons; battery/TDP/thermal; HDMI/4K output policy |
 
 ---
 
@@ -336,14 +469,14 @@ Session-aware behavior is driven by `"session": true` in `QueryStatus` (and an o
 
 | Repo | Work |
 |---|---|
-| `playos-spec` | This sprint, `src/desktop-session.md` contract (T1), ADR-0027 (session is the non-device fidelity path; no native Windows port), `SUMMARY.md` + roadmap registration, link from `sdk-desktop-shim.md`; close-out Result |
-| `playos-compositor` | Honor `PLAYOS_RUNTIME_DIR` for `XDG_RUNTIME_DIR`, socket path/chmod, readiness file, diagnostics dirs and `IPC_SOCK_PATH` (defaults unchanged); nested-`wayland` smoke; host tests |
-| `playos-shell` | Honor `PLAYOS_DATA_DIR` for every `/data/...` path (settings/profiles/games/log/screenshots/playtime/store/cloud/debug screen); session-mode states via `QueryStatus.session`; About session label; tests |
-| `playos-runtime` | `libplayos-trusted` control-socket path honors `PLAYOS_RUNTIME_DIR` (default `/run/playos`); `store` path helpers if `/data` hardcoded; tests |
-| `playos-platform-api` | Host-buildable `PLAYOS_BACKEND=evdev` library for the session profile; honor `PLAYOS_DATA_DIR` where hardcoded; device-profile generic fallback path documented; no ABI change |
-| `playos-init` | New `session/` host target `playos-session` (control.sock/compositor.sock subset, profiles, game launcher + lifecycle pipe, data bootstrap, unsupported replies, session flag), reusing `ipc/` + `profile.c`; host tests; no PID1 changes |
-| `playos-refdistro` | Host session payload in `export-sdk.sh` (`sdk/session/{bin,lib,pkgconfig}` + rpath `ldd` closure from `/opt/playos-deps`); host build of overlay; optional host-deps helper/check; **no** kernel/defconfig/image change |
-| `playos-tools` | `PLAYOS session` profile in `build.py`/`build-session.sh`; `playos session`, `run --profile session`, `dev --profile session`; project staging into `data/games/<id>`; keyboard→uinput helper; `doctor` session check; `docs/session.md`, quickstart/WSL2, `sdk.md`, troubleshooting; tests; checker tokens |
+| `playos-spec` | This sprint; `src/desktop-session.md` contract (T1); ADR-0027 (session is the non-device fidelity path; no native Windows port); update `sdk-desktop-shim.md` (fourth `session` profile, "no compositor/overlay" is desktop-only) and `testing.md` (`--profile session` + session smoke layer); `SUMMARY.md` + roadmap; close-out Result |
+| `playos-compositor` | Honor `PLAYOS_RUNTIME_DIR` for `XDG_RUNTIME_DIR`, socket path/chmod, readiness file, diagnostics dirs and `IPC_SOCK_PATH` (defaults unchanged); nested-`wayland` smoke (size from `WLR_WL_OUTPUTS`, fixed window); host tests |
+| `playos-shell` | Honor `PLAYOS_DATA_DIR` for every `/data/...` path (settings `g_dir`/`g_profiles_root` incl. `settings.c:998` reset, main.c debug/screenshots/playtime/updates, screens); session-mode states via `StatusReport.session`; About session label; OSK-unavailable state when overlay absent; tests |
+| `playos-runtime` | `libplayos-trusted` `CONTROL_SOCK_PATH` honors `PLAYOS_RUNTIME_DIR` (default `/run/playos`); store path helpers if `/data` hardcoded; tests |
+| `playos-platform-api` | Host-buildable `PLAYOS_BACKEND=evdev` library for the session profile; env/path matrix (reuse existing envs; override `playos_power.c` control socket, `playos_logging.c` crash marker, optional `PLAYOS_DEVICE_PROFILE`); no ABI change |
+| `playos-init` | New `session/` host target `playos-session` (control.sock subset with `ShellReady`/`StatusReport`/acks, profiles via `profile.c`+`store.c`, compositor.sock server, game + overlay spawn, lifecycle pipe, data bootstrap, unsupported replies, session flag); parameterized same-uid server-socket helper in `ipc/ipc_server.c`; host tests; README host-build note (no `AGENTS.md`); no PID1 behavior change |
+| `playos-refdistro` | Opt-in host session payload in `export-sdk.sh` (`PLAYOS_EXPORT_SESSION`/host-deps detect; `sdk/session/{bin,lib,pkgconfig}`; host compositor/shell/overlay[raylib+LVGL]/session + host raylib ES3/GL43 + host libplayos evdev; rpath closure of `/opt/playos-deps` libs; host LVGL); `export-sdk-bundle.sh` inventory/checksums/sanitizer/size budget (and optional workflow gating); **no** kernel/defconfig/image change |
+| `playos-tools` | `PLAYOS session` in `build.py`/`build-session.sh` (CMake+Meson; per-template linkage; variants es3/gl43); `playos session`, `run/dev/test --profile session` and CLI profile whitelists; `validate-templates.sh`/`smoke.sh` session entries; project staging into `data/games/<id>`; Wayland-parent `no_wayland_display` error; keyboard→uinput helper (WSL2 caveat); `doctor` session check; `docs/session.md`, quickstart WSL2, `sdk.md`, `graphics.md`, troubleshooting; checker tokens; tests |
 | `playos-skills` | Update the PlayOS skill references for the session workflow (`sdk.md`, `setup.md` WSL2 note) |
 | `playos-memorymap` | Close-out: STATUS/roadmap, session recipe, gotchas added while implementing |
 
@@ -353,62 +486,80 @@ Session-aware behavior is driven by `"session": true` in `QueryStatus` (and an o
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S135-T1 | Spec contract: `src/desktop-session.md` (topology, IPC subset, paths, fidelity), ADR-0027, `SUMMARY.md`/link updates | `playos-spec` | not started |
-| S135-T2 | Path-root overrides (`PLAYOS_RUNTIME_DIR`/`PLAYOS_DATA_DIR`) in compositor, shell, runtime and platform-api + host tests; defaults unchanged | `playos-compositor` | not started |
-| S135-T3 | `playos-session` host service: control.sock subset + profiles, compositor.sock server, game launch/lifecycle, data bootstrap, unsupported replies, tests | `playos-init` | not started |
-| S135-T4 | Host session runtime payload: host compositor/shell/overlay/session binaries + host libplayos (evdev) + host `PLATFORM_PLAYOS` raylib into `sdk/session/`; `build-session.sh` + `--profile session`; doctor check | `playos-refdistro` | not started |
-| S135-T5 | `playos session` launcher + `run/dev --profile session`, project staging, keyboard→uinput helper, JSON contract and tests | `playos-tools` | not started |
-| S135-T6 | Shell session-mode behavior: `QueryStatus.session` handling, About label, OS-bound screen unavailable/hidden states, store/cloud/account gating | `playos-shell` | not started |
-| S135-T7 | Docs, checker and CI: `docs/session.md`, quickstart WSL2/WSLg section, `sdk.md`/troubleshooting, `check-sdk-docs.sh` tokens, headless-Weston smoke, skill references | `playos-tools` | not started |
-| S135-T8 | Validation matrix (Linux Wayland desktop + WSL2/WSLg + headless smoke) and close-out: Result write-up, pins, roadmap/STATUS/memorymap | `playos-spec` | not started |
+| S135-T1 | Spec contract: `src/desktop-session.md` (topology, IPC subset incl. `ShellReady`/`StatusReport`/acks, paths, fidelity), ADR-0027, update `sdk-desktop-shim.md` + `testing.md`, `SUMMARY.md`/link updates | `playos-spec` | not started |
+| S135-T2 | Path-root overrides: `PLAYOS_RUNTIME_DIR`/`PLAYOS_DATA_DIR` plus existing/env gaps (compositor, shell incl. `settings.c:998`, `trusted_control.c`, `playos_power.c`, `playos_logging.c`, optional `PLAYOS_DEVICE_PROFILE`) + host tests; defaults unchanged | `playos-compositor` | not started |
+| S135-T3 | `playos-session` host service: same-uid server-socket helper, `ShellReady` listener, `StatusReport` (+session), Launch/Terminate acks, profiles, compositor.sock server, game + overlay spawn/lifecycle, data bootstrap, unsupported replies, tests | `playos-init` | not started |
+| S135-T4 | Host session runtime payload: opt-in `sdk/session/` export (host compositor/shell/overlay/session + host raylib ES3/GL43 + host LVGL + host libplayos evdev, `$ORIGIN` rpath closure, bundle sanitizer/inventory/size check); `build-session.sh` + `--profile session` (per-template linkage); doctor check | `playos-refdistro` | not started |
+| S135-T5 | `playos session` launcher + `run/dev/test --profile session` whitelists, project staging, `PLAYOS_SESSION_SIZE`/`WLR_WL_OUTPUTS`, Wayland-parent error, keyboard→uinput helper (WSL2 caveat), JSON contract and tests | `playos-tools` | not started |
+| S135-T6 | Shell session-mode behavior: `StatusReport.session` handling, About label, OS-bound screen unavailable/hidden states, store/cloud/account gating, OSK-without-overlay state | `playos-shell` | not started |
+| S135-T7 | Docs, checker and CI: `docs/session.md`, quickstart WSL2/WSLg section, `sdk.md`/`graphics.md`/troubleshooting, `validate-templates.sh`/`smoke.sh` session entries, `check-sdk-docs.sh` tokens, headless-Weston smoke, skill references | `playos-tools` | not started |
+| S135-T8 | Validation matrix (Linux Wayland desktop + WSL2/WSLg + headless smoke) and close-out: Result write-up, pins, roadmap/STATUS/memorymap (coordinate S134 close-out files) | `playos-spec` | not started |
 
 ---
 
 ## Acceptance Criteria (exit)
 
-1. On a Linux Wayland desktop (e.g. GNOME/KDE Wayland or Weston), `playos session` opens a
-   nested compositor window (default 1280x720) showing the real `playos-shell` (picker → Home);
-   compositor log shows `backend=wayland` and `trusted: shell client registered`.
-2. A project built with `playos build --profile session` (at least `raylib-2d-starter` and
-   `sdk-reference`) appears in the session Library, launches from Game Detail, renders inside
-   the compositor window, receives `FOREGROUND`, exits/terminates as `GameExited` and returns
-   to the shell — evidenced by session/shell/compositor logs plus a screenshot.
+1. On a Linux Wayland desktop (GNOME/KDE Wayland or Weston), `playos session` opens a nested
+   compositor window sized from `PLAYOS_SESSION_SIZE`/`WLR_WL_OUTPUTS` (default 1280x720, fixed
+   size) showing the real `playos-shell` (picker → Home); compositor log shows `backend=wayland`
+   and `trusted: shell client registered`; a missing `WAYLAND_DISPLAY` fails with
+   `no_wayland_display`.
+2. Session-profile builds succeed for `raylib-2d-starter` (es3 and gl43 variants), `sdk-reference`,
+   `gl-wsi` and `sdl3-game`; at least one raylib project and one non-raylib project (`gl-wsi` or
+   `sdl3-game`) launch from Game Detail, render inside the compositor window, receive
+   `FOREGROUND`, exit/terminate as `GameExited` and return to the shell — evidenced by
+   session/shell/compositor logs plus a screenshot.
 3. Settings, profile registry, saves/cache paths and screenshots are created under
    `$PLAYOS_SESSION_ROOT/data`; nothing is written to `/data` or `/run/playos` by a session
-   run (verified by running as a non-root user without those directories).
-4. OS-bound control requests (network, Bluetooth, update, installer, hardware policy, dev,
-   rollback, factory reset) return typed unavailable results; the shell renders honest session
-   states for Network, Bluetooth, Store and Account without errors or crashes; About shows
-   `PlayOS Session`.
+   run (verified by running as a non-root user without those directories), and `playos-session`
+   serves control/compositor sockets owned by the invoking user.
+4. OS-bound control requests (network, Bluetooth, update, installer, hardware policy, perf
+   profile, dev, rollback, factory reset) return typed unavailable results; the shell renders
+   honest session states for Network, Bluetooth, Store and Account without errors or crashes;
+   About shows `PlayOS Session`; with `--no-overlay` the OSK reports unavailable; with the
+   overlay running, OSK text entry works.
 5. `PLAYOS_RUNTIME_DIR`/`PLAYOS_DATA_DIR` defaults are unchanged: existing host ctests pass
-   (compositor `gpu-select`/`perf-stats`, shell suites, init 18+, runtime, platform-api), and
-   the QEMU boot check (`qemu-boot-check.sh`) passes on an unchanged image config.
+   (compositor `gpu-select`/`perf-stats`, shell suites, init 18+, runtime, platform-api), the
+   QEMU boot check (`qemu-boot-check.sh`) passes on an unchanged image config, and
+   `playos test --profile session` reports a passing build tier.
 6. WSL2 (Ubuntu x86_64, Windows 11) + WSLg: the same session starts on `wayland-0`, shows the
-   shell and launches the session-built sample; evidence recorded and the WSL2/WSLg steps are
-   documented.
+   shell and launches the session-built sample; evidence recorded; WSL2 input limitations
+   (`/dev/input`/uinput absent) documented honestly.
 7. Docs and checks: `playos-tools/docs/session.md`, quickstart WSL2 section, `sdk.md` profile
-   row and troubleshooting are updated; `tools/check-sprints.sh`, `tools/check-sdk-docs.sh` and
-   `mdbook build` pass; skill references updated.
-8. Result section filled; roadmap/`STATUS.md` updated; pins bumped if a component commit reaches
-   the image (`versions.lock` stays unchanged when no image consumption changes; state that).
+   table, `graphics.md` and troubleshooting are updated; `sdk-desktop-shim.md` and `testing.md`
+   reflect the fourth profile; `tools/check-sprints.sh`, `tools/check-sdk-docs.sh`,
+   `validate-templates.sh`/`smoke.sh` session entries and `mdbook build` pass; skill references
+   updated. A bundle export without `/opt/playos-deps` (and without `PLAYOS_EXPORT_SESSION`)
+   still succeeds, warning/skipping the session payload.
+8. Result section filled; roadmap/`STATUS.md` updated; pins bumped only if a component commit
+   reaches the image (`versions.lock` stays unchanged when no image consumption changes; state
+   that). Close-out files coordinate with S134.
 
 ---
 
 ## Test Strategy
 
-- **Host (`ctest`):** path-override resolution tests (compositor/shell/runtime/platform-api);
-  session-host unit/integration tests with a fake game script (control.sock subset, profile
-  CRUD, launch env, lifecycle pipe bytes, GameStarted/Exited/Crashed ordering, unsupported
+- **Host (`ctest`):** path-override resolution tests (compositor/shell/runtime/platform-api,
+  including `settings.c:998`); same-uid socket helper and peer-check tests; session-host
+  unit/integration tests with a fake game script (control.sock subset with `ShellReady`,
+  `StatusReport`, `LaunchGameAck`/`LaunchGameError`, `TerminateGameAck`, profile replies, launch
+  env, lifecycle pipe bytes, GameStarted/Exited/Crashed ordering, overlay messages, unsupported
   replies, single-connection behavior); shell model/session gating tests; CLI tests with fake
-  runtime binaries (plan/stage/JSON/exit codes).
+  runtime binaries (plan/stage/JSON/exit codes, profile whitelists, `no_wayland_display`).
+- **Template/CLI matrices:** `validate-templates.sh`/`smoke.sh` build the session variants
+  (raylib es3+gl43, gl-wsi, sdl3-game); `playos test --profile session` and `sdk-verify` doc
+  checker run in CI.
 - **Session smoke (CI-able):** headless Weston (`weston --backend=headless-backend.so`) as the
-  parent Wayland display; start session host + compositor + shell, launch a session-built
-  `sdk-reference` until `GameSurfaceReady`, assert logs and clean exit; software GL acceptable.
+  parent Wayland display; start session host + compositor + shell (+ overlay), launch a
+  session-built `sdk-reference` until `GameSurfaceReady`, assert logs and clean exit; software
+  GL acceptable.
 - **Desktop validation (manual, evidence recorded):** GNOME/KDE Wayland or Weston with host GPU;
   screenshots of picker/Home/Library/Game Detail, a running game in the window, screenshots
-  folder, About; controller and keyboard→uinput pad.
+  folder, About, OSK; controller and keyboard→uinput pad.
 - **WSL2 + WSLg (manual, evidence recorded):** Ubuntu WSL2 on Windows 11; same run on
-  `wayland-0`; note any WSLg/Mesa d3d12 limitations honestly.
+  `wayland-0`; record WSLg/Mesa d3d12 limitations and input limitations honestly.
+- **Bundle/export:** `export-sdk.sh` with and without `/opt/playos-deps`; bundle sanitizer,
+  checksums/inventory and size budget for `sdk/session`.
 - **QEMU:** `qemu-boot-check.sh` only, proving device defaults are unaffected.
 - **On device (ROG Ally):** none claimed; no image/kernel change and no new device behavior.
   Device-binary fidelity stays with the emulator profile and Ally deploy.
@@ -420,14 +571,18 @@ Session-aware behavior is driven by `"session": true` in `QueryStatus` (and an o
 | Risk | Mitigation |
 |---|---|
 | Nested compositor fails to create a GL context under WSLg (Mesa d3d12) or a specific desktop | Spike T4 on WSLg early; test Weston headless/DRM-less; document supported parents and fall back to a Linux desktop; WSLg limitation recorded as parked if unfixable |
-| Game invisible / stuck in `GAME_STARTING` (first-frame state machine mismatch) | Mirror init's `SetExpectedGame`/`ClearExpectedGame`/`GameSurfaceReady` flow exactly; integration test with a fake game that never commits a frame and one that exits early |
-| Input gap (no keyboard forwarding; evdev permissions) | Controller via host evdev + documented group/ACL; opt-in uinput virtual pad for keyboard; never fake success in shell status |
-| Host dependency burden (wlroots 0.20 `/opt/playos-deps`, host Mesa) | Export `ldd`-closed host libs into `sdk/session/lib` with `$ORIGIN` rpath; document `build-host-deps.sh`; WSL2 setup script |
-| Hardcoded paths missed, session writes to `/data` or `/run/playos` | Single path helpers + grep gate; run as non-root with those paths absent; unit tests for every call site touched |
+| Game invisible / stuck in `GAME_STARTING` (first-frame state machine mismatch) | Mirror init's `SetExpectedGame`/`ClearExpectedGame`/`GameSurfaceReady` flow and ack fields exactly; integration test with a fake game that never commits a frame and one that exits early |
+| Control-socket helper cannot run as a normal user (chown root:1000 / peer gid 1000) | Add a parameterized same-uid server-socket helper in `ipc/ipc_server.c`; unit tests for ownership and peer check; init behavior unchanged |
+| Input gap (no keyboard forwarding; evdev permissions; WSL2 has no `/dev/input`/uinput) | Controller via host evdev + documented group/ACL; opt-in uinput virtual pad for keyboard with WSL2 caveat (verify, document, park if unavailable); never fake success in shell status |
+| Host dependency burden (wlroots 0.20 `/opt/playos-deps`, host Mesa) | Export `/opt/playos-deps` libs into `sdk/session/lib` with `$ORIGIN` rpath; keep Mesa/EGL/Wayland as documented host prerequisites like desktop; document `build-host-deps.sh`; WSL2 setup script |
+| Release/dev CI lacks `/opt/playos-deps` and would fail `export-sdk.sh` | Session payload opt-in/gated (`PLAYOS_EXPORT_SESSION` or host-deps detect) with warn+skip; verify bundle export without host deps; optional dedicated CI job |
+| Bundle sanitizer/strip/path scan or size budget affected by host session binaries | Run the sanitizer on the payload, verify `$ORIGIN` rpaths, clean-path scan, manifest/inventory/checksums; documented size budget; no host Mesa in the payload |
+| Hardcoded paths missed, session writes to `/data` or `/run/playos` | Single path helpers + grep gate (incl. `settings.c:998`, `playos_power.c`, `playos_logging.c`, `trusted_control.c`); run as non-root with those paths absent; unit tests for every call site touched |
 | Store/cloud/account screens block or spawn device workers | Session status flag + typed unsupported replies; disable worker spawn in session; shell tests for offline states |
-| Regressing device behavior with env overrides | Defaults identical (`/run/playos`, `/data`); no env set on device; QEMU boot check; existing ctests |
+| Regressing device behavior with env overrides or IPC changes | Defaults identical (`/run/playos`, `/data`); init ownership/peer behavior unchanged; no env set on device; QEMU boot check; existing ctests |
+| Fixed nested window size / no resize handling surprises users | Set output size via `WLR_WL_OUTPUTS` (`PLAYOS_SESSION_SIZE`); document fixed-size window; resize is future work |
 | Scope creep into a native Windows port or sandbox emulation | Decisions 2, 6, 9; WSL2+WSLg only, host glibc session profile only, no sandbox claims |
-| Bundle size growth from host session payload | Measure and report; keep `sdk/session` as a distinct optional payload with a documented size budget |
+| Close-out collisions with S134 (`roadmap.md`, `STATUS.md`, `versions.lock`, `playos-tools` docs) | Coordinate/land S134 first (it is next) or rebase close-out; code changes are independent |
 
 ---
 
