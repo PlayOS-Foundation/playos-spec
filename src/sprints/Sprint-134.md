@@ -400,11 +400,19 @@ No change to `playos-shell`, `playos-compositor`, `playos-runtime`,
     conflict resolved against server v1); `save delete autosave` 0 with the server row
     removed (`save_slots` 0 rows).
   - Observation (not an S134 defect): the demo's leaderboard/achievement calls still
-    report `offline:true` because `leaderboardd`/`achievementd` have no definitions
+    report `offline:true` because `leaderboardd`/`achievementd` had no definitions
     registered for `com.example.cloud-demo` (404 `unknown_title`), so
-    `playos_leaderboard_*`/`playos_achievement_*` fall back to local state. Registering
-    those definitions on the live stack (publisher/catalog flow or a seed) is follow-up
-    work.
+    `playos_leaderboard_*`/`playos_achievement_*` fell back to local state. **Follow-up
+    2026-12-31:** imported the definitions on the live VPS via the admin CLI
+    (`leaderboardd`/`achievementd import-def`; fixed `playos-samples` `10eb7ae` adding
+    `target: 1` to `first-run`, which the server requires) and re-ran `cloud-demo` 1.0.2
+    on the Ally with a temporary linked profile: online `submit high 100`
+    (`improved:true, personal_best:100, rank:1`), `submit high 40` (`improved:false`),
+    `submit fast 4200ms` (`improved:true`), `get high` (entry `is_me:true`, `total:1`),
+    achievements (`first-run` unlocked with `unlocked_at`, `score-100` progress 100),
+    saves `synced` v1 — all `offline:false`; temporary user/profile/rows removed. The
+    durable provisioning path is **S136** (`sync-cloud-defs.sh` reconcile + achievement
+    defaults + docs).
 - **Release (T2):** `dev-v0.3.56` was tagged at `5ed6e82`; its CI run was cancelled once
   the Landlock DNS fix landed (that tag predated it). Re-cut as `dev-v0.3.57` on the pins
   commit that carries `playos-init` `f20d296`, `playos-cloud` `e502a34`, the S134 spec
