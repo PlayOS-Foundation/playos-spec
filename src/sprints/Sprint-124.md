@@ -608,9 +608,10 @@ defconfigs.
 
 ### Parked checks
 
-- **Physical rumble sensation:** the FF ioctl/`write(EV_FF)` path returned success and the
-  pulse was bounded/stopped at the API level; a human feeling the vibration was not
-  observed in this session.
+- **Physical rumble sensation:** **confirmed 2026-12-31** — a human on the Ally pressed A
+  in `controller-visualizer` 1.0.2 (`SetGamepadVibration` path replaced by
+  `playos_input_set_rumble(0.4f, 0.8f, 250)`) and the controller rumbled, matching the
+  HUD `last: ok (250 ms pulse)` and log `rumble: set(0.4, 0.8, 250) -> 0`.
 - **Controller disconnect/reconnect generation on hardware:** the Ally's built-in pad is
   non-removable and the devd virtual gamepad is not the primary controller; generation
   transitions (connect, disconnect, reconnect, identity change) are covered by
