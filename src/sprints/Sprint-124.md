@@ -11,9 +11,10 @@ start/stop bounded rumble on the Ally, and receive safe no-op/unsupported behavi
 desktop/stub and unsupported devices; host tests, sample builds and a live Ally check prove
 the path.
 
-**Status:** 🟢 Ready for implementation (reviewed 2026-12-30 against `playos-platform-api`
-`c47ecc1` / libplayos 0.10.0; Ally force-feedback path verified). S125 is done (2026-12-30)
-and S124 is next in the roadmap.
+**Status:** ✅ Done (2026-12-31). Implemented across `playos-platform-api` `620b44e`,
+`playos-init` `244a07e`, `playos-samples` `32fc341`, `playos-tools` `7ef179b`,
+`playos-refdistro` `c6fa815` + pins, `playos-reference-devices` `c54aa3c`,
+`playos-spec` `5995862` and `playos-skills` `42473b4`. See [Result](#result-2026-12-31).
 
 **Sequencing:** Requires S57/S88 (renderer-agnostic SDK + device profile API), S106
 (SDL3 bridge), S89 (device profile consumers), S125 (libplayos 0.10.0 baseline). Touches
@@ -458,12 +459,12 @@ defconfigs.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S124-T1 | Lock spec: `platform-api.md` §3/§5.3/§5.10/§5.11 (sync stale button/reserved excerpt, document exact API/struct/semantics/errors/version), `device-profiles.md` (+3 capability ids, 18-id order, current version), `security-model.md` (`/dev/input` RW + FF rationale/EC nodes) | `playos-spec` | not started |
-| S124-T2 | Implement platform-api: header/types/macros, pure validation/clamp helper, evdev haptics/hotplug/info/generation with O_RDWR haptic fd + O_RDONLY node cache, lifecycle hook in `playos_lifecycle_poll`/`wait`, stub parity, `PLAYOS_INPUT_TEST_HOOKS` scriptable seam; bump 0.11.0/minor 11 (`CMakeLists.txt` project+target, `playos.h`, `AGENTS.md`); add `tests/test_input.c` matrix (clamp/NaN/Inf/duration/zero-stop, ENOTSUP/ENODEV/EIO via fake, generation transitions, info/id/name/caps, repeated set/stop, lifecycle cleanup) and update `test_device.c`; verify stub + evdev builds/CTest zero new warnings | `playos-platform-api` | not started |
-| S124-T3 | Update capabilities/profiles/security: `playos_device.c` 18 ids + named display.info index + probes (`haptics`/`hotplug`/`gyro=0`); schema + exporter + `test-device-profile.sh` lockstep; `playos-reference-devices` rog-ally TOML/README + `full.toml` + validator; `playos-init` Landlock `/dev/input` RW + `test_security`/`security_selftest`; run profile tests/self-test + init host tests | `playos-platform-api`, `playos-refdistro`, `playos-reference-devices`, `playos-init` | not started |
-| S124-T4 | Extend `controller-visualizer` (info/generation/haptics UI, A/SOUTH bounded pulse, unsupported UX, lifecycle stop) + manifest `1.0.2`/README/API surface; rebuild `output/ally` platform-api/init/samples/device-profile + `export-sdk.sh output/ally`; build device+desktop (zero warnings); update tools cookbook/sdl3-porting raylib/SDL haptics guidance; validate on Ally via rebuilt/updated dev image (new init+libplayos 0.11.0+sample): `haptics_supported=1`, bounded pulse+stop, info/generation, lifecycle cleanup, no reserved buttons/raw evdev in game; record HUD/log/screenshot and PERF/frame behavior | `playos-samples`, `playos-tools`, `playos-refdistro`, `playos-spec` | not started |
-| S124-T5 | Docs/checker/skills/tests: tools `api-reference` (new symbols/types/macros), `cookbook`, `sdk`, `README`, troubleshooting/sdl3-porting/cloud-services, `check-sdk-docs.sh` tokens (0.11.0 + README date + new API/type) + `pkgconfig`; `playos-skills` references + installed skill; run platform-api CTest (stub+evdev compile), init CTest (security), profile tests/self-test, SDK tests, sample builds, checker, skills check, `check-sprints`, mdbook | `playos-tools`, `playos-skills`, `playos-platform-api`, `playos-init`, `playos-samples` | not started |
-| S124-T6 | Close-out: Result with host/desktop/Ally evidence + parked checks (hardware/unavailable states), pins (init/platform-api/samples/tools/reference-devices/spec), roadmap/STATUS/MODULES; record skills commit in STATUS | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S124-T1 | Lock spec: `platform-api.md` §3/§5.3/§5.10/§5.11 (sync stale button/reserved excerpt, document exact API/struct/semantics/errors/version), `device-profiles.md` (+3 capability ids, 18-id order, current version), `security-model.md` (`/dev/input` RW + FF rationale/EC nodes) | `playos-spec` | done 2026-12-31 |
+| S124-T2 | Implement platform-api: header/types/macros, pure validation/clamp helper, evdev haptics/hotplug/info/generation with O_RDWR haptic fd + O_RDONLY node cache, lifecycle hook in `playos_lifecycle_poll`/`wait`, stub parity, `PLAYOS_INPUT_TEST_HOOKS` scriptable seam; bump 0.11.0/minor 11 (`CMakeLists.txt` project+target, `playos.h`, `AGENTS.md`); add `tests/test_input.c` matrix (clamp/NaN/Inf/duration/zero-stop, ENOTSUP/ENODEV/EIO via fake, generation transitions, info/id/name/caps, repeated set/stop, lifecycle cleanup) and update `test_device.c`; verify stub + evdev builds/CTest zero new warnings | `playos-platform-api` | done 2026-12-31 |
+| S124-T3 | Update capabilities/profiles/security: `playos_device.c` 18 ids + named display.info index + probes (`haptics`/`hotplug`/`gyro=0`); schema + exporter + `test-device-profile.sh` lockstep; `playos-reference-devices` rog-ally TOML/README + `full.toml` + validator; `playos-init` Landlock `/dev/input` RW + `test_security`/`security_selftest`; run profile tests/self-test + init host tests | `playos-platform-api`, `playos-refdistro`, `playos-reference-devices`, `playos-init` | done 2026-12-31 |
+| S124-T4 | Extend `controller-visualizer` (info/generation/haptics UI, A/SOUTH bounded pulse, unsupported UX, lifecycle stop) + manifest `1.0.2`/README/API surface; rebuild `output/ally` platform-api/init/samples/device-profile + `export-sdk.sh output/ally`; build device+desktop (zero warnings); update tools cookbook/sdl3-porting raylib/SDL haptics guidance; validate on Ally via rebuilt/updated dev image (new init+libplayos 0.11.0+sample): `haptics_supported=1`, bounded pulse+stop, info/generation, lifecycle cleanup, no reserved buttons/raw evdev in game; record HUD/log/screenshot and PERF/frame behavior | `playos-samples`, `playos-tools`, `playos-refdistro`, `playos-spec` | done 2026-12-31 |
+| S124-T5 | Docs/checker/skills/tests: tools `api-reference` (new symbols/types/macros), `cookbook`, `sdk`, `README`, troubleshooting/sdl3-porting/cloud-services, `check-sdk-docs.sh` tokens (0.11.0 + README date + new API/type) + `pkgconfig`; `playos-skills` references + installed skill; run platform-api CTest (stub+evdev compile), init CTest (security), profile tests/self-test, SDK tests, sample builds, checker, skills check, `check-sprints`, mdbook | `playos-tools`, `playos-skills`, `playos-platform-api`, `playos-init`, `playos-samples` | done 2026-12-31 |
+| S124-T6 | Close-out: Result with host/desktop/Ally evidence + parked checks (hardware/unavailable states), pins (init/platform-api/samples/tools/reference-devices/spec), roadmap/STATUS/MODULES; record skills commit in STATUS | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done 2026-12-31 |
 
 ---
 
@@ -548,3 +549,74 @@ defconfigs.
 | Stub/desktop parity regression | Deterministic stub returns (0/-ENOTSUP/0/disconnected); keep existing connected/state behavior; host tests cover; sample shows unsupported cleanly. |
 | Device validation blocked by stale init/image | Plan full `make ally-build` (init PID 1 cannot hot-swap) + `build-install-kernel.sh` + v3 bundle update; root-level FF already verified; park only unavailable hardware states precisely. |
 | raylib/SDL APIs mislead game devs | Document `SetGamepadVibration` no-op and playos_sdl no rumble; direct libplayos haptics API in cookbook/sdl3-porting; no vendored framework changes. |
+
+
+---
+
+## Result (2026-12-31)
+
+**Status: done.** Implemented across `playos-platform-api` `620b44e`, `playos-init`
+`244a07e`, `playos-samples` `32fc341`, `playos-tools` `7ef179b`, `playos-refdistro`
+`c6fa815` + pins, `playos-reference-devices` `c54aa3c`, `playos-spec` `5995862` and
+`playos-skills` `42473b4`.
+
+### Evidence
+
+- **Host platform-api:** stub CTest **11/11** (`test_input` new: validation/clamping,
+  NaN/±Inf, duration 0 stop, duration clamp, `-ENOTSUP`/`-ENODEV`/`-EIO`, stub parity,
+  info id/name/caps/disconnected, generation transitions, lifecycle cleanup;
+  `test_device` covers the 18 capability ids, fallback and probes); fresh
+  `-DCMAKE_BUILD_TYPE=Release` stub and evdev builds compile with no new warnings;
+  C++11 header compile OK; `nm -D` exports the five new symbols, SONAME
+  `libplayos.so.0`, library `0.11.0`. `CMakeLists.txt` now declares
+  `PLAYOS_BUILD_TESTS` before the test-hook block so Release SDK exports define
+  `PLAYOS_INPUT_TEST_HOOKS` consistently.
+- **Host init:** CTest **18/18**; `test_security` Landlock child allows a temp
+  `/dev/input` node O_RDWR and keeps default-deny; the seccomp half stayed skipped in the
+  outer sandbox (no seccomp change).
+- **Profiles:** `scripts/test-device-profile.sh` PASS (schema/exporter order,
+  deterministic exports, fixtures); `tools/validate-device-profiles.py` + `--self-test`
+  pass (3 profiles, 2 valid/6 invalid fixtures).
+- **SDK/docs/skills:** SDK unittest **153/153**; `tools/check-sdk-docs.sh` **542/0** (new
+  symbols/types/version tokens); `playos-skills/scripts/check-repo.sh` 0 failures +
+  installed skill refreshed; `check-sprints.sh` **147/0**; `mdbook build` OK.
+- **Sample builds:** `controller-visualizer` 1.0.2 device (musl, NEEDED
+  `libplayos.so.0`, references `playos_input_get_controller_info`/
+  `playos_input_haptics_supported`/`playos_input_set_rumble`/
+  `playos_input_stop_rumble`) and desktop builds pass with zero warnings; desktop Xvfb
+  run logged `controller: gen=0 connected=0 id=- name=- caps=0x0 haptics=0` (clean
+  unsupported/disconnected UX).
+- **ROG Ally (dev image `dev-s124-20261230`, slot a active; slot b S125 rollback):**
+  local `make ally-build` (80 MB rootfs; `libplayos.so.0.11.0` with the five symbols;
+  `device-profile.json` 18 capabilities, `input.haptics=true`, `input.hotplug=true`;
+  shipped `controller-visualizer` manifest 1.0.2), `scripts/build-install-kernel.sh ally`,
+  dev-signed v3 bundle `output/ally/images/playos-dev-s124-20261230.playosb` (184 MB
+  rootfs+boot) applied over devd (`update applied: active_slot=a
+  version=dev-s124-20261230 health=pending` → booted `health=good`). `playos deploy` 1.0.2
+  + devd launch logged `controller: gen=1 connected=1 id=0003:045e:028e name=Microsoft
+  X-Box 360 pad caps=0x1 haptics=1`; screenshot shows `controller: Microsoft X-Box 360
+  pad id=0003:045e:028e gen=1`, `capabilities: 0x1 haptics: supported`, `A: rumble test
+  (250 ms)`; `playos-dev profile --seconds 3 --target game` recorded fps avg 119.82,
+  p50 8 ms, p95/p99 9 ms, max 21 ms (529 frames). A temporary sandboxed probe (removed
+  after the run) logged `info rc=0 connected=1 id=0003:045e:028e caps=0x1 gen=1`,
+  `haptics=1`, `set_rumble(0.4,0.8,250)=0`, `stop_rumble=0`,
+  `set_rumble(0,0,0)=0`, `set_rumble(-1,2,9000)=0`, `stop_after_clamped=0`,
+  `bad_nan=-22`, `event7_open=-1 errno=13` (root:root EC/N-KEY node still EACCES),
+  `event6_rdwr_open=24` (gamepad O_RDWR allowed); a terminate run logged
+  `lifecycle event=4` (TERMINATE) then `stop_after_lifecycle=0`.
+- Generated `output/` payloads, the bundle and the exported SDK are uncommitted.
+
+### Parked checks
+
+- **Physical rumble sensation:** the FF ioctl/`write(EV_FF)` path returned success and the
+  pulse was bounded/stopped at the API level; a human feeling the vibration was not
+  observed in this session.
+- **Controller disconnect/reconnect generation on hardware:** the Ally's built-in pad is
+  non-removable and the devd virtual gamepad is not the primary controller; generation
+  transitions (connect, disconnect, reconnect, identity change) are covered by
+  `test_input` and the root-level FF probe. No physical/USB gamepad hotplug was exercised.
+- **BACKGROUND/SUSPEND lifecycle delivery live:** TERMINATE was exercised on-device (shared
+  `playos__input_on_lifecycle` hook in both poll and wait); BACKGROUND/SUSPEND are covered
+  by host tests and the sample calls `playos_input_stop_rumble()` directly.
+- **`input.gyro`:** declared/reserved only (probe returns 0; no gyro API in S124).
+- **Emulator:** not re-run (build-only/no hardware claims).
