@@ -1,29 +1,29 @@
-# Sprint 134 — Desktop-Hosted PlayOS Session
+# Sprint 134 — Cloud Saves Rollout, Release and Verification (S127 Follow-ups)
 
-**Goal:** Let a developer run the real PlayOS user experience — compositor, shell, overlay and a
-game — in a window on a Linux Wayland desktop (and in WSL2/WSLg on Windows 11) without an OS
-image, QEMU or a device. A host-built `playos-session` stands in for `playos-init` for the parts
-the compositor and shell use, a new SDK `session` build profile compiles the same game source for
-the real PlayOS Wayland/graphics path on the host, and the runtime/data roots become overridable
-so nothing in the session touches `/run/playos` or `/data`. Same shell, same compositor, same
-protocols, same Library/Game Detail/launch flow.
+**Goal:** Turn the S127 cloud-saves implementation from local-stack-verified into
+live/device-verified and close the small test/robustness gaps: deploy the `saves` service
+to the public VPS, cut a dev image/release carrying libplayos 0.12.0, validate
+`cloud-demo` on the ROG Ally, and add the second-account and crash-recovery checks that
+S127 parked.
 
-**Primary outcome:** `playos session` opens a window on a Linux Wayland desktop (or WSLg) showing
-the real `playos-shell`; a project built with `playos build --profile session` appears in the
-Library, launches from Game Detail, renders inside the nested compositor, receives lifecycle
-events and returns to the shell on exit — with profiles, settings and screenshots persisted under
-the session state root — demonstrated on a Linux desktop and in WSL2+WSLg.
+**Primary outcome:** `https://auth.playos.dev/api/v1/saves/*` is live and ticket-gated,
+a published dev image carries libplayos 0.12.0 and runs `cloud-demo` on the Ally, the
+disposable public stack asserts two-account isolation, and the local save state machine
+has an explicit mid-write/crash-recovery test — all with recorded hashes/evidence and
+updated pins.
 
-**Status:** 🟡 Specified (2026-12-31) — implementation not started.
+**Status:** 🟢 Ready for implementation (reviewed 2026-12-31 against `playos-cloud`
+`ef0b6cf`, `playos-platform-api` `0281208`, `playos-refdistro` `a526b59`/`0322143`, the
+live VPS runbook and the Ally profile/boot state). S127 is done (2026-12-31).
 
-**Sequencing:** Builds on the nested compositor backend (S2/S55), the shell's PlayOS raylib
-backend (S5.5), game launch/lifecycle/overlay (S7), OSK/text (S17), local profiles (S21),
-shared durable store (S102), the SDK export and desktop profile (S15, S57, S92, S128, S129) and
-the host wlroots build path (`scripts/build-host-deps.sh`, recipe 02). Independent of S127/S132
-and the optional S130/S131, and parallel-safe with them; no shared runtime/cloud files. Touches
-`playos-compositor`, `playos-shell`, `playos-init`, `playos-runtime`, `playos-platform-api`,
-`playos-refdistro`, `playos-tools`, `playos-spec`, `playos-skills`, `playos-memorymap`. No
-kernel, Buildroot defconfig or device-image change.
+**Sequencing:** Follow-up to S127 (cloud saves) and depends on the S120/S118 VPS stack,
+S103 deployment scripts and the S124/S127 dev-image pipeline. Touches `playos-cloud`
+(identity deploy/scripts/docs/tests), `playos-refdistro` (dev image/bundle/release/pins),
+`playos-samples` (no change expected; deploy only), `playos-platform-api` (only if the
+fault-recovery test seam is needed), `playos-tools` (docs/checker only if behavior/limits
+docs change), `playos-spec`, `playos-memorymap`. No new game-facing API, no shell UI, no
+kernel/defconfig change. VPS and Ally steps are operator/device actions: confirm
+authorization before mutating the live stack or rebooting the device.
 
 ---
 
@@ -32,303 +32,211 @@ kernel, Buildroot defconfig or device-image change.
 ### First action (mandatory)
 
 ```sh
-cd ~/playos && for d in playos-spec playos-compositor playos-shell playos-init playos-runtime \
-  playos-platform-api playos-refdistro playos-tools playos-skills; do
+cd ~/playos && for d in playos-cloud playos-refdistro playos-platform-api \
+  playos-samples playos-tools playos-spec playos-memorymap; do
   git -C "$d" status -sb && git -C "$d" log --oneline -3; done
 ```
 
-Read, in this order: this sprint, [`desktop-session.md`](../desktop-session.md) (created by
-S134-T1), `playos-compositor/AGENTS.md` + `src/main.c`, `src/compositor.c`, `src/compositor_ipc.c`,
-`src/readiness.c`, `src/trusted_client.c`, `src/input.c`; `playos-shell/AGENTS.md` + `src/main.c`,
-`src/input.c`, `src/screencopy.c`, `src/store_backend.c`, `include/shell.h`; `playos-init/ipc/ipc.h`
-+ `src/ipc_handler.c` + `src/supervisor.c` (game env) + `src/profile.c` + `include/playos-init/profile.h`;
-`playos-runtime/src/trusted_control.c`; `playos-spec/src/sdk-desktop-shim.md`,
-`playos-spec/src/adr/ADR-0026-sdk-host-support-matrix.md`; `playos-tools/docs/sdk.md`,
-`playos-memorymap/RECIPES/02-build-compositor-host.md`, `17-sdk-build.md`.
+Read: `playos-spec/src/sprints/Sprint-127.md` (Result + parked checks),
+`Sprint-134.md`, `playos-spec/src/cloud-services.md` §4b,
+`playos-cloud/docs/cloud-services-selfhost.md` P3 section,
+`playos-cloud/identity/scripts/{init-cloud-db,public-smoke,security-audit,test-public-local,test-public-config}.sh`,
+`playos-cloud/identity/docker-compose.yml`, `identity/proxy/Caddyfile`,
+`playos-cloud/docs/security-hardening.md`, `playos-memorymap/STATUS.md` and
+`RECIPES/12-tag-driven-release.md` / `RECIPES/13-dev-companion.md` (device update).
 
-### State of the world (verified against code 2026-12-31)
+### State of the world (verified 2026-12-31)
 
-- **Compositor nested backend exists.** `PLAYOS_BACKEND=wayland` selects `wlr_backend_autocreate`
-  via the Wayland backend (`playos-compositor/src/main.c:10`; values are `drm`, `wayland`,
-  `headless` — any other value silently means headless). The compositor is a **client** on
-  `/run/playos/compositor.sock` (`src/compositor_ipc.c:20`) and tolerates a missing server
-  (exponential reconnect 100 → 5000 ms). It handles init→compositor messages `SetExpectedGame`,
-  `ClearExpectedGame`, `ForceTerminateGame`, `ShowOverlay`, `HideOverlay`, and emits
-  `GameSurfaceReady` / `CompositorStateChanged` (`src/compositor_ipc.c:135-165`).
-- **`/run/playos` is hardcoded** in the compositor: `setenv("XDG_RUNTIME_DIR", "/run/playos", 0)`
-  (`src/compositor.c:665`), socket chmod path (`src/compositor.c:683`), readiness file
-  `/run/playos/compositor-ready` (`src/readiness.c`), diagnostics `mkdir /run/playos` and
-  `/run/playos/log` (`src/diagnostics.c:61`), and `IPC_SOCK_PATH` (`src/compositor_ipc.c:20`).
-  The chmod of `"/run/playos/%s"` is the first hard failure for a non-root session run.
-- **Trusted roles** are claimed by protocol request in `src/trusted_client.c` (first shell/overlay
-  wins; no credential check in that file). Comments in `src/compositor.c:680` mention SO_PEERCRED
-  against `playos-trusted` — verify before relying on either; a same-user session is expected to
-  work.
-- **Input:** the compositor forwards pointer + touch only (`src/input.c` header: keyboard
-  forwarding is deliberately not implemented and the seat keyboard capability stays off);
-  `src/system_button.c` intercepts reserved keys at the seat. The **shell reads controller
-  input directly from `/dev/input/event*`** (`playos-shell/src/input.c`), which works on a
-  desktop for the logged-in user (logind ACLs) when a controller is attached.
-- **Shell data paths are hardcoded `/data/...`** in ~24 places: `settings_init("/data/config")`
-  (`src/main.c`), `/data/profiles`, `/data/games`, `/data/log`, `/data/screenshots`,
-  `/data/playtime`, `/data/updates`, `/data/config/shell-debug-screen`,
-  `/data/config/cloud-last-seen.json`, `/data/config/allow-http-store` (`src/settings.c`,
-  `src/screen_*.c`, `src/cloud_seen.c`, `src/screen_gallery.c`, `src/screen_library_view.c`,
-  `src/screen_store_sources.c`). `PLAYOS_DEBUG_SCREEN` env override exists. The shell accepts
-  `SIGUSR1` for screenshots and uses `wlr-screencopy` over the current `WAYLAND_DISPLAY`
-  (`src/screencopy.c`) with raylib `LoadImageFromScreen()` fallback (`src/main.c:609`). Output
-  size is adopted from `GetScreenWidth()/GetScreenHeight()`.
-- **Shell↔init contract:** `libplayos-trusted` on `/run/playos/control.sock` exposes ~56 calls
-  (`playos-runtime/include/playos-runtime/trusted_control.h`). The shell uses `QueryStatus`,
-  `register_shell` + listener (`GameStarted/GameExited/GameCrashed`), `LaunchGame`,
-  `TerminateGame`, `ListProfiles`/`CreateProfile`/`UpdateProfile`/`DeleteProfile`/
-  `SetActiveProfile`, `TimeStatus`/`SyncClock`/`SetClock`, network (`ScanNetworks`,
-  `ConnectNetwork`, `DisconnectNetwork`, `NetworkStatus`, `ForgetNetwork`, `RestartNetwork`),
-  Bluetooth (`BtStatus`, `BtSetPowered`, `BtStartDiscovery`, `BtStopDiscovery`, `BtPair`,
-  `BtConnect`, `BtDisconnect`, `BtForget`), update (`CheckForUpdate`, `StartDownload`,
-  `PauseDownload`, `StopDownload`, `ApplyUpdateEx`), hardware (`SetPerfProfile`,
-  `SetHardwarePolicy`), installer (`StartInstallerTarget`, `PrepareInstall`), dev
-  (`DevStatus`, `DevSetSsh`, `DevRestartSsh`, `DevSetDevd`, `DevRestartDevd`), `Suspend`,
-  `Shutdown`, `Reboot`, `RollbackSlot`, `FactoryReset`. `screen_profile.c`/`screen_users.c`
-  drive profiles only through this IPC; `profiles.json` lives at `/data/config/profiles.json`.
-  **Control-socket caveat:** `src/main.c` warns the server is single-connection; `QueryStatus`
-  opens its own connection and `register_shell` holds a persistent listener — the session host
-  must serve sequential request connections plus one listener fd without deadlocking.
-- **init game env contract** (`playos-init/src/supervisor.c:2961-2998`): `XDG_RUNTIME_DIR`,
-  `WAYLAND_DISPLAY`, `PLAYOS_GAME_ID`, `PLAYOS_PROFILE_ID`, `PLAYOS_INSTALL_PATH`,
-  `PLAYOS_SAVE_PATH`, `PLAYOS_CACHE_PATH`, `PLAYOS_LAUNCH_TOKEN`, `PLAYOS_LIFECYCLE_FD`
-  (single-byte `FOREGROUND/BACKGROUND/SUSPEND/RESUME/TERMINATE`), `PLAYOS_ACCOUNT_FD`; dev-only
-  `PLAYOS_METRICS` (`src/dev_env.c`). The **profile registry** (`src/profile.c` +
-  `include/playos-init/profile.h`) is root-parameterized and host-testable
-  (`playos_profiles_*` take the data root; only `playos_profiles_boot()` hardcodes `/data`).
-- **libplayos:** lifecycle reads `PLAYOS_LIFECYCLE_FD` (`playos-platform-api/src/playos_lifecycle.c:40`);
-  storage honors `PLAYOS_SAVE_PATH`/`PLAYOS_CACHE_PATH`/`PLAYOS_PROFILE_ID`/`PLAYOS_GAME_ID`,
-  with `XDG_DATA_HOME`/`HOME` fallback in the stub (`src/playos_storage.c:47-136`, `:41`
-  `#ifdef PLAYOS_BACKEND_STUB`); input backends are `evdev` (`backend_evdev.c`, Linux, reads
-  `/dev/input`) and `stub` (`backend_stub.c`; keyboard→pad map is `#if defined(__linux__)`).
-  Device-profile load falls back to the built-in generic profile when the installed JSON is absent.
-- **SDK profiles today:** `device` (musl cross, `sdk/frameworks/raylib` is musl `PLATFORM_PLAYOS`,
-  libplayos musl evdev), `desktop` (host glibc, `PLAYOS_BACKEND=stub` shim at
-  `sdk/desktop/install`, host raylib upstream GLFW backend at `sdk/frameworks/raylib/desktop` or
-  host SDL3 at `sdk/frameworks/sdl3/desktop`), `emulator` (device build booted in QEMU by
-  `playos-refdistro/scripts/emulator-run.sh`). `build.py` calls `sh build-{device,desktop}.sh`
-  with `PKG_CONFIG_LIBDIR`/`PKG_CONFIG_PATH` isolation; `export-sdk.sh` builds the host desktop
-  artifacts on the Linux host. There is **no host glibc `PLATFORM_PLAYOS` raylib framework, no
-  host libplayos evdev build and no `session` profile** today.
-- **Host builds exist and need the host wlroots stack:** `playos-refdistro/scripts/build-host-deps.sh`
-  installs wlroots 0.20.2 etc. under `/opt/playos-deps` (recipe 02 builds the compositor on the
-  host); the shell has a host build (`-DBUILD_TESTS=ON`, libplayos + trusted IPC + vendored
-  raylib `PLATFORM_PLAYOS`); the overlay is `playos-refdistro/src/playos-overlay` (LVGL Wayland
-  client of `playos_overlay_v1`/text broker). All host builds are **glibc**; never link musl SDK
-  libs into a host process.
-- **Windows story:** ADR-0026 -> Linux x86_64 primary, WSL2 Ubuntu x86_64 supported (WSLg gives
-  a Wayland display); no native Windows binaries are claimed.
-- **Docs/checkers:** `playos-tools/tools/check-sdk-docs.sh` (tokens/paths/skills),
-  `playos-spec/tools/check-sprints.sh` (structure), `mdbook build`, template matrix in
-  `sdk/scripts/validate-templates.sh`.
+- **S127 is implemented and local-stack verified:** `playos-platform-api` `0281208`
+  (libplayos 0.12.0/minor 12, `playos_cloud_save_*`, `test_cloud_saves`; CTest 12/12),
+  `playos-cloud` `ef0b6cf` (`cmd/savesd`, `internal/saves`, `0001_saves.sql`,
+  `api/saves.yaml`, `Dockerfile.savesd`, Compose/Caddy/env/scripts/CI/docs),
+  `playos-samples` `673a0c8` (`cloud-demo` 1.0.2), `playos-tools` `7e6e825`,
+  `playos-skills` `f659132`, `playos-spec` `180efb9`/`168247a`,
+  `playos-refdistro` package 0.12.0 + pins `0322143`.
+- **Local evidence:** Go vet/test + Postgres integration + daemon ctest 3/3/integration
+  OK; `test-public-config.sh` pass; `security-audit.sh --static` 0/0;
+  `test-public-local.sh` PASS incl. single-user saves round-trip
+  (ticket → PUT v1 → list → download → stale-base 409 → PUT v2 → DELETE → 404);
+  `check-sdk-docs.sh` 555/0, SDK tests 153/153, `check-sprints.sh` 147/0, mdbook.
+- **Image/sample:** local `output/ally` rebuilt with `libplayos.so.0.12.0` (five save
+  symbols) and `scripts/export-sdk.sh output/ally` refreshed the SDK; `cloud-demo` 1.0.2
+  device+desktop builds pass; desktop offline run logs queued/list/download/sync/delete.
+  No kernel/bundle was built/applied for S127.
+- **Live VPS:** `auth.playos.dev` runs the S126/S133 stack (`accountd`, `web`, `caddy`,
+  `leaderboardd`, `achievementd`, `marketplaced`) from `/opt/playos-cloud/identity`
+  (Ubuntu 26.04.1, Compose with `--env-file versions.lock --env-file .env`) but **not
+  `savesd`**: no `playos_saves` DB/role, no `PLAYOS_SAVES_DB_PASSWORD` in
+  `identity/.env`, no `/api/v1/saves/*` Caddy route. The deploy runbook is
+  `playos-cloud/docs/identity-vps-deploy.md`; it has no saves section yet (add §8c).
+  Deploy is operator-gated.
+- **ROG Ally:** active slot a (`dev-s124-20261230`, libplayos 0.11.0), slot b
+  `dev-s124`/S125 rollback (both `health=good`); `playos-dev`/SSH
+  `root@192.168.0.115` works. Profiles: `default` is linked to a real account
+  (`linked_account_id` set — do not run test saves there), while `u5`, `u6` and `u7` are
+  unlinked. Profile switching is done from the shell Users screen
+  (`playos_trusted_set_active_profile` IPC → init `profiles.json`); the shell Account
+  screen/device-code flow links a profile to an account. `cloud-demo` is not in the
+  `playos-samples.mk` image package and must be `playos deploy`ed.
+- **Dev release:** the latest local tag is `dev-v0.3.55` (2026-12-28); no `dev-v*`
+  release/image carries libplayos 0.12.0 yet. `playos-refdistro/scripts/verify-versions.sh
+  versions.lock` passes with the current S127/S134 pins. `dev-release.yml` triggers on
+  `dev-v*` tags (stamps version minus `dev-`, builds Ally dev USB + `playosb-3` bundle +
+  signed manifest, smoke-tests the SDK bundle, and uploads `playos-update.json*`,
+  `playos-dev-rog-ally-update.playosb`, `playos-sdk-*.tar.xz*` to the fixed `dev-latest`
+  prerelease). Confirm the current `dev-latest` manifest/version before choosing the next
+  tag (e.g. `dev-v0.3.56`).
+- **Local-stack test:** `identity/scripts/test-public-local.sh` runs the S27 contract
+  tests (which create `s27-player`, `s27-admin` and `s27-default` in the `playos` realm)
+  before its embedded Python; the saves round-trip uses `s27-player` via a
+  `playos-device` password grant. `s27-default` / `S27-Default-Pass-1!` is an existing
+  non-admin, non-publisher second account suitable for a cross-account assertion — no
+  new user seed is required. Only the `playos` tenant is configured in this rehearsal;
+  cross-tenant isolation stays covered by the Go/Postgres tests.
+- **Local-save recovery gap:** `playos_cloud_saves.c` `sv_index_load()` currently only
+  drops index entries whose `<slot>.bin` is missing. It does **not** verify the payload
+  size/sha256 against `index.json`, and a missing/unparseable index is treated as empty
+  (orphan `.bin` files are ignored). A crash between the payload rename and the index
+  rename would therefore leave new bytes with stale metadata; S134-T4 adds the recovery
+  rule and crash-state tests (no production fault hook needed).
 
 ### Gotchas that will cost hours
 
-- **Host `wayland-scanner` 1.22 cannot parse wayland-protocols 1.50** — use the Buildroot host
-  scanner (`output/<target>/host/bin/wayland-scanner`); the session host build must pick it up.
-- **`PLAYOS_BACKEND` has no `nested` value** — `wayland` is the nested backend; anything else is
-  silently headless (no window, nothing renders).
-- **The compositor chmods `"/run/playos/%s"`** — with `XDG_RUNTIME_DIR` overridden but that path
-  still hardcoded, the compositor aborts at "failed to chmod Wayland socket". Fix the path
-  plumbing before trying a nested run.
-- **Mixed ABIs:** host compositor/shell/overlay/session are glibc builds against host Mesa and
-  `/opt/playos-deps`; the game for a session is a host glibc **session-profile** build (same
-  source, `PLATFORM_PLAYOS` raylib + evdev libplayos). Do not try to launch the musl device
-  binary inside the session in this sprint — that is the emulator/Ally path (see Decisions).
-- **Shell control socket is single-connection** (see State of the world): serve one
-  request/response per accepted connection and keep the `register_shell` listener fd separate;
-  never pre-open a second `playos_trusted_connect()`.
-- **First-frame rule:** the compositor hides a game until it commits a buffer; `playos-session`
-  must send `SetExpectedGame` (with a `launch_token`) on launch, relay `GameSurfaceReady`, and
-  send `ClearExpectedGame` on exit or spawn failure (init `e272920`), or the game stays in
-  `GAME_STARTING`/invisible.
-- **No compositor keyboard forwarding** — controller input comes from shell evdev; keyboard
-  play needs a uinput virtual gamepad helper (the `playos-dev input` pattern; `/dev/uinput`
-  permission/udev rule documented). Do not invent keyboard-as-seat input in this sprint.
-- **Shell idle ~8 fps is the idle policy**, not a defect; screens must mark themselves busy for
-  animation.
-- **Hardcoded `/data` and `/run/playos`** exist in shell, compositor, runtime (`store.c`) and
-  libplayos; add `PLAYOS_DATA_DIR`/`PLAYOS_RUNTIME_DIR` once in shared path helpers and grep the
-  tree for leftovers before claiming isolation.
-- **Store worker and cloud/account daemons are device-only**: `playos_store_*` spawns a
-  worker + libcurl, account uses `/run/playos/account.sock`; the session must not spawn them
-  and must show honest offline/unavailable states.
-- **WSLg:** the parent Wayland server is supplied by WSLg; verify early that the wlroots Wayland
-  backend creates a GL context there (Mesa d3d12). Controller USB forwarding needs `usbipd-win`;
-  otherwise use the keyboard→virtual-pad helper.
+- **Operator/device gates:** deploying to the VPS, editing `identity/.env`, running
+  `init-cloud-db.sh saves` and recreating Caddy are live production changes; applying a
+  v3 bundle/rebooting the Ally is a device change; using the user's personal linked
+  account on the Ally is off-limits — confirm authorization and use a test profile/account
+  (or park the online check precisely). Never print secrets/tokens.
+- **VPS Caddyfile is a single-file bind mount:** after pulling the S127 Caddyfile change,
+  run `docker compose ... up -d --force-recreate caddy` (not only `caddy reload`) so the
+  container remounts the new inode; `test-public-config.sh` checks route ordering.
+- **DB creation/backup order:** create the role/database with
+  `identity/scripts/init-cloud-db.sh saves` using `PLAYOS_SAVES_DB_PASSWORD` in the
+  environment/`.env`; fresh volumes create it via `02-cloud-service-dbs.sh`; confirm
+  `backup-postgres.sh` discovers `playos_saves` (it matches `playos_%`) and take a
+  pre-deploy backup (`backup-postgres.sh`).
+- **Buildroot/release traps:** `make ally-build` only rebuilds the local tree; a published
+  image comes from the tag-driven `dev-release`/`release` workflows/Cookbook recipe.
+  Refresh `scripts/export-sdk.sh output/ally` after the image build and check `pin`
+  consistency (`playos-refdistro/versions.lock`) before cutting a release.
+- **SDK/sample deploy:** `cloud-demo` is not installed by `playos-samples.mk`; use
+  `playos deploy ../playos-samples/cloud-demo --host <ally>` after the Ally carries
+  libplayos 0.12.0, then `games launch com.example.cloud-demo` (or `playos run`). Offline
+  still needs `PLAYOS_GAME_ID`/saves path from the launcher.
+- **Fault-injection design:** do not weaken atomic writes to test them. Add a bounded
+  test-only seam/hook or simulate crash states (leftover `.tmp`, truncated index, missing
+  `.bin`) and assert the previous payload/index is preserved; keep production paths
+  unchanged and zero new warnings (C99, stub+evdev builds).
+- **Second-account local stack:** reuse the contract-test user `s27-default`
+  (`S27-Default-Pass-1!`) — password-grant a `playos-device` token for it, mint a
+  `saves` ticket for `com.example.cloud-demo`, and assert its list is empty and download
+  of `s27-player`'s slot is 404 while `s27-player` still sees its slot. Do not add a new
+  realm user unless needed; tenant2 is not configured in this rehearsal.
+- **VPS Compose/Postgres detail:** adding `PLAYOS_SAVES_DB_PASSWORD` to `identity/.env`
+  changes the `postgres` service environment, so a plain `docker compose up -d` recreates
+  Postgres (and briefly restarts Keycloak). On the existing cluster create the DB/role
+  with `init-cloud-db.sh saves` (uses `compose exec postgres`), then start only the new
+  service with `docker compose --env-file versions.lock --env-file .env up -d --no-deps
+  savesd` and force-recreate Caddy; recreate Postgres separately only if you want the
+  fresh-volume hook env baked in (schedule it). Never run `apply-realm.sh`/
+  `FORCE_REALM_IMPORT=1` on the live realm.
+- **VPS audit/restore coupling:** `restore-drill.sh` iterates every restored `playos_*`
+  dump and fails a DB with zero tables; run `backup-postgres.sh` after `savesd` has
+  applied its migration (so `save_slots` exists), then `security-audit.sh` (full run on
+  the VPS; `--static` in CI). `backup-postgres.sh` discovers `playos_saves`
+  automatically via `playos_%`.
+- **Ally test profile:** do **not** run `cloud-demo` under the linked `default` profile
+  for offline-only checks — a valid ticket would upload `autosave` into the user's real
+  account. Switch to unlinked `u5` (shell Users screen, or create a dedicated test
+  profile) for offline/reboot persistence; for the online check, link a dedicated test
+  profile to a test PlayOSUniverse account through the shell Account flow (human step),
+  or park the online device check with the exact profile/account state.
+- **Recovery rule to implement (T4):** on `sv_index_load`, for every index slot whose
+  `.bin` exists verify `size`/`sha256`; on mismatch recompute sha/size/`updated_at`, set
+  `pending=1`, clear `conflict`/conflict fields, and persist the index. If `index.json`
+  is missing/unparseable, scan `saves/` for valid `<slot>.bin` files (ignore `.tmp`,
+  `conflicts/`, `index.json`) and recover them as pending version-0 slots (bounded to 32)
+  rather than dropping them. Never delete payload bytes during recovery. Crash tests
+  construct the on-disk post-crash states directly (leftover `.tmp`, newer payload with
+  old index, missing/truncated index) and assert atomic states are preserved and the save
+  is never corrupted.
 
 ---
 
 ## Paste-ready agent prompt
 
 ```text
-You are implementing Sprint 134 — Desktop-Hosted PlayOS Session.
+You are implementing Sprint 134 — Cloud Saves Rollout, Release and Verification (S127 follow-ups).
 
-START HERE: read /home/nikmes/playos/playos-spec/src/sprints/Sprint-134.md — the complete,
-agent-ready spec. Also read playos-spec/src/desktop-session.md (S134-T1), playos-compositor and
-playos-shell AGENTS.md + src/main.c, playos-init/ipc/ipc.h, playos-init/src/ipc_handler.c,
-playos-init/src/supervisor.c, playos-init/src/profile.c, playos-runtime/src/trusted_control.c,
-playos-tools/docs/sdk.md and playos-spec/src/sdk-desktop-shim.md.
+START HERE: read /home/nikmes/playos/playos-spec/src/sprints/Sprint-134.md and
+Sprint-127.md (Result + parked checks), cloud-services.md §4b,
+playos-cloud/docs/cloud-services-selfhost.md, identity Compose/Caddy/scripts,
+playos-memorymap/STATUS.md and RECIPES/12-tag-driven-release.md / 13-dev-companion.md.
 
-WORK ISOLATED: implement the tasks in order; a task's primary repo is the only repo you write
-for that task unless the Required Repository Changes table lists more. S134-T8 close-out is
-coordinator-owned — do NOT do it.
+WORK ISOLATED: follow-ups only — deploy savesd to the live VPS (operator-authorized),
+cut a dev image/release with libplayos 0.12.0, validate cloud-demo on the ROG Ally, add
+the second-account local-stack assertion and crash/fault-recovery test, then close out
+with evidence/pins. No new game API or shell UI. Close-out S134-T5 is coordinator-owned.
 
-DELIVERABLE: the real playos-compositor (nested PLAYOS_BACKEND=wayland), playos-shell,
-playos-overlay and a session-profile game in a window on a Linux Wayland desktop / WSLg, driven
-by a host playos-session service with overridable runtime/data roots; `playos build --profile
-session`, `playos session`, shell session states, docs/checker/CI smoke, and evidence on a
-desktop and WSL2+WSLg. No kernel/defconfig/device-image change.
+LOCKED FACTS: S127 commits and local evidence above; VPS lacks savesd/playos_saves and
+the Caddy route; Ally still runs dev-s124 (0.11.0) and cloud-demo is deploy-only;
+test-public-local has one test user; atomic writes exist but no crash fault test.
 
-FIRST ACTIONS: cd /home/nikmes/playos && for d in playos-spec playos-compositor playos-shell playos-init playos-runtime playos-platform-api playos-refdistro playos-tools; do git -C "$d" status -sb && git -C "$d" log --oneline -3; done
-then read the files above. Commit per repo/task. Run host ctests, check-sprints.sh, check-sdk-docs.sh and mdbook before finishing.
+DELIVERABLE: live /api/v1/saves/* on auth.playos.dev with 401/authenticated round-trip
+evidence and audit green; published dev image carrying libplayos 0.12.0; Ally offline
+(reboot-persistent) and online (linked test profile) cloud-demo evidence with hashes;
+two-account local-stack + crash-recovery tests; updated pins/STATUS/Result; exact parked
+notes only for checks that remain operator/device blocked.
+
+FIRST ACTIONS: cd /home/nikmes/playos && check repo statuses, then read the files above.
+Commit per repo/task. Run Go/identity tests, smoke/audit, sample/device checks, SDK tests,
+check-sdk-docs.sh, check-sprints.sh and mdbook before finishing.
 ```
 
 ---
 
 ## Decisions locked
 
-1. **Real components only.** The session runs the real `playos-compositor` (nested
-   `PLAYOS_BACKEND=wayland`), `playos-shell` and `playos-overlay`; there is no separate mock
-   shell or Windows UI port in this sprint.
-2. **Host glibc session build; the musl device binary stays on emulator/Ally.** Compositor,
-   shell, overlay and `playos-session` are host glibc builds (host Mesa + `/opt/playos-deps`).
-   Games use a new SDK **`session`** profile: same source, host glibc, `PLATFORM_PLAYOS` raylib
-   and host `libplayos` with the evdev backend. Running the musl device binary in the session is
-   out of scope; the emulator profile remains the device-binary check.
-3. **`playos-session` lives in `playos-init`.** It reuses `ipc/` framing, the profile registry
-   (`src/profile.c`) and the supervisor env contract; it implements only the init subset the
-   session needs. It never mounts, never runs as PID 1, and never applies Landlock, seccomp or
-   uid/gid drops.
-4. **Path roots are environment-overridable.** `PLAYOS_RUNTIME_DIR` (default `/run/playos`) and
-   `PLAYOS_DATA_DIR` (default `/data`) are honored by the compositor, shell, `libplayos-trusted`
-   and libplayos; defaults are unchanged on the device and no bind mounts or user namespaces are
-   required.
-5. **Session state root.** `PLAYOS_SESSION_ROOT` defaults to
-   `${XDG_DATA_HOME:-$HOME/.local/share}/playos/session`, containing `run/` and `data/`; games
-   are staged into `data/games/<id>` using the device `/data/games` layout.
-6. **Windows is WSL2+WSLg only.** ADR-0026 is unchanged: the session needs a Wayland display;
-   Windows 11 WSLg supplies one. No native Windows binaries are claimed.
-7. **Unsupported services return typed results, never fake success.** OS-bound control-socket
-   requests (network, Bluetooth, update, installer, hardware policy, dev services,
-   rollback/factory-reset) return the existing `unsupported`/error shape, and `QueryStatus`
-   carries a `"session": true` marker so the shell shows honest session states.
-8. **Input:** controllers use the existing evdev path (`/dev/input`); keyboard play uses an
-   opt-in `uinput` virtual gamepad helper (same pattern as `playos-dev input`), with documented
-   permissions. No compositor keyboard forwarding is added.
-9. **No sandbox.** The session is a development environment: the game runs as the user with no
-   Landlock/seccomp/uid drop. This fidelity limit is stated in the docs and the About screen;
-   never run untrusted games in it.
-10. **No ABI change.** The `session` profile adds no public `libplayos` symbol; `PLAYOS_API_VERSION`
-    and the SONAME are unchanged.
+1. **Rollout sprint, not feature work:** S134 only closes S127's parked checks; no new
+   public API, manifest field, shell UI or service behavior. Optional improvements
+   (`cloud-demo` image packaging, `PLAYOS_SAVES_MAX_*` env example) are recorded
+   decisions, not requirements.
+2. **Live VPS:** deploy `savesd` + `playos_saves` on the existing hardened stack with
+   pre-deploy backup, `PLAYOS_SAVES_DB_PASSWORD`, `init-cloud-db.sh saves`,
+   `up -d --no-deps savesd`, Caddy recreate, `public-smoke.sh` (401 check),
+   `security-audit.sh` (0 failures/0 warnings), post-deploy backup + `restore-drill.sh`;
+   document the saves deploy/rollback/restore steps in `docs/identity-vps-deploy.md` §8c.
+3. **Dev release:** verify `verify-versions.sh versions.lock`, confirm the current
+   `dev-latest`, then tag/push the next `dev-v*` (e.g. `dev-v0.3.56`) so `dev-release.yml`
+   publishes the Ally dev image/OTA bundle/signed manifest/SDK bundle (libplayos 0.12.0;
+   `savesd` is VPS-side); verify build-info and SDK export.
+4. **Ally validation:** apply the S127 image/v3 bundle (keep rollback slot), switch the
+   active profile to unlinked `u5` (never the linked `default`), deploy `cloud-demo`
+   1.0.2, verify offline local-first save + reboot persistence; link a dedicated test
+   profile to a test account for the online round-trip (human step or exact parked note);
+   record image/bundle/package hashes.
+5. **Test/robustness follow-ups:** `s27-default` cross-account assertion in
+   `test-public-local.sh`; implement `sv_index_load` recovery (sha/size mismatch → pending
+   + persisted index; missing/unparseable index → orphan `.bin` slots recovered; `.tmp`
+   ignored) and deterministic crash-state tests without weakening atomic writes or adding
+   a production fault hook; keep stub+evdev builds warning-free.
+6. **Close-out:** Result with live/device/local-stack evidence + exact parked notes,
+   pins/STATUS/MODULES/roadmap; after S134 the only remaining feature sprints are
+   optional S130/S131.
 
 ---
 
 ## Design
 
-### Session topology
-
 ```text
-Desktop Wayland (host "wayland-0", or WSLg on Windows 11)
-└─ playos-compositor   [host glibc, PLAYOS_BACKEND=wayland, window 1280x720 default]
-   ├─ playos-shell     [host glibc, PlayOS raylib backend, playos-v1 trusted shell]
-   ├─ playos-overlay   [host glibc, LVGL, optional: in-game overlay + OSK]
-   └─ game             [SDK session profile: host glibc, PLATFORM_PLAYOS raylib, libplayos evdev]
-playos-session         [host glibc, playos-init] control.sock + compositor.sock + launch/env
-env: WAYLAND_DISPLAY=playos-0  PLAYOS_RUNTIME_DIR=<root>/run  PLAYOS_DATA_DIR=<root>/data
+S127 local evidence
+  ├─ VPS: identity/.env (PLAYOS_SAVES_DB_PASSWORD) + backup → init-cloud-db saves
+  │       → compose up savesd → recreate caddy → public-smoke/security-audit
+  ├─ Release: playos-refdistro dev build → dev-signed image/bundle → dev-v* publish
+  ├─ Device: Ally S127 image/bundle → export SDK → playos deploy cloud-demo
+  │          → offline run + reboot persistence → linked test profile online round-trip
+  └─ Tests: test-public-local second user isolation + local save crash/fault recovery
 ```
-
-The parent display comes from `WAYLAND_DISPLAY` (host variable); session processes use the
-session's own `WAYLAND_DISPLAY=playos-0` and `XDG_RUNTIME_DIR=$PLAYOS_RUNTIME_DIR`.
-
-### `playos-session` contract
-
-`playos-session` is the server on `$PLAYOS_RUNTIME_DIR/{control.sock,compositor.sock}` and the
-owner of the session game process. Minimum message subset (JSON bodies, `v:1`):
-
-| Direction | Message | Behavior |
-|---|---|---|
-| shell → session | `QueryStatus` | Status JSON + `"session": true`; device model `PlayOS Session`; OS `session`; active profile from the session registry; no battery/thermal/update claims |
-| shell → session | `RegisterShell` (+ listener) | Store the persistent listener fd; send `GameStarted`/`GameExited`/`GameCrashed` on it |
-| shell → session | `LaunchGame{game_id}` | Validate the manifest under `data/games/<id>`, spawn the session binary with the init env contract (no `PLAYOS_ACCOUNT_FD`, no sandbox), send `SetExpectedGame{launch_token,game_id}` to the compositor, reply `LaunchGameAck` |
-| shell → session | `TerminateGame` | Send `TERMINATE` on the game lifecycle pipe, then SIGTERM; reply `TerminateGameAck` |
-| shell → session | `ListProfiles`/`CreateProfile`/`UpdateProfile`/`DeleteProfile`/`SetActiveProfile` | Serve from `data/config/profiles.json` + `data/profiles/<id>/` using the existing profile module; emit the existing profile events |
-| shell → session | `TimeStatus`/`SyncClock`/`SetClock` | Report host time; `SyncClock` is a no-op success; `SetClock` refused |
-| shell → session | `Shutdown`/`Reboot` | Stop the session (terminate game, stop overlay/shell/compositor); no power action |
-| shell → session | network, Bluetooth, update, installer, hardware policy, dev, rollback, factory reset | Typed `unsupported` failure with a reason string (no fake values) |
-| session → shell | `GameStarted`, `GameExited{code}`, `GameCrashed{signal_or_code}` | Mirror init's event shapes; `GameStarted` only after the compositor reports `GameSurfaceReady` |
-| session → compositor | `SetExpectedGame`, `ClearExpectedGame`, `ForceTerminateGame`, `ShowOverlay`, `HideOverlay` | Same message types/fields init sends |
-| compositor → session | `GameSurfaceReady`, `CompositorStateChanged` | Relay to shell as `GameStarted` / idle state |
-
-`playos-session` also bootstraps the data tree on first start: `config/profiles.json` (default
-`Player 1`), `config/`, `profiles/<id>/{settings,saves,cache,screenshots}`, `games/`, `log/`,
-`screenshots/`, `playtime/`, `cache/`, and creates the default profile directory tree (mirror
-of `playos_profiles_boot` without mounts).
-
-### Session directory layout
-
-```text
-$PLAYOS_SESSION_ROOT/                     # default ${XDG_DATA_HOME:-$HOME/.local/share}/playos/session
-  run/playos-0                            # compositor Wayland socket
-  run/control.sock  run/compositor.sock  run/compositor-ready  run/session.pid
-  data/config/…                           # settings.json, profiles.json, shell-debug-screen
-  data/profiles/<id>/{settings,saves,cache,screenshots}
-  data/games/<id>/…                       # staged project payload (device /data/games layout)
-  data/log/{session,compositor,shell}.log
-  data/screenshots/  data/playtime/  data/cache/
-```
-
-### Session build profile
-
-`playos build --profile session` (new `sdk/scripts/build-session.sh`, CMake and Meson) builds a
-host glibc binary from the same project source:
-
-- links the host session payload under `sdk/session/` (exported by `export-sdk.sh` from the
-  workspace): host `libplayos` built with `PLAYOS_BACKEND=evdev`, host raylib built with
-  `PLATFORM_PLAYOS` + `GRAPHICS_API_OPENGL_ES3`, and host EGL/GLES/Wayland system libs;
-- defines `PLAYOS_PROFILE=session`, `-DPLAYOS_SESSION=1` (CMake) / `-Dplayos_session=true`
-  (Meson) for templates that need it;
-- supported templates: `raylib-game`, `raylib-2d-starter`, `cpp-game`, `sdk-reference`,
-  `cloud-demo`; `sdl3-game`, `gl-wsi` and `vulkan-wsi` keep their desktop backend (own window)
-  and return `unsupported_profile` for `session`, documented.
-
-### Host session runtime payload
-
-`export-sdk.sh` gains a host `session` payload (built with the host toolchain against
-`/opt/playos-deps` and host graphics libs, `ldd`-closed into `sdk/session/lib` with an
-`$ORIGIN/../lib` rpath so a standalone bundle needs no system wlroots):
-
-```text
-sdk/session/bin/playos-compositor  playos-shell  playos-overlay  playos-session
-sdk/session/lib/…                  host wlroots/deps + libplayos (evdev) + raylib (PLATFORM_PLAYOS)
-sdk/session/pkgconfig/             session playos.pc / raylib-playos.pc
-```
-
-### Shell behavior in a session
-
-Session-aware behavior is driven by `"session": true` in `QueryStatus` (and an optional
-`PLAYOS_SESSION=1` env for startup before status arrives):
-
-| Screen / action | Session behavior |
-|---|---|
-| Users picker, Home, Library, Game Detail, Settings (appearance/audio/text/icon/theme rows), Profile, Gallery, Media, About, Time, Splash | Real; data under `PLAYOS_DATA_DIR`; screenshots via nested screencopy |
-| Settings → Performance & Power rows, panel overdrive, battery limit, TDP, brightness | Hidden or shown as unavailable (no device sysfs/policy) |
-| Network, Bluetooth | Honest unavailable state from the typed `unsupported` replies |
-| System → Updates, Recovery, Installer, Developer Companion | Hidden/gated in session; actions refuse |
-| Store screens | No worker/sources; offline/unavailable state, no worker spawn |
-| Account, Trophies, Leaderboards | Unlinked/offline states (no account daemon) |
-| About | Shows `PlayOS Session` and the no-sandbox fidelity note |
-
-### Fidelity contract
-
-| Real (same code) | Session-only difference | Not simulated |
-|---|---|---|
-| Compositor, shell, overlay, playos-v1/Wayland protocol, foreground state machine, first-frame rule, wlr-screencopy, raylib PlayOS backend, evdev input path, profiles/settings/saves/screenshot layouts, Library/Game Detail/launch/lifecycle, OSK (controller-driven) | Host GPU/Mesa instead of Ally RADV; window size/refresh from the parent display; no `/data` or `/run/playos`; no `PLAYOS_ACCOUNT_FD`; no device capabilities (generic profile) | Landlock/seccomp/uid sandbox; DRM/KMS/atomic modeset; 120 Hz vblank pacing; Wi-Fi/BT stacks; A/B updates/recovery/installer; Store worker/cloud/account daemons; battery/TDP/thermal; HDMI/4K output policy |
 
 ---
 
@@ -336,16 +244,16 @@ Session-aware behavior is driven by `"session": true` in `QueryStatus` (and an o
 
 | Repo | Work |
 |---|---|
-| `playos-spec` | This sprint, `src/desktop-session.md` contract (T1), ADR-0027 (session is the non-device fidelity path; no native Windows port), `SUMMARY.md` + roadmap registration, link from `sdk-desktop-shim.md`; close-out Result |
-| `playos-compositor` | Honor `PLAYOS_RUNTIME_DIR` for `XDG_RUNTIME_DIR`, socket path/chmod, readiness file, diagnostics dirs and `IPC_SOCK_PATH` (defaults unchanged); nested-`wayland` smoke; host tests |
-| `playos-shell` | Honor `PLAYOS_DATA_DIR` for every `/data/...` path (settings/profiles/games/log/screenshots/playtime/store/cloud/debug screen); session-mode states via `QueryStatus.session`; About session label; tests |
-| `playos-runtime` | `libplayos-trusted` control-socket path honors `PLAYOS_RUNTIME_DIR` (default `/run/playos`); `store` path helpers if `/data` hardcoded; tests |
-| `playos-platform-api` | Host-buildable `PLAYOS_BACKEND=evdev` library for the session profile; honor `PLAYOS_DATA_DIR` where hardcoded; device-profile generic fallback path documented; no ABI change |
-| `playos-init` | New `session/` host target `playos-session` (control.sock/compositor.sock subset, profiles, game launcher + lifecycle pipe, data bootstrap, unsupported replies, session flag), reusing `ipc/` + `profile.c`; host tests; no PID1 changes |
-| `playos-refdistro` | Host session payload in `export-sdk.sh` (`sdk/session/{bin,lib,pkgconfig}` + rpath `ldd` closure from `/opt/playos-deps`); host build of overlay; optional host-deps helper/check; **no** kernel/defconfig/image change |
-| `playos-tools` | `PLAYOS session` profile in `build.py`/`build-session.sh`; `playos session`, `run --profile session`, `dev --profile session`; project staging into `data/games/<id>`; keyboard→uinput helper; `doctor` session check; `docs/session.md`, quickstart/WSL2, `sdk.md`, troubleshooting; tests; checker tokens |
-| `playos-skills` | Update the PlayOS skill references for the session workflow (`sdk.md`, `setup.md` WSL2 note) |
-| `playos-memorymap` | Close-out: STATUS/roadmap, session recipe, gotchas added while implementing |
+| `playos-cloud` | Live VPS deploy using `docs/identity-vps-deploy.md` (add §8c saves deploy/rollback/backup/restore notes), `init-cloud-db.sh saves`, `savesd`/Caddy recreate, `public-smoke.sh` + `security-audit.sh` + `restore-drill.sh` evidence; `identity/scripts/test-public-local.sh` second-account assertion via `s27-default`; fix any deploy/smoke findings. |
+| `playos-refdistro` | Dev image/bundle build with libplayos 0.12.0, release cut (`dev-v*` via CI/recipe), Ally bundle/apply evidence, `versions.lock` verification; no kernel/defconfig change. |
+| `playos-platform-api` | Implement local-save recovery in `src/playos_cloud_saves.c` (`sv_index_load` size/sha verification → pending + index persist; orphan `.bin` recovery on missing/unparseable index; ignore `.tmp`); add crash-state tests to `tests/test_cloud_saves.c`; no public API change, stub+evdev zero warnings. |
+| `playos-samples` | No source change expected; `cloud-demo` 1.0.2 deploy/validation evidence on Ally (optional: decide whether to ship it in `playos-samples.mk`). |
+| `playos-tools` | Docs/checker updates only if rollout changes commands/limits/evidence (for example documented `PLAYOS_SAVES_MAX_*` notes). |
+| `playos-spec` | This sprint + close-out Result/roadmap (and any S127 Result correction). |
+| `playos-memorymap` | Close-out STATUS/pins/MODULES/parked checks; record any remaining operator items. |
+
+No change to `playos-shell`, `playos-compositor`, `playos-init`, `playos-runtime`,
+`playos-marketplace`, `playos-foundation`, `playos-reference-devices` or kernels.
 
 ---
 
@@ -353,65 +261,64 @@ Session-aware behavior is driven by `"session": true` in `QueryStatus` (and an o
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S134-T1 | Spec contract: `src/desktop-session.md` (topology, IPC subset, paths, fidelity), ADR-0027, `SUMMARY.md`/link updates | `playos-spec` | not started |
-| S134-T2 | Path-root overrides (`PLAYOS_RUNTIME_DIR`/`PLAYOS_DATA_DIR`) in compositor, shell, runtime and platform-api + host tests; defaults unchanged | `playos-compositor` | not started |
-| S134-T3 | `playos-session` host service: control.sock subset + profiles, compositor.sock server, game launch/lifecycle, data bootstrap, unsupported replies, tests | `playos-init` | not started |
-| S134-T4 | Host session runtime payload: host compositor/shell/overlay/session binaries + host libplayos (evdev) + host `PLATFORM_PLAYOS` raylib into `sdk/session/`; `build-session.sh` + `--profile session`; doctor check | `playos-refdistro` | not started |
-| S134-T5 | `playos session` launcher + `run/dev --profile session`, project staging, keyboard→uinput helper, JSON contract and tests | `playos-tools` | not started |
-| S134-T6 | Shell session-mode behavior: `QueryStatus.session` handling, About label, OS-bound screen unavailable/hidden states, store/cloud/account gating | `playos-shell` | not started |
-| S134-T7 | Docs, checker and CI: `docs/session.md`, quickstart WSL2/WSLg section, `sdk.md`/troubleshooting, `check-sdk-docs.sh` tokens, headless-Weston smoke, skill references | `playos-tools` | not started |
-| S134-T8 | Validation matrix (Linux Wayland desktop + WSL2/WSLg + headless smoke) and close-out: Result write-up, pins, roadmap/STATUS/memorymap | `playos-spec` | not started |
+| S134-T1 | Live VPS rollout: pre-deploy `backup-postgres.sh`, add `PLAYOS_SAVES_DB_PASSWORD` (generate, not logged), `init-cloud-db.sh saves`, `docker compose --env-file versions.lock --env-file .env up -d --no-deps savesd`, recreate Caddy, verify `/api/v1/saves/*` 401 + authenticated test-user round-trip, `public-smoke.sh`, `security-audit.sh`, post-deploy backup + `restore-drill.sh`; add saves runbook §8c; record evidence | `playos-cloud` | not started |
+| S134-T2 | Cut/publish dev image + release with libplayos 0.12.0: verify `scripts/verify-versions.sh versions.lock`, confirm `dev-latest`, tag/push next `dev-v*` (e.g. `dev-v0.3.56`), watch `dev-release.yml`, verify build-info/pins/SDK bundle and `dev-latest` assets; record hashes/run URL | `playos-refdistro` | not started |
+| S134-T3 | ROG Ally validation: build/apply S127 image or v3 bundle (keep rollback slot), switch to unlinked `u5` (shell Users; never linked `default`), `playos deploy cloud-demo`, verify offline save + reboot persistence, then link a dedicated test profile/account for online round-trip (human step or park), record hashes/logs | `playos-refdistro`, `playos-samples` | not started |
+| S134-T4 | Test/robustness: `s27-default` cross-account assertion in `test-public-local.sh`; implement index-vs-payload recovery + orphan `.bin` recovery in `sv_index_load` and crash-state tests (leftover `.tmp`, payload newer than index, missing/corrupt index); record optional `cloud-demo` packaging / `PLAYOS_SAVES_MAX_*` env-example decision; run platform-api/Go/identity/SDK/checker checks | `playos-cloud`, `playos-platform-api`, `playos-tools` | not started |
+| S134-T5 | Close-out: Result with live/device/local-stack evidence + parked notes, pins/roadmap/STATUS/MODULES; confirm only optional S130/S131 remain | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
 
 ---
 
 ## Acceptance Criteria (exit)
 
-1. On a Linux Wayland desktop (e.g. GNOME/KDE Wayland or Weston), `playos session` opens a
-   nested compositor window (default 1280x720) showing the real `playos-shell` (picker → Home);
-   compositor log shows `backend=wayland` and `trusted: shell client registered`.
-2. A project built with `playos build --profile session` (at least `raylib-2d-starter` and
-   `sdk-reference`) appears in the session Library, launches from Game Detail, renders inside
-   the compositor window, receives `FOREGROUND`, exits/terminates as `GameExited` and returns
-   to the shell — evidenced by session/shell/compositor logs plus a screenshot.
-3. Settings, profile registry, saves/cache paths and screenshots are created under
-   `$PLAYOS_SESSION_ROOT/data`; nothing is written to `/data` or `/run/playos` by a session
-   run (verified by running as a non-root user without those directories).
-4. OS-bound control requests (network, Bluetooth, update, installer, hardware policy, dev,
-   rollback, factory reset) return typed unavailable results; the shell renders honest session
-   states for Network, Bluetooth, Store and Account without errors or crashes; About shows
-   `PlayOS Session`.
-5. `PLAYOS_RUNTIME_DIR`/`PLAYOS_DATA_DIR` defaults are unchanged: existing host ctests pass
-   (compositor `gpu-select`/`perf-stats`, shell suites, init 18+, runtime, platform-api), and
-   the QEMU boot check (`qemu-boot-check.sh`) passes on an unchanged image config.
-6. WSL2 (Ubuntu x86_64, Windows 11) + WSLg: the same session starts on `wayland-0`, shows the
-   shell and launches the session-built sample; evidence recorded and the WSL2/WSLg steps are
-   documented.
-7. Docs and checks: `playos-tools/docs/session.md`, quickstart WSL2 section, `sdk.md` profile
-   row and troubleshooting are updated; `tools/check-sprints.sh`, `tools/check-sdk-docs.sh` and
-   `mdbook build` pass; skill references updated.
-8. Result section filled; roadmap/`STATUS.md` updated; pins bumped if a component commit reaches
-   the image (`versions.lock` stays unchanged when no image consumption changes; state that).
+1. `https://auth.playos.dev/api/v1/saves/*` is served by `savesd`: unauthenticated
+   request returns 401 JSON, an account ticket from accountd (test user) can
+   upload/list/download/conflict/delete a slot, `playos_saves` exists and is included in
+   backup discovery (pre/post backup + `restore-drill.sh` pass), `security-audit.sh`
+   reports 0 failures and `public-smoke.sh` passes; `identity-vps-deploy.md` has the saves
+   runbook (§8c).
+2. A published dev image/release (`dev-v*`) carries libplayos 0.12.0 and the S127
+   library/sample pins; build-info and `versions.lock` agree; the generated SDK exposes
+   the five save symbols.
+3. On the Ally with the S127 image: `cloud-demo` 1.0.2 runs offline under an unlinked
+   test profile (`u5` or a dedicated profile — never the linked `default`), writes local
+   save state, and the save survives a reboot; with a dedicated test profile linked to a
+   test account the online round-trip succeeds. Record image/bundle/package hashes and
+   log/HUD evidence (or an exact parked note if the device/linked test account is
+   unavailable).
+4. `test-public-local.sh` asserts `s27-player` vs `s27-default` account isolation for
+   saves; `sv_index_load` implements the recovery rule (payload sha/size mismatch →
+   pending + index persisted; missing/unparseable index → orphan `.bin` slots recovered;
+   `.tmp` ignored) and deterministic crash-state tests pass without private fault hooks;
+   stub+evdev builds stay warning-free; all host/Go/SDK/checker/skills/sprint/mdbook
+   checks pass.
+5. Result records evidence, parked checks and pins; STATUS/MODULES/roadmap updated; only
+   optional S130/S131 remain in the feature queue.
 
 ---
 
 ## Test Strategy
 
-- **Host (`ctest`):** path-override resolution tests (compositor/shell/runtime/platform-api);
-  session-host unit/integration tests with a fake game script (control.sock subset, profile
-  CRUD, launch env, lifecycle pipe bytes, GameStarted/Exited/Crashed ordering, unsupported
-  replies, single-connection behavior); shell model/session gating tests; CLI tests with fake
-  runtime binaries (plan/stage/JSON/exit codes).
-- **Session smoke (CI-able):** headless Weston (`weston --backend=headless-backend.so`) as the
-  parent Wayland display; start session host + compositor + shell, launch a session-built
-  `sdk-reference` until `GameSurfaceReady`, assert logs and clean exit; software GL acceptable.
-- **Desktop validation (manual, evidence recorded):** GNOME/KDE Wayland or Weston with host GPU;
-  screenshots of picker/Home/Library/Game Detail, a running game in the window, screenshots
-  folder, About; controller and keyboard→uinput pad.
-- **WSL2 + WSLg (manual, evidence recorded):** Ubuntu WSL2 on Windows 11; same run on
-  `wayland-0`; note any WSLg/Mesa d3d12 limitations honestly.
-- **QEMU:** `qemu-boot-check.sh` only, proving device defaults are unaffected.
-- **On device (ROG Ally):** none claimed; no image/kernel change and no new device behavior.
-  Device-binary fidelity stays with the emulator profile and Ally deploy.
+- **Live VPS:** pre-deploy `identity/scripts/backup-postgres.sh`; add
+  `PLAYOS_SAVES_DB_PASSWORD` (not printed); `init-cloud-db.sh saves`;
+  `docker compose --env-file versions.lock --env-file .env up -d --no-deps savesd`;
+  `up -d --force-recreate caddy`; curl `/api/v1/saves/probe` (401 JSON) and an
+  authenticated test-user ticket round-trip; `public-smoke.sh https://auth.playos.dev`;
+  `security-audit.sh` (full, 0 failures/0 warnings); post-deploy backup +
+  `restore-drill.sh` (includes `playos_saves` with `save_slots`).
+- **Release:** `scripts/verify-versions.sh versions.lock`; confirm `dev-latest`; tag/push
+  `dev-v*`; `gh run watch`; check `dev-latest` assets/`playos-update.json`, build-info and
+  SDK bundle symbols (`nm -D` five save symbols).
+- **Ally:** build/apply S127 image or v3 bundle (`scripts/build-install-kernel.sh ally`,
+  `scripts/create-update-bundle.sh`), keep rollback slot; switch to unlinked `u5` via
+  shell Users; `playos deploy ../playos-samples/cloud-demo`; launch and capture
+  queued/synced/conflict logs and `saves/.playos/cloud/saves/`; reboot and verify the
+  local save persists; link a dedicated test profile/account for the online round-trip
+  (or park precisely).
+- **Host/local stack:** `go vet ./...`, `go test ./...` incl.
+  `PLAYOS_TEST_DATABASE_URL`, daemon ctest/integration, extended
+  `test-public-local.sh`, platform-api CTest (new fault test), `check-sdk-docs.sh`,
+  `playos-skills/scripts/check-repo.sh`, `check-sprints.sh`, `mdbook build`.
 
 ---
 
@@ -419,18 +326,9 @@ Session-aware behavior is driven by `"session": true` in `QueryStatus` (and an o
 
 | Risk | Mitigation |
 |---|---|
-| Nested compositor fails to create a GL context under WSLg (Mesa d3d12) or a specific desktop | Spike T4 on WSLg early; test Weston headless/DRM-less; document supported parents and fall back to a Linux desktop; WSLg limitation recorded as parked if unfixable |
-| Game invisible / stuck in `GAME_STARTING` (first-frame state machine mismatch) | Mirror init's `SetExpectedGame`/`ClearExpectedGame`/`GameSurfaceReady` flow exactly; integration test with a fake game that never commits a frame and one that exits early |
-| Input gap (no keyboard forwarding; evdev permissions) | Controller via host evdev + documented group/ACL; opt-in uinput virtual pad for keyboard; never fake success in shell status |
-| Host dependency burden (wlroots 0.20 `/opt/playos-deps`, host Mesa) | Export `ldd`-closed host libs into `sdk/session/lib` with `$ORIGIN` rpath; document `build-host-deps.sh`; WSL2 setup script |
-| Hardcoded paths missed, session writes to `/data` or `/run/playos` | Single path helpers + grep gate; run as non-root with those paths absent; unit tests for every call site touched |
-| Store/cloud/account screens block or spawn device workers | Session status flag + typed unsupported replies; disable worker spawn in session; shell tests for offline states |
-| Regressing device behavior with env overrides | Defaults identical (`/run/playos`, `/data`); no env set on device; QEMU boot check; existing ctests |
-| Scope creep into a native Windows port or sandbox emulation | Decisions 2, 6, 9; WSL2+WSLg only, host glibc session profile only, no sandbox claims |
-| Bundle size growth from host session payload | Measure and report; keep `sdk/session` as a distinct optional payload with a documented size budget |
-
----
-
-## Result
-
-*(Pending — filled at close-out.)*
+| Live VPS deploy breaks identity/store routes | Pre-deploy backup + `security-audit.sh`, recreate Caddy once, verify existing `/api/*`/store smoke; roll back `.env`/image/compose if needed. |
+| Caddy bind-mount serves stale config | Force-recreate Caddy after pull; `test-public-config.sh` + live curl check. |
+| Device validation touches personal account/data | Use a linked test profile/account for cloud saves; verify local save path/state only; keep rollback slot; never print tokens/secrets. |
+| Release pins drift | Verify `versions.lock`/build-info/SDK symbols before publishing; update pins in the same close-out. |
+| Fault test weakens production code | Test-only seam or crash-state fixtures; production atomic writes unchanged; stub+evdev zero warnings. |
+| Scope creep into new features | S134 only closes S127 parked checks; optional packaging/env notes are decisions, not requirements. |
