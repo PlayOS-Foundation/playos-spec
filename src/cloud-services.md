@@ -34,7 +34,8 @@
 | Accounts/tickets (existing) | `cmd/accountd` | `playos_account` | `/api/v1/account*`, `/api/v1/accounts*`, `/api/v1/tickets`, `/api/v1/publisher/*`, `/api/v1/.well-known/jwks.json` |
 | Leaderboards (P4) | `cmd/leaderboardd` | `playos_leaderboards` | `/api/v1/leaderboards/*` |
 | Achievements (P5) | `cmd/achievementd` | `playos_achievements` | `/api/v1/achievements/*` |
-| Future P2/P3/P6 | `cmd/<service>d` | `playos_<service>` | `/api/v1/<service>/*` |
+| Cloud saves (P3) | `cmd/savesd` | `playos_saves` | `/api/v1/saves/*` (contract: [Sprint 127](sprints/Sprint-127.md)) |
+| Future P2/P6 | `cmd/<service>d` | `playos_<service>` | `/api/v1/<service>/*` |
 
 Each service:
 

@@ -82,7 +82,7 @@ linked account does **not** make a game trusted.
 |---|---|---|---|
 | P1 | Accounts + linking | register, device-code, token exchange, link/unlink | none needed (linking is online by definition) |
 | P2 | Account entitlements | entitlements service: list grants for account; bridges Part XI marketplace items | device-local free entitlements (Part XI §6) |
-| P3 | Cloud saves | manifest upload/download on game launch/exit; conflict = newest-wins + user choice | local saves (Sprint 21) |
+| P3 | Cloud saves | versioned save-slot upload/download/list/delete/sync with explicit base-version conflict (409) and local-first queue; ticket `aud=saves` — [Sprint 127](sprints/Sprint-127.md) | local saves + `saves/.playos/cloud/saves/` state (Sprint 21/127) |
 | P4 | Leaderboards / high scores | submit best score per board; read top-N around player; signed manifest board definitions; ticket `aud=leaderboards` — [Sprint 110](sprints/Sprint-110.md) | local best times |
 | P5 | Achievements / trophies | signed manifest/catalog definitions; idempotent unlock events; monotonic progress; ticket `aud=achievements` — [Sprint 111](sprints/Sprint-111.md) | local unlock list |
 | P6 | Friends / presence / matchmaking / online play | roster, presence, invites, match tickets | local multiplayer only |
