@@ -118,12 +118,20 @@ package validator):
 }
 ```
 
-- `score_type`: `integer`, `decimal`, or `duration_ms`; `order`: `higher` or `lower`.
+- `score_type`: `integer`, `decimal`, or `duration_ms`; `order`: `higher` or `lower`;
+  `min` and `max` are required (finite numbers, `min <= max`) — the SDK validator and
+  `schemas/game-manifest-v1.json` reject a board without them.
 - At most 32 boards per title. Definitions are immutable per title version; changing a
   board's ID/order/type requires a new ID.
-- The official deployment imports definitions from the signed catalog/`.gpk` manifest;
-  self-hosters and sideloaders use `leaderboardd import-def <manifest.json>` (admin CLI
-  inside the service container). The service rejects submissions to unknown boards.
+- The official deployment provisions definitions from the published catalog
+  (`playos_marketplace.packages` manifest of the latest published version) with
+  `identity/scripts/sync-cloud-defs.sh`, which runs `leaderboardd import-def --tenant
+  <tenant> --title <game-id> --manifest <file>` in a throwaway container (mount the file
+  at `/tmp/…`; the service `ENTRYPOINT` is the daemon binary, so `import-def` is the
+  first argument). Self-hosters and sideloaders run the same CLI. Import is an
+  idempotent upsert per `(tenant, title)`; the service rejects submissions to unknown
+  boards (`404 unknown_title`). The reconcile is re-run after publishing a version that
+  changes definitions.
 
 ### 3.2 Storage
 
@@ -199,8 +207,12 @@ validation. Scores must never gate entitlements, purchases or account status.
 }
 ```
 
-At most 128 achievements per title. IDs are unique per title; definitions are imported
-into `achievement_defs` from the signed package/catalog (admin CLI as above).
+At most 128 achievements per title. IDs are unique per title. `points` (integer 0..1000)
+and `target` (finite > 0) are required by the SDK validator and
+`schemas/game-manifest-v1.json`; the server's `import-def` accepts legacy published
+manifests that omit them and defaults `points` to 0 and `target` to 1 (unlock-once).
+Definitions are imported into `achievement_defs` from the published manifest by the same
+catalog reconcile / `achievementd import-def` CLI as §3.1.
 
 ### 4.2 Storage
 

@@ -17,11 +17,10 @@ server accepts legacy achievement definitions without `points`/`target` (default
 the spec §3.1/§4.1 and the runbooks match; the live stack has the `com.example.cloud-demo`
 definitions and the recorded 2026-12-31 Ally online round-trip.
 
-**Status:** 🟢 Ready for implementation (reviewed 2026-12-31 against `playos-cloud`
-`e502a34`, `playos-marketplace` `5b7b863`, `playos-tools` `7e6e825`, `playos-samples`
-`10eb7ae`, the live VPS and the live catalog). Prerequisite landed: `playos-samples`
-`10eb7ae` adds `target: 1` to `cloud-demo`'s `first-run` achievement; the live VPS already
-has the `com.example.cloud-demo` definitions imported 2026-12-31 (S134 Result follow-up).
+**Status:** ✅ Done (2026-12-31). Implemented across `playos-cloud` `b41ebf3`/`1c627a2`,
+`playos-tools` `1c76d1e`, `playos-platform-api` `c151656`, this spec close-out (schema
+required lists + `cloud-services.md` §3.1/§4.1), `playos-refdistro` pins and
+`playos-memorymap`. Prerequisite `playos-samples` `10eb7ae` (`first-run` `target: 1`).
 
 **Sequencing:** Follow-up to S134 (cloud saves rollout). Touches `playos-cloud`
 (`identity/scripts`, `docs`, `internal/achievements`, `internal/leaderboards` tests),
@@ -293,10 +292,10 @@ No change to `playos-shell`, `playos-compositor`, `playos-init`, `playos-runtime
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S136-T1 | **Reconcile + docs + rehearsal:** `identity/scripts/sync-cloud-defs.sh` (`compose` helper, `--dry-run`/`--app`/`--tenant`, latest published manifest per app via `psql` + `sort -V`, skip empty, mount temp manifest 0644, per-title report, exit non-zero on failure, trap cleanup); correct `docs/cloud-services-selfhost.md` §P4/§P5 `import-def` command and add the reconcile; add `docs/identity-vps-deploy.md` reconcile subsection; `test-public-config.sh` usage checks; `test-public-local.sh` fixture manifest with leaderboards+achievements → publish → `sync-cloud-defs.sh` → DB rows → ticket round-trip for leaderboards/achievements (+ existing saves); `go test ./...`/`go vet ./...` green | `playos-cloud` | not started |
-| S136-T2 | **Contract alignment:** `internal/achievements` `ParseManifest` defaults (`points`→0, `target`→1 when omitted; explicit invalid values still rejected) + `achievements_test.go` updates; SDK validator `_validate_cloud` requires leaderboard `min`/`max` and achievement `points`/`target`; `game-manifest-v1.json` `required` lists updated in both copies + `manifest.py` `SCHEMA_SHA256` pin; `sdk/tests/test_playos_cli.py` cases; spec §3.1/§4.1 wording; `playos validate` on all samples/templates green | `playos-cloud`, `playos-tools`, `playos-spec` | not started |
-| S136-T3 | **Docs + timeout alignment:** `playos_cloud.c` `CLOUD_HTTP_WRITE_TIMEOUT_MS`/`READ` → 10 s; `playos-tools/docs/cloud-services.md` example (`target: 1`), `import-def` usage line, timeout sentence; `check-sdk-docs.sh` tokens; platform-api CTest + evdev/stub clean | `playos-platform-api`, `playos-tools` | not started |
-| S136-T4 | **Verification/close-out:** run `sync-cloud-defs.sh --dry-run` then real on the live VPS (idempotent over the already-imported `com.example.cloud-demo` defs, no side effects, `public-smoke.sh`/`security-audit.sh` green); optional Ally re-check only if authorized; Result with evidence; pins; roadmap/STATUS/MODULES/G-060 | `playos-cloud`, `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S136-T1 | **Reconcile + docs + rehearsal:** `identity/scripts/sync-cloud-defs.sh` (`compose` helper, `--dry-run`/`--app`/`--tenant`, latest published manifest per app via `psql` + `sort -V`, skip empty, mount temp manifest 0644, per-title report, exit non-zero on failure, trap cleanup); correct `docs/cloud-services-selfhost.md` §P4/§P5 `import-def` command and add the reconcile; add `docs/identity-vps-deploy.md` reconcile subsection; `test-public-config.sh` usage checks; `test-public-local.sh` fixture manifest with leaderboards+achievements → publish → `sync-cloud-defs.sh` → DB rows → ticket round-trip for leaderboards/achievements (+ existing saves); `go test ./...`/`go vet ./...` green | `playos-cloud` | done 2026-12-31 |
+| S136-T2 | **Contract alignment:** `internal/achievements` `ParseManifest` defaults (`points`→0, `target`→1 when omitted; explicit invalid values still rejected) + `achievements_test.go` updates; SDK validator `_validate_cloud` requires leaderboard `min`/`max` and achievement `points`/`target`; `game-manifest-v1.json` `required` lists updated in both copies + `manifest.py` `SCHEMA_SHA256` pin; `sdk/tests/test_playos_cli.py` cases; spec §3.1/§4.1 wording; `playos validate` on all samples/templates green | `playos-cloud`, `playos-tools`, `playos-spec` | done 2026-12-31 |
+| S136-T3 | **Docs + timeout alignment:** `playos_cloud.c` `CLOUD_HTTP_WRITE_TIMEOUT_MS`/`READ` → 10 s; `playos-tools/docs/cloud-services.md` example (`target: 1`), `import-def` usage line, timeout sentence; `check-sdk-docs.sh` tokens; platform-api CTest + evdev/stub clean | `playos-platform-api`, `playos-tools` | done 2026-12-31 |
+| S136-T4 | **Verification/close-out:** run `sync-cloud-defs.sh --dry-run` then real on the live VPS (idempotent over the already-imported `com.example.cloud-demo` defs, no side effects, `public-smoke.sh`/`security-audit.sh` green); optional Ally re-check only if authorized; Result with evidence; pins; roadmap/STATUS/MODULES/G-060 | `playos-cloud`, `playos-spec`, `playos-refdistro`, `playos-memorymap` | done 2026-12-31 |
 
 ---
 
@@ -364,3 +363,80 @@ No change to `playos-shell`, `playos-compositor`, `playos-init`, `playos-runtime
 | Rehearsal drifts from the VPS command | Script uses `lib.sh` `compose` (env-file/compose-file overrides) and is exercised by `test-public-local.sh` + run on the VPS in T4. |
 | SDK schema copies/pin drift | Both `game-manifest-v1.json` copies plus `manifest.py` `SCHEMA_SHA256` are updated in the same commit; `test_bundled_schema_hash_and_equality` fails on drift. |
 | Scope creep into publish-time hook / admin UI | Locked decision 1: reconcile script only; publish hook/admin UI is a later sprint. |
+
+---
+
+## Result (2026-12-31)
+
+**Status: done.** Implemented across `playos-cloud` `b41ebf3` (achievement defaults) and
+`1c627a2` (reconcile script/docs/rehearsal), `playos-tools` `1c76d1e` (validator/schema/
+docs/timeout doc), `playos-platform-api` `c151656` (timeouts), this spec close-out
+(`game-manifest-v1.json` + `cloud-services.md` §3.1/§4.1), `playos-refdistro` pins and
+`playos-memorymap`.
+
+### Evidence
+
+- **Reconcile (T1):** `playos-cloud/identity/scripts/sync-cloud-defs.sh` — latest
+  published version per `app_id` from `playos_marketplace.packages` (`sort -V`, full
+  manifest JSON), skips titles without `leaderboards`/`achievements`, mounts a 0644 temp
+  manifest into `leaderboardd`/`achievementd import-def` (`compose run --rm --no-deps -T`,
+  `compose` helper honours `PLAYOS_ENV_FILE`/`PLAYOS_IDENTITY_COMPOSE_FILE`), `--dry-run`
+  / `--app` / `--tenant`, per-title `plan`/`ok`/`skip`/`FAIL` lines, non-zero exit on
+  failure, temp cleanup.
+  - Docs: `docs/cloud-services-selfhost.md` §P4/§P5 corrected to `… run … -T -v … leaderboardd
+    import-def …` (the old form repeated the binary path and started the server) plus the
+    reconcile; `docs/identity-selfhost.md` script list; `docs/identity-vps-deploy.md` §8e
+    reconcile runbook.
+  - `test-public-config.sh` checks (script `bash -n`, `--help` flags, unknown arg/tenant
+    rc=2, `import-def` for both services, runbook mentions) pass;
+    `security-audit.sh --static` **0 failures/0 warnings**.
+  - Local stack `identity/scripts/test-public-local.sh` **PASS** (disposable Compose
+    project, rebuilt images): `plan com.example.rehearsal 1.0.0: leaderboards=1
+    achievements=1` → `ok com.example.rehearsal 1.0.0: leaderboards=1 achievements=1` →
+    second run idempotent (`titles=1`) → `leaderboard_defs`/`achievement_defs` rows →
+    `leaderboards: ticket -> definitions -> best-only submit -> leaderboard view` →
+    `achievements: ticket -> unlock idempotent -> list shows unlocked`, alongside the
+    existing saves/isolation/marketplace/publisher checks.
+- **Contract alignment (T2):** `internal/achievements` `ParseManifest` defaults omitted
+  `points` to 0 and omitted `target` to 1 (explicit invalid values still rejected);
+  `achievements_test.go` covers the defaults and the remaining negatives.
+  `playos-tools/sdk/py/playos_cli/manifest.py` `_validate_cloud` requires
+  `leaderboards[].min`/`max` and `achievements[].points`/`target`; both
+  `game-manifest-v1.json` copies carry the `required` lists and the pinned
+  `SCHEMA_SHA256` moved to `2da9659d…` (sibling equality test).
+  Evidence: SDK tests **153/153** (`test_cloud_arrays` + missing-field cases; golden pkg
+  vector updated for the fixture manifest), `playos validate` over all samples OK,
+  `validate-templates.sh` OK; `cloud-services.md` §3.1/§4.1 updated.
+- **Timeout alignment (T3):** `CLOUD_HTTP_WRITE_TIMEOUT_MS`/`CLOUD_HTTP_READ_TIMEOUT_MS`
+  → 10 s/10 s (connect 2 s) in `playos_cloud.c`; CTest **12/12**, fresh evdev build clean;
+  `playos-tools/docs/cloud-services.md` example (`target: 1`), import/reconcile note and
+  `write ≤ 10 s, read ≤ 10 s` line; `check-sdk-docs.sh` **555/0**.
+- **Live VPS (T4):** `/opt/playos-cloud` pulled to `1c627a2`; `achievementd` image
+  rebuilt/recreated (healthy) so the CLI has the defaults;
+  `./scripts/sync-cloud-defs.sh --dry-run` → `plan com.example.cloud-demo 1.0.1:
+  leaderboards=2 achievements=2` + `summary: dry-run titles=1 skipped=23 (tenant=playos)`;
+  real run → `ok com.example.cloud-demo 1.0.1: leaderboards=2 achievements=2` +
+  `summary: titles=1 skipped=23 failed=0`. Definitions unchanged afterwards:
+  `leaderboard_defs` `high`/`fast`, `achievement_defs` `first-run` (10 pts, target 1 via
+  the default on the published 1.0.1 manifest) and `score-100` (25/100); 0 entries, 0
+  progress, 0 unlocks. `public-smoke.sh https://auth.playos.dev` **OK**;
+  `security-audit.sh` **0 failures / 3 pre-existing warnings** (Keycloak rootfs
+  documented exception, SMTP not configured, offsite restic not configured).
+- **Repo checks:** `go vet ./...`, `go test ./...` (all packages), `test-public-config.sh`,
+  `security-audit.sh --static`, `test-public-local.sh` PASS, SDK tests 153/153,
+  `check-sdk-docs.sh` 555/0, `check-sprints.sh` 150/0, `mdbook build`,
+  `verify-versions.sh versions.lock`.
+
+### Decisions recorded
+
+- Reconcile is the admin script (no publish hook); the server defaults legacy achievement
+  definitions (`points` 0, `target` 1); the SDK validator/schema require
+  `leaderboards[].min`/`max` and `achievements[].points`/`target`; leaderboard/achievement
+  HTTP timeouts are 10 s/10 s. No `server_error` field in the libplayos offline fallback
+  (future idea).
+
+### Parked checks
+
+- None for the S136 scope. The 2026-12-31 Ally online cloud-demo run predates the timeout
+  relaxation only; an optional Ally re-run after the next dev image is not required.
+

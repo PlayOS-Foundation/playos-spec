@@ -183,7 +183,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [133](Sprint-133.md) | PlayOS Store Web Portal (Player Storefront) | Static PlayOS-themed player storefront at `store.playos.dev` — signed-out front page, signed catalog browse + app detail/`.gpk` download, PlayOSUniverse sign-in via `auth.playos.dev` (allowlisted `next` + exact-origin CORS), playos.dev session-aware Store link — **done 2026-12-29** (`playos-marketplace` `21488d0`, `playos-cloud` `f5baaff`, `playos-foundation` `2afe9f4`; local rehearsal + live smoke/audit green; live real-account browser walkthrough parked) |
 | [134](Sprint-134.md) | Cloud Saves Rollout, Release and Verification (S127 Follow-ups) | Live `savesd` deploy on auth.playos.dev, dev image/release with libplayos 0.12.0, Ally `cloud-demo` validation, `s27-default` cross-account + crash-state recovery tests — **done 2026-12-31** (`playos-platform-api` `5937172`, `playos-cloud` `bb11921`/`f057034`/`e502a34`, `playos-init` `f20d296` Landlock `/run/resolv.conf` DNS fix, `playos-refdistro` pins + `dev-v0.3.57`; live saves round-trip + smoke/audit/restore; Ally offline+reboot persistence and online save round-trip; 12/12 CTest, 18/18 init; `dev-latest` verify completes with the tag CI run) |
 | [135](Sprint-135.md) | Desktop-Hosted PlayOS Session | Hosted compositor/shell/overlay/game window via `playos-session`, overridable runtime/data roots, SDK `session` profile, `playos session` launcher — **specified 2026-12-31** |
-| [136](Sprint-136.md) | Cloud Definitions Provisioning and Achievement Contract Alignment | Catalog reconcile (`identity/scripts/sync-cloud-defs.sh`) importing published `leaderboards`/`achievements` definitions into `leaderboardd`/`achievementd`; achievement defaults (`points`→0, `target`→1) + SDK validator/schema required-field alignment; timeout alignment; selfhost/VPS/tools docs — **ready for implementation (reviewed 2026-12-31)** (follow-up to S134; live VPS already has `com.example.cloud-demo` definitions imported 2026-12-31) |
+| [136](Sprint-136.md) | Cloud Definitions Provisioning and Achievement Contract Alignment | Catalog reconcile (`identity/scripts/sync-cloud-defs.sh`) importing published `leaderboards`/`achievements` definitions into `leaderboardd`/`achievementd`; achievement defaults (`points`→0, `target`→1) + SDK validator/schema required-field alignment; 10 s cloud timeouts; selfhost/VPS/tools docs — **done 2026-12-31** (`playos-cloud` `b41ebf3`/`1c627a2`, `playos-tools` `1c76d1e`, `playos-platform-api` `c151656`; local-stack rehearsal PASS incl. reconcile + leaderboard/achievement round-trip; live VPS reconcile `titles=1 skipped=23 failed=0` with definitions unchanged, smoke OK, audit 0 failures/3 pre-existing warnings; SDK 153/153, checker 555/0) |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -501,7 +501,7 @@ change (SDK export uses existing payload).
 ### Remaining implementation order (revised 2026-12-28)
 
 The lane tables above remain the dependency contract. Everything outside this list is done
-or parked. **S134 (S127 cloud-saves rollout/verification) is done (2026-12-31)**; the remaining work is optional S130/S131 plus the specified S135 desktop-session lane and S136 cloud-definitions provisioning follow-up; **S127 is done (2026-12-31)**, **S124 is done (2026-12-31)**, **S125 and S126 are done (2026-12-30)** and S129, S122, S123 and S128 are **done** (2026-12-28) after S95 (done 2026-12-28), and S117, S118, S120, S24 P2, S119 and S121 are **done**. This is the recommended best
+or parked. **S134 (S127 cloud-saves rollout/verification) is done (2026-12-31)**; the remaining work is optional S130/S131 plus the specified S135 desktop-session lane; **S127 is done (2026-12-31)**, **S124 is done (2026-12-31)**, **S125 and S126 are done (2026-12-30)** and S129, S122, S123 and S128 are **done** (2026-12-28) after S95 (done 2026-12-28), and S117, S118, S120, S24 P2, S119 and S121 are **done**. This is the recommended best
 order, chosen by user value (users download/install on the Ally from the live store),
 dependency fan-out, and parallel safety.
 
@@ -581,7 +581,7 @@ S128 (done 2026-12-28) → S129 (done 2026-12-28) → S125 (done 2026-12-30) →
   S66**; **S20** assessment-only); S132 delta updates are **done 2026-12-28**. S122 (contract test
   kit/CI), S123 (developer workbench/MCP/emulator fetch), S128 (lockfile/SDK manager/host
   matrix), S129 (Raylib/SDL starter expansion), S95 (SDK content/starter/docs), S121
-  Store catalog icons, S124, S125/S126, S127 and S134 are **done**.
+  Store catalog icons, S124, S125/S126, S127, S134 and S136 are **done**.
 
 **Critical path:** S24 (done) → S119 (done) → S121 (done) → S95 (done 2026-12-28) → S122 (done 2026-12-28) → S123 (done 2026-12-28) → S128 (done 2026-12-28) → S129 (done 2026-12-28) → S125 (done 2026-12-30) → S124 (done 2026-12-31) → S127 (done 2026-12-31; S126 done 2026-12-30) → S134 (done 2026-12-31) → S132 (done 2026-12-28); S130/S131 optional, S135 specified.
 
@@ -604,7 +604,7 @@ S128 (done 2026-12-28) → S129 (done 2026-12-28) → S125 (done 2026-12-30) →
   display-aware game runtime), S124 (gamepad haptics, hotplug and input capabilities) and
   S133 (Store web portal), S127 (cloud saves and PlayOSUniverse SDK expansion) are done;
   S134 (cloud saves rollout/release/verification) is done 2026-12-31; S136 cloud
-  definitions provisioning ready for implementation 2026-12-31; next is optional S130/S131.
+  definitions provisioning is done 2026-12-31; next is optional S130/S131.
 - **Optional/assessment:** S65 → S66, then S20 assessment only; do these only after the
   critical path or to fill a gap.
 - **Done and not in the queue:** S0–S103 (except parked checks), Lane L (S86–S89), Lane O
