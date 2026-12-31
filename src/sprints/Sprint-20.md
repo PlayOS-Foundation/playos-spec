@@ -18,7 +18,8 @@ de-risking spike.
 
 **Status:** 🟡 Post-MVP — assessment only; not scheduled. No implementation work is
 approved. Refreshed 2026-12-31 against the current codebase (original assessment
-2026-09; see "Review delta 2026-12-31").
+2026-09; see "Review delta 2026-12-31"). The bounded host-only de-risking spike was
+executed (partially) 2026-12-31 — see "Spike results (2026-12-31)".
 
 **Prerequisites (current):** game sandbox (Sprint 12, landed); Wi-Fi/DHCP/DNS (Sprint 16);
 OSK/text entry and touch (Sprint 17, ADR-0013); internet TLS delivery (Sprint 23); system
@@ -192,11 +193,17 @@ Line numbers drift; identifiers and paths are authoritative.
 - **Wi-Fi/DHCP** via `playos-net` (wpa_supplicant + dhcpcd, no D-Bus), **DNS** via
   `/run/resolv.conf` (Landlock-allowed for games).
 - **TLS stack:** libcurl + OpenSSL 3 + `ca-certificates` already in the image
-  (`playos-account`, `playos-update-fetch`, `playos-store-worker` depend on them).
+  (`playos-account`, `playos-update-fetch`, `playos-store-worker` depend on them), and the
+  target CA bundle is at `/etc/ssl/certs/ca-certificates.crt`. WPE's `libsoup3` path needs
+  Buildroot's `BR2_PACKAGE_LIBSOUP3_SSL=y` (glib-networking + GnuTLS) — not selected by
+  `WPEWEBKIT` alone.
 - **Time:** SNTP sync + `/data/system/clock` floor (ADR-0017, `playos-init/src/time_sync.c`)
   — TLS certificate validity needs a plausible clock, which now exists.
-- **Note:** WPE WebKit's `libsoup3` selects `glib-networking` + **GnuTLS** in Buildroot
-  (not OpenSSL); the CA-trust path for glib-networking must be verified in the spike.
+- **Note:** WPE WebKit's `libsoup3` does **not** select HTTPS by default: Buildroot needs
+  `BR2_PACKAGE_LIBSOUP3_SSL=y`, which selects `glib-networking` + **GnuTLS** (not OpenSSL).
+  Verified 2026-12-31: with that option, GnuTLS builds with
+  `--with-default-trust-store-file=/etc/ssl/certs/ca-certificates.crt` and HTTPS works
+  against the image CA bundle (see spike results).
 
 ### Buildroot and image contents
 
@@ -336,12 +343,12 @@ playos-shell ──LaunchGame──▶ playos-init (sandbox: Landlock + seccomp 
 |---|---|---|---|
 | **BF-1** | Physical keyboard + mouse input API | Additive `playos_input.h` API (minor version bump, no ABI break): keyboard key state/events, mouse motion/buttons/scroll wheel, key name/modifier helpers, pointer visibility, focus/active semantics; evdev backend (`backend_evdev.c`) reading `/dev/input` keyboard/mouse (same group rules as gamepads, `/dev/input` already allowed by Landlock/seccomp; reserved keys still masked); stub backend; host tests; raylib `rcore_playos.c` and SDL3 `playos_sdl` wiring; `platform-api.md` + `game-window-contract.md` updates | `playos-platform-api`, `playos-refdistro` (`playos-raylib`, `playos-sdl3`), `playos-tools` (SDL3 framework), `playos-spec` |
 | **BF-2** | Text entry bridge (OSK + physical keys) | Define how a PlayOS app maps a focused web text field to `playos_input_request_text` (prompt/max/masked semantics, 256-byte `PLAYOS_TEXT_MAX` limit, live CHANGED vs COMMITTED) and how physical or OSK text becomes engine key/text events; no new compositor protocol required for Model A | `playos-platform-api`, `playos-spec` (platform-api/runtime-ipc), app side |
-| **BF-3** | WPE WebKit packaging on musl + size/license budget | Build probe: enable `BR2_PACKAGE_WPEWEBKIT` (+ `WPEBACKEND_FDO`, fonts, `LIBSOUP3`/GnuTLS, minimal media) in a defconfig; prove musl x86_64 build and runtime; record dependency list, rootfs delta, build time, license/`THIRD_PARTY_NOTICES`, CA trust path; choose image-shipped vs `.gpk` | `playos-refdistro` (defconfig + package), `playos-tools` (THIRD_PARTY_NOTICES), `playos-spec` |
-| **BF-4** | Web-content sandbox decision | Decide `CONFIG_USER_NS` + bubblewrap/xdg-dbus-proxy (`BR2_PACKAGE_WPEWEBKIT_SANDBOX`) vs inherited Landlock/seccomp + engine-internal seccomp; if enabling user namespaces, document the security-model posture for all sandboxed games (`security-model.md` + host test); add the Landlock allowlist entries the browser needs (e.g. `/usr/share/fonts`, `/etc/fonts`, engine data dirs) **with spec + host tests** | `playos-spec` (`security-model.md`), `playos-refdistro` (kernel config/defconfig), `playos-init` (`security/landlock.c`, tests) |
+| **BF-3** | WPE WebKit packaging on musl + size/license budget | Build probe: enable `BR2_PACKAGE_WPEWEBKIT` + `BR2_PACKAGE_LIBSOUP3_SSL=y` + fonts + minimal media in a defconfig; prove musl x86_64 build and runtime; record dependency list, rootfs delta, build time, license/`THIRD_PARTY_NOTICES`, CA trust path; choose image-shipped vs `.gpk`. Spike 2026-12-31: deps built, configure passed, 2206/8305 objects compiled cleanly; full link pending (see spike results) | `playos-refdistro` (defconfig + package), `playos-tools` (THIRD_PARTY_NOTICES), `playos-spec` |
+| **BF-4** | Web-content sandbox decision | Decide `CONFIG_USER_NS` + bubblewrap/xdg-dbus-proxy (`BR2_PACKAGE_WPEWEBKIT_SANDBOX`) vs inherited Landlock/seccomp + engine-internal seccomp; if enabling user namespaces, document the security-model posture for all sandboxed games (`security-model.md` + host test) **and** extend the game seccomp filter (it denies `unshare`/`setns` but allows `clone`/`clone3`, so `clone(CLONE_NEWUSER)` would become available); add the Landlock allowlist entries the browser needs (e.g. `/usr/share/fonts`, `/etc/fonts`, engine data dirs) **with spec + host tests**. Spike 2026-12-31: `CONFIG_USER_NS` is off in the Ally kernel; recommendation is no new userns for v1 (see spike results) | `playos-spec` (`security-model.md`), `playos-refdistro` (kernel config/defconfig), `playos-init` (`security/landlock.c`, seccomp tests) |
 | **BF-5** | Storage, downloads, and app metadata | Downloads location/API, browser profile data under `PLAYOS_SAVE_PATH`/`PLAYOS_CACHE_PATH`, font/data dirs; decide whether shell library/manifest needs optional `categories`/media metadata (not a required `type`) and how the shell Media tiles map to installed apps (replace "coming soon" targets) | `playos-platform-api` (`playos_storage.h`), `playos-shell` (Media/library), `playos-spec` |
 | **BF-6** | Host development & CI harness | Extend `playos-session`/session profile to run a session-profile browser app with the real compositor/shell/overlay and the BF-1 input path; host smoke test; document `docs/session.md`/browser dev loop | `playos-tools`, `playos-refdistro`, `playos-spec` |
-| **BF-7** | TLS/time/network verification | Verify WPE/libsoup3 networking works with the image's CA trust (GnuTLS/`gtls` vs OpenSSL, `ca-certificates` path), NTP-synced clock, DNS via `/run/resolv.conf`; document certificate/captive-portal behavior (no captive-portal UX in v1) | `playos-refdistro`, `playos-spec` |
-| **BF-8** | Media/video scope measurement | Measure 1080p software-decode CPU/thermal on the Ally with GStreamer/ffmpeg (H.264/VP9/WebM), decide v1 video on/off and codec list; confirm 4K/HDR stays out of scope | `playos-refdistro`, `playos-spec` |
+| **BF-7** | TLS/time/network verification | Verify WPE/libsoup3 networking works with the image's CA trust (GnuTLS/`gtls` vs OpenSSL, `ca-certificates` path), NTP-synced clock, DNS via `/run/resolv.conf`; document certificate/captive-portal behavior (no captive-portal UX in v1). **Verified 2026-12-31** with `BR2_PACKAGE_LIBSOUP3_SSL=y`: musl libsoup3 + GTlsBackendGnutls returned HTTP 200 for two HTTPS hosts using the image CA bundle (see spike results) | `playos-refdistro`, `playos-spec` |
+| **BF-8** | Media/video scope measurement | Measure 1080p software-decode CPU/thermal on the Ally with GStreamer/ffmpeg (H.264/VP9/WebM), decide v1 video on/off and codec list; confirm 4K/HDR stays out of scope. Host reference measured 2026-12-31 (H.264/VP9 1080p30 ≈2–3× realtime single-thread; Ally run still parked) | `playos-refdistro`, `playos-spec` |
 
 None of these is implemented by this sprint; they are the prerequisite plan so a future
 browser sprint is not blocked on unknowns.
@@ -511,6 +518,125 @@ If ever funded, a single bounded spike would, in order:
 
 ---
 
+## Spike results (2026-12-31)
+
+Executed on the development host (Intel i9-10900T, 10C/20T 1.9 GHz, 62 GB RAM, no GPU /
+no Wayland — `/dev/dri` empty). The probe ran on an overlay copy of `output/ally` so the
+existing build was untouched (restored after the probe). This is a **partial** execution:
+steps 1, 4, 5, 6 produced data; steps 2 and 3 need hardware this host does not have.
+
+### Step 1 — WPE WebKit musl Buildroot probe (BF-3): partial, no musl error seen
+
+- Config: `playos_ally_defconfig` + `BR2_PACKAGE_WPEWEBKIT=y`, `WPEWEBKIT_MULTIMEDIA=y`,
+  `BR2_PACKAGE_LIBSOUP3_SSL=y`, `dejavu`, `liberation`, `bubblewrap`, `xdg-dbus-proxy`,
+  `libseccomp` (Buildroot `2026.11-518-gb13b064`, WPEWebKit 2.50.5, GCC 15.3 musl).
+- **Dependency closure built cleanly for musl:** ICU 78.2, HarfBuzz 15.2.0, fontconfig
+  2.17.1, libjpeg-turbo 3.2.1, libepoxy 1.5.10, libgcrypt 1.12.5, libsoup3 3.7.3,
+  libtasn1 4.21.0, libxslt 1.1.45, libpsl, nghttp2, sqlite 3.55.0, libwpe 1.16.3,
+  wpebackend-fdo 1.16.1, ffmpeg 9.1 + GStreamer 1.28.9 + gst1-plugins-base + gst1-libav
+  (MULTIMEDIA), gnutls 3.8.14 + glib-networking 2.76.0 (via `LIBSOUP3_SSL`), host-ruby 4.0.10.
+- **Two config pitfalls found:**
+  1. `WPEWEBKIT` selects `webp` demux/mux sub-options, but an already-built `webp` package
+     is not rebuilt by `olddefconfig` → WPE configure fails with
+     `WebP (missing: _WebP_REQUIRED_LIBS_FOUND)` / `demux (required)` until
+     `webp-dirclean` + `webp` rebuild (fresh CI builds are unaffected).
+  2. `BR2_PACKAGE_WPEWEBKIT=y` alone gives **no HTTPS**: libsoup3 HTTPS is a separate
+     `BR2_PACKAGE_LIBSOUP3_SSL=y` (selects glib-networking + GnuTLS). `olddefconfig` with
+     only WPE leaves `# BR2_PACKAGE_GNUTLS is not set`. Any defconfig must set it.
+- **WPEWebKit CMake configure passed** for musl x86_64 (ICU 78.2, HarfBuzz 15.2, JPEG 80,
+  Epoxy 1.5.10, gcrypt, libtasn1, xkbcommon, libxml2, sqlite, WebP demux/mux all found).
+- **Compile:** after 1 h 06 m of building on this host, ninja reached **4453/8305 targets
+  (2206 C++ objects compiled), 0 errors** — JavaScriptCore done, WebCore unified sources in
+  progress, `libWPEWebKit` not yet linked. Compilation speed was ~12 targets/min (unified
+  WebCore sources ~1–2 GB RSS, 1+ min each on the 1.9 GHz T-class host); a full build is
+  estimated at several hours here. **No musl-specific compile failure was observed up to
+  2206 objects, but a full musl build+link is not proven — schedule a dedicated CI/stronger
+  host build window (or longer background build) to finish it.**
+- **Size (installed target delta before the WPEWebKit lib linked): 237 MB.** Largest:
+  libavcodec 77.2 MB, libicudata 31.6 MB, libavfilter 22.2 MB, libavformat 18.1 MB,
+  libswscale 6.6 MB, libicui18n 4.8 MB, libgnutls 2.3 MB, p11-kit, harfbuzz, sqlite3,
+  GStreamer plugins. Baseline `rootfs.squashfs` is 81 MB; with `libWPEWebKit` (tens of MB)
+  and fonts, expect **~300–350 MB uncompressed rootfs growth** unless the media stack or
+  the browser is trimmed/moved to an on-demand package. `MULTIMEDIA` (ffmpeg/GStreamer) is
+  the bulk; audio-only or a trimmed codec set is the lever.
+
+### Step 5 — TLS / CA path (BF-7): verified
+
+With `BR2_PACKAGE_LIBSOUP3_SSL=y`, GnuTLS 3.8.14 builds with Buildroot's
+`--with-default-trust-store-file=/etc/ssl/certs/ca-certificates.crt` (the image already
+ships the 180 KB bundle). A libsoup3 client compiled with the target musl cross-toolchain
+and run in a chroot of the target rootfs returned:
+
+```text
+https://example.com/  -> HTTP 200 OK, peer-cert present (Cloudflare TLS Issuing ECC CA 3), tls_backend=GTlsBackendGnutls
+https://wpewebkit.org/ -> HTTP 200, peer-cert present (Let's Encrypt YR1), tls_backend=GTlsBackendGnutls
+```
+
+**HTTPS with the image CA bundle works on musl**; no OpenSSL/GnuTLS path fix needed beyond
+enabling `LIBSOUP3_SSL`.
+
+### Step 4 — Sandbox (BF-4): analysis + host checks, decision still open
+
+- Ally kernel (`output/ally/build/linux-7.4/.config`): `CONFIG_SECCOMP=y`,
+  `CONFIG_SECCOMP_FILTER=y`, `CONFIG_NAMESPACES=y` (UTS/IPC/PID/NET),
+  **`# CONFIG_USER_NS is not set`**, `CONFIG_SECURITY_LANDLOCK=y`.
+- Game seccomp deny-list denies `unshare` (272) and `setns` (308) but **allows `clone` (56)
+  and `clone3` (435) and does not inspect clone flags** (deny-list, default allow). With
+  `CONFIG_USER_NS=y`, any sandboxed game could then create a user namespace via
+  `clone(CLONE_NEWUSER|…)`; `clone3` takes a pointer so classic BPF cannot filter its
+  flags (must deny `clone3` or allowlist it).
+- WPE `BR2_PACKAGE_WPEWEBKIT_SANDBOX` selects `bubblewrap`, `xdg-dbus-proxy`, `libseccomp`;
+  Buildroot's bubblewrap is not setuid — it needs unprivileged user namespaces.
+- Host data point: Ubuntu 24.04 confines unprivileged userns via AppArmor
+  (`apparmor_restrict_unprivileged_userns=1`; `unshare -Ur` fails writing uid_map even with
+  `kernel.unprivileged_userns_clone=1`) — userns policy is host-specific and security-prone.
+- **Recommendation:** default to **no new user namespaces for browser v1**: keep the
+  inherited game Landlock + seccomp sandbox + engine process isolation; revisit WPE's
+  bubblewrap sandbox only through a `security-model.md`/ADR change (kernel
+  `CONFIG_USER_NS` + seccomp clone-flag filtering + tests).
+
+### Step 6 — Decode reference (BF-8): host measurement
+
+`ffmpeg` software decode, 1080p30 10 s test clip (testsrc2, H.264 high / VP9 realtime),
+host i9-10900T (slower per-core than the Ally's Z1 Extreme):
+
+| Codec | single-thread wall | single-thread CPU | 20-thread wall | 20-thread CPU |
+|---|---|---|---|---|
+| H.264 1080p30 (6 Mb/s) | 4.68 s (~2.1× realtime) | 3.81 s | 0.35 s | 3.63 s |
+| VP9 1080p30 (3 Mb/s) | 3.50 s (~2.9× realtime) | 3.10 s | 0.57 s | 2.35 s |
+
+1080p30 software decode fits with headroom on this class of CPU (1080p60 is borderline
+single-thread, fine multithreaded); 4K/HDR stays out. Ally measurement remains parked
+(device run, outside the host-only spike).
+
+### Steps 2 & 3 — Engine embed (Model A) and input probe: not executed here
+
+- **Embed probe:** blocked on this host — no GPU (`/dev/dri` empty), no Wayland desktop,
+  host has no WPE WebKit packages, and the target musl build did not reach the
+  `libWPEWebKit` link. Needs a GPU Wayland host (or a finished target build + device) for
+  the `wpebackend-fdo` exportable-buffer → PlayOS render-loop probe.
+- **Input probe (BF-1):** the host has no physical keyboard/mouse (`/proc/bus/input/devices`
+  lists only power/sleep buttons and HDMI audio); `/dev/uinput` is root-only (passwordless
+  sudo is available for a virtual-device test) and `/dev/input` is root:`input` with the
+  developer not in the group. No new kernel/permission model is implied — the evdev read
+  path is the same one the gamepad/touch backend already uses; the BF-1 sprint should build
+  the API + backends + a uinput-driven host test.
+
+### Go / No-Go
+
+**Conditional GO** for Model A (PlayOS app embedding WPE WebKit):
+dependencies, configure, TLS/CA and 2206 musl objects passed; remaining gates are cost and
+hardware, not a contradiction:
+1. finish the WPE musl build+link on a stronger host/CI job and record total time/size;
+2. decide bundle vs on-demand delivery given ~300–350 MB uncompressed delta (multimedia is
+   the bulk; audio-only/trimmed codecs is the lever);
+3. decide the web-content sandbox posture (recommended: no userns in v1; extend seccomp if
+   userns is ever enabled);
+4. run the embed probe on a GPU Wayland host and the BF-1 input prototype (both parked);
+5. Ally 1080p software-decode/thermal confirmation (device, parked).
+
+---
+
 ## Scope
 
 ### In Scope (this sprint)
@@ -564,6 +690,7 @@ playos-spec/src/SUMMARY.md             # UPDATE: link title if renamed
 | S20-T4 | Bounded host-only de-risking spike definition | `playos-spec` | done (2026-09; refreshed 2026-12-31) | build probe, embed probe, input probe, sandbox probe, TLS/time probe, decode probe, explicit stop |
 | S20-T5 | Refresh assessment against the 2026-12-31 codebase (sandbox, input, graphics, TLS/time, kernel, Buildroot, session profile) | `playos-spec` | done (2026-12-31) | "Review delta" + "Assessment Inputs" cite source files and Buildroot packages |
 | S20-T6 | Native-browser client model, engine choice, foundation work packages BF-1…BF-8, spike updates | `playos-spec` | done (2026-12-31) | "Native Browser — client model and foundation" section |
+| S20-T7 | Execute the bounded host-only de-risking spike (partial: steps 1, 4, 5, 6) | `playos-spec` | done (2026-12-31; steps 2/3 parked on hardware) | "Spike results (2026-12-31)": WPE deps+configure+2206 objects on musl, 237 MB target delta, HTTPS 200 via libsoup3/GnuTLS, sandbox/USER_NS findings, decode reference |
 
 ### S20-T1 — Native-client feasibility
 
@@ -644,6 +771,17 @@ recommendation to keep Netflix out of scope. **Done (2026-09; refreshed 2026-12-
 **Done when:** the sprint contains the foundation table, the engine/client-model
 recommendation, and an updated spike. **Done (2026-12-31).**
 
+### S20-T7 — Execute the bounded host-only de-risking spike
+
+- Ran steps 1, 4, 5, 6 on the development host (overlay-isolated Buildroot probe); steps 2
+  and 3 are parked for a GPU/Wayland host with physical input.
+- Recorded the measurements, the two Buildroot config pitfalls (`webp` demux rebuild;
+  `LIBSOUP3_SSL` for HTTPS), the 237 MB deps-only target delta, the verified libsoup3/GnuTLS
+  HTTPS path, the sandbox/USER_NS analysis and the decode reference.
+
+**Done when:** the spike results and go/no-go are recorded in this sprint.
+**Done 2026-12-31 (partial; embed/input probes parked).**
+
 ---
 
 ## Verification and Evidence
@@ -682,6 +820,7 @@ recommendation, and an updated spike. **Done (2026-12-31).**
       session dev harness, TLS/time verification, decode measurement) are defined with
       owners and gates
 - [x] A bounded host-only de-risking spike is defined with an explicit stop and fallback
+- [x] The bounded host-only spike executed (partial): WPE musl deps + configure + 2206 objects compiled, 237 MB target delta measured, libsoup3/GnuTLS HTTPS verified, sandbox/USER_NS and decode reference recorded; embed/input probes parked
 - [x] `SUMMARY.md`, `post-mvp.md`, and `roadmap.md` are updated
 - [x] `mdbook build` and `tools/check-sprints.sh` pass
 

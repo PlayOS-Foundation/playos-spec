@@ -66,7 +66,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [17](Sprint-17.md) | Touch Input + On-Screen Keyboard (OSK) | Touch end-to-end (compositor → raylib backend) plus a reusable system OSK |
 | [18](Sprint-18.md) | LVGL Shell UI (themed) | Full LVGL widget-layer shell UI with Dark/Blue themes; raylib drawing path retired after on-device validation |
 | [19](Sprint-19.md) | Marketplace Assessment (Post-MVP) | Assessment and spec-first sequencing only — no marketplace code |
-| [20](Sprint-20.md) | Native Media & Native Browser Client Strategy (Post-MVP) | Assessment of native Spotify/YouTube/YouTube Music clients and a PlayOS-native browser app (WPE WebKit embed; foundation BF-1…BF-8) — Netflix out of scope — **assessment refreshed 2026-12-31** |
+| [20](Sprint-20.md) | Native Media & Native Browser Client Strategy (Post-MVP) | Assessment of native Spotify/YouTube/YouTube Music clients and a PlayOS-native browser app (WPE WebKit embed; foundation BF-1…BF-8) — Netflix out of scope — **assessment refreshed 2026-12-31; host-only spike partially executed 2026-12-31** (deps/configure/2206 musl objects, 237 MB target delta, libsoup3/GnuTLS HTTPS verified; full WPE link + embed/input probes parked) |
 | [21](Sprint-21.md) | Multiple Local User Profiles | Path-scoped console profiles: per-profile saves/settings/screenshots, shared games, `PLAYOS_PROFILE_ID` + profile-scoped Landlock |
 | [22](Sprint-22.md) | LVGL Shell UI Spike (Post-MVP) | Gated LVGL-via-raylib texture spike with controller navigation + go/no-go — no shell port |
 | [23](Sprint-23.md) | Internet Update Delivery (GitHub Releases) | Signed manifest + HTTPS download into the existing A/B engine; manual check, `playos-init`-owned |
