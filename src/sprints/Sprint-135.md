@@ -22,7 +22,7 @@ shared durable store (S102), the SDK export, desktop profile and test/report too
 S92, S122, S128, S129) and the host wlroots build path (`scripts/build-host-deps.sh`,
 recipe 02). Code-wise independent of S127/S132/S134 and the optional S130/S131; the close-out
 files (`playos-spec` roadmap/STATUS, `playos-refdistro` pins, shared `playos-tools` docs/tests)
-are also touched by S134 and must be coordinated or landed sequentially (S134 is next). Touches
+are also touched by S134 and must be coordinated or landed sequentially (S134 is done 2026-12-31). Touches
 `playos-compositor`, `playos-shell`, `playos-init`, `playos-runtime`, `playos-platform-api`,
 `playos-refdistro`, `playos-tools`, `playos-spec`, `playos-skills`, `playos-memorymap`. No
 kernel, Buildroot defconfig or device-image change.
@@ -582,7 +582,7 @@ optional `PLAYOS_SESSION=1` env for startup before status arrives):
 | Regressing device behavior with env overrides or IPC changes | Defaults identical (`/run/playos`, `/data`); init ownership/peer behavior unchanged; no env set on device; QEMU boot check; existing ctests |
 | Fixed nested window size / no resize handling surprises users | Set output size via `WLR_WL_OUTPUTS` (`PLAYOS_SESSION_SIZE`); document fixed-size window; resize is future work |
 | Scope creep into a native Windows port or sandbox emulation | Decisions 2, 6, 9; WSL2+WSLg only, host glibc session profile only, no sandbox claims |
-| Close-out collisions with S134 (`roadmap.md`, `STATUS.md`, `versions.lock`, `playos-tools` docs) | Coordinate/land S134 first (it is next) or rebase close-out; code changes are independent |
+| Close-out collisions with S134 (`roadmap.md`, `STATUS.md`, `versions.lock`, `playos-tools` docs) | S134 close-out landed 2026-12-31; rebase close-out if needed; code changes are independent |
 
 ---
 

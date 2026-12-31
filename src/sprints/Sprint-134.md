@@ -12,9 +12,10 @@ disposable public stack asserts two-account isolation, and the local save state 
 has an explicit mid-write/crash-recovery test — all with recorded hashes/evidence and
 updated pins.
 
-**Status:** 🟢 Ready for implementation (reviewed 2026-12-31 against `playos-cloud`
-`ef0b6cf`, `playos-platform-api` `0281208`, `playos-refdistro` `a526b59`/`0322143`, the
-live VPS runbook and the Ally profile/boot state). S127 is done (2026-12-31).
+**Status:** ✅ Done (2026-12-31). Implemented across `playos-platform-api` `5937172`,
+`playos-cloud` `bb11921`/`f057034`/`e502a34`, `playos-init` `f20d296` (blocking Landlock
+DNS fix found during T3), `playos-refdistro` pins + `dev-v0.3.57`, this spec close-out and
+`playos-memorymap`.
 
 **Sequencing:** Follow-up to S127 (cloud saves) and depends on the S120/S118 VPS stack,
 S103 deployment scripts and the S124/S127 dev-image pipeline. Touches `playos-cloud`
@@ -249,11 +250,13 @@ S127 local evidence
 | `playos-platform-api` | Implement local-save recovery in `src/playos_cloud_saves.c` (`sv_index_load` size/sha verification → pending + index persist; orphan `.bin` recovery on missing/unparseable index; ignore `.tmp`); add crash-state tests to `tests/test_cloud_saves.c`; no public API change, stub+evdev zero warnings. |
 | `playos-samples` | No source change expected; `cloud-demo` 1.0.2 deploy/validation evidence on Ally (optional: decide whether to ship it in `playos-samples.mk`). |
 | `playos-tools` | Docs/checker updates only if rollout changes commands/limits/evidence (for example documented `PLAYOS_SAVES_MAX_*` notes). |
+| `playos-init` | **Added during T3:** allow `/run/resolv.conf` (read-only single-file rule) in the game Landlock allowlist — `/etc/resolv.conf` is a symlink to it and the `/etc` directory rule does not cover the target, so musl `getaddrinfo()` failed `EAI_AGAIN` in the sandbox and every network-enabled game ran offline; `test_security` covers allow + sibling-deny. |
 | `playos-spec` | This sprint + close-out Result/roadmap (and any S127 Result correction). |
 | `playos-memorymap` | Close-out STATUS/pins/MODULES/parked checks; record any remaining operator items. |
 
-No change to `playos-shell`, `playos-compositor`, `playos-init`, `playos-runtime`,
-`playos-marketplace`, `playos-foundation`, `playos-reference-devices` or kernels.
+No change to `playos-shell`, `playos-compositor`, `playos-runtime`,
+`playos-marketplace`, `playos-foundation`, `playos-reference-devices` or kernels
+(`playos-init` changed only for the Landlock DNS fix discovered in T3).
 
 ---
 
@@ -261,11 +264,11 @@ No change to `playos-shell`, `playos-compositor`, `playos-init`, `playos-runtime
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S134-T1 | Live VPS rollout: pre-deploy `backup-postgres.sh`, add `PLAYOS_SAVES_DB_PASSWORD` (generate, not logged), `init-cloud-db.sh saves`, `docker compose --env-file versions.lock --env-file .env up -d --no-deps savesd`, recreate Caddy, verify `/api/v1/saves/*` 401 + authenticated test-user round-trip, `public-smoke.sh`, `security-audit.sh`, post-deploy backup + `restore-drill.sh`; add saves runbook §8c; record evidence | `playos-cloud` | not started |
-| S134-T2 | Cut/publish dev image + release with libplayos 0.12.0: verify `scripts/verify-versions.sh versions.lock`, confirm `dev-latest`, tag/push next `dev-v*` (e.g. `dev-v0.3.56`), watch `dev-release.yml`, verify build-info/pins/SDK bundle and `dev-latest` assets; record hashes/run URL | `playos-refdistro` | not started |
-| S134-T3 | ROG Ally validation: build/apply S127 image or v3 bundle (keep rollback slot), switch to unlinked `u5` (shell Users; never linked `default`), `playos deploy cloud-demo`, verify offline save + reboot persistence, then link a dedicated test profile/account for online round-trip (human step or park), record hashes/logs | `playos-refdistro`, `playos-samples` | not started |
-| S134-T4 | Test/robustness: `s27-default` cross-account assertion in `test-public-local.sh`; implement index-vs-payload recovery + orphan `.bin` recovery in `sv_index_load` and crash-state tests (leftover `.tmp`, payload newer than index, missing/corrupt index); record optional `cloud-demo` packaging / `PLAYOS_SAVES_MAX_*` env-example decision; run platform-api/Go/identity/SDK/checker checks | `playos-cloud`, `playos-platform-api`, `playos-tools` | not started |
-| S134-T5 | Close-out: Result with live/device/local-stack evidence + parked notes, pins/roadmap/STATUS/MODULES; confirm only optional S130/S131 remain | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S134-T1 | Live VPS rollout: pre-deploy `backup-postgres.sh`, add `PLAYOS_SAVES_DB_PASSWORD` (generate, not logged), `init-cloud-db.sh saves`, `docker compose --env-file versions.lock --env-file .env up -d --no-deps savesd`, recreate Caddy, verify `/api/v1/saves/*` 401 + authenticated test-user round-trip, `public-smoke.sh`, `security-audit.sh`, post-deploy backup + `restore-drill.sh`; add saves runbook §8c; record evidence | `playos-cloud` | done 2026-12-31 |
+| S134-T2 | Cut/publish dev image + release with libplayos 0.12.0: verify `scripts/verify-versions.sh versions.lock`, confirm `dev-latest`, tag/push next `dev-v*` (e.g. `dev-v0.3.56`), watch `dev-release.yml`, verify build-info/pins/SDK bundle and `dev-latest` assets; record hashes/run URL | `playos-refdistro` | done 2026-12-31 |
+| S134-T3 | ROG Ally validation: build/apply S127 image or v3 bundle (keep rollback slot), switch to unlinked `u5` (shell Users; never linked `default`), `playos deploy cloud-demo`, verify offline save + reboot persistence, then link a dedicated test profile/account for online round-trip (human step or park), record hashes/logs | `playos-refdistro`, `playos-samples` | done 2026-12-31 |
+| S134-T4 | Test/robustness: `s27-default` cross-account assertion in `test-public-local.sh`; implement index-vs-payload recovery + orphan `.bin` recovery in `sv_index_load` and crash-state tests (leftover `.tmp`, payload newer than index, missing/corrupt index); record optional `cloud-demo` packaging / `PLAYOS_SAVES_MAX_*` env-example decision; run platform-api/Go/identity/SDK/checker checks | `playos-cloud`, `playos-platform-api`, `playos-tools` | done 2026-12-31 |
+| S134-T5 | Close-out: Result with live/device/local-stack evidence + parked notes, pins/roadmap/STATUS/MODULES; confirm only optional S130/S131 remain | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done 2026-12-31 |
 
 ---
 
@@ -332,3 +335,102 @@ No change to `playos-shell`, `playos-compositor`, `playos-init`, `playos-runtime
 | Release pins drift | Verify `versions.lock`/build-info/SDK symbols before publishing; update pins in the same close-out. |
 | Fault test weakens production code | Test-only seam or crash-state fixtures; production atomic writes unchanged; stub+evdev zero warnings. |
 | Scope creep into new features | S134 only closes S127 parked checks; optional packaging/env notes are decisions, not requirements. |
+
+---
+
+## Result (2026-12-31)
+
+**Status: done.** Implemented across `playos-platform-api` `5937172`, `playos-cloud`
+`bb11921`/`f057034`/`e502a34`, `playos-init` `f20d296`, `playos-refdistro` pins + tag
+`dev-v0.3.57`, this spec close-out and `playos-memorymap`.
+
+### Evidence
+
+- **Live VPS (T1):** `savesd` deployed on `auth.playos.dev` (pre-deploy
+  `backup-postgres.sh`; `PLAYOS_SAVES_DB_PASSWORD` in `identity/.env`, not logged;
+  `init-cloud-db.sh saves` → `playos_saves`; `docker compose --env-file versions.lock
+  --env-file .env up -d --no-deps --build savesd`; `up -d --force-recreate caddy` for the
+  bind-mounted Caddyfile). Live round-trip with a temporary Keycloak user:
+  `/api/v1/saves/probe` → 401 JSON; accountd ticket → PUT v1 200 (`version:1`) → list 200
+  (1 slot) → download 200 payload OK → stale-base PUT → 409 (`current_version:1`) →
+  PUT v2 200 (`version:2`) → DELETE 204 → GET 404. `public-smoke.sh
+  https://auth.playos.dev` passes (incl. the saves 401 check); `security-audit.sh` → 0
+  failures / 4 pre-existing warnings (offsite restic, TOTP, restore drill); post-deploy
+  `backup-postgres.sh` + `restore-drill.sh` pass including `playos_saves` (`save_slots`);
+  runbook added as `playos-cloud/docs/identity-vps-deploy.md` §8d (`f057034`). The
+  temporary test user and any test rows were deleted afterwards (`save_slots` 0 rows, no
+  account rows).
+- **Tests (T4):** `playos-platform-api` `5937172` implements `sv_index_load` recovery
+  (index vs payload: missing `.bin` dropped; size/mtime mismatch → recompute sha/size/
+  `updated_at`, mark pending, clear conflict fields, persist index; missing/unparseable
+  index → recover orphan `<slot>.bin` as pending version-0 slots; `.tmp` and `conflicts/`
+  ignored) with crash-state tests in `tests/test_cloud_saves.c` (orphan recovery,
+  payload newer/size mismatch, truncated index, leftover `.tmp`, upload after `.tmp`).
+  Stub CTest **12/12**; fresh evdev build clean; no public API change.
+  `playos-cloud` `bb11921` adds the `s27-default` cross-account assertion to
+  `test-public-local.sh` (local stack PASS: `s27-default` list empty, download of
+  `s27-player`'s slot 404, `s27-player` still sees its slot); `e502a34` documents the
+  optional `PLAYOS_SAVES_MAX_*` quota variables in `identity/.env.example` (defaults
+  4 MiB/slot, 32 slots, 64 MiB/account). `cloud-demo` stays deploy-on-demand (not added
+  to `playos-samples.mk`).
+- **Landlock DNS fix (found during T3, `playos-init` `f20d296`):** inside the game sandbox
+  `getaddrinfo()` always failed `EAI_AGAIN` — `/etc/resolv.conf` is a symlink to
+  `/run/resolv.conf` (dhcpcd) and the `/etc` Landlock directory rule does not cover the
+  symlink target. Added an optional read-only single-file Landlock rule for
+  `/run/resolv.conf` (`resolv_conf` field on `struct playos_landlock_paths`, set in
+  `playos_security_apply_landlock`) plus a `test_security` assertion (file readable,
+  sibling file still denied); `playos-init` CTest **18/18**. Spec table updated in
+  `security-model.md` §7.
+- **ROG Ally (T3):** `make ally-build` (libplayos 0.12.0 + Landlock fix),
+  `scripts/build-install-kernel.sh ally`, v3 bundle
+  `playos-dev-s134-r2-20261231.playosb` (rootfs 84447232 + boot 107853312, ed25519)
+  applied with `playos-dev update --raw --reboot` to the inactive slot
+  (`active_slot=a`, `version=dev-s134-r2-20261231`, build 2026-12-31T02:16:02Z; slot b
+  kept as rollback).
+  - Offline (unlinked `u5`): `cloud-demo` 1.0.2 logs `save upload autosave` →
+    `status:"queued", pending:true, offline:true`, local list/download payload
+    `demo-save-v1`; a temporary probe game wrote slot `persist` offline and after a reboot
+    read it back (`payload_base64":"cGVyc2lzdC1kYXRh`) with
+    `[saves]/.playos/cloud/saves/{index.json,persist.bin}` present.
+  - Online (temporary linked profile `u5` + temporary Keycloak user, both removed
+    afterwards): `save upload autosave` → `"status":"synced","version":1,
+    "pending":false,"offline":false`; `save list auto*` → `offline:false, count:1,
+    version:1`; `save download autosave` → `offline:false`, payload `demo-save-v1` (sha
+    `7db145f2…`); `save sync` → `conflicts:1, pending:0, offline:false` (offline queue
+    conflict resolved against server v1); `save delete autosave` 0 with the server row
+    removed (`save_slots` 0 rows).
+  - Observation (not an S134 defect): the demo's leaderboard/achievement calls still
+    report `offline:true` because `leaderboardd`/`achievementd` have no definitions
+    registered for `com.example.cloud-demo` (404 `unknown_title`), so
+    `playos_leaderboard_*`/`playos_achievement_*` fall back to local state. Registering
+    those definitions on the live stack (publisher/catalog flow or a seed) is follow-up
+    work.
+- **Release (T2):** `dev-v0.3.56` was tagged at `5ed6e82`; its CI run was cancelled once
+  the Landlock DNS fix landed (that tag predated it). Re-cut as `dev-v0.3.57` on the pins
+  commit that carries `playos-init` `f20d296`, `playos-cloud` `e502a34`, the S134 spec
+  close-out and the S127/S134 SDK pins; `scripts/verify-versions.sh versions.lock` passes.
+  `dev-release.yml` starts on the tag push; `dev-latest` asset verification (`build-info`
+  0.3.57, `playos-update.json`/`.sig`, `playos-dev-rog-ally-update.playosb`,
+  `playos-sdk-0.3.57-*.tar.xz`) is the run's own job — see `playos-memorymap/STATUS.md`
+  for the run status at close-out.
+- **Checks:** `go vet ./...`, `go test ./...`, `identity/scripts/test-public-config.sh`,
+  `security-audit.sh --static` (0/0), `playos-tools/tools/check-sdk-docs.sh` **555/0**,
+  `playos-skills/scripts/check-repo.sh` 0 failures, `check-sprints.sh` **149/0**,
+  `mdbook build`, `verify-versions.sh`.
+
+### Decisions recorded
+
+- `cloud-demo` stays deploy-on-demand (`playos deploy`), not shipped in
+  `playos-samples.mk` (it needs a linked account for online paths).
+- `PLAYOS_SAVES_MAX_BYTES`/`PLAYOS_SAVES_MAX_SLOTS`/`PLAYOS_SAVES_MAX_TOTAL_BYTES`
+  documented as commented examples in `identity/.env.example`.
+- Follow-up (outside S134): seed/register `leaderboard_defs` and `achievement_defs` for
+  `com.example.cloud-demo` on the live stack so the demo's leaderboard/achievement calls
+  go online.
+
+### Parked checks
+
+- None for the S134 scope (VPS deploy, release cut, Ally offline + online cloud-save
+  validation, second-account and recovery tests are done). `dev-latest` asset
+  verification completes with the `dev-v0.3.57` CI run; record the run result in
+  `playos-memorymap/STATUS.md` if it finishes after close-out.

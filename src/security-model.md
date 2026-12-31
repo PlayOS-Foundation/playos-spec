@@ -200,6 +200,7 @@ Requires Linux ≥ 5.13 (ROG Ally ships with kernels that support this). Falls b
 | `/dev/dri` | Read + write (DRM render node for client-side rendering) |
 | `/dev/shm` | Read + write + create + remove (wl_shm fallback) |
 | `/etc/asound.conf` | Read (single-file rule, optional) |
+| `/run/resolv.conf` | Read (single-file rule, optional; `/etc/resolv.conf` symlinks to it, so the `/etc/` directory rule alone does not cover DNS nameserver config — without it musl `getaddrinfo()` fails `EAI_AGAIN` for network-enabled games) |
 | `/usr/share/alsa/` | Read + list + traverse (ALSA config tree) |
 | `/etc/` | Read + list + traverse (NSS `/etc/group` for ALSA dmix) |
 | `/usr/share/vulkan/icd.d/` | Read + list + traverse (Vulkan ICD JSON, Sprint 55, optional) |
