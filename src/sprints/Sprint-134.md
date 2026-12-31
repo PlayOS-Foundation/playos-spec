@@ -439,6 +439,8 @@ No change to `playos-shell`, `playos-compositor`, `playos-runtime`,
 ### Parked checks
 
 - None for the S134 scope (VPS deploy, release cut, Ally offline + online cloud-save
-  validation, second-account and recovery tests are done). `dev-latest` asset
-  verification completes with the `dev-v0.3.57` CI run; record the run result in
-  `playos-memorymap/STATUS.md` if it finishes after close-out.
+  validation, second-account and recovery tests are done). **Release verified
+  2026-12-31:** `dev-release.yml` run 52888582623 succeeded (1h20m); `dev-latest` now
+  serves `playos-update.json` version 0.3.57 (bundle sha `88d505d9…`, 191219569 B),
+  `playos-dev-rog-ally-update.playosb` and `playos-sdk-0.3.57-linux-x86_64.tar.xz` +
+  `.sha256`.
