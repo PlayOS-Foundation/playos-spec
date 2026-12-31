@@ -6,7 +6,8 @@
 
 ## CI Layers
 
-Testing is organized in seven layers, each building on the previous:
+Testing is organized in seven device/CI layers, each building on the previous, plus a
+host session-smoke layer for the desktop-hosted PlayOS session (Sprint 135):
 
 | Layer | Where | What |
 |---|---|---|
@@ -112,6 +113,20 @@ ctest --test-dir build-host --output-on-failure
     make setup
     make host-test  # runs ctest for all repos
 ```
+
+### Session smoke (Sprint 135)
+
+The desktop-hosted session is validated on the host without hardware: a parent
+Wayland display (a Linux desktop or `weston --backend=headless-backend.so`) hosts
+the nested real compositor, shell and overlay started by `playos session`; a
+session-profile build of a sample is launched from the shell and must reach
+`GameSurfaceReady`/`GameStarted`, render, exit as `GameExited` and return to the
+shell. Software GL (Mesa/llvmpipe) is acceptable. The CLI test suite
+(`sdk/tests/test_playos_session.py`), `playos-session` integration test
+(`playos-init/tests/host/test_session.py`), compositor/shell path-override tests and
+`playos test --profile session` cover the same path in CI. Manual desktop and
+WSL2/WSLg validation and the session limits are recorded in
+[`desktop-session.md`](desktop-session.md).
 
 ---
 

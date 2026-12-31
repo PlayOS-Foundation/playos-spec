@@ -31,11 +31,14 @@ profiles are **separate builds of the same source**, not one binary run twice:
 | `device` | musl (from the SDK) | `PLATFORM_PLAYOS` (from the SDK) | musl, `PLAYOS_BACKEND=evdev` |
 | `desktop` | the host's `gcc` | **upstream raylib, default backend** | host build, `PLAYOS_BACKEND=stub` |
 | `emulator` | musl (from the SDK) | `PLATFORM_PLAYOS` | musl, `PLAYOS_BACKEND=evdev`, run under QEMU |
+| `session` (Sprint 135) | the host's `gcc` | `PLATFORM_PLAYOS` (host build, ES3/GL43) | host build, `PLAYOS_BACKEND=evdev`, runs inside the nested real compositor/shell/overlay |
 
-The desktop profile therefore uses **raylib's own desktop backend** (X11/Wayland on
-Linux, Win32/GLFW on Windows) rather than the PlayOS one. That is what makes a
-window possible on a laptop, and it is why the shim does not have to pretend to be a
-compositor.
+The desktop profile uses **raylib's own desktop backend** (X11/Wayland on Linux,
+Win32/GLFW on Windows) rather than the PlayOS one, and its `libplayos` is the stub
+shim described below. The `session` profile is the high-fidelity host path: it runs
+the real PlayOS compositor, shell and overlay in a nested Wayland window with
+host-built `libplayos` (evdev) and the PlayOS raylib backend; see
+[`desktop-session.md`](desktop-session.md) and [ADR-0027](adr/ADR-0027-desktop-session-fidelity-path.md).
 
 ## What the shim is
 
@@ -83,8 +86,9 @@ best-effort:
 
 - **No trusted IPC.** The control socket does not exist off-device; lifecycle calls
   become no-ops rather than failures, so games do not need `#ifdef`s.
-- **No compositor, no overlay, no A/B slots, no real `boot.json`.** Anything that
-  depends on those is device-only behaviour.
+- **No compositor, no overlay, no A/B slots, no real `boot.json`** in the `desktop`
+  profile (the `session` profile runs the real compositor/shell/overlay; the
+  emulator and device profiles run the device binaries).
 - **No device identity spoofing beyond a stable synthetic value.** Code that gates
   on "am I on a PlayOS device" should see something consistent, not a lie that
   changes between runs.

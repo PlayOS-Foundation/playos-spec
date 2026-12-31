@@ -250,6 +250,7 @@
 - [ADR-0024 — SDL3 as a First-Class Framework (Runtime + SDK) and Third-Party SDL Ports](adr/ADR-0024-sdl3-framework.md)
 - [ADR-0025 — Private Trusted-Zone D-Bus for BlueZ (Bluetooth)](adr/ADR-0025-private-trusted-dbus-bluetooth.md)
 - [ADR-0026 — SDK Host Support Matrix: Linux and WSL2 First; Native Windows/macOS Deferred](adr/ADR-0026-sdk-host-support-matrix.md)
+- [ADR-0027 — Desktop-Hosted Session Is the Non-Device Fidelity Path; No Native Windows Port](adr/ADR-0027-desktop-session-fidelity-path.md)
 
 ---
 
@@ -260,5 +261,6 @@
 - [Dev Companion Protocol (v1)](dev-companion-protocol.md)
 - [Performance Metrics Contract (v1)](performance-metrics.md)
 - [The Desktop Shim (SDK design)](sdk-desktop-shim.md)
+- [Desktop-Hosted PlayOS Session](desktop-session.md)
 - [The Emulator Profile (SDK design)](sdk-emulator-profile.md)
 - [PlayOS Project Lockfile and SDK Manager](sdk-lockfile.md)
