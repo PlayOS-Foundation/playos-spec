@@ -189,7 +189,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [139](Sprint-139.md) | Generated-Game Acceptance Kit | `playos test --acceptance` deterministic `playos-acceptance-v1` steps (validate/check/asset_check/build:session/session_smoke/screenshot/package_verify; optional host_profile parked) with headless Weston + honest parked states — **done 2027-01-01** (`playos-tools` `7c38800`, `playos-skills` `5e9cdd3`; 221 SDK tests, 841 doc checks, real headless-Weston good-fixture acceptance + broken fixtures verified; pixel-baseline/host-profile/device acceptance parked) |
 | [140](Sprint-140.md) | MicroSD Card Support (Removable Storage) | Ally GL9755 SD host binding (kernel MMC/SDHCI-PCI/exFAT), `playos-init` read-only card mount at `/run/media/sdcard` + `QueryStatus.removable`/`EjectRemovable`/`RemovableStorageChanged`, Settings → Storage & Saves screen with Safe eject, Landlock read-only game access + `playos_storage_get_removable_path()` (libplayos 0.13.0), QEMU emulated-SDHCI validation — **specified 2027-01-01** (independent of the agent-native track; hardware acceptance needs the Ally) |
 | [141](Sprint-141.md) | PlayOS.dev Truth, Get PlayOS and Developer/Publishing Pages | Truth pass (shipped vs planned), Get PlayOS install page, store spotlight, `/developers` and `/publishers` pages, 404 and auth-shim cleanup — **done 2027-01-01** (`playos-foundation`: new pages + `site.js` + `check-site.sh` + `gen-site-data.py` + committed snapshots; `check-public-auth`/`check-site`/self-test/local HTTP pass; browser visual pass parked to S144; see Result) |
-| [142](Sprint-142.md) | Store Portal Fluidity and Player Storefront Polish | Canonical `/app/<id>` URLs, URL query state + back/scroll, ETag/localStorage catalog cache, store identity/key fingerprint, session `roles` + account menu, a11y/CSP cleanup — **specified 2027-01-01** (web experience track, Phase 1; `playos-marketplace`, `playos-cloud`) |
+| [142](Sprint-142.md) | Store Portal Fluidity and Player Storefront Polish | Canonical `/app/<id>` URLs, URL query state + back/scroll, ETag/localStorage catalog cache + offline banner, detail hand-off, store identity/key fingerprint, session `roles` + account menu, a11y/CSP cleanup — **done 2027-01-01** (`playos-marketplace`, `playos-cloud`: Go/Node tests + 22-check headless-Chromium smoke; see Result) |
 | [143](Sprint-143.md) | Shared Web Design System, Motion and Font Pipeline | Canonical `tokens.css` + drift checks, WOFF2 fonts, `web-motion.md` + implementation, shared components across foundation/store/Keycloak — **specified 2027-01-01** (web experience track, Phase 1) |
 | [144](Sprint-144.md) | Web Trust, Accessibility, Discoverability and CI Quality Gates | Privacy/terms/governance/brand/security pages, robots/sitemap/JSON-LD/social, GoatCounter events, WCAG 2.2 AA baseline, link/HTML/axe/Lighthouse/Playwright gates — **specified 2027-01-01** (web experience track, Phase 1) |
 | [145](Sprint-145.md) | Store App Metadata and Rich View API | Unsigned metadata views (`meta.json`, extended `/apps/{id}`, app metadata PUT, migration `0004_app_metadata.sql`); signed `catalog-v1` stays unchanged (strict verifier allowlist) — **specified 2027-01-01** (web experience track, Phase 2; gates S146/S147/S149) |
@@ -544,7 +544,7 @@ no OS/kernel/ABI/image change, and the signed `catalog-v1` stays byte-identical
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
 | R1 | [141](Sprint-141.md) — PlayOS.dev Truth, Get PlayOS and Developer/Publishing Pages | **done** (2027-01-01) | — uses shipped S126/S127/S134/S137/S138 facts; touches `playos-foundation` |
-| R2 | [142](Sprint-142.md) — Store Portal Fluidity and Player Storefront Polish | **specified** (2027-01-01) | S133, S126; touches `playos-marketplace`, `playos-cloud` |
+| R2 | [142](Sprint-142.md) — Store Portal Fluidity and Player Storefront Polish | **done** (2027-01-01) | S133, S126; touches `playos-marketplace`, `playos-cloud` |
 | R3 | [143](Sprint-143.md) — Shared Web Design System, Motion and Font Pipeline | **specified** (2027-01-01) | R1/R2 files; touches `playos-foundation`, `playos-marketplace`, `playos-cloud` |
 | R4 | [144](Sprint-144.md) — Web Trust, Accessibility, Discoverability and CI Quality Gates | **specified** (2027-01-01) | R1/R3 pages; touches all three + CI workflows |
 | R5 | [145](Sprint-145.md) — Store App Metadata and Rich View API | **specified** (2027-01-01) | S117/S126/S133; touches `playos-marketplace` + spec; **gates R6–R9** |
@@ -562,10 +562,10 @@ of the agent-native SDK track. **S134 (S127 cloud-saves rollout/verification) an
 order, chosen by user value (users download/install on the Ally from the live store),
 dependency fan-out, and parallel safety.
 
-**Public web experience track (S141–S150, Lane R; S141 done 2027-01-01, S142–S150 specified
+**Public web experience track (S141–S150, Lane R; S141–S142 done 2027-01-01, S143–S150 specified
 2027-01-01):** independent of the agent-native SDK track, [Sprint 140](Sprint-140.md) and the
 hardware lanes; web-only (`playos-foundation`, `playos-marketplace/web` + API, `playos-cloud`
-BFF/web templates/Keycloak theme). Recommended order: **S141 (done 2027-01-01) → S142 → S143 →
+BFF/web templates/Keycloak theme). Recommended order: **S141 (done 2027-01-01) → S142 (done 2027-01-01) → S143 →
 S144 → S145 → S146 → S147 → S148 → S149 → S150**; S146/S147 gate on S145; S148 can run after
 S143 in parallel with the store/console sprints; S150 last. No sprint in the track changes the OS
 image, kernel, ABI or the signed `catalog-v1` (device verifiers enforce a strict catalog key
@@ -657,7 +657,7 @@ S128 (done 2026-12-28) → S129 (done 2026-12-28) → S125 (done 2026-12-30) →
   kit/CI), S123 (developer workbench/MCP/emulator fetch), S128 (lockfile/SDK manager/host
   matrix), S129 (Raylib/SDL starter expansion), S95 (SDK content/starter/docs), S121
   Store catalog icons, S124, S125/S126, S127, S134 and S136 are **done**.
-- **Wave 5 (S141 done 2027-01-01; S142–S150 specified, parallel to the optional/agent-native
+- **Wave 5 (S141–S142 done 2027-01-01; S143–S150 specified, parallel to the optional/agent-native
   lanes):** public web experience track **S141 → S142 → S143 → S144 → S145 → S146 → S147 → S148 →
   S149 → S150** (Lane R) — `playos-foundation`, `playos-marketplace/web` + metadata API,
   `playos-cloud` BFF publisher console/Keycloak; web-only, no image/ABI change, signed catalog

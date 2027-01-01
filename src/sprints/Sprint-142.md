@@ -12,7 +12,7 @@ app has the canonical `/app/<app_id>` URL, the header shows an account menu with
 session carries the role, the store identity/key fingerprint/last catalog update appear on the page, and the
 portal tests + `node --check` + accessibility checks pass.
 
-**Status:** 🟡 Specified (2027-01-01) — implementation not started.
+**Status:** ✅ Done (2027-01-01) — implemented in `playos-marketplace` + `playos-cloud`; Go/Node tests and a real headless-Chromium smoke pass (see Result).
 
 **Sequencing:** Phase 1 of the public web experience track (`playos-foundation/docs/web-experience-propositions.md`
 items B1, B2[partial: sort + paging], B4, B6, B7, B9, B10[portal CSS cleanup], B11). Depends on S133 (portal
@@ -214,14 +214,14 @@ card click → /app/<id> (detail uses handoff or fetches; back restores query + 
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S142-T1 | Canonical `/app/<app_id>` links + `/app.html?id=` redirect + portal tests (B1) | `playos-marketplace` | not started |
-| S142-T2 | URL query state (q/type/sort), history push/replace, scroll restore (B1) | `playos-marketplace` | not started |
-| S142-T3 | Sort control (name/size), Load-more paging, result-count-only live region (B2, B9) | `playos-marketplace` | not started |
-| S142-T4 | Catalog data layer: localStorage + ETag revalidation, detail state handoff, offline banner (B7) | `playos-marketplace` | not started |
-| S142-T5 | Store identity + key fingerprint + catalog generated_at + verification disclosure via `/store` (B6) | `playos-marketplace` | not started |
-| S142-T6 | `roles` in `/auth/session` + account menu with Publisher link (B4) | `playos-cloud`, `playos-marketplace` | not started |
-| S142-T7 | Accessibility/touch/CSP cleanup + edge states (no-match clear, malformed notice) (B9, B10, B11) | `playos-marketplace` | not started |
-| S142-T8 | Close-out: Result write-up, roadmap/STATUS updates | `playos-spec`, `playos-memorymap` | not started |
+| S142-T1 | Canonical `/app/<app_id>` links + `/app.html?id=` redirect + portal tests (B1) | `playos-marketplace` | done |
+| S142-T2 | URL query state (q/type/sort), history push/replace, scroll restore (B1) | `playos-marketplace` | done |
+| S142-T3 | Sort control (name/size), Load-more paging, result-count-only live region (B2, B9) | `playos-marketplace` | done |
+| S142-T4 | Catalog data layer: localStorage + ETag revalidation, detail state handoff, offline banner (B7) | `playos-marketplace` | done |
+| S142-T5 | Store identity + key fingerprint + catalog generated_at + verification disclosure via `/store` (B6) | `playos-marketplace` | done |
+| S142-T6 | `roles` in `/auth/session` + account menu with Publisher link (B4) | `playos-cloud`, `playos-marketplace` | done |
+| S142-T7 | Accessibility/touch/CSP cleanup + edge states (no-match clear, malformed notice) (B9, B10, B11) | `playos-marketplace` | done |
+| S142-T8 | Close-out: Result write-up, roadmap/STATUS updates | `playos-spec`, `playos-memorymap` | done |
 
 ---
 
@@ -274,4 +274,67 @@ card click → /app/<id> (detail uses handoff or fetches; back restores query + 
 
 ## Result
 
-Not yet — filled at close-out.
+**Closed:** 2027-01-01 on the `playos-marketplace` + `playos-cloud` working trees (uncommitted at close-out; no OS/image/ABI change).
+
+- **Canonical app URLs:** catalog cards link to `/app/<app_id>` (`appHref`); `/app.html?id=<id>`
+  forwards client-side (`location.replace`) to `/app/<id>` outside preview mode. In `?catalog=`
+  preview mode cards keep `app.html?id=…&catalog=…` so the standalone preview still works.
+  Server routes/404 behaviour unchanged.
+- **URL state + history:** `?q=`, `?type=`, `?sort=name|size` (default `name`; unknown sort falls back
+  to `name`) live in the query string; typing uses `replaceState`, filter/sort use `pushState`;
+  `popstate` restores controls, results and scroll. Scroll is saved to `history.state.scrollY`
+  (card click, `pagehide`, filter changes), restored after the first render with instant scrolling
+  (`scrollTo({behavior:"instant"})`), and the unrelated `catalog` param is preserved.
+- **Catalog data layer:** `localStorage` cache under `playos.catalog.v1:<url>`
+  (`{etag, bodyHash, generatedAt, items, savedAt}`); cached catalog paints immediately and
+  revalidates with `If-None-Match`; a `304` or unchanged body hash skips the re-render; refresh
+  failure with cache keeps the catalog and shows the offline banner; cold failure shows the
+  retry state. Card→detail hand-off via `sessionStorage` (no second catalog request); deep links
+  paint from cache and revalidate, or fetch when cold.
+- **Store identity + trust:** `GET /api/v1/marketplace/store` populates the footer store name, the
+  "How downloads are verified" disclosure (name, key fingerprint, catalog `generated_at`, link to
+  the package-format spec), the detail badge (`<name> · official` for `store_id=official`) and the
+  Source cell; failures fall back to "PlayOS Store"; info is cached per tab for 5 minutes.
+- **Session roles + account menu:** `GET /auth/session` adds caller-only `roles` (omitted when
+  signed out; BFF already had `sess.Roles` from the ID token). The signed-in header opens an
+  accessible menu (`aria-haspopup/expanded`, `role="menu"`, Escape/outside-click/focus handling)
+  with **Publisher console** only for `publisher`/`admin` and **Log out**; no Account item.
+- **CSP:** static portal HTML now ships the production policy only (`connect-src 'self'
+  https://auth.playos.dev`); `servePortalPage` injects validated extra origins from
+  `PLAYOS_MARKETPLACE_PORTAL_EXTRA_CONNECT_SRC` (`config.Config.PortalExtraConnectSrc`; comma-
+  separated, regex-validated `'self'`/http(s) origins; empty default; compose, `.env.example` and
+  `test-public-local.sh` wired). Dev origins (`auth.lvh.me`, `playos.lan`, `localhost`,
+  `127.0.0.1`) no longer appear in served production HTML; the 404 page is untouched.
+- **States + accessibility:** sort select, "Load more" paging (24/page with remaining count),
+  clear-filters action on no-match, malformed-entry notice, result count as the only `aria-live`
+  region; skip link + `main#main`, `color-scheme: dark`, focus-visible on selects, 44 px touch
+  targets on coarse pointers/small screens, focusable account menu. Measured contrast:
+  `--muted` 7.7–9.6 : 1, `--faint` 4.8–6.1 : 1 on the page/card/surface colours (WCAG AA pass; no
+  token changes needed).
+- **Tests/evidence:**
+  - `go test ./...` + `go vet ./...` in `playos-marketplace`; `go test ./internal/web/...` +
+    `go vet` in `playos-cloud` (roles tests: authenticated roles returned verbatim, signed-out
+    carries no roles).
+  - `internal/config` tests for extra connect-src parsing/validation negatives;
+    `internal/httpapi/portal_test.go` bumped to `?v=4` and extended with
+    `TestPortalCSPAndShellMarkers` (production CSP, no dev origins, landmarks/controls/verify
+    markers, live-region rule, portal.js ETag/cache/store-info/redirect markers) and
+    `TestPortalCSPInjectsConfiguredDevOrigins` (injection only when configured; 404 excluded).
+  - `node --check web/assets/portal.js`; new `node web/tests/portal_logic_test.js` (10 groups:
+    version compare, item/URL validation, latest collapse + skip count, sorting/filtering, URL
+    state/buildURL, cache parsing, role check, helpers).
+  - `identity/scripts/test-public-config.sh` passes; compose/env/local-stack updated.
+  - **Real headless-Chromium smoke** (Playwright 1.66.1, static `web/` server + routed
+    catalog/store/session fixtures): **22 checks** — first page 24/30 + Load more, malformed
+    notice, store name/fingerprint/catalog timestamp, result-count-only live region, search/
+    filter/size-sort URL writes with preview `catalog` preserved, reload restore, back/forward
+    popstate restore, card→detail handoff with no extra catalog request, back with scroll
+    restore + `If-None-Match` revalidation (`304` handled), offline cached catalog + banner and
+    online clear, no-match + Clear filters, account menu with Publisher only for
+    `publisher`/`admin` and Escape close, signed-out front + guest browse, preview deep link,
+    `/app.html?id=` → `/app/<app_id>` canonical redirect + deep-link fetch, no page/console
+    errors.
+- **Parked:** none for this sprint; Playwright/axe/Lighthouse CI wiring and the broader
+  accessibility/visual gates remain in [S144](S144.md). No device/OS/image change.
+- **Follow-ups:** S146 builds on the canonical URL/head injection for server-rendered meta and OG
+  images; S149 adds store theming on top of the store-identity plumbing.

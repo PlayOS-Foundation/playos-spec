@@ -432,7 +432,17 @@ the schema, canonicalization or signature, and it collapses multiple versions of
 portal renders text via `textContent`, validates `app_id` (`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
 and accepts only same-store HTTP(S) URLs for icons and package downloads. A restrictive CSP
 (`default-src 'self'`, `script-src 'self'`, `style-src 'self'`, `connect-src 'self'` +
-the auth origin) is carried by the pages; no external fonts, CDNs or trackers.
+the auth origin) is carried by the pages; no external fonts, CDNs or trackers. The static
+HTML ships the production `connect-src` only (`'self'` + the auth origin); for local/LAN
+stacks `marketplaced` injects additional validated origins from
+`PLAYOS_MARKETPLACE_PORTAL_EXTRA_CONNECT_SRC` (empty in production; S142).
+
+**Portal state (S142):** catalog search/type/sort live in the query string (`?q=&type=&sort=`),
+the last catalog is cached in `localStorage` and revalidated with `If-None-Match` (offline
+falls back to the cached catalog with a banner), app cards link to the canonical
+`/app/<app_id>` (with `/app.html?id=` forwarding), store identity/name/key fingerprint come
+from `GET /api/v1/marketplace/store`, and the signed-in header menu shows a Publisher console
+link only when the session `roles` include `publisher` or `admin`.
 
 **Signed-out front page:** a visitor without an authenticated PlayOSUniverse session sees a
 PlayOS-themed front page with Sign in / Create account calls to action (routed to the
@@ -451,6 +461,9 @@ otherwise forward immediately to the hosted login/register flow.
 - `/auth/login` and `/auth/register` accept `?next=` as a relative path (existing) or an
   absolute `https://` URL whose origin is in `PLAYOS_WEB_ALLOWED_NEXT_ORIGINS`
   (official value `https://store.playos.dev`); anything else falls back to `/`.
+- `/auth/session` returns `{enabled, authenticated, sub, email, username, roles}` for an
+  authenticated session; `roles` is the caller's own realm-role list (e.g. `["player"]`,
+  `["player","publisher"]`) and is omitted when signed out (S142, additive).
 - `/auth/session` and `/auth/logout` (and `OPTIONS` preflight) emit
   `Access-Control-Allow-Origin: <exact origin>` + `Access-Control-Allow-Credentials: true`
   + `Vary: Origin` only when the request `Origin` is in `PLAYOS_WEB_CORS_ORIGINS`

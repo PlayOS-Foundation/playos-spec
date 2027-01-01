@@ -4,20 +4,25 @@
 specification and one font pipeline, then making `playos.dev`, `store.playos.dev`, the BFF auth/activate pages
 and the Keycloak login theme consume them with automated drift checks.
 
-**Primary outcome:** A single `tokens.css` (palette, radii, spacing, typography, motion durations/easing) is
-the source for the Foundation site, the Store portal and the Keycloak theme with a passing drift check in each
-repository; fonts are served as WOFF2 subsets with preload; a written `web-motion.md` defines the motion
-language and is implemented on the landing page and the Store portal (including `prefers-reduced-motion`
-handling); shared nav/footer/button/card/field/state components look and behave identically across origins.
+**Primary outcome:** A single `tokens.css` (palette, semantic colours, radii, spacing, typography, motion
+durations/easing) is the source for the Foundation site, the Store portal and the Keycloak theme with a passing
+drift check in each repository; fonts are served as WOFF2 subsets with preload; a written `web-motion.md`
+defines the motion language and is implemented on the landing page and the Store portal (including
+`prefers-reduced-motion` handling); shared nav/footer/button/card/field/state components look and behave
+identically across origins, and cache-busted asset versions are consistent everywhere.
 
-**Status:** 🟡 Specified (2027-01-01) — implementation not started.
+**Status:** 🟡 Specified (2027-01-01) — implementation not started. Realigned 2027-01-01 after S141/S142
+landed (page inventory, CSS sizes, asset versions, checks and font tooling updated to the current tree).
 
 **Sequencing:** Phase 1 of the public web experience track (`playos-foundation/docs/web-experience-propositions.md`
-§4.5 items E1–E5). Independent of S141 (page content) but shares `playos-foundation/site/assets/`; it also
-touches `playos-marketplace/web/assets/portal.css` and `portal.js` alongside [S142](S142.md) — run S143 after
-S141/S142 or coordinate the `web/assets` merge. Depends on S133 (portal, shared theme copy) and S126 (Keycloak
-theme). Touches `playos-foundation`, `playos-marketplace`, `playos-cloud`, `playos-spec` (Result),
-`playos-memorymap`. No OS/kernel/ABI/image change.
+§4.5 items E1–E5). [Sprint 141](Sprint-141.md) (new pages/components) and [Sprint 142](Sprint-142.md) (portal
+fluidity, `portal.css` additions, CSP env) are **done 2027-01-01**; S143 runs next, before
+[Sprint 144](S144.md) (which adds Playwright/axe/Lighthouse CI and depends on the token/font budgets). Depends
+on S133 (portal theme copy), S126 (Keycloak theme), S141 (page set/components) and S142 (portal CSS/JS state).
+Touches `playos-foundation`, `playos-marketplace` (`web/assets/`, `web/*.html`, `web/tests`, `web/tools/`,
+`internal/httpapi/portal_test.go` for version assertions), `playos-cloud` (`identity/keycloak/...`,
+`internal/web/server.go` + a Go test), `playos-spec` (Result), `playos-memorymap`. No OS/kernel/ABI/image
+change.
 
 ---
 
@@ -31,72 +36,122 @@ cd ~/playos && for d in playos-foundation playos-marketplace playos-cloud playos
 ```
 
 Then read: the proposal doc (§1.1, §2 G9–G10, §4.5, §3 principles), `playos-foundation/site/assets/style.css`
-(the `:root` token block at the top), `playos-marketplace/web/assets/portal.css` (its `:root` block and header
-comment), `playos-cloud/identity/keycloak/themes/playos/login/resources/css/playos.css` (its `--playos-*`
-variables and `@font-face` declarations), `playos-cloud/internal/web/server.go` (`activateTmpl` inline HTML
-linking `/assets/style.css` and `/assets/auth.css`), `playos-foundation/tools/check-public-auth.sh`, the
-`@font-face` blocks and font directories in both sites, and [Sprint 133](Sprint-133.md) and
+(`:root` token block near the top + the S141 component block at the end), `playos-marketplace/web/assets/portal.css`
+(`:root` blocks), `playos-cloud/identity/keycloak/themes/playos/login/resources/css/playos.css` (`--playos-*`
+variables and `@font-face` declarations), `playos-cloud/identity/keycloak/themes/playos/login/theme.properties`,
+`playos-cloud/internal/web/server.go` (`activateTmpl`, `handleStatic`/site serving), `playos-foundation/tools/`
+(`check-public-auth.sh`, `check-site.sh`, `check_site.py`, `gen-site-data.py`), `playos-marketplace/web/tests/portal_logic_test.js`,
+`internal/httpapi/portal_test.go`, `.github/workflows/deploy.yml` (foundation),
+`playos-marketplace/.github/workflows/marketplace-verify.yml`, `playos-cloud/.github/workflows/account.yml`,
+and [Sprint 141](Sprint-141.md), [Sprint 142](Sprint-142.md), [Sprint 133](Sprint-133.md),
 [Sprint 126](Sprint-126.md).
 
-### State of the world (condensed — still authoritative)
+### State of the world (verified 2027-01-01, after S141/S142)
 
 - **Three copies of the palette/theme exist today:**
-  - `playos-foundation/site/assets/style.css` (699 lines) — canonical `:root` tokens (`--bg: #06142e`,
-    `--bg-soft`, `--surface`, `--surface-2`, `--border`, `--border-strong`, `--text: #edf3fb`, `--muted: #aebdd1`,
-    `--faint: #8296b1`, `--accent: #5cc8ff`, `--accent-strong: #38b6ff`, `--accent2: #8ea6ff`,
-    `--accent3: #ffd68a`, `--accent-dim`, `--accent-glow`, `--accent-grad`, `--mono`, `--sans`, `--display`,
-    `--maxw: 1080px`, `--radius: 16px`, `--card-radius: 22px`) and `@font-face` TTF declarations.
-  - `playos-marketplace/web/assets/portal.css` (673 lines) — header comment says "PlayOS/OpenXMB theme, shared
-    with playos.dev (playos-foundation/site/assets/style.css)"; it repeats the token block, the `@font-face`
-    declarations and most base/nav/footer/button/card rules, plus portal-specific grid/detail/front/skeleton
-    styles.
+  - `playos-foundation/site/assets/style.css` (**1084 lines**) — canonical `:root` token block at line 47
+    (`--bg: #06142e`, `--bg-soft: #0a1d3d`, `--surface`, `--surface-2`, `--border`, `--border-strong`,
+    `--text: #edf3fb`, `--muted: #aebdd1`, `--faint: #8296b1`, `--accent: #5cc8ff`, `--accent-strong: #38b6ff`,
+    `--accent2: #8ea6ff`, `--accent3: #ffd68a`, `--accent-dim`, `--accent-glow`, `--accent-grad`, `--mono`,
+    `--sans`, `--display`, `--maxw: 1080px`, `--radius: 16px`, `--card-radius: 22px`) and **six** TTF
+    `@font-face` blocks. S141 appended a component block (`skip-link`, `sr-only`, `page-hero`, `facts`, terminal
+    reveal/replay, tags, `shipped-*`, `spot-*`, `data-panel`, `download-*`, `sha-*`, `code-block`, `copy-btn`,
+    `callout`, `data-table`, `steps`, `prose`, `chip`, `muted`) that introduced extra literal colours:
+    `#8ef0c8`, `#ffe0a3`, `#bfe8ff`, `#ffb3b3`, `#b6c4ff`, `#9bd9ff`, `#8fdcff`, `#cfe6ff`, `#041226`
+    (text on accent), terminal dots `#ff5f57`/`#febc2e`/`#28c840`, background stops `#040e20`/`#071936`.
+    `auth.css` and `publish.css` remain separate auth-chrome stylesheets.
+  - `playos-marketplace/web/assets/portal.css` (**802 lines**) — header comment says the theme is shared with
+    `playos.dev`; repeats the `:root` token block (line 46), six TTF `@font-face` blocks and most base/nav/
+    footer/button/card rules, plus portal components; S142 appended a second `:root { color-scheme: dark }`
+    (line 677 — not a token block) and `skip-link`, `offline-banner`, `catalog-notice`, `load-more-row`,
+    `store-verify`, `auth-menu`, touch-target media query. `portal.js` is 1181 lines.
   - `playos-cloud/identity/keycloak/themes/playos/login/resources/css/playos.css` — its own `--playos-*`
-    variables (same palette, different names) and `@font-face` for the theme fonts.
-- **Fonts are full TTFs, not WOFF2:** foundation `site/assets/fonts/` (Space Grotesk SemiBold/Bold, IBM Plex
-  Sans Regular/Medium/SemiBold, IBM Plex Mono Regular + OFL licenses, ~948 KB); store
-  `playos-marketplace/web/assets/fonts/` (~930 KB, same set + licenses); Keycloak theme
-  `identity/keycloak/themes/playos/login/resources/fonts/` (same set). Fonts load via `@font-face` with
-  `font-display: swap`; no preload links.
-- `playos-cloud` serves the Foundation site directory read-only at `/srv/site` (compose) and renders the
-  `/activate` page from an inline Go template that links `/assets/style.css` and `/assets/auth.css`; the
-  Keycloak login theme is mounted into Keycloak (`/opt/keycloak/themes/playos:ro`) and uses its own
-  `template.ftl`/`footer.ftl`.
-- **Motion today:** landing page has `IntersectionObserver` reveals (`.reveal` → `.is-visible`, opacity/translate
-  0.55 s, staggered only by DOM order), carousel slide `transform 0.55 s cubic-bezier(0.22,0.61,0.36,1)`, a
-  blinking terminal cursor and an `aurora` background animation; `prefers-reduced-motion` collapses animations
-  globally in both `style.css` and `portal.css`. Portal has skeleton shimmer (1.4 s) and `app-card:hover`
-  translateY(-3px) with 0.15 s transitions — no motion spec document, no scroll-driven animation, hover is not
-  gated by pointer capability.
-- **Checks today:** `playos-foundation/tools/check-public-auth.sh` (origin/script order/`node --check`);
-  `node --check web/assets/portal.js`; no token/font/motion checks.
-- Tooling availability: `node` and `python3` are on the host; no `package.json`/build step is used by either
-  site. Any font conversion must be a developer-time script whose outputs are committed (no runtime dependency).
+    variables (`--playos-bg-deep: #06142e`, `--playos-bg-mid: #0b2550`, `--playos-text: #edf3fb`,
+    `--playos-text-dim: #aebdd1`, `--playos-text-muted: #8296b1`, `--playos-cyan: #5cc8ff`,
+    `--playos-cyan-strong: #38b6ff`, plus theme-only `--playos-blue: #90cfff`, `--playos-violet: #a7a8ff`,
+    `--playos-danger: #ff9d9d`; radii 14px/24px) and **five** TTF `@font-face` blocks; `theme.properties` has
+    `styles=css/styles.css css/playos.css`.
+- **Fonts are full TTFs, not WOFF2:** `playos-foundation/site/assets/fonts/` (`SpaceGrotesk-SemiBold.ttf`,
+  `SpaceGrotesk-Bold.ttf`, `IBMPlexSans-Regular/Medium/SemiBold.ttf`, `IBMPlexMono-Regular.ttf` + OFL
+  licenses, ~948 KB), `playos-marketplace/web/assets/fonts/` (same set + licenses), Keycloak
+  `identity/keycloak/themes/playos/login/resources/fonts/` (the six TTFs without the Mono face + licenses).
+  All `@font-face` blocks use `font-display: swap`; there are no preload links.
+- **Pages that load the stylesheets (cache-bust versions matter):**
+  - Foundation `site/*.html` (8): `index.html`, `install.html`, `developers.html`, `publishers.html`,
+    `404.html` (full pages with skip link + `main#main` + one `h1`; `check-site.sh` enforces this) and
+    `signin.html`, `signup.html`, `publish.html` (auth chrome) — all reference `assets/style.css?v=3`,
+    `assets/config.js?v=4`; full pages also load `assets/auth.js?v=4` and `assets/site.js?v=1`.
+  - `playos-marketplace/web/*.html` (3): `index.html`, `app.html`, `notfound.html` — reference
+    `/assets/portal.css?v=4`, `config.js?v=3`, `portal.js` (`index`/`app`: `?v=4`); `portal_test.go` asserts
+    the exact strings `/assets/portal.js?v=4` and `/assets/portal.css?v=4`.
+  - `playos-cloud/internal/web/server.go` `activateTmpl` (lines ~471–472) links `/assets/style.css?v=3` and
+    `/assets/auth.css?v=3`, served from the Foundation `site/` dir mounted at `/srv/site`; the inline sign-in
+    error page links `/assets/auth.css` only.
+  - `playos-cloud` serves the site static files from `SiteDir`; Go's `mime.TypeByExtension(".woff2")` returns
+    `font/woff2` on this host (system mime table) — verify inside the container/CI and add
+    `mime.AddExtensionType(".woff2", "font/woff2")` if it is ever empty. `marketplaced`'s
+    `portalAssetContentType` already maps `.woff2` → `font/woff2`.
+- **Motion today:** Foundation `style.css` has `.reveal` (opacity/translate 0.55 s, observed in `site.js`),
+  carousel `transform 0.55 s cubic-bezier(0.22,0.61,0.36,1)`, `aurora` (16 s) and `pulse` (2.4 s) background
+  animations, terminal cursor `blink`, S141 `.terminal-line` reveal (0.24 s) and `.skip-link` transition;
+  hover lifts on `.card`, `.repo`, `.spot-card`. Portal `portal.css` has skeleton `shimmer` (1.4 s), hover on
+  `.app-card`, `.btn`, `.auth-menu-button`, `.skip-link` transition; **both stylesheets set
+  `html { scroll-behavior: smooth }`** and both have a global `prefers-reduced-motion: reduce` block that
+  collapses animations/transitions. Hover effects are **not** gated by pointer capability today.
+  `portal.js` restores history scroll with `scrollTo({ top, left: 0, behavior: "instant" })` (helper
+  `scrollToInstant`) specifically to bypass `scroll-behavior: smooth` — keep that behaviour. No motion spec
+  document exists.
+- **Checks today:** Foundation `tools/check-public-auth.sh` (config-first auth scripts, `node --check` on
+  all `site/assets/*.js`, stale-copy absence), `tools/check-site.sh` (= `gen-site-data.py --check` +
+  `tools/check_site.py` HTML/link/landmark/meta checks, which follow every local `<link href>` including
+  would-be preloads, + `node --check` + no-build-tooling guard) and `tools/gen-site-data.py`; the deploy
+  workflow runs `check-public-auth.sh`, a best-effort `gen-site-data.py --all`, then `check-site.sh`.
+  Marketplace `marketplace-verify.yml` (path-filtered on `web/**`) runs Go checks plus a `portal assets`
+  step (`node --check web/assets/portal.js`, `config.js`, CSP grep); `web/tests/portal_logic_test.js`
+  exists (S142) but is not wired into the workflow yet. Cloud `account.yml` runs `go test ./...` (so an
+  offline Go test in `internal/web` gates the Keycloak alignment); `identity.yml` runs live-stack contract
+  tests (`run-tests.sh`) — do not wedge static CSS checks there. There is no `web-verify.yml` until S144.
+- **Tooling on this host:** `node` 22, `python3` with **`fonttools` 4.46.0 and `brotli` 1.1.0 available**
+  (`python3 -m fontTools.subset` works; `pyftsubset` is not on `PATH`), `fc-scan`. No `package.json`/build step
+  is used by either site; the font workflow must be a developer-time script whose outputs are committed.
 
 ### Gotchas that will cost hours
 
 - **The Store portal must stay self-contained:** `marketplaced` embeds `web/` with `go:embed` and serves
   `/assets/*`; it cannot `@import` or link to `playos.dev` at runtime. Tokens must be a vendored copy in
   `playos-marketplace/web/assets/`, kept in sync by a pinned check, not a remote URL.
-- **CSP is `style-src 'self'`** in the portal HTML: inline `style=` attributes and injected `<style>` blocks are
-  blocked. Any token/theme application must use CSS classes/variables in served files, not inline styles.
-  (Some existing JS sets `element.style.transform` in the carousel — `style-src` does not block element.style
-  property writes, but avoid new inline `<style>` injection.)
+- **CSP is `style-src 'self'`** in the portal HTML: inline `<style>` blocks are blocked (element `.style`
+  property writes are allowed; existing JS uses no injected `<style>`). Apply tokens via classes/variables in
+  served files only.
+- **Cache-bust coupling:** bumping `portal.css`/`portal.js` means updating `index.html`, `app.html`,
+  `notfound.html` **and** the exact `?v=4` assertions in `internal/httpapi/portal_test.go` (use `?v=5`).
+  Bumping `style.css` means updating all 8 foundation pages **and** the inline `activateTmpl` in
+  `playos-cloud/internal/web/server.go` (`/assets/style.css?v=3` → `?v=4`). `check-site.sh`/`check_site.py`
+  resolve every local `<link href>`, so a preload pointing at a missing WOFF2 fails the check.
+- **Preload needs `crossorigin`:** `<link rel="preload" href="assets/fonts/SpaceGrotesk-SemiBold.woff2"
+  as="font" type="font/woff2" crossorigin>` (relative path; fonts are loaded in CORS mode even same-origin).
+  Only preload the one or two above-the-fold faces per page; do not preload all six.
+- **Font subsetting must not drop glyphs used by the sites** (em dashes `—`, arrows `→`, `©`, `·`, `…`,
+  `‹›`, `×`, `▾`, `☰`, `↻`, box/punctuation used in UI). Subset range in Design; verify the committed WOFF2
+  files parse and that every used face loads (`document.fonts.check` in a headless check) with no fallback.
+- **`scroll-behavior: smooth` vs instant scroll restore:** do not remove `scrollToInstant` / `behavior:"instant"`
+  in `portal.js`; history back/forward must stay instant. If the scroll-behavior rule changes, re-verify the
+  S142 scroll-restore check.
+- **Scroll-driven animations ignore `animation-duration`:** the existing global reduced-motion collapse
+  (`animation-duration: 0.01ms !important`) does not stop an `animation-timeline: view()` progress, so any
+  scroll-driven animation must be wrapped in `@media (prefers-reduced-motion: no-preference)`.
+- **Hover gating:** wrap hover-only visuals in `@media (hover: hover) and (pointer: fine)`; keep the portal's
+  existing `@media (pointer: coarse), (max-width: 640px)` 44 px touch-target block working.
+- **Keycloak theme is a different CSS surface:** its own variable names (`--playos-*`), FreeMarker templates and
+  `parent=keycloak.v2`; do not import the site stylesheet. Align the shared values via an offline check
+  (Design table) and leave theme-only accents (`--playos-blue`, `--playos-violet`, `--playos-danger`) alone.
+  The theme CSS/fonts are bind-mounted (`./keycloak/themes/playos:/opt/keycloak/themes/playos:ro`), so on a
+  running stack a Keycloak service restart picks them up; CI's identity job rebuilds/recreates Keycloak.
 - **`file://` and relative paths:** `@font-face` URLs in `style.css` are relative (`fonts/…`); the site is
-  served under both `playos.dev/` and `auth.playos.dev/` (BFF `SiteDir`). Keep relative paths.
-- **The Keycloak theme is a different CSS surface:** it has its own variable names (`--playos-cyan`, etc.) and
-  is rendered by Keycloak's FreeMarker templates; do not import the site stylesheet wholesale (it would break
-  the Keycloak base template). Align values via a check, not by sharing the file.
-- **Font subsetting must not drop glyphs used by the sites** (em dashes, arrows `→`, `©`, `·`, `…`, box-drawing
-  in 404/demo?). Keep a Latin (+ punctuation/symbols) subset and include a `tools/check-font-glyphs` check or
-  visually verify the full page text renders without fallback.
-- **`prefers-reduced-motion` is already globally collapsed** in both stylesheets; new transitions/animations
-  must remain covered by that rule and be tested with the media query emulated.
-- **No build step in pages**: the token file is linked/copied as plain CSS; do not introduce a bundler.
-- **`node --check` is run by deploy CI**; keep JS valid in older syntax (ES5-style IIFEs are used today; stay
-  compatible with the existing code style or update deliberately).
-- **Keycloak theme CSS is baked into the image** (`identity/keycloak/...` mounted into the container); changing
-  it requires the identity stack to pick it up (mount is a directory bind, so restart of the Keycloak service is
-  enough on a running stack; note it in the task).
+  served under both `playos.dev/` and `auth.playos.dev/` (BFF `SiteDir`). Keycloak CSS lives in
+  `resources/css/` and references `../fonts/…`.
+- **No build step in pages:** token files are linked/copied as plain CSS; do not introduce a bundler.
+- **ES5-style JS:** `node --check` runs in CI; the portal remains dependency-free ES5-style IIFEs.
 
 ---
 
@@ -108,73 +163,136 @@ You are implementing Sprint 143 — Shared Web Design System, Motion and Font Pi
 START HERE: read /home/nikmes/playos/playos-spec/src/sprints/Sprint-143.md — the complete, agent-ready
 spec. Also read playos-foundation/docs/web-experience-propositions.md (§3, §4.5), playos-foundation/site/
 assets/style.css, playos-marketplace/web/assets/portal.css,
-playos-cloud/identity/keycloak/themes/playos/login/resources/css/playos.css, and
-playos-cloud/internal/web/server.go (activateTmpl).
+playos-cloud/identity/keycloak/themes/playos/login/resources/css/playos.css,
+playos-cloud/internal/web/server.go (activateTmpl), and the existing check scripts/workflows named in
+the sprint's "State of the world".
 
-WORK ISOLATED: implement in playos-foundation (tokens, fonts, motion, checks), playos-marketplace (vendored
-tokens, portal CSS), and playos-cloud (Keycloak theme/BFF template alignment). Task S143-T8 (close-out) is
-coordinator-owned.
+WORK ISOLATED: implement in playos-foundation (tokens, fonts, motion, checks, workflow), playos-marketplace
+(vendored tokens, portal CSS/HTML, portal tooling/tests), and playos-cloud (Keycloak theme fonts/CSS, BFF
+template versions, theme token test). Task S143-T8 (close-out) is coordinator-owned.
 
-DELIVERABLE: one canonical tokens.css (palette/radius/spacing/typography/motion) consumed by the Foundation
-site, the Store portal (vendored copy) and aligned with the Keycloak theme; a drift check passing in each
-repo; WOFF2-subset fonts with preload replacing full TTFs on the sites; a written web-motion.md implementing
-a small motion language on both sites (scroll/motion with IntersectionObserver fallback, hover gated to
-fine pointers, reduced-motion respected); shared nav/footer/button/card/field/state components consistent
-across origins. No visual regressions at 360/768/1280/1920 px; existing check-public-auth.sh and node --check
-stay green.
+DELIVERABLE: one canonical playos-foundation/site/assets/tokens.css (palette, semantic colours, radii,
+spacing, typography/font stacks, motion durations/easing) consumed by the Foundation site, a pinned vendored
+copy in playos-marketplace/web/assets/tokens.css, and a Keycloak theme aligned to the shared values — with a
+drift check in each repo (foundation tools/check-web-tokens.sh, marketplace web/tools/check-web-tokens.sh,
+cloud internal/web/theme_tokens_test.go) wired into CI; WOFF2 subset fonts generated by
+tools/build-fonts.py (committed, fonttools+brotli) with @font-face switched to woff2 and preload links on the
+full foundation pages; docs/web-motion.md plus the implemented motion language (scroll reveals with
+reduced-motion guard, hover gating, instant history scroll restore preserved); shared component styles and
+consistent nav/footer links across origins; cache-bust versions bumped consistently (style.css?v=4 incl.
+activateTmpl; portal.css/portal.js?v=5 incl. portal_test.go); existing checks, Go tests and the S142 browser
+behaviour stay green.
 
 FIRST ACTIONS: cd /home/nikmes/playos && git -C playos-foundation status -sb && git -C playos-marketplace
-status -sb && git -C playos-cloud status -sb, then read the three CSS files' token blocks and font
-directories. Commit per task. Run tools/check-web-tokens.sh (new), bash tools/check-public-auth.sh, node
---check on all JS, and capture before/after screenshots at 4 widths per page.
+status -sb && git -C playos-cloud status -sb, then read the token blocks, font dirs, pages, checks and
+workflows named above. Commit per task (foundation/marketplace/bff prefixes). Run tools/check-web-tokens.sh
+(both), tools/check-public-auth.sh, tools/check-site.sh, node --check, node web/tests/portal_logic_test.js,
+go test ./... in playos-marketplace and go test ./internal/web/... in playos-cloud before finishing.
 ```
 
 ---
 
 ## Decisions locked
 
-1. **Canonical tokens live in `playos-foundation/site/assets/tokens.css`.** It defines palette, radii, spacing
-   scale, typography stacks, layout widths, motion durations (`--motion-fast: 120ms`, `--motion-base: 180ms`,
-   `--motion-slow: 240ms`, `--motion-slower: 320ms`) and easing (`--ease-out: cubic-bezier(0.22, 1, 0.36, 1)`),
-   plus z-index/focus-ring tokens. `style.css` consumes the variables; it does not redeclare the palette.
-2. **Vendored copy with a pinned hash.** `playos-marketplace/web/assets/tokens.css` is a byte-identical copy
-   of the canonical file. Each repo carries its own self-contained pin as a `TOKENS_SHA256` constant in its
-   check script: `playos-foundation/tools/check-web-tokens.sh` asserts the constant equals the canonical
-   file's SHA-256; `playos-marketplace/tools/check-web-tokens.sh` asserts the constant equals its vendored
-   copy's SHA-256 (and that the required token names are declared). When both repos are present in the same
-   workspace the foundation script additionally byte-compares the vendored copy against the canonical file.
-   A developer changes the canonical file, copies it to the marketplace, and updates both pins in the same
-   change set (pattern of `playos-tools/tools/sync-playos-protocol.sh --check`). Single-repo CI works with
-   the constants alone.
-3. **Keycloak theme stays self-contained but aligned.** The theme keeps its own `playos.css` variable names and
-   `@font-face` rules; a check script (`playos-cloud/identity/scripts/check-theme-tokens.sh` or a test in
-   `run-tests.sh`) asserts the canonical palette hex values and radius/motion values appear in the theme CSS
-   (a small explicit table of expected literals). No cross-repo import.
-4. **WOFF2 font pipeline is committed-output.** `playos-foundation/tools/build-fonts.py` (developer-time;
-   uses `fonttools`/`brotli` — install command documented in the script header/README; not a runtime
-   dependency) produces Latin-subset WOFF2 files into each site's `assets/fonts/` and the Keycloak theme's
-   `resources/fonts/`, kept alongside the OFL licenses. `@font-face` switches to `woff2` only (TTF `@font-face`
-   entries are dropped; TTF sources may stay in the repo as conversion inputs). One face is preloaded per site
-   (display SemiBold for headings; body Regular where above-the-fold text needs it). The script is idempotent
-   and `--check` verifies committed WOFF2 files match the current sources/subset.
-5. **Motion specification is a document, not folklore.** `playos-foundation/docs/web-motion.md` defines: naming,
-   durations/easing (above), stagger 40 ms capped at 12 items, allowed triggers (appear, hover/focus, state
-   change, dialog, route/filter update — never during typing), `prefers-reduced-motion` behavior (opacity-only
-   or instant), and pointer gating (`@media (hover: hover) and (pointer: fine)`).
-6. **Shared component contract.** Nav, footer, buttons, cards, form fields, status banners, skeletons and the
-   modal/dialog use the same class names and tokens in `style.css` and `portal.css`; a small
-   `tools/check-web-tokens.sh` in the Foundation repo also checks the required class/token presence in both
-   copies when the marketplace tree is present. Cross-origin nav/footer link sets are made consistent (Store,
-   PlayOS.dev, Docs, Get PlayOS once S141 lands, Sign in/Sign up).
-7. **No inline style injection against CSP; no runtime CDN; no JS frameworks.** Scroll-driven animation uses
-   `animation-timeline: view()` with the existing `IntersectionObserver` class toggle as the fallback; all
-   motion is expressed with CSS variables from `tokens.css`.
-8. **Loading/state choreography shared.** Skeletons use the same shimmer tokens; shimmer is disabled under
-   reduced motion; content fades in on data arrival; the empty/error/offline/no-match components share markup
-   and classes across the landing page, store and publisher pages.
-9. **No visual redesign in this sprint.** This is a refactor and consistency pass: the rendered appearance at
-   1280 px should be visually equivalent before/after (fonts may sharpen with WOFF2; the pixel diff is
-   reviewed and any intentional change is listed in the Result).
+1. **Canonical tokens live in `playos-foundation/site/assets/tokens.css`.** It defines:
+   - palette: `--bg: #06142e`, `--bg-soft: #0a1d3d`, `--surface`, `--surface-2`, `--border`, `--border-strong`,
+     `--text: #edf3fb`, `--muted: #aebdd1`, `--faint: #8296b1`, `--accent: #5cc8ff`, `--accent-strong: #38b6ff`,
+     `--accent2: #8ea6ff`, `--accent3: #ffd68a`, `--accent-dim`, `--accent-glow`, `--accent-grad`;
+   - semantic colours extracted from the S141/S142 component blocks: `--on-accent: #041226`, `--ok: #8ef0c8`,
+     `--warn: #ffe0a3`, `--info: #bfe8ff`, `--danger: #ffb3b3`, `--violet: #b6c4ff`, `--cyan-soft: #9bd9ff`,
+     `--cyan-bright: #8fdcff`, `--code-text: #cfe6ff`, background stops `--bg-deep: #040e20`,
+     `--bg-start: #071936`; terminal dots may remain literal in the terminal rule (documented allowlist);
+   - layout/radii: `--maxw: 1080px`, `--radius: 16px`, `--card-radius: 22px`;
+   - spacing scale: `--space-1: 4px`, `--space-2: 8px`, `--space-3: 12px`, `--space-4: 16px`, `--space-5: 24px`,
+     `--space-6: 32px`;
+   - typography stacks: `--font-display`, `--font-sans`, `--font-mono` (same family lists as today's
+     `--display`/`--sans`/`--mono`; aliases may keep the old names for a transition, then remove them);
+   - motion: `--motion-fast: 120ms`, `--motion-base: 180ms`, `--motion-slow: 240ms`, `--motion-slower: 320ms`,
+     `--ease-out: cubic-bezier(0.22, 1, 0.36, 1)`;
+   - `color-scheme: dark` may live in tokens.css (or stay as the portal's non-token `:root` block — see rule 8).
+   `style.css` consumes the variables; it does not declare canonical token variables itself.
+2. **Vendored copy with self-contained pins.** `playos-marketplace/web/assets/tokens.css` is a byte-identical
+   copy of the canonical file. Foundation `tools/check-web-tokens.sh` asserts a `TOKENS_SHA256` constant equals
+   the canonical file's SHA-256; marketplace `web/tools/check-web-tokens.sh` asserts its own `TOKENS_SHA256`
+   constant equals its vendored copy's SHA-256 and that all required token names are declared. When both repos
+   are present in the same workspace the foundation script additionally byte-compares the vendored copy against
+   the canonical file. Changing tokens = edit canonical, copy to marketplace, update both pins in the same
+   change set. Single-repo CI works with the constants alone. Scripts are `bash`, executable, runnable locally
+   and wired as: Foundation `deploy.yml` step **"Check web design tokens"** (`bash tools/check-web-tokens.sh`);
+   marketplace `marketplace-verify.yml` `portal assets` step adds
+   `node web/tests/portal_logic_test.js` + `bash web/tools/check-web-tokens.sh` (the workflow's `web/**` path
+   filter already covers `web/tools/`).
+3. **Keycloak theme alignment is a table-driven offline Go test.** Add
+   `playos-cloud/internal/web/theme_tokens_test.go` (runs under `account.yml`'s `go test ./...`) reading
+   `../../identity/keycloak/themes/playos/login/resources/css/playos.css` and asserting:
+   - the shared palette literals appear: `#06142e`, `#0a1d3d` (align `--playos-bg-mid` from `#0b2550`),
+     `#edf3fb`, `#aebdd1`, `#8296b1`, `#5cc8ff`, `#38b6ff`;
+   - radii are the canonical `16px` / `22px` (align `--playos-radius: 16px`, `--playos-card-radius: 22px`
+     from 14/24);
+   - the font families `"Space Grotesk"`, `"IBM Plex Sans"` (and `"IBM Plex Mono"` if present) appear in
+     `@font-face` rules (as WOFF2);
+   - theme-only accents (`--playos-blue`, `--playos-violet`, `--playos-danger`) remain allowed.
+   `theme.properties` needs no change (its `styles=css/styles.css css/playos.css` already loads the theme CSS).
+4. **WOFF2 font pipeline is a committed-output Python script.** `playos-foundation/tools/build-fonts.py`
+   (uses `fontTools.subset` + `brotli`; both installed here; document `pip install fonttools brotli`) with
+   `--all` (regenerate) and `--check` (verify committed WOFF2 files exist, load as TTFont, and cover the
+   required subset range). Subset command per face (exact flags tested in the task):
+   `python3 -m fontTools.subset <src.ttf> --unicodes=U+0020-007E,U+00A0-00FF,U+2010-2027,U+2030-205E,U+2190-2193,U+20AC,U+2713 --flavor=woff2 --output-file=<name>.woff2`.
+   Outputs are written next to the TTFs in `playos-foundation/site/assets/fonts/`,
+   `playos-marketplace/web/assets/fonts/` (identical bytes) and
+   `playos-cloud/identity/keycloak/themes/playos/login/resources/fonts/` (the same six faces; Keycloak has no
+   Mono face — keep its existing five). OFL licenses stay next to the fonts; the TTF sources remain in the
+   repo as conversion inputs (not referenced by `@font-face`). All `@font-face` blocks switch to
+   `url("fonts/<name>.woff2") format("woff2")` (Keycloak: `url("../fonts/<name>.woff2") format("woff2")`).
+5. **Preload only above-the-fold faces, with `crossorigin`.** Foundation full pages (`index.html`,
+   `install.html`, `developers.html`, `publishers.html`, `404.html`) add
+   `<link rel="preload" href="assets/fonts/SpaceGrotesk-SemiBold.woff2" as="font" type="font/woff2" crossorigin>`
+   (body face `IBMPlexSans-Regular.woff2` only where it is the primary above-the-fold body face on
+   `install`/`developers`/`publishers` if justified by measurement; do not preload every face). Portal
+   `index.html`/`app.html` preload `IBMPlexSans-Regular.woff2` (and the display face where the hero uses it);
+   `notfound.html` may skip preload. Auth pages (`signin`/`signup`/`publish`) and the Keycloak theme rely on
+   `font-display: swap` without preload. Tooling: after `--all`/`--check`, run a headless check
+   (`document.fonts.check('600 16px "Space Grotesk"')`, `'400 16px "IBM Plex Sans"'`,
+   `'400 12px "IBM Plex Mono"'`) on a full page and the portal to prove the faces load with no fallback.
+6. **Motion specification is a document, not folklore.** `playos-foundation/docs/web-motion.md` defines naming,
+   durations/easing from tokens (120/180/240/320 ms, `--ease-out`), stagger 40 ms capped at 12 items, allowed
+   triggers (appear, hover/focus, state change, dialog, route/filter update — never during typing), reduced
+   motion behaviour (opacity-only or instant), pointer gating (`@media (hover: hover) and (pointer: fine)`),
+   and the scroll-restoration rule (instant, never smooth). The implemented motion must match it: Foundation
+   keeps `.reveal` (switch to tokens), carousel timing (`--motion-*`/`--ease-out`), terminal line reveal,
+   `.terminal` replay; hover effects wrapped in the pointer media query; optional `animation-timeline: view()`
+   enhancement only inside `@media (prefers-reduced-motion: no-preference)`. Portal keeps `portal.js`
+   `scrollToInstant` for history restoration and adds gated hover/spacing token usage; portal motion stays
+   subtle (skeleton shimmer token, card hover lift inside pointer media query, no autoplay/new motion that
+   changes the S142 behaviour).
+7. **Shared component contract is an explicit list.** Required class names present in **both**
+   `style.css` and `portal.css` (asserted by `check-web-tokens.sh`): `skip-link`, `sr-only`, `wrap`, `nav`,
+   `nav-inner`, `brand`, `brand-name`, `brand-sub`, `nav-links`, `nav-cta`, `btn`, `btn-primary`, `btn-ghost`,
+   `eyebrow`, `section-kicker`, `hero`, `pill`, `badge`, `footer-grid`, `footer-col`, `footer-bottom`,
+   `footer-brand`. Per-surface components stay where they are (foundation: `card`, `section-head`,
+   `section-title`, `section-sub`, `code-block`, `copy-btn`, `callout`, `data-table`, `steps`, `facts`,
+   `spot-*`, `shipped-*`, `page-hero`, `chip`; portal: `app-card`, `detail-*`, `state`, `skeleton-line`,
+   `front-*`, `offline-banner`, `catalog-notice`, `load-more-row`, `store-verify`, `auth-menu*`). Cross-origin
+   nav/footer link sets are aligned to the current post-S141 content: foundation nav has `For players`,
+   `Get PlayOS`, `Store`, `Developers`, `Publishers`, `Docs`, `Sign in`, `Sign up`; the foundation footer has
+   Project / Get started / PlayOSUniverse / Developers columns; the portal nav keeps `Catalog`, `PlayOS.dev`,
+   `Docs`, auth area and the store footer columns. Do not change link targets.
+8. **Drift-check rule for redeclarations.** No CSS file other than `tokens.css` may declare any canonical
+   token **variable** (`--bg`, `--bg-soft`, `--surface*`, `--border*`, `--text`, `--muted`, `--faint`,
+   `--accent*`, `--on-accent`, `--ok`, `--warn`, `--info`, `--danger`, `--violet`, `--cyan-*`, `--code-text`,
+   `--bg-deep`, `--bg-start`, `--maxw`, `--radius`, `--card-radius`, `--space-*`, `--motion-*`, `--ease-out`,
+   `--font-*`). A non-token `:root { color-scheme: dark }` block (as in `portal.css`) is allowed. The check
+   scripts implement this rule with a grep/awk pass and fail on violations.
+9. **No visual redesign in this sprint.** This is a refactor/consistency pass: rendered pages at 1280 px should
+   be visually equivalent before/after, except intentional, listed changes (Keycloak radius/bg-mid alignment,
+   WOFF2 rendering). Record intentional diffs in the Result.
+10. **Cache-bust versions are part of the change set:** Foundation `style.css?v=3` → `?v=4` in all 8
+    `site/*.html` **and** in `playos-cloud/internal/web/server.go` `activateTmpl`; portal
+    `portal.css`/`portal.js` `?v=4` → `?v=5` in `web/index.html`, `web/app.html`, `web/notfound.html`
+    (portal.js only if changed) and `internal/httpapi/portal_test.go`; `portal.css` is loaded by all three
+    portal pages, so all three move to `?v=5`. `config.js` stays `?v=3`/`?v=4` unchanged.
+11. **No runtime CSS/font dependencies added:** no CDNs, no bundler, no `package.json` in `site/`, no new
+    shipped JS libraries. Dev-only tooling stays in `tools/`/`web/tools/`/`web/tests/`.
 
 ---
 
@@ -185,12 +303,15 @@ directories. Commit per task. Run tools/check-web-tokens.sh (new), bash tools/ch
 ```css
 :root {
   color-scheme: dark;
-  --bg: #06142e; --bg-soft: #0a1d3d; --surface: rgba(11,30,62,.72); /* … palette … */
+  --bg: #06142e; --bg-soft: #0a1d3d; --bg-start: #071936; --bg-deep: #040e20;
+  --surface: rgba(11,30,62,.72); --surface-2: rgba(15,40,78,.82);
   --border: rgba(144,207,255,.14); --border-strong: rgba(144,207,255,.28);
   --text: #edf3fb; --muted: #aebdd1; --faint: #8296b1;
   --accent: #5cc8ff; --accent-strong: #38b6ff; --accent2: #8ea6ff; --accent3: #ffd68a;
   --accent-dim: rgba(92,200,255,.12); --accent-glow: rgba(56,182,255,.35);
   --accent-grad: linear-gradient(135deg,#2ea8ff 0%,#5cc8ff 55%,#9fb8ff 100%);
+  --on-accent: #041226; --ok: #8ef0c8; --warn: #ffe0a3; --info: #bfe8ff; --danger: #ffb3b3;
+  --violet: #b6c4ff; --cyan-soft: #9bd9ff; --cyan-bright: #8fdcff; --code-text: #cfe6ff;
   --radius: 16px; --card-radius: 22px; --maxw: 1080px;
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px;
   --motion-fast: 120ms; --motion-base: 180ms; --motion-slow: 240ms; --motion-slower: 320ms;
@@ -201,26 +322,49 @@ directories. Commit per task. Run tools/check-web-tokens.sh (new), bash tools/ch
 }
 ```
 
+### Keycloak alignment table (expected values in `playos.css`)
+
+| Concept | Site token | Keycloak variable | Action |
+|---|---|---|---|
+| deep background | `--bg: #06142e` | `--playos-bg-deep` | equal (check) |
+| mid background | `--bg-soft: #0a1d3d` | `--playos-bg-mid` | change `#0b2550` → `#0a1d3d` |
+| text | `--text: #edf3fb` | `--playos-text` | equal (check) |
+| muted text | `--muted: #aebdd1` | `--playos-text-dim` | equal (check) |
+| faint text | `--faint: #8296b1` | `--playos-text-muted` | equal (check) |
+| accent | `--accent: #5cc8ff` | `--playos-cyan` | equal (check) |
+| accent strong | `--accent-strong: #38b6ff` | `--playos-cyan-strong` | equal (check) |
+| radii | `--radius 16px`, `--card-radius 22px` | `--playos-radius`, `--playos-card-radius` | change 14/24 → 16/22 |
+| theme accents | — | `--playos-blue`, `--playos-violet`, `--playos-danger` | theme-specific, allowed |
+
+### Font pipeline (exact)
+
+```sh
+# developer-time only; outputs are committed
+python3 playos-foundation/tools/build-fonts.py --all     # regenerate WOFF2 into all three font dirs
+python3 playos-foundation/tools/build-fonts.py --check   # validate committed WOFF2 + subset ranges
+```
+
+- Faces: `SpaceGrotesk-SemiBold`, `SpaceGrotesk-Bold`, `IBMPlexSans-Regular`, `IBMPlexSans-Medium`,
+  `IBMPlexSans-SemiBold`, `IBMPlexMono-Regular` (Keycloak: the five non-Mono faces).
+- Subset range: `U+0020-007E,U+00A0-00FF,U+2010-2027,U+2030-205E,U+2190-2193,U+20AC,U+2713`.
+- `@font-face` becomes `src: url("fonts/<name>.woff2") format("woff2");` (Keycloak: `../fonts/…`).
+- Preload snippet: `<link rel="preload" href="assets/fonts/SpaceGrotesk-SemiBold.woff2" as="font"
+  type="font/woff2" crossorigin>`.
+
 ### Drift checks
 
-- `playos-foundation/tools/check-web-tokens.sh`: validates tokens syntax (balanced, required variables present),
-  checks the canonical file's SHA-256 against the pin used by the marketplace copy, and (when the sibling
-  checkout exists) byte-compares the vendored copy and checks the shared component classes exist in both
-  stylesheets.
-- `playos-cloud/identity/scripts/check-theme-tokens.sh` (or a Go test in `internal/web`): asserts the theme CSS
-  contains the canonical palette literals and the motion/radius values recorded in its small table; run from
-  the identity test script.
-- Both checks run in their repository CI workflows (Foundation deploy workflow, marketplace-verify, identity).
-
-### Font pipeline
-
-1. Generate WOFF2 subsets (`SpaceGrotesk-SemiBold`, `SpaceGrotesk-Bold`, `IBMPlexSans-Regular/Medium/SemiBold`,
-   `IBMPlexMono-Regular`), latin + punctuation (`U+0020-007E`, `00A0-00FF`, `2010-2027`, `2030-205E`, arrows used
-   in UI `2190-2193`, `2022`, `00A9`, `00B7`, `2026`).
-2. Replace `@font-face` `src` with `url("fonts/<name>.woff2") format("woff2")`; add `<link rel="preload"
-   as="font" type="font/woff2" crossorigin>` for the display face on the landing page and the primary body face
-   on the store.
-3. Keep licenses next to the fonts; record the generator invocation in the README/tools comment.
+- `playos-foundation/tools/check-web-tokens.sh`: required token names present in `tokens.css`; `TOKENS_SHA256`
+  equals the canonical file's SHA-256; (when the sibling marketplace checkout exists) byte-compares the vendored
+  copy; no non-token CSS file declares a canonical token variable; required shared classes present in both
+  `style.css` and `portal.css` when both trees are present.
+- `playos-marketplace/web/tools/check-web-tokens.sh`: `TOKENS_SHA256` equals the vendored
+  `web/assets/tokens.css`; required token names declared; no other `web/assets/*.css` declares a canonical
+  token variable; required shared classes present in `portal.css`.
+- `playos-cloud/internal/web/theme_tokens_test.go`: the Keycloak alignment table + WOFF2 `@font-face` families
+  (offline; runs under `account.yml` `go test ./...`).
+- All three run in CI: foundation `deploy.yml` ("Check web design tokens" step), marketplace
+  `marketplace-verify.yml` `portal assets` step (+ `node web/tests/portal_logic_test.js`), cloud `account.yml`
+  Go tests.
 
 ---
 
@@ -228,9 +372,9 @@ directories. Commit per task. Run tools/check-web-tokens.sh (new), bash tools/ch
 
 | Repo | Work |
 |---|---|
-| `playos-foundation` | `site/assets/tokens.css` (new canonical), `style.css` refactor, `docs/web-motion.md`, WOFF2 fonts + `tools/build-fonts.py`, `tools/check-web-tokens.sh`, `README.md`; landing/carousel motion per spec |
-| `playos-marketplace` | vendored `web/assets/tokens.css` + pin, `portal.css` refactor, WOFF2 fonts, motion/state updates in `portal.css`/`portal.js`, `web/README.md` |
-| `playos-cloud` | Keycloak theme `playos.css` value alignment + check script, `/activate` inline template aligned to shared components, tests if touched |
+| `playos-foundation` | new `site/assets/tokens.css`; `style.css` refactor to consume tokens (incl. S141 component colours → semantic tokens; hover gating; motion token usage); `@font-face` WOFF2 + preload links on `index/install/developers/publishers/404`; `style.css?v=4` in all 8 pages; `docs/web-motion.md`; `tools/build-fonts.py`; `tools/check-web-tokens.sh`; committed WOFF2 files; `deploy.yml` token-check step; `site.js`/CSS motion alignment (reduced-motion guard for scroll-driven rules, keep instant history scroll — that lives in portal.js); `README.md` |
+| `playos-marketplace` | vendored `web/assets/tokens.css`; `portal.css` refactor to tokens (keep `:root { color-scheme: dark }` non-token block; hover gating; S142 components tokenized); portal WOFF2 fonts + `@font-face`/preload in `index.html`/`app.html`; `?v=5` for `portal.css` (and `portal.js` only if changed) in `index/app/notfound` + `internal/httpapi/portal_test.go`; new `web/tools/check-web-tokens.sh`; `marketplace-verify.yml` `portal assets` step additions; `web/README.md` |
+| `playos-cloud` | Keycloak theme `playos.css` alignment (bg-mid, radii, WOFF2 `@font-face`), WOFF2 fonts in `login/resources/fonts/`; new `internal/web/theme_tokens_test.go`; `server.go` `activateTmpl` `style.css?v=4`; verify `/assets/fonts/*.woff2` served as `font/woff2` (add `mime.AddExtensionType` guard if `mime.TypeByExtension(".woff2")` is empty in the container) |
 | `playos-spec` | Sprint 143 Result; roadmap row |
 | `playos-memorymap` | `STATUS.md` update at close-out |
 
@@ -240,13 +384,13 @@ directories. Commit per task. Run tools/check-web-tokens.sh (new), bash tools/ch
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S143-T1 | Canonical `tokens.css`: extract tokens from `style.css`, refactor `style.css` to consume them, document (E1) | `playos-foundation` | not started |
-| S143-T2 | Vendor tokens into the Store portal, refactor `portal.css`, add pin + `check-web-tokens.sh` (E1) | `playos-marketplace`, `playos-foundation` | not started |
-| S143-T3 | Align Keycloak theme and `/activate` template to canonical values/components + theme check (E1, E2) | `playos-cloud` | not started |
-| S143-T4 | Shared component styles + cross-origin nav/footer consistency (E2) | `playos-foundation`, `playos-marketplace` | not started |
-| S143-T5 | WOFF2 font pipeline, committed fonts, `@font-face`/preload updates, glyph coverage check (E5) | `playos-foundation`, `playos-marketplace`, `playos-cloud` | not started |
-| S143-T6 | `docs/web-motion.md` + implement motion language (scroll reveals, hover gating, reduced-motion, transitions) (E3) | `playos-foundation`, `playos-marketplace` | not started |
-| S143-T7 | Shared loading/state choreography (skeletons, content fade, empty/error components) (E4) | `playos-foundation`, `playos-marketplace` | not started |
+| S143-T1 | Canonical `tokens.css` (palette, semantic colours, spacing, typography, motion): extract from `style.css` incl. S141 component colours, refactor `style.css` to consume tokens, add `tools/check-web-tokens.sh` (rule 8 + class list) (E1) | `playos-foundation` | not started |
+| S143-T2 | Vendor `web/assets/tokens.css` + pin, refactor `portal.css` (incl. S142 components; keep `color-scheme` block), `web/tools/check-web-tokens.sh`, bump `portal.css?v=5` in pages + `portal_test.go` (E1, E3) | `playos-marketplace` | not started |
+| S143-T3 | Keycloak theme alignment (`playos.css` bg-mid/radii/WOFF2, theme fonts dir), `internal/web/theme_tokens_test.go`, `activateTmpl` `style.css?v=4`, verify WOFF2 MIME from BFF (E1, E2) | `playos-cloud` | not started |
+| S143-T4 | Shared component styles + hover gating + cross-origin nav/footer link parity (rules 7, 6) (E2) | `playos-foundation`, `playos-marketplace` | not started |
+| S143-T5 | WOFF2 pipeline (`tools/build-fonts.py --all/--check`), committed WOFF2 in all three font dirs, `@font-face` switch, preload links, `document.fonts.check` verification (E5) | `playos-foundation`, `playos-marketplace`, `playos-cloud` | not started |
+| S143-T6 | `docs/web-motion.md` + implementation (tokens for timing, scroll-driven animation guarded by `prefers-reduced-motion: no-preference`, pointer-gated hover, keep instant history scroll restore in `portal.js`) (E3) | `playos-foundation`, `playos-marketplace` | not started |
+| S143-T7 | Shared loading/state choreography tokens (skeletons/shimmer, banners, skeletons in portal; callout/shipped/spot tokens; reduced-motion-safe) + CI wiring (deploy.yml token step, marketplace-verify portal assets step, cloud Go test) (E4, E1) | `playos-foundation`, `playos-marketplace`, `playos-cloud` | not started |
 | S143-T8 | Close-out: Result write-up, roadmap/STATUS updates | `playos-spec`, `playos-memorymap` | not started |
 
 ---
@@ -254,31 +398,47 @@ directories. Commit per task. Run tools/check-web-tokens.sh (new), bash tools/ch
 ## Acceptance Criteria (exit)
 
 1. `playos-foundation/site/assets/tokens.css` exists with the documented variables; `style.css` and
-   `portal.css` no longer re-declare the canonical palette literals (only consume variables) — verified by grep
-   in the drift check.
-2. `tools/check-web-tokens.sh` passes in `playos-foundation`; the marketplace pin check and the Keycloak theme
-   check pass in their repos; all are run by CI workflows.
-3. WOFF2 fonts are served by the landing page and Store portal (no TTF `@font-face` references on those pages),
-   preloaded appropriately, with OFL licenses present and glyph coverage verified against the page text.
-4. `playos-foundation/docs/web-motion.md` exists and the implemented durations/easing match it; hover effects
-   are gated to fine pointers; with `prefers-reduced-motion: reduce` no non-essential animation or transition
-   plays (verified with media emulation).
-5. Before/after screenshots at 360, 768, 1280 and 1920 px for `index.html`, `app.html`, `index.html?catalog=…`
-   (store) show no unintended visual regression; intentional changes are listed.
-6. `bash tools/check-public-auth.sh`, `node --check` on all JS, `go test ./...` in `playos-marketplace`, and
-   `go test ./internal/web/...` in `playos-cloud` pass.
-7. Result section filled; roadmap/STATUS updated.
+   `portal.css` declare no canonical token variables outside `tokens.css` (rule 8); the vendored
+   `playos-marketplace/web/assets/tokens.css` is byte-identical and both pins match.
+2. `tools/check-web-tokens.sh` passes in `playos-foundation`; `web/tools/check-web-tokens.sh` passes in
+   `playos-marketplace`; `go test ./internal/web/...` passes in `playos-cloud` including
+   `theme_tokens_test.go`; each is wired into its CI workflow (`deploy.yml`, `marketplace-verify.yml`
+   `portal assets`, `account.yml` Go tests).
+3. WOFF2 fonts are committed in all three font dirs; no `@font-face` references `.ttf` on the foundation site,
+   the Store portal or the Keycloak theme; `python3 tools/build-fonts.py --check` passes; preload links are
+   present with `crossorigin` on the full foundation pages and portal `index/app`; `document.fonts.check`
+   confirms Display/Sans/Mono faces load on a full page and the portal with no fallback; BFF serves
+   `/assets/fonts/*.woff2` as `font/woff2` (curl check).
+4. `playos-foundation/docs/web-motion.md` exists; implemented durations/easing use the motion tokens; hover
+   effects are gated to fine pointers; scroll-driven animations are inside `@media (prefers-reduced-motion:
+   no-preference)`; with reduced-motion emulated no non-essential animation or transition plays; the portal's
+   history scroll restore remains instant (S142 browser check still passes).
+5. Shared component classes from rule 7 are present in both stylesheets; cross-origin nav/footer link sets
+   match the post-S141 content (no dead targets, no regressions).
+6. Cache-bust versions are consistent: `style.css?v=4` on all 8 foundation pages **and** `activateTmpl`;
+   `portal.css?v=5` on all 3 portal pages and in `portal_test.go`; `node --check` on all JS;
+   `node web/tests/portal_logic_test.js` passes; `check-site.sh`, `check-public-auth.sh`,
+   `gen-site-data.py --check` pass.
+7. Before/after screenshots at 360, 768, 1280 and 1920 px for foundation `index.html`, `install.html`,
+   `developers.html`, `publishers.html`, portal `index.html` + `app.html` (preview fixtures), `/activate` and
+   the Keycloak login page show no unintended visual regression; intentional changes (Keycloak bg-mid/radius
+   alignment, WOFF2 rendering) are listed in the Result.
+8. `go test ./...` passes in `playos-marketplace` and `playos-cloud` (`internal/web/...`); identity
+   `run-tests.sh` is unaffected; Result section filled; roadmap/STATUS updated.
 
 ---
 
 ## Test Strategy
 
-- **Host checks:** token/drift scripts, `node --check`, existing Go tests, `check-public-auth.sh`, identity
-  `run-tests.sh`/theme check.
-- **Visual:** headless browser screenshots (Playwright or a documented `chromium --headless --screenshot`
-  pass) at the four widths before/after; reduced-motion emulation pass; pixel-diff review recorded in Result.
-- **Fonts:** check every page's rendered text has no fallback-font mismatch (font check via browser
-  `document.fonts.check` in a small script, or visual review of distinctive glyphs).
+- **Host checks:** token/drift scripts (both repos), cloud `go test ./internal/web/...`,
+  `python3 tools/build-fonts.py --check`, `node --check`, `node web/tests/portal_logic_test.js`,
+  `check-public-auth.sh`, `check-site.sh`, `gen-site-data.py --check`, `check-sprints.sh`, `mdbook build`.
+- **Browser:** headless Chromium smoke (as used in S142) on the static foundation site and portal preview:
+  `document.fonts.check` for the three faces, reduced-motion emulation (no animations/transitions, reveal
+  content visible), hover gating check (media emulation), S142 portal behaviour regression (URL state, offline
+  banner, handoff, scroll restore instant). Playwright/axe/Lighthouse CI wiring remains [S144](S144.md).
+- **Visual:** before/after screenshots (4 widths, 8 screens; the Keycloak page via the local identity stack or
+  rendered HTML) with pixel-diff review recorded in the Result.
 - **On device (ROG Ally):** none — web surfaces only. No hardware acceptance is claimed.
 
 ---
@@ -287,11 +447,13 @@ directories. Commit per task. Run tools/check-web-tokens.sh (new), bash tools/ch
 
 | Risk | Mitigation |
 |---|---|
-| Token refactor changes appearance subtly | before/after screenshot matrix at four widths; list intentional diffs in Result |
-| Vendored tokens drift between repos | pinned SHA-256 + drift check in both repos' CI |
-| WOFF2 conversion drops glyphs used in UI | explicit subset range + `document.fonts.check`/visual pass on every page |
-| Keycloak theme check becomes brittle | assert a small explicit table of literals, not full-file equality |
-| Motion changes hurt accessibility or performance | motion spec + reduced-motion tests + Lighthouse budget (S144 adds CI budgets) |
+| Token refactor changes appearance subtly or drops S141/S142 component colours | semantic tokens for every literal colour in both stylesheets; before/after screenshots at 4 widths; list intentional diffs |
+| Vendored tokens drift between repos | pinned SHA-256 constants + drift check in both repos' CI (+ workspace byte-compare) |
+| WOFF2 conversion drops glyphs used in UI | explicit subset range incl. arrows/dashes/symbols + TTFont coverage check + `document.fonts.check` in a headless pass |
+| Keycloak alignment causes an unexpected login visual change | small, listed changes only (bg-mid, radii); table-driven Go test; render the login page before/after |
+| Reduced-motion or scroll-driven changes break the S142 instant scroll restore | keep `scrollToInstant`; re-run the S142 browser scenario; guard scroll-driven rules with `no-preference` |
+| Preload or version bumps break checks/tests | update the 8 pages + `activateTmpl` + 3 portal pages + `portal_test.go` in the same commit; `check-site.sh` verifies referenced files exist |
+| BFF serves WOFF2 with the wrong MIME in minimal containers | verify `mime.TypeByExtension(".woff2")` and add `mime.AddExtensionType` guard in `internal/web` when empty |
 
 ---
 
