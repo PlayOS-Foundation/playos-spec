@@ -84,15 +84,13 @@ Boot Splash overlay (normal boot) → User Selection Screen (default after splas
     │  A on user / Guest / Add User → sign in (SetActiveProfile), or create then sign in
     │  X on a local user → Manage (rename, colour, delete)
     ▼
-Media Bar → Games Column (SCREEN_HOME)
+Home (SCREEN_HOME)
     │  A button → select game
     ▼
 Game Detail Screen
-    │  A button → launch
+    │  A button → launch (playos_trusted_launch_game)
     │  B button → back
-    ▼
-Launching Screen (spinner)
-    │  game becomes foreground → shell backgrounds
+    ├── game becomes foreground → shell backgrounds
     │
     [game running — shell alive but rendering stopped]
     │
@@ -166,16 +164,16 @@ Mouse and keyboard are not required for normal shell use. They may be used for d
 
 ## Game Discovery
 
-The shell scans `playos_storage_get_games_root()` on startup and on explicit refresh:
+The shell scans `playos_storage_get_games_path()` on startup and on explicit refresh:
 
 ```c
 // Pseudo-code
-const char *games_root = playos_storage_get_games_root();
-DIR *dir = opendir(games_root);
+const char *games_path = playos_storage_get_games_path();
+DIR *dir = opendir(games_path);
 while ((entry = readdir(dir))) {
     char manifest_path[PATH_MAX];
     snprintf(manifest_path, sizeof(manifest_path),
-             "%s/%s/manifest.json", games_root, entry->d_name);
+             "%s/%s/manifest.json", games_path, entry->d_name);
     GameManifest manifest;
     if (parse_manifest(manifest_path, &manifest) == 0) {
         game_list_add(&games, &manifest);
@@ -199,7 +197,7 @@ User selects "Launch" on game detail screen
     │
     ├── Shell sends LaunchGame via control IPC (playos-runtime client)
     │
-    ├── Shell transitions to "Launching" screen (spinner + game name)
+    ├── LaunchGameAck accepted — init spawns the game; shell marks it running
     │
     ├── Receives GameStarted event (async) — game PID is known
     │
