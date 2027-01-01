@@ -513,6 +513,7 @@ All ten tasks are implemented; the browser never receives a bearer token and the
 | `playos-spec`: `bash tools/check-sprints.sh`, `mdbook build` | 164/0; builds (2 pre-existing warnings Sprint-106/137) |
 | Local stack rehearsal (`identity/scripts/test-public-local.sh`, disposable compose stack + local TLS) | **PASS** — all sections incl. the new "publisher console marketplace proxy (Sprint 147)" block (freshly approved session has publisher role; proxy lists package/channels; dev channel toggle; S145 app metadata update + read; streamed multipart upload duplicate passthrough; `kind=app_metadata_update` audit filter; publisher 403 on admin audit; `invalid_metadata` passthrough) and the unchanged CLI publish/channels flow |
 | Marketplace Postgres integration test (`TEST_DATABASE_URL`, `postgres:16-alpine`) | **PASS** (`TestPostgresRepository`, incl. audit kind/actor/offset filter + paging assertions) |
+| Live VPS deploy (2027-01-01) | **PASS** — backup, pulls to the S147 commits, `accountd`/`web`/`marketplaced` rebuilt and healthy, `PLAYOS_WEB_MARKETPLACE_URL`/`PLAYOS_WEB_MAX_UPLOAD_BYTES` in `.env`, `app_metadata` migration table present; `public-smoke.sh` OK, `marketplace-smoke.sh` OK, `security-audit.sh` 0 failures/3 pre-existing warnings, `check-drift.sh` no drift; live `/publisher` serves `publisher.js?v=2`/`publish.css?v=2` and unauthenticated `/publisher/api/marketplace/packages` returns 401 `auth_required`; store `/api/v1/marketplace/meta.json`, `/app/<id>` SSR head + `/og.png` live. Live check found `/robots.txt` and `/sitemap.xml` 404 through Caddy (store site block mirrors an explicit path list); fixed by routing both to `marketplaced` in `identity/proxy/Caddyfile` + config check (`playos-cloud` `8104318`), redeployed, both now 200 |
 
 ### Decisions taken
 
@@ -533,10 +534,7 @@ All ten tasks are implemented; the browser never receives a bearer token and the
 
 ### Remaining / parked
 
-- Live VPS deploy of the new `web` env vars (`PLAYOS_WEB_MARKETPLACE_URL`,
-  `PLAYOS_WEB_MAX_UPLOAD_BYTES`) was not executed here; the disposable local compose stack
-  rehearsal passed.
-- Browser-side console walkthrough against a real stack (the Playwright suite uses the
-  `serveAuthHost` mock; the local rehearsal covers the BFF flows HTTP-level) remains a
-  manual/live step.
+- Manual browser walkthrough of the console against the live stack (the Playwright suite
+  uses the `serveAuthHost` mock; the local rehearsal and live smoke cover the BFF flows
+  HTTP-level) remains a manual step.
 - S148 (controller nav/demo/tour) is the next Lane R sprint.
