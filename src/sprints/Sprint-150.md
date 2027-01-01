@@ -11,11 +11,12 @@ surface with `?lang=de` (or switch in the footer) and gets the German draft whil
 English; `hreflang`/sitemap alternates and `lang` attributes are correct; dates/sizes render via `Intl`; and
 static/Playwright checks prove no missing keys, no broken layout at 360/1280 px, and a clean axe pass.
 
-**Status:** 🟡 Specified (2027-01-01) — implementation not started. Realigned 2027-01-01 after S145/S146 landed (bumped portal pins to portal.css?v=7/portal.js?v=6; recorded S146 SSR/OG/robots/sitemap/Lighthouse, portal strings and web-test fixture/test facts).
+**Status:** 🟡 Specified (2027-01-01) — implementation not started; implementation-ready (starts after S148/S149). Realigned 2027-01-01 after S147 landed (and against the S148/S149 rewrites: Foundation `publish.html` now pins `publisher.js?v=2`/`publish.css?v=2`; S148 adds `demo.html` → 11 full pages, smoke 23 / a11y 12 / visual 22, sitemap 10 URLs, and may bump `style.css`→`?v=6`/`site.js`→`?v=3`; S149 adds portal `i18n` sibling `sw.js`; verified cloud `/activate` pins `tokens.css?v=1`/`style.css?v=5`/`auth.css?v=3` in `internal/web/theme_tokens_test.go` ~lines 139–148 (forbids `style.css?v=4`); Keycloak theme has only `messages_en.properties` and no `locales` line; `identity/scripts/check-keycloak-messages.sh` absent; `account.yml` path filters include `identity/keycloak/**`; `identity.yml` runs `test-public-config.sh`; `web-test` has 31 tests (portal 13, detail 6, a11y 4, visual 8); portal pins `tokens.css?v=1`/`portal.css?v=7`/`portal.js?v=6`/`config.js?v=3`).
 
 **Sequencing:** Final phase of the public web experience track (`playos-foundation/docs/web-experience-propositions.md`
 §4.6 F7). Depends on S141 (Foundation pages), S142/S146 (Store portal strings), S143 (tokens/layout),
-S144 (web CI/Playwright/axe), S147 (publisher console). Follows the localization convention established for
+S144 (web CI/Playwright/axe), S147 (publisher console), and runs after S148 (`demo.html`/tour strings) and
+S149 (portal service worker + shelves). Follows the localization convention established for
 game assets by [S130](Sprint-130.md) (`assets/locales/<locale>.json` + `en.json` baseline/parity) adapted for
 static web surfaces. Touches `playos-foundation` (site + tools + docs), `playos-marketplace` (`web/`),
 `playos-cloud` (BFF templates + `publisher.js` strings live in foundation + Keycloak theme
@@ -34,23 +35,25 @@ cd ~/playos && for d in playos-foundation playos-marketplace playos-cloud playos
 
 Then read: the proposal doc (§4.6 F7, §3 principles), [S130](Sprint-130.md) + `playos-spec/src/sdk-assets-localization.md`
 (the locale convention and parity rules to mirror), `playos-foundation/site/*.html` +
-`site/assets/{auth.js,auth-redirect.js,config.js,publisher.js,site.js}` (all inline/external strings), `playos-foundation/docs/web-flow`
-docs (`web-motion.md`, `web-experience-propositions.md`), `playos-marketplace/web/assets/portal.js` and
+`site/assets/{auth.js,auth-redirect.js,config.js,publisher.js,site.js}` (all inline/external strings), `playos-foundation/docs/`
+(`web-motion.md`, `web-experience-propositions.md`), `playos-marketplace/web/assets/portal.js` and
 `web/*.html`, `playos-cloud/internal/web/server.go` (`activateTmpl` and error page strings),
 `playos-cloud/identity/keycloak/themes/playos/login/messages/messages_en.properties` + `template.ftl`, and
 [Sprints 141](Sprint-141.md), [142](Sprint-142.md), [143](Sprint-143.md), [144](Sprint-144.md),
-[146](Sprint-146.md), [147](Sprint-147.md).
+[146](Sprint-146.md), [147](Sprint-147.md), [148](Sprint-148.md), [149](Sprint-149.md).
 
 ### State of the world (condensed — still authoritative)
 
 - **All UI strings are hard-coded in English** across: Foundation HTML pages (10 full pages —
   `index.html`, `install.html`, `developers.html`, `publishers.html`, `privacy.html`, `terms.html`,
   `governance.html`, `brand.html`, `security.html`, `404.html`; 3 auth pages — `signin.html`, `signup.html`,
-  `publish.html`; no `demo.html`), external JS (`site/assets/{auth.js,auth-redirect.js,config.js,publisher.js,site.js}`)
-  and inline scripts (carousel, nav, i18n-less); Store portal HTML (`web/index.html`, `web/app.html`,
-  `web/notfound.html`) and `web/assets/portal.js` (strings written via `textContent`: errors, states, labels,
-  format helpers `formatSize`); BFF `/activate` inline Go template (`activateTmpl` in
-  `playos-cloud/internal/web/server.go`) and error page; Keycloak login theme
+  `publish.html`; **S148 adds `demo.html` as an 11th full/indexable page** with tour/lightbox/gamepad/demo
+  strings, so localize it too and expect 11 full pages + `CONTENT_PAGES` 11), external JS
+  (`site/assets/{auth.js,auth-redirect.js,config.js,publisher.js,site.js}` + S148's `gamepad.js`/`tour.js`/`demo.js`)
+  and inline scripts (carousel, nav, i18n-less; S148 may externalize the carousel into `tour.js`); Store
+  portal HTML (`web/index.html`, `web/app.html`, `web/notfound.html`) and `web/assets/portal.js` (strings
+  written via `textContent`: errors, states, labels, format helpers `formatSize`); BFF `/activate` inline Go
+  template (`activateTmpl` in `playos-cloud/internal/web/server.go`) and error page; Keycloak login theme
   (`identity/keycloak/themes/playos/login/{template.ftl,footer.ftl,messages/messages_en.properties,resources/css/playos.css}`).
 - S145/S146 landed the Store portal rich-detail and English SSR/SEO head: `portal_ssr.go` renders a static
   `<title>` with the `" — PlayOS Store"` suffix, a fallback `<meta name="description">`
@@ -62,20 +65,25 @@ docs (`web-motion.md`, `web-experience-propositions.md`), `playos-marketplace/we
   `safeScreenshotUrl`/`safeLinkUrl`/`parseAppDetail`/`fetchAppDetail`. `web-test/` runs a stdlib `serve.py`
   (serves `../web` plus catalog/meta/app-detail endpoints and `/auth/session`) with `tests/support.js`
   `installRoutes`/`openCatalog` and catalog fixtures, and 31 browser tests (portal 13, detail 6, a11y 4,
-  visual 8) plus mobile/desktop Lighthouse budgets; visual tests pin `reducedMotion:"reduce"`,
-  `timezoneId:"UTC"`, `locale:"en-US"`, fixed `2027-01-01T12:00:00Z` and `fullPage:false` for determinism.
+  visual 8) plus mobile/desktop Lighthouse budgets (`web-test/lighthouserc*.json` collect
+  `http://127.0.0.1:8142/`; CI starts `python3 serve.py 8142`); visual tests pin `reducedMotion:"reduce"`,
+  `timezoneId:"UTC"`, `locale:"en-US"`, fixed `2027-01-01T12:00:00Z` and `fullPage:false` for determinism —
+  keep `lang=en` explicit in baselines once i18n exists.
 - S130 establishes the game-asset locale convention `assets/locales/<locale>.json` with `en.json` as the
   baseline and parity validation (`playos asset check` `locale` findings: missing/extra keys, baseline
   presence). Web surfaces are static files served from two origins (`playos.dev`/Pages and the BFF `/srv/site`
   mount) plus `marketplaced`-embedded `web/`; none has a build step.
-- **Pinned asset versions:** Foundation `tokens.css?v=1` / `style.css?v=5` / `site.js?v=2` are asserted by
-  `tools/check_site.py`; `config.js?v=4` / `auth.js?v=4` / `auth-redirect.js?v=1` / `publisher.js?v=1` /
-  `publish.css?v=1` / `auth.css?v=2` are the page-linked versions (`check-public-auth.sh` requires
-  `config.js` on every page and runs `node --check` on every `site/assets/*.js`). Store portal
-  `tokens.css?v=1` / `portal.css?v=7` / `portal.js?v=6` / `config.js?v=3` are asserted in
-  `internal/httpapi/portal_test.go`; BFF `/activate` `tokens.css?v=1` / `style.css?v=5` / `auth.css?v=3` are
-  asserted in `playos-cloud/internal/web/theme_tokens_test.go` (which forbids `style.css?v=4`). Bump every
-  touched version in all referencing pages plus its asserting test.
+- **Pinned asset versions (as of S147; re-read after S148/S149 land):** Foundation `tokens.css?v=1` /
+  `style.css?v=5` / `site.js?v=2` are asserted by `tools/check_site.py` (S148 bumps `style.css`→`?v=6`, maybe
+  `site.js`→`?v=3` — update the checker and all 13 pages); `config.js?v=4` / `auth.js?v=4` /
+  `auth-redirect.js?v=1` / `publisher.js?v=2` / `publish.css?v=2` / `auth.css?v=2` are the page-linked
+  versions (`check-public-auth.sh` requires `config.js` on every page and runs `node --check` on every
+  `site/assets/*.js`); new S148/S150 scripts (`site/assets/i18n.js`, gamepad/tour/demo) will add `?v=1`.
+  Store portal `tokens.css?v=1` / `portal.css?v=7` / `portal.js?v=6` / `config.js?v=3` are asserted in
+  `internal/httpapi/portal_test.go` (S149 bumps them with its portal changes); BFF `/activate`
+  `tokens.css?v=1` / `style.css?v=5` / `auth.css?v=3` are asserted in
+  `playos-cloud/internal/web/theme_tokens_test.go` (~lines 139–148, which forbids `style.css?v=4`). Bump
+  every touched version in all referencing pages plus its asserting test.
 - The portal CSP is `script-src 'self'` (inline scripts are not used in the portal HTML; `config.js` and
   `portal.js` are external). Foundation pages have inline scripts today (no CSP meta on Pages; BFF-served pages
   don't set a CSP meta). Locale data must be loaded with same-origin `fetch` of committed JSON files (or
@@ -116,8 +124,8 @@ docs (`web-motion.md`, `web-experience-propositions.md`), `playos-marketplace/we
   `.skip-link`, a single `<main id="main">`, exactly one `h1`, GoatCounter and `site.js?v=2` on each full page,
   and treats any other top-level `*.html` as an unclassified-page failure — so localization must be a runtime
   `?lang=` swap (JS sets `document.documentElement.lang`), no per-locale static HTML files, and keep static
-  `lang="en"` intact; its sitemap validator checks an exact 9-URL `<loc>` set, so `<xhtml:link>` hreflang
-  alternates require extending that validator (plus `xmlns:xhtml`).
+  `lang="en"` intact; its sitemap validator checks an exact `<loc>` set (9 URLs now, **10 after S148 adds
+  `demo.html`**), so `<xhtml:link>` hreflang alternates require extending that validator (plus `xmlns:xhtml`).
 - **Portal + Foundation share text concepts but separate origins/files:** keep per-repo locale files
   (`playos-foundation/site/i18n/<locale>.json`, `playos-marketplace/web/i18n/<locale>.json`,
   `playos-cloud` template strings via a small JSON or Go map) — no cross-origin fetch; a shared key-naming
@@ -129,11 +137,17 @@ docs (`web-motion.md`, `web-experience-propositions.md`), `playos-marketplace/we
   error; extra keys = error or warning), no empty values, matching placeholder sets (`{name}` in en must exist
   in de), valid JSON, sorted keys for determinism. Mirror the S130 `locale.parity` semantics.
 - **Keycloak theme messages:** Keycloak resolves its own `messages_<lang>.properties` from the theme's
-  `login/messages/`; this theme's `theme.properties` currently has no `locales` line, so add `locales=en,de`
-  alongside `messages/messages_de.properties`. Parity between `messages_en.properties` and every
-  `messages_*.properties` is checked by `identity/scripts/check-keycloak-messages.sh` in CI (decision 6) —
-  there is no such check today. The device-flow activation page (`/activate`) is our Go template, not
-  Keycloak — localize it separately.
+  `login/messages/`; this theme (`identity/keycloak/themes/playos/login/`) has only `messages_en.properties`
+  and `theme.properties` has no `locales` line, so add `locales=en,de` alongside
+  `template.ftl`/`footer.ftl`. Parity between `messages_en.properties` and every `messages_*.properties` is
+  checked by `identity/scripts/check-keycloak-messages.sh` in CI (decision 6) — there is no such check today.
+  Wire it into `identity.yml` (alongside the existing `test-public-config.sh` step) and `account.yml` (path
+  filters already include `identity/keycloak/**`). The device-flow activation page (`/activate`) is our Go
+  template, not Keycloak — localize it separately.
+- **Portal `notfound.html` cannot run a script:** its CSP is `script-src 'none'` (and it loads only
+  tokens/portal.css), so runtime `i18n.js` cannot translate it — keep the themed 404 in English (document it
+  in `docs/web-i18n.md`/`marketplace.md`) unless a deliberate CSP decision adds a locale-aware 404 route;
+  index/app are the localized portal pages.
 - **Plurals/ordering:** simple key-value substitution; for plural counts use explicit keys
   (`result.one`/`result.many`) rather than a plural engine; document that RTL is out of scope for this sprint.
 - **Screenshots/OG/meta** stay English for now (static assets); the portal's SSR head (`portal_ssr.go`:
@@ -293,7 +307,7 @@ pages link `hreflang` alternates in `<head>` when a language switcher is present
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S150-T1 | Foundation i18n runtime + `en.json` extraction + `data-i18n` annotations for the 10 full + 3 auth pages (no demo.html) | `playos-foundation` | not started |
+| S150-T1 | Foundation i18n runtime + `en.json` extraction + `data-i18n` annotations for the 11 full pages (incl. S148 `demo.html`) + 3 auth pages + S148 tour/lightbox/gamepad strings | `playos-foundation` | not started |
 | S150-T2 | Locale selection (`?lang=`, localStorage, browser), `<html lang>`, switcher, hreflang + sitemap alternates, layout checks | `playos-foundation` | not started |
 | S150-T3 | `tools/i18n-check.py` (parity/placeholders/scan) + CI wiring + `docs/web-i18n.md` | `playos-foundation` | not started |
 | S150-T4 | Store portal i18n: `web/i18n/{en,de}.json`, loader integration, dynamic/state strings, Intl formatting | `playos-marketplace` | not started |

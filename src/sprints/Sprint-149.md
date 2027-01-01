@@ -12,7 +12,7 @@ last catalog/meta offline; download counts are recorded server-side (aggregate, 
 in the publisher console package list and an additive stats endpoint; OpenAPI, spec docs and tests move with
 the changes.
 
-**Status:** 🟡 Specified (2027-01-01) — implementation not started. Realigned 2027-01-01 after S145/S146 landed (S145 metadata views + migration `0004_app_metadata.sql` + `app_metadata_update` audit; S146 SSR app head + per-app OG images + robots/sitemap + portal Lighthouse budgets and the asset-version bump to `portal.css?v=7`/`portal.js?v=6`).
+**Status:** 🟡 Specified (2027-01-01) — implementation not started; implementation-ready. Realigned 2027-01-01 after S147 landed and was deployed (verified against the current tree: S147 console + BFF `/publisher/api/marketplace/*` proxy exist and are live; **the store host's `identity/proxy/Caddyfile` mirrors an explicit path list** — `/api/v1/marketplace/*`, `/packages/*`, `/deltas/*`, `/healthz`, `/assets/*`, `/app.html`, `/app/*`, `/robots.txt`, `/sitemap.xml`, `/`, `/index.html`, fallback 404 — so a root-level **`/sw.js` must be added there + to `test-public-config.sh`** or it 404s publicly (the S147 deploy fixed `/robots.txt`/`/sitemap.xml` the same way, `playos-cloud` `8104318`); `handleDownload` uses `http.ServeContent` and serves both `.gpk` and `icon.png`; package routes dispatch `case 3` subpaths (publish/unpublish/deltas/metadata/channels) so `stats` slots in there; `meta.json` entries carry `updated_at` (New shelf is feasible); portal pins `tokens.css?v=1`/`portal.css?v=7`/`portal.js?v=6`/`config.js?v=3`; `web-test` has 31 tests and LHCI runs `serve.py 8142`).
 
 **Sequencing:** Phase 3 of the public web experience track (`playos-foundation/docs/web-experience-propositions.md`
 §4.2 B7[offline], B12, §4.3 C admin stats, §4.7 featured/store identity/publisher profile rows, §8 Q4/Q8).
@@ -45,24 +45,49 @@ Then read: the proposal doc (§4.2 B7/B12, §4.3, §4.7, §8 Q4/Q8), `playos-mar
 ### State of the world (condensed — still authoritative)
 
 - `GET /api/v1/marketplace/store` returns `{ok, store_id, name, public_key, public_key_fingerprint,
-  catalog_url, api_base, status}`; `store_id`/`name` come from `PLAYOS_MARKETPLACE_STORE_ID`/`STORE_NAME`
-  env; `PLAYOS_MARKETPLACE_PUBLIC_BASE_URL` exists. The portal uses store name/fingerprint since S142.
-- `marketplaced` serves packages via `GET /packages/{app_id}/{version}/{filename}` (`handleDownload`), the
-  signed catalog (`handleCatalog`), `deltas.json`, the portal (`/`, `/app/<id>`, `/app/<id>/og.png`,
-  `/assets/*`; S146 adds `robots.txt`, `sitemap.xml`, the SSR app head and per-app OG images), and the
-  publisher/admin API. Storage is Postgres (`internal/market`,
+  catalog_url, api_base, status}` (`handleStore`, `internal/httpapi/server.go:465`); `store_id`/`name` come
+  from `PLAYOS_MARKETPLACE_STORE_ID`/`PLAYOS_MARKETPLACE_STORE_NAME` (`internal/config/config.go`;
+  `StoreName` default `PlayOS Store`); `PLAYOS_MARKETPLACE_PUBLIC_BASE_URL` exists. The portal uses store
+  name/fingerprint since S142.
+- `marketplaced` serves packages via `GET /packages/{app_id}/{version}/{filename}` (`handleDownload`,
+  `server.go:2021`: `http.ServeContent` with ETag for `.gpk`, also serves `icon.png`; handles GET/HEAD/Range/
+  conditional requests), the signed catalog (`handleCatalog`), `deltas.json`, the portal (`/`, `/app/<id>`,
+  `/app/<id>/og.png`, `/assets/*`; S146 adds `robots.txt`, `sitemap.xml`, the SSR app head and per-app OG
+  images), and the publisher/admin API. Storage is Postgres (`internal/market`,
   migrations in `internal/market/migrations/`: 0001 marketplace, 0002 deltas, 0003 channels, 0004 app metadata
-  from S145) + filesystem under `PLAYOS_MARKETPLACE_DATA_DIR=/srv/marketplace`.
+  from S145; S146/S147 added none) + filesystem under `PLAYOS_MARKETPLACE_DATA_DIR=/srv/marketplace`.
+- Package API route dispatch (`server.go:186`+): `/api/v1/marketplace/packages/{app}/{ver}` (`case 2`),
+  `.../{app}/{ver}/{publish|unpublish|deltas|metadata|channels}` (`case 3`), `.../channels/{ch}/{publish|unpublish}`
+  (`case 5`) — `stats` is a new `case 3` subpath (`GET`, owner/admin via `requireIdentity`).
 - Package metadata already includes `publisher_id`, `publisher_name`, `release_notes`, `categories`,
-  `updated_at`, `published_at`, `channels`; S145 adds `meta.json` and extended `/apps/{app_id}` with
-  `screenshots` (external/store URLs, no upload pipeline).
-- The publisher console from S147 has tabs Overview/Packages/Upload/Profile/Admin and BFF proxy routes under
-  `/publisher/api/marketplace/*` with server-side session tokens, role checks and same-origin CSRF guards.
+  `updated_at`, `published_at`, `channels`; S145 adds `meta.json` (per-app entries include `type`, `name`,
+  `description`, `icon_url`, `publisher`, `categories`, **`updated_at`** — usable for the "New" shelf) and
+  extended `/apps/{app_id}` with `screenshots` (external/store URLs, no upload pipeline). `packageDTO`
+  (`server.go:603`) is shared by the package list and detail handlers.
+- The S147 publisher console is live at `https://auth.playos.dev/publisher`: tabs Overview/Packages/Upload/
+  Profile + admin Applications/Audit, served through the BFF `/publisher/api/marketplace/*` proxy (server-side
+  session tokens, role checks, same-origin CSRF) and the additive `GET /publisher/api/marketplace/apps/{app}`
+  route. Its Packages tab renders `packageDTO` rows (status/channels/size) where a downloads figure fits.
 - The portal currently has no service worker; S142 added a localStorage catalog cache with ETag revalidation
   and an offline banner. `marketplaced` serves `/assets/*` with content types (`portalAssetContentType` knows
-  `woff2` etc.) and 1-day cache for assets, no-cache for `config.js` HTML.
-- `marketplace_audit` records admin/publisher actions (`handleAuditList`); `GET admin/audit` is admin-only.
-  There are no download counters or featured/store-config tables today.
+  `woff2` etc.) and 1-day cache for assets, no-cache for `config.js`/HTML. The portal HTML pins
+  `/assets/tokens.css?v=1`, `/assets/portal.css?v=7`, `/assets/config.js?v=3`, `/assets/portal.js?v=6`
+  (index.html:20–23, app.html:21–24; notfound.html loads tokens/portal.css only and has CSP
+  `script-src 'none'`).
+- **Store host routing (S147 deploy finding):** `playos-cloud/identity/proxy/Caddyfile` store block only
+  proxies listed prefixes (`/api/v1/marketplace/*`, `/packages/*`, `/deltas/*`, `/healthz`, `/assets/*`,
+  `/app.html`, `/app/*`, `/robots.txt`, `/sitemap.xml`, `/`, `/index.html`; anything else → 404). Any new
+  root-level path (`/sw.js`) needs a `handle` block there plus a line in
+  `playos-cloud/identity/scripts/test-public-config.sh`; `/api/v1/marketplace/featured.json` and
+  `/api/v1/marketplace/packages/{app}/{ver}/stats` are already covered by `/api/v1/marketplace/*`.
+- `marketplace_audit` records admin/publisher actions (`handleAuditList`, S147 added `kind`/`actor_sub`/
+  `offset`); `GET admin/audit` is admin-only. There are no download counters or featured/store-config tables
+  today.
+- **Portal browser tests:** 31 Playwright tests in 4 files — `portal.spec.js` 13, `detail.spec.js` 6,
+  `a11y.spec.js` 4, `visual.spec.js` 8 (catalog/front/detail/404 × desktop+mobile) — against
+  `web-test/serve.py 8142` (also the LHCI server command in `marketplace-verify.yml`; both
+  `web-test/lighthouserc.json` and `lighthouserc.desktop.json` collect `http://127.0.0.1:8142/`);
+  `web-test/tests/support.js` routes `/api/v1/marketplace/{store,meta.json,apps/*}`.
 
 ### Gotchas that will cost hours
 
@@ -109,7 +134,10 @@ Then read: the proposal doc (§4.2 B7/B12, §4.3, §4.7, §8 Q4/Q8), `playos-mar
 - **Download counting must not break downloads or inflate on range/retries:** count on a successful full
   response (`GET`, status 200, not `HEAD`, not a 416/404), increment best-effort (failure to count must never
   fail the download), dedupe per request not per byte; document that counts are approximate aggregate
-  downloads, not unique players. Do not record IPs/user agents or anything personal.
+  downloads, not unique players. Do not record IPs/user agents or anything personal. `handleDownload` serves
+  the file through `http.ServeContent`, so count only for the `.gpk` filename (`filename == expectedGpk`),
+  never for `icon.png`, and skip requests with a `Range` header (206) or a matching `If-None-Match` (304);
+  fire the increment after `ServeContent` returns (or around it) without touching the response/error path.
 - **Privacy:** stats are aggregate only; publisher sees only their own packages (owner check); admin sees
   counts; no per-player data exists. Document in `playos-spec` and (if relevant) the privacy page.
 - **Featured list must only reference real published apps:** validate on write and filter on read (unpublished
@@ -123,14 +151,30 @@ Then read: the proposal doc (§4.2 B7/B12, §4.3, §4.7, §8 Q4/Q8), `playos-mar
 - **Two repository implementations:** add new store methods to the `market.Repository` interface **and** both
   `PostgresRepository` and `MemoryRepository` in `internal/market/market.go` (handler tests use the memory
   repository).
-- **The service worker must be embedded:** `web/embed.go` lists `index.html app.html notfound.html assets` in
-  its `//go:embed` directive — a root `sw.js` must be added to that directive (or lived at `assets/sw.js` and
-  registered with `scope: '/'`, which the `Service-Worker-Allowed: /` header enables) so `handlePortalAsset`
-  can serve it. `default-src 'self'` already allows a same-origin worker, so no CSP edit is strictly
-  required; if you add an explicit `worker-src 'self'`, do it only in `index.html` + `app.html` (never
-  `notfound.html`) and keep `internal/httpapi/portal_test.go` in sync.
-- **Console featured management is admin-only**; it goes through a new BFF proxy route (S147 pattern) with
-  CSRF and role checks; the portal shelf renders it only when present.
+- **The service worker must be embedded AND routed:** `web/embed.go` lists
+  `index.html app.html notfound.html assets` in its `//go:embed` directive — a root `sw.js` must be added to
+  that directive and to the route dispatch in `internal/httpapi/server.go` (served by `handlePortalAsset` or a
+  dedicated handler with `Content-Type: text/javascript`, `Cache-Control: no-cache`,
+  `Service-Worker-Allowed: /`), and **`playos-cloud/identity/proxy/Caddyfile` must proxy `/sw.js` to
+  `marketplaced`** (the store site block is an explicit path allowlist; without a `handle /sw.js` block the
+  live worker 404s — add a matching check to `identity/scripts/test-public-config.sh`). `default-src 'self'`
+  already allows a same-origin worker, so no CSP edit is strictly required; if you add an explicit
+  `worker-src 'self'`, do it only in `index.html` + `app.html` (never `notfound.html`, whose CSP is
+  `script-src 'none'`) and keep `internal/httpapi/portal_test.go` in sync (CSP assertions live around
+  lines 226–270, incl. `connect-src 'self' https://auth.playos.dev;` at ~lines 231 and 265).
+- **Console featured management is admin-only**; it goes through a new BFF proxy route in the S147 namespace
+  — use `GET/PUT /publisher/api/marketplace/admin/featured` (admin role, `sameOriginWrite` CSRF on PUT,
+  path/body validation, 503 `unsupported` when `MarketplaceURL` is empty) added to
+  `playos-cloud/internal/web/{server.go,marketplace.go}` plus `marketplace_test.go`; the portal shelf renders
+  it only when present. `downloads` on the package list needs no extra BFF route (the S147
+  `GET /publisher/api/marketplace/packages` proxy already forwards the marketplace JSON), but `packageDTO` is
+  shared with the detail handler — only expose `downloads` when the caller is the owner or an admin.
+- **Store env documentation lives in four places:** `playos-marketplace/docs/selfhost.md` (env table),
+  `docs/vps-deploy.md`, `deploy/docker-compose.dev.yml`, and `playos-cloud/identity/docker-compose.yml` +
+  `identity/.env.example` (the official stack sets `PLAYOS_MARKETPLACE_STORE_ID`/`STORE_NAME` there at ~lines
+  324–325 / 74–75). New optional envs (`STORE_DESCRIPTION`, `STORE_HOMEPAGE`, `STORE_ACCENT`,
+  `STORE_LOGO_URL`) should be documented with safe defaults; add them to `.env.example` and
+  `test-public-config.sh` only if they are added to compose.
 - **Existing tests and checks are the contract:**
   - Marketplace: `go test ./...`, `node web/tests/portal_logic_test.js` (Node logic test; `portal.js` exports its pure helpers on
     `module.exports`),
@@ -271,8 +315,8 @@ self.addEventListener('fetch', (event) => {
 
 | Repo | Work |
 |---|---|
-| `playos-marketplace` | migration `0005_store_featured.sql`; `internal/market` store/config/featured/stats methods; `internal/httpapi` store fields, featured endpoints, stats, package list `downloads`, `/sw.js` route + content type; `web/assets/portal.js` shelves + store theming; `web/sw.js` (or embedded asset); `web/assets/portal.css` shelves; `api/marketplace-v1.yaml`; tests |
-| `playos-cloud` | BFF proxy routes for featured (admin) and package stats if needed by the console; env/compose notes if any; tests |
+| `playos-marketplace` | migration `0005_store_featured.sql` + `0006_package_downloads.sql`; `internal/market` store/config/featured/stats methods (interface + Postgres + memory); `internal/httpapi` store fields, featured endpoints, stats, package list `downloads`, `/sw.js` route + content type + `web/embed.go`; `web/assets/portal.js` shelves + store theming; `web/sw.js`; `web/assets/portal.css` shelves; `api/marketplace-v1.yaml`; docs (`selfhost.md`, `vps-deploy.md`, `deploy/docker-compose.dev.yml`); tests |
+| `playos-cloud` | BFF proxy route `GET/PUT /publisher/api/marketplace/admin/featured` (+ tests in `marketplace_test.go`); **`identity/proxy/Caddyfile` `handle /sw.js` route + `identity/scripts/test-public-config.sh` check**; optional store env vars in `identity/docker-compose.yml` + `.env.example`; tests |
 | `playos-foundation` | `site/assets/publisher.js` downloads display + Admin Featured panel; `publish.css`; checks |
 | `playos-spec` | `marketplace.md`/`store-client.md` updates; Sprint 149 Result; roadmap row |
 | `playos-memorymap` | `STATUS.md` update at close-out |
