@@ -20,14 +20,15 @@ src/
 ├── build-guide.md              ← Buildroot / br2-external guide
 ├── kernel-config.md            ← Kernel kconfig reference
 ├── dev-environment.md          ← QEMU dev setup, USB boot
-├── testing.md                  ← 7-layer CI strategy
+├── testing.md                  ← 7-layer CI strategy + S135 host session-smoke layer
+├── desktop-session.md          ← Sprint 135 desktop-hosted PlayOS session contract
 ├── post-mvp.md                 ← Post-MVP feature backlog
 ├── sprints/
 │   ├── roadmap.md              ← MVP criteria and sprint table
 │   ├── _TEMPLATE.md            ← sprint document shape (copy it; not a book page)
-│   └── Sprint-0.md … Sprint-27.md
+│   └── Sprint-0.md … Sprint-136.md
 └── adr/
-    └── ADR-0001.md … ADR-0013.md
+    └── ADR-0001.md … ADR-0027.md
 ```
 
 ## What to Read Before Making Changes
