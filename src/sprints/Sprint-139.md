@@ -9,8 +9,9 @@ performance profiling parity where it is cheap, or park it explicitly.
 
 **Primary outcome:** `playos test <game> --acceptance [--report FILE] [--json]` (and the
 matching `playos mcp` tool from S137) returns one JSON object/report with
-`tiers.acceptance` and an `acceptance` step list (`validate`, `check`, `build:session`,
-`session_smoke`, `screenshot`, `package_verify`, optional `host_profile`) with
+`tiers.acceptance` and an `acceptance` step list (`validate`, `check`, `asset_check`
+(S130), `build:session`, `session_smoke`, `screenshot`, `package_verify`, optional
+`host_profile`) with
 `pass`/`fail`/`warn`/`parked`/`skip` statuses and evidence (paths/hashes/log excerpts);
 exit `0` only when required steps pass; missing headless display/Weston is reported as
 `parked` with `completed: false` rather than a silent pass. Broken-game fixtures fail
@@ -135,8 +136,8 @@ wiring, fixtures, tests, docs, checker), playos-spec (testing/report docs, SUMMA
 roadmap), playos-skills; close-out is coordinator-owned. No image/kernel/ABI change.
 
 DELIVERABLE: `playos test <game> --acceptance [--report FILE] [--json]` with deterministic
-`playos-acceptance-v1` steps (validate, check, build:session, session_smoke, screenshot,
-package_verify, optional host_profile), headless-Weston auto-support with honest parked/
+`playos-acceptance-v1` steps (validate, check, asset_check, build:session, session_smoke,
+screenshot, package_verify, optional host_profile), headless-Weston auto-support with honest parked/
 skip states and `--require-session`/strict behavior, screenshot sanity checks, broken-game
 fixtures, MCP parity via S137, docs/checker/skills updates.
 
@@ -153,7 +154,8 @@ checks and mdbook before finishing.
    [--screenshot FILE | --screenshot-dir DIR] [--require-session] [--keep]
    [--report FILE] [--json]` (name/signatures may add aliases but must keep existing
    `playos test` fields/flags working). It runs: `validate`/`check` (S122 contract
-   checks), `build:session` (S135 profile), `session_smoke` (headless Weston auto-start
+   checks), `asset_check` (S130 `playos asset check --json`; error findings fail the
+   step), `build:session` (S135 profile), `session_smoke` (headless Weston auto-start
    when no `WAYLAND_DISPLAY`; `playos session <dir> --launch --timeout … --json` with
    positive assertions: shell ready log, `GameStarted`/`GameSurfaceReady`, clean exit/
    `GameExited` or graceful timeout-terminate, exit codes 0), `screenshot` (via S137's
@@ -200,6 +202,7 @@ checks and mdbook before finishing.
 ```text
 playos test <game> --acceptance --report r.json --json
   ├─ validate / check            (S122 static + secrets/forbidden runtime)
+  ├─ asset_check                 (S130 playos asset check --json; errors fail the step)
   ├─ build:session               (S135 host profile)
   ├─ session_smoke               (headless Weston or parent display; S135 session)
   │     assert: shell ready, GameSurfaceReady/GameStarted, clean exit, exit codes 0
@@ -234,7 +237,7 @@ required step fails; with `--require-session`, `parked` session/screenshot also 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
 | S139-T1 | Specify `playos-acceptance-v1` report + step statuses/CLI flags/headless/fixture contract; update `testing.md` + SUMMARY/roadmap | `playos-spec` | not started |
-| S139-T2 | Implement acceptance runner steps (`validate`/`check`/`build:session`/`session_smoke`/`screenshot`/`package_verify`) + report extension, bounded timeouts and process cleanup | `playos-tools` | not started |
+| S139-T2 | Implement acceptance runner steps (`validate`/`check`/`asset_check`/`build:session`/`session_smoke`/`screenshot`/`package_verify`) + report extension, bounded timeouts and process cleanup | `playos-tools` | not started |
 | S139-T3 | Headless display manager (parent `WAYLAND_DISPLAY` or private headless Weston, temp runtime dir) + honest `parked`/`--require-session` semantics + tests | `playos-tools` | not started |
 | S139-T4 | Screenshot validation (stdout path/metadata from S137 capture, PNG IHDR dims/byte floor, bounded evidence) + broken fixture coverage | `playos-tools` | not started |
 | S139-T5 | Good/broken fixture projects + end-to-end acceptance evidence (real headless Weston when available, fakes otherwise) + `playos report` failure hint (S131) + optional host profile parity or park note | `playos-tools` | not started |
@@ -246,8 +249,9 @@ required step fails; with `--require-session`, `parked` session/screenshot also 
 ## Acceptance Criteria (exit)
 
 1. `playos test <good-fixture> --acceptance --report FILE --json` returns a deterministic
-   `playos-acceptance-v1` object (steps `validate`, `check`, `build:session`,
-   `session_smoke`, `screenshot`, `package_verify`, optional `host_profile`) with
+   `playos-acceptance-v1` object (steps `validate`, `check`, `asset_check`,
+   `build:session`, `session_smoke`, `screenshot`, `package_verify`, optional
+   `host_profile`) with
    `tiers.acceptance` in `playos-test-report-v1`; required steps pass, exit 0; existing
    `playos test`/`check` fields/flags unchanged.
 2. With a parent `WAYLAND_DISPLAY` or headless Weston, the session step actually runs:
@@ -258,7 +262,7 @@ required step fails; with `--require-session`, `parked` session/screenshot also 
    `completed:false`; default exit/report does not claim full pass; `--require-session`
    makes the run fail with a clear step message.
 4. Broken fixtures fail with actionable step-level messages (missing first frame/hang/
-   timeout, crash/early exit, bad manifest/icon, forbidden runtime path, invalid
+   timeout, crash/early exit, bad manifest/icon/asset, forbidden runtime path, invalid
    package) and non-zero exit; timeouts bound the run.
 5. S137 MCP parity exposes the same acceptance option/result (S139 extends `sdk_test`
    schema); the S131 `playos report` hint appears on failure.
