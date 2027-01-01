@@ -178,8 +178,9 @@ declarative game recipes with seeded procedural asset/level generators, and one
 deterministic acceptance verdict.  
 **Sprints:** [Sprint 130 — Asset, Audio and Localization Pipeline](sprints/Sprint-130.md)
 (**done 2027-01-01**), [Sprint 137 — Agent-Native SDK Surface](sprints/Sprint-137.md)
-(**done 2027-01-01**), [Sprint 138 — Game Recipes and Procedural Content Kit](sprints/Sprint-138.md),
-[Sprint 139 — Generated-Game Acceptance Kit](sprints/Sprint-139.md) (both **specified
+(**done 2027-01-01**), [Sprint 138 — Game Recipes and Procedural Content Kit](sprints/Sprint-138.md)
+(**specified 2027-01-01; implementation-ready reviewed 2027-01-01**, next),
+[Sprint 139 — Generated-Game Acceptance Kit](sprints/Sprint-139.md) (**specified
 2027-01-01**, not started), and [Sprint 131 — Crash Reporting, Diagnostics and Support
 Bundles](sprints/Sprint-131.md) (optional, updated for the track).  
 **Recommended order:** S130 (done 2027-01-01) → S137 (done 2027-01-01; context/explain,
