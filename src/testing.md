@@ -22,6 +22,18 @@ host session-smoke layer for the desktop-hosted PlayOS session (Sprint 135):
 **Layers 1–5 run on every PR and push to `main`.**  
 **Layers 6–7 run on release candidates and scheduled nightly builds.**
 
+**Web browser quality gates (Sprint 144):** the public web surfaces carry committed Playwright
+suites whose tooling is dev/CI-only and lives outside the shipped trees —
+`playos-foundation/tools/web/` (smoke, axe WCAG 2 A/AA + 2.2 AA, visual baselines, external
+`links.py`, Lighthouse budgets against a local static server) run by
+`playos-foundation/.github/workflows/web-verify.yml`; `playos-marketplace/web-test/` (portal smoke
+against `fixtures/catalog.json`, axe, visual baselines) run by `marketplace-verify.yml`; and
+`playos-cloud/tools/webtest/` (axe + smoke on `/activate` and `/publisher` signed out against a
+locally started `cmd/web`) run by the `web-pages` job in `account.yml`. axe must report 0
+serious/critical; Lighthouse budgets are performance ≥ 0.85, accessibility ≥ 0.95,
+best-practices ≥ 0.90, SEO ≥ 0.90, LCP ≤ 2.0 s, CLS ≤ 0.05, TBT ≤ 200 ms, JS ≤ 80 KB, CSS ≤ 50 KB,
+image ≤ 800 KB. Visual baselines are refreshed only with evidence recorded in the sprint Result.
+
 **Performance regression (Sprint 64):** dev images run `bench-smoke` nightly and `bench-full`
 weekly through `playos-refdistro/.github/workflows/device-bench.yml` against the checked-in
 `baselines/ally-1080p.json` (tolerances 10% / 5 °C). QEMU/emulator runs validate schema and
