@@ -22,6 +22,7 @@ src/
 ├── dev-environment.md          ← QEMU dev setup, USB boot
 ├── testing.md                  ← 7-layer CI strategy + S135 host session-smoke layer
 ├── desktop-session.md          ← Sprint 135 desktop-hosted PlayOS session contract
+├── sdk-assets-localization.md  ← Sprint 130 asset/audio/shader/localization contract
 ├── post-mvp.md                 ← Post-MVP feature backlog
 ├── sprints/
 │   ├── roadmap.md              ← MVP criteria and sprint table

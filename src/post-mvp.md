@@ -176,11 +176,15 @@ ship PlayOS games from a compact machine contract: a bounded SDK context, docume
 error/check codes, a per-project `AGENTS.md`, an SDK MCP server, headless preview capture,
 declarative game recipes with seeded procedural asset/level generators, and one
 deterministic acceptance verdict.  
-**Sprints:** [Sprint 137 — Agent-Native SDK Surface](sprints/Sprint-137.md),
+**Sprints:** [Sprint 130 — Asset, Audio and Localization Pipeline](sprints/Sprint-130.md)
+(**done 2027-01-01**), [Sprint 137 — Agent-Native SDK Surface](sprints/Sprint-137.md),
 [Sprint 138 — Game Recipes and Procedural Content Kit](sprints/Sprint-138.md),
 [Sprint 139 — Generated-Game Acceptance Kit](sprints/Sprint-139.md) (all **specified
-2027-01-01**, not started); S130 and S131 are updated as part of the same track.  
-**Recommended order:** S130 → S137 → S138 → S131 → S139 (S130 lands first so the agent surface catalogues/exposes asset checks; S137 then adds context/MCP; S138 extends it; S131 adds crash tools; S139 verifies end-to-end).  
+2027-01-01**, not started), and [Sprint 131 — Crash Reporting, Diagnostics and Support
+Bundles](sprints/Sprint-131.md) (optional, updated for the track).  
+**Recommended order:** S130 (done 2027-01-01) → S137 → S138 → S131 → S139 (S137 adds
+context/MCP over the existing asset check; S138 extends it; S131 adds crash tools; S139
+verifies end-to-end).  
 **Depends on:** existing CLI/check/test/report contracts (S91/S122/S123/S128), the
 desktop-hosted session (S135) for headless verification, and the asset/localization rules
 (S130). No OS image/runtime/ABI change.

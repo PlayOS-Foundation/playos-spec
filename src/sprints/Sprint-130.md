@@ -15,9 +15,8 @@ audio headers, shader/SPIR-V sanity, locale JSON/parity) and reports determinist
 generated CI and [Sprint 139](Sprint-139.md) acceptance consume the check; no new runtime
 dependency is required (stdlib-only static analysis, no external tools invoked).
 
-**Status:** 🟡 Specified (2026-12-28; updated 2027-01-01 for the agent-native track) —
-implementation not started. **Implementation-ready (reviewed 2027-01-01)** — start with
-S130-T1; all decisions below are locked.
+**Status:** 🟢 Done (2027-01-01) — implemented and tested (host); decisions below are
+locked.
 
 **Sequencing:** Recommended order in the agent-native track: **S130 (this sprint) →
 S137 (agent surface) → S138 (recipes + procedural content kit) → S131 (crash/diagnostics)
@@ -369,12 +368,12 @@ playos-skills/
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S130-T1 | Lock contract in docs: `playos-asset-check-v1` schema, finding IDs/severities, caps/bounds, locale convention, icon/audio/shader rules; create `docs/assets.md` + spec cross-ref; no manifest schema change | `playos-tools`, `playos-spec` | not started |
-| S130-T2 | Implement stdlib `asset.py`: manifest/path checks, PNG/JPEG header parse, audio headers, shader/SPIR-V static checks, locale JSON/parity, caps, deterministic sorting, `write_report` + `run_asset_check` | `playos-tools` | not started |
-| S130-T3 | Wire `playos asset check [dir] [--json] [--report FILE]` in `cli.py` (`asset` subparser, human/JSON output, exit 0/1/2, `CliError` codes); keep `playos check` IDs unchanged; document parked optimize/glslang scope (no optimize command) | `playos-tools` | not started |
-| S130-T4 | Template/sample asset+locale fixtures: `templates/raylib-2d-starter/assets/locales/en.json` (+README, `templates.py` `_required_files`, `validate-templates.sh`), `playos-samples/sdk-reference/assets/locales/en.json` (+README); ensure all existing templates/samples pass | `playos-tools`, `playos-samples` | not started |
-| S130-T5 | Tests + docs/skills/checker: `test_playos_asset.py` (valid/malformed PNG/JPEG/audio/shader/locale, duplicates, parity, caps, symlink/path-escape, deterministic golden, exit codes, `--report`/`-`), `docs/{sdk,quickstart,cookbook}.md`, `check-sdk-docs.sh` files/tokens, `playos-skills`; run full suites/evidence | `playos-tools`, `playos-skills`, `playos-spec` | not started |
-| S130-T6 | Close-out: Result/evidence, pins, roadmap/STATUS/MODULES, parked optimize/glslang/sample/Ally checks | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
+| S130-T1 | Lock contract in docs: `playos-asset-check-v1` schema, finding IDs/severities, caps/bounds, locale convention, icon/audio/shader rules; create `docs/assets.md` + spec cross-ref; no manifest schema change | `playos-tools`, `playos-spec` | done (2027-01-01) |
+| S130-T2 | Implement stdlib `asset.py`: manifest/path checks, PNG/JPEG header parse, audio headers, shader/SPIR-V static checks, locale JSON/parity, caps, deterministic sorting, `write_report` + `run_asset_check` | `playos-tools` | done (2027-01-01) |
+| S130-T3 | Wire `playos asset check [dir] [--json] [--report FILE]` in `cli.py` (`asset` subparser, human/JSON output, exit 0/1/2, `CliError` codes); keep `playos check` IDs unchanged; document parked optimize/glslang scope (no optimize command) | `playos-tools` | done (2027-01-01) |
+| S130-T4 | Template/sample asset+locale fixtures: `templates/raylib-2d-starter/assets/locales/en.json` (+README, `templates.py` `_required_files`, `validate-templates.sh`), `playos-samples/sdk-reference/assets/locales/en.json` (+README); ensure all existing templates/samples pass | `playos-tools`, `playos-samples` | done (2027-01-01) |
+| S130-T5 | Tests + docs/skills/checker: `test_playos_asset.py` (valid/malformed PNG/JPEG/audio/shader/locale, duplicates, parity, caps, symlink/path-escape, deterministic golden, exit codes, `--report`/`-`), `docs/{sdk,quickstart,cookbook}.md`, `check-sdk-docs.sh` files/tokens, `playos-skills`; run full suites/evidence | `playos-tools`, `playos-skills`, `playos-spec` | done (2027-01-01) |
+| S130-T6 | Close-out: Result/evidence, pins, roadmap/STATUS/MODULES, parked optimize/glslang/sample/Ally checks | `playos-spec`, `playos-refdistro`, `playos-memorymap` | done (2027-01-01) |
 
 ---
 
@@ -440,3 +439,49 @@ playos-skills/
 | Agent report non-determinism or path leaks | Project-relative paths only, sorted findings, no timestamps/host paths, `project` metadata only, golden byte tests. |
 | Docs/checker/template coupling breaks CI | Enumerate every surface in T4/T5 (`templates.py`, `validate-templates.sh`, `check-sdk-docs.sh` required files/tokens, README tokens, skills, tests) and run all checkers before close-out. |
 | Scope creep into optimization/tooling | Optimize/glslang compile explicitly parked and documented (no command/tool invocation); external-tool helpers are follow-ups. |
+
+---
+
+## Result (2027-01-01)
+
+**Implemented.**
+
+- `playos-tools` `1da1fa8` — new `sdk/py/playos_cli/asset.py` (`run_asset_check`,
+  `write_report`, caps `MAX_FILES=2000`, `MAX_FILE_BYTES=16 MiB`, `HEADER_SCAN_BYTES=64 KiB`,
+  icon square PNG 32..1024 px ≤ 4 MiB, image dims 1..8192, audio `.wav/.ogg/.mp3/.flac`
+  headers, static shader/`.spv` checks, flat locale JSON with `en.json` baseline/parity);
+  `playos asset check [dir] [--json] [--report FILE]` wired in `cli.py` (exit 0/1/2,
+  deterministic sorted `playos-asset-check-v1`, `--report -` single JSON document);
+  `docs/assets.md` + `docs/sdk.md`/`docs/quickstart.md`/`docs/cookbook.md`/`README.md`/
+  `AGENTS.md` updates; `templates/raylib-2d-starter/assets/locales/en.json` (+README,
+  `templates.py` `_required_files`, `validate-templates.sh` locale + asset-check assertions);
+  `tools/check-sdk-docs.sh` required files/tokens (**622 checks, 0 failures**);
+  `sdk/tests/test_playos_asset.py` (12 tests: good CLI JSON/report/human/read-only,
+  manifest/missing/usage errors, icon/image/audio/shader/locale/size/path/symlink rules,
+  deterministic ordering/no absolute path, existing templates/samples pass); full SDK
+  unittest suite **174/174**.
+- `playos-samples` `f703fd3` — `sdk-reference/assets/locales/en.json` + README section;
+  all 21 sample projects pass `playos asset check` (`audio-module`/`metracker` emit the
+  documented `asset.audio` unsupported-extension warnings for `.mod`/`.xm` modules;
+  `ok=true`).
+- `playos-skills` `1c07d46` — `references/sdk.md` (S130 done bullet + asset-check command/
+  rules/caps/parked scope) and `references/raylib.md` (icon rule + checklist asset check);
+  `scripts/check-repo.sh` **0 failures**.
+- `playos-spec` — this Result, `src/sdk-assets-localization.md` contract, `SUMMARY.md`,
+  `roadmap.md`; no manifest schema change (`game-manifest-v1.json` and `SCHEMA_SHA256`
+  untouched).
+- `playos-refdistro` — `versions.lock` `PLAYOS_SAMPLES_COMMIT` bumped to `f703fd3`
+  (`verify-versions.sh` OK); no image/kernel/defconfig change.
+
+**Evidence:** `playos asset check` on all 8 canonical templates → `ok: true` (8/8);
+`playos-samples/*` → all ok; deterministic `--json`/`--report` output and read-only tree
+hash in tests; checker 622/0; skills check-repo 0 failures; `check-sprints.sh` 153/0;
+`mdbook build` passes; no third-party Python dependency or external tool invocation.
+
+**Parked:** `playos asset optimize`/conversion (documented parked scope in
+`docs/assets.md`), `glslangValidator` compile verification (build compiles SPIR-V via
+`PlayOSShaders.cmake`), full `validate-templates.sh`/`smoke.sh` matrix with an exported
+SDK (assertions added; asset check loop tested via CLI on templates, full build matrix
+not run here), device/Ally runs (host-only authoring checks), and S137/S138/S139
+consumers (context/explain/MCP, generators, acceptance step) which are later sprints.
+

@@ -265,5 +265,6 @@
 - [Performance Metrics Contract (v1)](performance-metrics.md)
 - [The Desktop Shim (SDK design)](sdk-desktop-shim.md)
 - [Desktop-Hosted PlayOS Session](desktop-session.md)
+- [SDK Assets, Audio, Shaders and Localization](sdk-assets-localization.md)
 - [The Emulator Profile (SDK design)](sdk-emulator-profile.md)
 - [PlayOS Project Lockfile and SDK Manager](sdk-lockfile.md)
