@@ -544,7 +544,8 @@ MCP tool response shape: `tools/call` result content text is the JSON payload (o
   sha256,captured_by:"shell"}`, stops the session and cleans pids. Failure codes
   `shell_not_ready`, `game_start_timeout`, `screenshot_timeout`, `screenshot_failed`.
   `sdk/tests/test_playos_session.py` extended with fake-shell success/timeout/failure/PNG
-  header tests (**12 tests** in file); real headless-Weston capture parked (see below).
+  header tests (**12 tests** in file); real headless-Weston capture and `--launch`
+  foreground capture verified 2027-01-01 (see verification below).
 - **T7 docs/skills/checker** — `check-sdk-docs.sh` required files (`docs/agent-api.md`,
   `codes.py`, `context.py`, `project_agents.py`, `mcp.py`, `test_playos_agent.py`,
   `test_playos_mcp.py`), doc/skill tokens, documented-path checks → **694/0** (was 622);
@@ -557,19 +558,45 @@ MCP tool response shape: `tools/call` result content text is the JSON payload (o
   inputs).
 
 **Commits:** `playos-tools` `244c8db` (`tools: agent-native SDK surface …`),
-`playos-skills` `5e36b1b` (`skills: document S137 agent surface`); this spec commit;
-`playos-memorymap` STATUS/Pins commit.
+`playos-skills` `5e36b1b` (`skills: document S137 agent surface`); this spec commit(s)
+(contract/Result + parked-closure verification evidence); `playos-memorymap` STATUS/Pins
+commit(s).
 
-**Parked / not verified:**
+**Verified after close-out (2027-01-01; parked checks closed):**
 
-- Real headless-Weston + llvmpipe `playos session --launch --screenshot` capture was not
-  run in this environment (no Weston/GPU parent in the validation session); the screenshot
-  contract is covered by fake-shell host tests (success, `ok=0`, timeout, invalid PNG,
-  metadata/IHDR) and the shell `SIGUSR1` path was verified in S135. Run the real capture on
-  a Wayland/headless Weston host before claiming device-grade preview evidence.
-- `--launch` game-start wait is tested only through fake logs; real game foreground
-  capture stays to the headless-Weston smoke.
-- MCP interop is verified over the line-delimited stdio protocol with a test harness; no
-  third-party MCP client library/model-in-loop evaluation was run.
+- **Real headless-Weston capture (`--launch --screenshot`).** Weston 13.0.0
+  (`weston --backend=headless-backend.so --socket=wayland-0 --width=1280 --height=720
+  --idle-time=0`), fresh `PLAYOS_SESSION_ROOT`: `playos session
+  playos-samples/sdk-reference --no-build --launch --screenshot preview.png
+  --screenshot-timeout 30 --json` → `ok:true`, `launched:true`, pids
+  `{session,compositor,shell}` exit codes all `0`; screenshot `width:1280,height:720,
+  bytes:94682,sha256:45208e4a…,captured_by:"shell"`; shell log `screenshot requested
+  (SIGUSR1)` → `screenshot -> … (ok=1)`, compositor log `SHELL_FOREGROUND -> GAME_STARTING
+  -> GAME_FOREGROUND -> SHELL_FOREGROUND`, session log `GameSurfaceReady`; the PNG
+  visually shows the running `PlayOS SDK Reference 1.0.3` foreground frame (311 FPS, saves
+  under the session root). All session processes exited, `run/` has no `session.pid`.
+- **Third-party MCP client interop.** Claude Code 2.1.238 configured with an isolated
+  `CLAUDE_CONFIG_DIR` (`claude mcp add -s user playos-sdk -- sdk/bin/playos mcp`);
+  `claude mcp list` health check reports `playos-sdk … ✔ Connected` (`claude mcp get`
+  status Connected, stdio).
+- **Agent-driven end-to-end loop over `playos mcp`.** Real stdio session (initialize
+  returns `2024-11-05`/`playos-sdk`, `tools/list` 17 tools) ran the full lifecycle for a
+  fresh `raylib-2d-starter` project: `sdk_context` (26 commands, 126 codes, 8 templates) →
+  `sdk_project_new` (`AGENTS.md` written) → `sdk_validate` ok → `sdk_asset_check` (0
+  errors/0 warnings, 3 files) → `sdk_check` (all 8 IDs ok) → `sdk_build` device + session →
+  `sdk_session_screenshot --launch` (1280x720, 43,955 bytes, sha256 `7337fb85…`, captured
+  PNG visually shows the Raylib 2D Starter game; shell log `async: game started` then
+  `screenshot -> … (ok=1)`) → `sdk_logs_local` → `sdk_test` device+desktop
+  `playos-test-report-v1` ok → `sdk_pkg_package` (sha256 `52a0c06e…`) → `sdk_pkg_verify`
+  ok → `sdk_explain asset.icon`. MCP exited 0 with empty stderr; no leftover session
+  processes.
+
+**Parked / not verified (still open):**
+
+- **External model-in-loop evaluation** — a third-party model driving the surface was not
+  run: Claude Code headless (`claude -p`) returned `Not logged in · Please run /login`
+  in this environment (the client health check above still connected over stdio). The
+  agent-driven loop evidence above was produced by the implementing agent; an independent
+  model benchmark can be run when a logged-in MCP-capable model host is available.
 - Unverified on real ROG Ally: not applicable (host tooling only; no image/runtime/ABI
   change).
