@@ -11,7 +11,7 @@ surface with `?lang=de` (or switch in the footer) and gets the German draft whil
 English; `hreflang`/sitemap alternates and `lang` attributes are correct; dates/sizes render via `Intl`; and
 static/Playwright checks prove no missing keys, no broken layout at 360/1280 px, and a clean axe pass.
 
-**Status:** 🟡 Specified (2027-01-01) — implementation not started. Realigned 2027-01-01 after S144 landed (page/asset inventory, checker/CSP/CI specifics, and the S146–S149 sequencing corrected to the current tree).
+**Status:** 🟡 Specified (2027-01-01) — implementation not started. Realigned 2027-01-01 after S145/S146 landed (bumped portal pins to portal.css?v=7/portal.js?v=6; recorded S146 SSR/OG/robots/sitemap/Lighthouse, portal strings and web-test fixture/test facts).
 
 **Sequencing:** Final phase of the public web experience track (`playos-foundation/docs/web-experience-propositions.md`
 §4.6 F7). Depends on S141 (Foundation pages), S142/S146 (Store portal strings), S143 (tokens/layout),
@@ -52,6 +52,18 @@ docs (`web-motion.md`, `web-experience-propositions.md`), `playos-marketplace/we
   format helpers `formatSize`); BFF `/activate` inline Go template (`activateTmpl` in
   `playos-cloud/internal/web/server.go`) and error page; Keycloak login theme
   (`identity/keycloak/themes/playos/login/{template.ftl,footer.ftl,messages/messages_en.properties,resources/css/playos.css}`).
+- S145/S146 landed the Store portal rich-detail and English SSR/SEO head: `portal_ssr.go` renders a static
+  `<title>` with the `" — PlayOS Store"` suffix, a fallback `<meta name="description">`
+  (`"Install from the official PlayOS Store catalog."`), `og:title`/`og:description`/`og:image` plus
+  `twitter:*` tags, `robots.txt`/`sitemap.xml`, and a 1200×630 OG PNG whose baked text is `"PLAYOS STORE"` /
+  `"INSTALL ON YOUR HANDHELD"`. `portal.js` carries the rich-detail strings ("Install on your PlayOS device",
+  "Sideload / developer download", "Download .gpk", "Copy SHA-256", "Release notes", "Version history",
+  "Screenshots", "More from this publisher", "Other apps", screenshot-viewer controls) and helpers
+  `safeScreenshotUrl`/`safeLinkUrl`/`parseAppDetail`/`fetchAppDetail`. `web-test/` runs a stdlib `serve.py`
+  (serves `../web` plus catalog/meta/app-detail endpoints and `/auth/session`) with `tests/support.js`
+  `installRoutes`/`openCatalog` and catalog fixtures, and 31 browser tests (portal 13, detail 6, a11y 4,
+  visual 8) plus mobile/desktop Lighthouse budgets; visual tests pin `reducedMotion:"reduce"`,
+  `timezoneId:"UTC"`, `locale:"en-US"`, fixed `2027-01-01T12:00:00Z` and `fullPage:false` for determinism.
 - S130 establishes the game-asset locale convention `assets/locales/<locale>.json` with `en.json` as the
   baseline and parity validation (`playos asset check` `locale` findings: missing/extra keys, baseline
   presence). Web surfaces are static files served from two origins (`playos.dev`/Pages and the BFF `/srv/site`
@@ -60,7 +72,7 @@ docs (`web-motion.md`, `web-experience-propositions.md`), `playos-marketplace/we
   `tools/check_site.py`; `config.js?v=4` / `auth.js?v=4` / `auth-redirect.js?v=1` / `publisher.js?v=1` /
   `publish.css?v=1` / `auth.css?v=2` are the page-linked versions (`check-public-auth.sh` requires
   `config.js` on every page and runs `node --check` on every `site/assets/*.js`). Store portal
-  `tokens.css?v=1` / `portal.css?v=6` / `portal.js?v=5` / `config.js?v=3` are asserted in
+  `tokens.css?v=1` / `portal.css?v=7` / `portal.js?v=6` / `config.js?v=3` are asserted in
   `internal/httpapi/portal_test.go`; BFF `/activate` `tokens.css?v=1` / `style.css?v=5` / `auth.css?v=3` are
   asserted in `playos-cloud/internal/web/theme_tokens_test.go` (which forbids `style.css?v=4`). Bump every
   touched version in all referencing pages plus its asserting test.
@@ -124,8 +136,10 @@ docs (`web-motion.md`, `web-experience-propositions.md`), `playos-marketplace/we
   Keycloak — localize it separately.
 - **Plurals/ordering:** simple key-value substitution; for plural counts use explicit keys
   (`result.one`/`result.many`) rather than a plural engine; document that RTL is out of scope for this sprint.
-- **Screenshots/OG/meta** stay English for now (static assets); document that generated OG images and media
-  stay English until a media pipeline localizes them.
+- **Screenshots/OG/meta** stay English for now (static assets); the portal's SSR head (`portal_ssr.go`:
+  `<title>`, meta description, `og:title`/`og:description`, `twitter:*`, and the 1200×630 OG PNG whose baked
+  text is `"PLAYOS STORE"`/`"INSTALL ON YOUR HANDHELD"`) and the Foundation OG/media assets stay English until
+  a media pipeline localizes them.
 - **Test determinism:** Playwright visual baselines are per-locale aware (either set `lang=en` in baseline
   tests explicitly or add `de` baselines); Lighthouse/axe run on the default locale.
 - **Translation quality:** the `de` strings are a machine/AI-assisted draft flagged as "community draft,

@@ -492,6 +492,32 @@ metadata; grid re-renders use `document.startViewTransition` and catalog↔detai
 `@view-transition { navigation: auto; }` where supported, disabled under
 `prefers-reduced-motion: reduce`.
 
+**Publisher console and BFF proxy (S147):** `https://auth.playos.dev/publisher` is a
+dependency-free tabbed console (`playos-foundation/site/assets/publisher.js`, ES5, all
+server data via `textContent`) backed by a same-origin BFF namespace
+`/publisher/api/marketplace/*` in `playos-cloud/internal/web/marketplace.go`. The BFF
+resolves the server-side session, refreshes the access token with `accessTokenFor`,
+forwards `Authorization: Bearer …` to `marketplaced` (`PLAYOS_WEB_MARKETPLACE_URL`, default
+`http://marketplaced:8080`) and only returns the marketplace JSON/status — the browser never
+holds a token. Routes: `GET/POST /packages` (upload is `multipart/form-data`, streamed both
+ways with `http.MaxBytesReader` capped at `PLAYOS_WEB_MAX_UPLOAD_BYTES` + 2 MiB and a
+15-minute upstream timeout), `GET /packages/{app}/{ver}`, `POST …/publish|unpublish`,
+`GET …/channels`, `POST …/channels/{ch}/publish|unpublish`, `PUT …/metadata`,
+`PUT /apps/{app}/meta`, additive `GET /apps/{app}` (Profile prefill), and the admin-only
+`GET /admin/audit`. Mutations require the `sameOriginWrite` CSRF guard; package/metadata
+routes require realm role `publisher` or `admin`, audit requires `admin`; path segments are
+validated (app id, version charset, `dev|beta|prod` channel, audit kind). Missing
+`PLAYOS_WEB_MARKETPLACE_URL` yields `503 unsupported`. Console tabs: Overview (identity,
+application timeline, onboarding checklist, copyable CLI quickstart), Packages (status
+filter, publish/unpublish with inline two-step confirm, channel toggles, metadata editor,
+download, store link), Upload (drag-and-drop/picker with `.gpk`/size/`GPK1` preflight,
+progress, mapped verification errors with code details, draft → publish CTA), Profile
+(app-level metadata editor), plus admin Applications (search, pagination, details drawer,
+approve/reject) and Audit (filter by app/version/kind/actor, pagination, JSON drawer). The
+additive paging parameters are `offset`/`query` on accountd
+`GET /api/v1/publisher/applications` and `offset`/`kind`/`actor_sub` on marketplace
+`GET /api/v1/marketplace/admin/audit`; the CLI `playos publish` flow is unchanged.
+
 **Signed-out front page:** a visitor without an authenticated PlayOSUniverse session sees a
 PlayOS-themed front page with Sign in / Create account calls to action (routed to the
 PlayOS-themed Keycloak login/register page via

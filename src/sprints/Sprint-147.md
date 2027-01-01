@@ -11,12 +11,13 @@ edit release notes/categories/app metadata, publish/unpublish per channel, downl
 public store page — all without the browser ever holding an access token; an admin can review applications
 with details and read the audit log; the existing CLI flow (`playos publish`) keeps working unchanged.
 
-**Status:** 🟡 Specified (2027-01-01) — implementation not started. Realigned 2027-01-01 after S144 landed (pinned `publisher.js?v=1`→`?v=2` and `/activate` `auth.css?v=3` bump sites; `publish.html` is an AUTH_PAGE).
+**Status:** ✅ Done (2027-01-01) — BFF marketplace proxy + streamed upload, tabbed publisher console (overview/packages/upload/profile + admin applications/audit), additive pagination/filters on accountd applications and marketplace audit; see Result.
 
 **Sequencing:** Phase 2 of the public web experience track (`playos-foundation/docs/web-experience-propositions.md`
-§4.3 C2–C8). Depends on [Sprint 126](Sprint-126.md) (applications, roles, channels, metadata, audit),
-[Sprint 145](Sprint-145.md) (app metadata endpoint for the Profile/Metadata forms) and benefits from
-[Sprint 142](Sprint-142.md) (session `roles`) and [Sprint 146](Sprint-146.md) (public app page to link to).
+§4.3 C2–C8). Depends on [Sprint 126](Sprint-126.md) (applications, roles, channels, metadata, audit) and benefits from
+[Sprint 142](Sprint-142.md) (session `roles`). [Sprint 145](Sprint-145.md) (app metadata endpoint for the
+Profile/Metadata forms) and [Sprint 146](Sprint-146.md) (public app page to link to) are done — the console
+links to S146 `/app/<app_id>` and uses the S145 `PUT /api/v1/marketplace/apps/{app_id}/meta` endpoint.
 Touches `playos-cloud` (BFF proxy + compose env + tests), `playos-foundation` (`publish.html`,
 `assets/publisher.js`, `publish.css`), `playos-marketplace` (only if an endpoint needs pagination/filter
 parameters — additive), `playos-spec` (docs/Result), `playos-memorymap`. No OS/kernel/ABI/image change.
@@ -49,7 +50,15 @@ publisher.go,publisher_test.go}`, `playos-cloud/identity/docker-compose.yml` (`w
   keeps the Keycloak access/refresh tokens **in memory** on the server-side session (`sess.AccessToken`,
   `sess.RefreshToken`, `sess.Roles`), refreshes via `accessTokenFor(sess)` and forwards requests with
   `publisherProxy(...)`; `sameOriginWrite` rejects cross-origin POST/PUT/DELETE by `Origin`/`Sec-Fetch-Site`.
-  Existing tests: `internal/web/publisher_test.go` (fake accountd via httptest) and `server_test.go`.
+  Helper names to reuse: `requirePublisherSession(w, r)` (current session + `sameOriginWrite`),
+  `currentSession(r)`, `hasSessionRole(sess, role)`, `accessTokenFor(sess)`, `publisherProxy`
+  (`internal/web/publisher.go:139` — returns `503 unsupported` when its URL config is empty, `401
+  auth_required` on token failure, `502 offline` on transport error, caps the upstream read at 64 KiB and
+  copies status + `Content-Type`), and `Config` fields (`internal/web/server.go:44-68`: `AccountdURL`,
+  `HTTPClient`, `Now`, … — add `MarketplaceURL` + `MaxUploadBytes`). `cmd/web/main.go` maps each env var to
+  `Config`; no marketplace URL/limit env exists yet. Existing tests: `internal/web/publisher_test.go`
+  (`TestPublisherPageAndAuthRequired`, `TestPublisherProxyAndCSRF`, `TestPublisherAdminAndRefresh`,
+  `TestPublisherAccessTokenRefresh`; fake accountd via httptest) and `server_test.go`.
 - **Compose:** `web` service env includes `PLAYOS_WEB_ACCOUNTD_URL: http://accountd:8080`,
   `PLAYOS_WEB_SITE_DIR: /srv/site`, `PLAYOS_WEB_ALLOWED_NEXT_ORIGINS`, `PLAYOS_WEB_CORS_ORIGINS`,
   `PLAYOS_WEB_SESSION_KEY`; `marketplaced` runs in the same compose file, **already on the same `identity`
@@ -58,10 +67,12 @@ publisher.go,publisher_test.go}`, `playos-cloud/identity/docker-compose.yml` (`w
   `PLAYOS_MARKETPLACE_MAX_UPLOAD_BYTES` (1 GiB default). Only a BFF→marketplace URL env (`PLAYOS_WEB_MARKETPLACE_URL`)
   and the proxy are missing today — no compose network change is needed.
 - **`/publisher/api/me` returns the accountd application view** (proxied to `GET /api/v1/publisher/application`
-  on accountd): `{ok, username, email, roles[], role, application}` where `role` is `"publisher"` when the
-  account has `publisher` or `admin` (otherwise `"none"`) and `application` is the latest application
-  `{id, username, email, publisher_name, website, reason, status, reject_reason, reviewed_by, reviewed_at,
-  created_at, updated_at}` or null. `publisher.js` already renders from `me.roles`, `me.role`, `me.application`.
+  on accountd): `{ok, username, email, roles[] (never null), role, application}` where `role` is
+  `"publisher"` when the account has `publisher` **or** `admin` (otherwise `"none"` — so admin detection must
+  use `me.roles.indexOf("admin") !== -1`, as `publisher.js:267` does, not `me.role`) and `application` is the
+  latest application `{id, username, email, publisher_name, website, reason, status, reject_reason?,
+  reviewed_by?, reviewed_at?, created_at, updated_at}` or null. `publisher.js` already renders from
+  `me.roles`, `me.role`, `me.application`.
   Admin applications list (`GET /api/v1/publisher/applications`) accepts `status` and `limit` (1..100);
   admin audit (`GET /api/v1/marketplace/admin/audit`) accepts `app_id`, `version` and `limit` (1..200) and
   returns `{ok, events:[{id, kind, app_id, version, channel, actor_sub, actor_name, detail, created_at}]}`.
@@ -69,16 +80,26 @@ publisher.go,publisher_test.go}`, `playos-cloud/identity/docker-compose.yml` (`w
   in the allowed clients — `playos-web` is already allowed):**
   - `GET /api/v1/marketplace/packages?status=draft|published|unpublished` (publisher owns; admin sees all)
   - `POST /api/v1/marketplace/packages` (multipart `file`, optional `release_notes`, `categories`; returns
-    `201` stored draft or `200 duplicate:true`; `409 package_conflict`; `422` verification failures with
-    canonical error codes)
+    `201` stored draft or `200 duplicate:true`; `409 package_conflict`; `413 payload_too_large`; `422`
+    verification failures with canonical error codes)
   - `GET /api/v1/marketplace/packages/{app_id}/{version}`
   - `POST .../publish`, `POST .../unpublish`, `GET .../channels`, `POST .../channels/{channel}/publish|unpublish`
-  - `PUT .../metadata` (`release_notes`, `categories`) — S145 adds app-level metadata under
+  - `PUT .../metadata` (`release_notes`, `categories`); app-level metadata (S145, done) lives under
     `PUT /api/v1/marketplace/apps/{app_id}/meta`
   - `POST .../deltas` (multipart `.gpd`), `GET /api/v1/marketplace/deltas.json`
   - `GET /api/v1/marketplace/admin/audit` (admin)
   - Error bodies are JSON `{ok:false, error:{code,message,...}}` with codes like `unauthorized`,
     `forbidden_publisher`, `not_found`, `package_conflict`, `invalid_metadata`, `invalid_package`, …
+- **Accountd admin list / store layer:** `GET /api/v1/publisher/applications` is implemented in
+  `playos-cloud/internal/httpapi/publisher.go:145` (`status` must be `pending|approved|rejected` else `400
+  invalid_request`; `limit` 1..100 default 50; response `{ok, applications:[…]}` with no total/offset today).
+  The store interface `publisher.Store` (`playos-cloud/internal/publisher/publisher.go:62-69`) exposes
+  `List(ctx, tenant, status string, limit int)` implemented by `PostgresStore` (`:199`) and `MemoryStore`
+  (`:391`) — adding `offset` (and optional search) changes the interface + both implementations + handler +
+  tests. `publisher_application_events` (migration `0002_publisher_applications.sql:25`) is written on
+  create/approve/reject (`publisher.go:155`) but **no API exposes those events** today (only the in-memory
+  test helper `MemoryStore.Events()`): derive the lifecycle timeline from the application fields
+  (`created_at`, `reviewed_at`, `status`, `reject_reason`) unless an additive events endpoint is added.
 - **`publisher.js` (324 lines)** today renders: signed-out card → Sign in/Create account; application form
   (`publisher_name` 2–80, optional `website` https, `reason` 10–1000) with `POST /publisher/api/apply`;
   pending card (publisher name, website, reason, submitted); rejected state with re-apply; approved card with a
@@ -128,13 +149,34 @@ publisher.go,publisher_test.go}`, `playos-cloud/identity/docker-compose.yml` (`w
   code (no inline handlers/styles); keep rendering server data with `textContent`.
 - **Existing tests and scripts are the contract:** `go test ./internal/web/...`, `identity/scripts/run-tests.sh`,
   `test-public-config.sh`, `test-public-local.sh`, `security-audit.sh --static`. Extend, don't bypass.
+  `test-public-local.sh` (publisher section ~line 412+) asserts the served page contains `publisher-root` and
+  `assets/publisher.js`, drives apply → pending → duplicate `409 application_pending` → cross-origin `403` →
+  player admin-list `403` → unauthenticated `/publisher/api/me` `401 auth_required` → admin approve, so keep
+  the `id="publisher-root"` element and the `assets/publisher.js` script reference in `publish.html`.
+- **Test fixtures that assert the signed-out publisher card:** `playos-foundation/tools/web/tests/helpers.js`
+  `serveAuthHost(context)` (serves `auth.playos.dev/**` from `site/`: `/publisher` → `publish.html`,
+  `/publisher/api/me` → 401, `/auth/session` signed-out, `/assets/*` files) backs `smoke.spec.js`,
+  `a11y.spec.js` and `bff.spec.js`; `playos-cloud/tools/webtest/tests/auth.spec.js` (the `account.yml`
+  `web-pages` job) also loads `/publisher`. All four assert `getByText("Sign in to apply")` — either keep that
+  heading on the signed-out console shell or update all four deliberately; pending/approved/admin console
+  states need richer route fixtures in `serveAuthHost` (or Playwright `page.route` overrides).
 - **`auth.css` is shared but versioned per page.** `publish.html` loads `assets/auth.css?v=2` while `/activate`
   loads `assets/auth.css?v=3`; `playos-cloud/internal/web/theme_tokens_test.go` asserts only the `/activate`
   `?v=3` reference. Cache-bust the console by bumping `publish.html`'s own `publisher.js?v=1`→`?v=2` and
   `publish.css?v=1`→`?v=2` when the console stylesheet changes (both are on `publish.html` only); do not
   touch the `auth.css?v=3` reference or its test when restyling the console.
-- **Audit endpoint may return a large list:** add pagination/filter params in the marketplace endpoint if it
-  lacks them (additive, admin only) rather than loading everything into the browser.
+- **Audit endpoint filters/pagination touch the store interface:** `GET /api/v1/marketplace/admin/audit`
+  (`internal/httpapi/server.go:1925`; OpenAPI at `api/marketplace-v1.yaml:465-495`) accepts only `app_id`,
+  `version`, `limit` (1..200, default 100; invalid → `400 bad_request`) today and returns `{ok, events:[…]}`
+  newest-first. Adding `offset`, `kind` and `actor_sub` means changing
+  `market.Repository.ListAudit(ctx, appID, version string, limit int)` plus **both** `PostgresRepository`
+  and `MemoryRepository` implementations, the handler, OpenAPI and tests. The audit `kind` enum already
+  includes `app_metadata_update` (S145).
+- **`GET /api/v1/marketplace/packages` is sufficient as-is:** `handlePackagesList`
+  (`internal/httpapi/server.go:683`) returns `{ok, packages:[packageDTO…]}` filtered to the caller's own
+  packages (admin sees all) with the optional `status=draft|published|unpublished` filter; `packageDTO`
+  already carries `status`, `channels`, `architecture`, `release_notes`, `categories`, `published_at`,
+  `updated_at`, `download_url`, `filename`, `icon_url?`, `publisher_id/name`.
 - **Application `me` shape:** the console needs role (`role: "publisher"` or roles array), application status,
   username/email; confirm the exact `/publisher/api/me` JSON before coding the tabs.
 
@@ -152,7 +194,7 @@ playos-marketplace/api/marketplace-v1.yaml, and playos-foundation/docs/web-exper
 
 WORK ISOLATED: implement in playos-cloud (BFF proxy routes, env/compose, tests), playos-foundation
 (publish.html, publisher.js, publish.css), playos-marketplace only if an additive pagination/filter param is
-needed for audit/packages. Task S147-T9 (close-out) is coordinator-owned.
+needed for audit/packages. Task S147-T10 (close-out) is coordinator-owned.
 
 DELIVERABLE: /publisher becomes a tabbed console: Overview (identity + onboarding checklist), Packages
 (list with status/channel badges; publish/unpublish, channel toggles, metadata edit, download, copy link,
@@ -178,7 +220,7 @@ rehearsal before finishing.
    server-side `accessTokenFor(sess)` bearer token. Routes: `GET packages` (status filter), `POST packages`
    (multipart upload, streamed), `GET packages/{app}/{ver}`, `POST packages/{app}/{ver}/publish|unpublish`,
    `GET packages/{app}/{ver}/channels`, `POST packages/{app}/{ver}/channels/{channel}/publish|unpublish`,
-   `PUT packages/{app}/{ver}/metadata`, `PUT apps/{app}/meta` (S145), `GET admin/audit`; accountd
+   `PUT packages/{app}/{ver}/metadata`, `PUT apps/{app}/meta` (S145, implemented), `GET admin/audit`; accountd
    applications admin routes (list with added offset, approve/reject) stay where they are. Tokens never reach
    the browser.
 2. **Upload streaming and limits:** the BFF streams the multipart body to the marketplace with a hard cap
@@ -195,8 +237,8 @@ rehearsal before finishing.
 5. **Package actions use explicit confirmations** for unpublish/unpublish-channel and show the resulting status
    from the server response (no optimistic status without confirmation). Channel toggles are `dev`, `beta`,
    `prod`; actions call the matching channel endpoints. Metadata edit covers `release_notes`, `categories`
-   (per version) and S145 app-level fields (long description, homepage, license, screenshots) under Profile or
-   the package detail.
+   (per version) and S145 app-level fields (long description, homepage, license, screenshots — implemented)
+   under Profile or the package detail.
 6. **Upload UX:** drag-and-drop or picker; client preflight (`.gpk` extension, size ≤ cap, first bytes `GPK1`);
    optional release notes/categories; visible progress; on `201` show stored draft + a Publish CTA; on `200`
    show "already stored" with the existing package; on `409`/`422` show a mapped explanation from the error
@@ -211,7 +253,8 @@ rehearsal before finishing.
    log table gains filters and pagination on top of the existing `app_id`/`version`/`limit` (1..200)
    parameters — add additive `offset` (or `before` cursor), `kind` and `actor_sub` parameters to
    `GET /api/v1/marketplace/admin/audit` and pass them through the BFF; approve/reject keep the optional
-   reject reason.
+   reject reason. The audit view covers the channel kinds (`channel_publish`, `channel_unpublish`) and both
+   metadata kinds (`metadata_update`, `app_metadata_update`).
 9. **UI engineering:** dependency-free ES5-style JS in `assets/publisher.js` (or small split files under
    `assets/` loaded with `<script defer>`), CSS in `assets/publish.css` using the S143 tokens/components,
    rendered with `textContent`, keyboard-accessible dialogs/tabs, focus management, skeletons and empty states,
@@ -239,7 +282,7 @@ rehearsal before finishing.
 | `/publisher/api/marketplace/packages/{app}/{ver}/channels/{ch}/publish` | POST | `POST …/channels/{ch}/publish` | publisher/admin |
 | `/publisher/api/marketplace/packages/{app}/{ver}/channels/{ch}/unpublish` | POST | `POST …/channels/{ch}/unpublish` | publisher/admin |
 | `/publisher/api/marketplace/packages/{app}/{ver}/metadata` | PUT | `PUT …/metadata` | publisher/admin |
-| `/publisher/api/marketplace/apps/{app}/meta` | PUT | `PUT /api/v1/marketplace/apps/{app}/meta` (S145) | publisher/admin |
+| `/publisher/api/marketplace/apps/{app}/meta` | PUT | `PUT /api/v1/marketplace/apps/{app}/meta` (S145, implemented) | publisher/admin |
 | `/publisher/api/marketplace/admin/audit` | GET (`?action=&actor=&before=&limit=&offset=`) | `GET /api/v1/marketplace/admin/audit` | admin |
 
 Validate path segments (`app_id` with the portal rule, version with a safe charset, channel in
@@ -250,13 +293,13 @@ Validate path segments (`app_id` with the portal rule, version with a safe chars
 ```
 Overview:  identity card (username, role, publisher name/website) · onboarding checklist
            [Apply ✓] [Approved ✓] [playos auth login] [First upload] [Publish]
-           CLI quickstart block · links (Store, docs, public app page)
+           CLI quickstart block · links (Store, docs, public app page /app/<id>)
 Packages:  filter (all/draft/published/unpublished) · rows: icon, app, version, status, channels,
            size, updated · actions: Publish/Unpublish · Channels · Metadata · Download · Copy link · View
 Upload:    dropzone + file picker · preflight errors · optional release notes/categories ·
            progress bar · result card (stored / duplicate / error explanation + code)
 Profile:   publisher name, website, app-level metadata (S145) for selected app
-Admin:     Applications (search, paginate, drawer, approve/reject) · Audit (filters, table, JSON drawer)
+Admin:     Applications (search, paginate, drawer, approve/reject) · Audit (filters, table, JSON drawer; covers channel and both metadata kinds)
 ```
 
 ### Error mapping (examples)
@@ -275,10 +318,10 @@ Admin:     Applications (search, paginate, drawer, approve/reject) · Audit (fil
 
 | Repo | Work |
 |---|---|
-| `playos-cloud` | `internal/web/publisher.go` marketplace proxy + streaming helper + role/CSRF/size guards + streaming upload; `server.go` route registration; `publisher_test.go` (fake marketplace: auth/role/CSRF/size/error passthrough/upload) and `server_test.go`; **accountd** `internal/publisher`/`internal/httpapi/publisher.go`: additive `offset` (and optional `query` search) on the applications list + tests; `identity/docker-compose.yml`, `.env.example`, `test-public-config.sh`, `test-public-local.sh` (publisher console rehearsal: apply → approve → profile → upload → publish → metadata → channels → audit; CLI publish still green) |
-| `playos-foundation` | `site/publish.html` tabs/markup, `assets/publisher.js` console logic, `assets/publish.css` components; `site/assets/publisher.js` syntax check via `tools/check-public-auth.sh` (`node --check` on every `site/assets/*.js`); `tools/check_site.py` already classifies `publish.html` as an AUTH_PAGE (no GoatCounter/`site.js` requirement); bump the `publisher.js?v=1`→`?v=2` asset version when the console ships; README/AGENTS updates |
+| `playos-cloud` | `internal/web/publisher.go` marketplace proxy + streaming helper + role/CSRF/size guards + streaming upload (`Config.MarketplaceURL`/`MaxUploadBytes` in `server.go`, env in `cmd/web/main.go`); `server.go` route registration; `publisher_test.go` (fake marketplace: auth/role/CSRF/size/error passthrough/upload) and `server_test.go`; **accountd** `internal/publisher/publisher.go` (`Store.List` + `PostgresStore` + `MemoryStore`) and `internal/httpapi/publisher.go`: additive `offset` (and optional `query` search) on the applications list + tests; `identity/docker-compose.yml` (`web` service env — both services already on `networks: [identity]`), `identity/.env.example`, `docs/identity-selfhost.md` env table, `identity/scripts/test-public-config.sh`, `test-public-local.sh` (publisher console rehearsal: apply → approve → profile → upload → publish → metadata → channels → audit; CLI publish still green) |
+| `playos-foundation` | `site/publish.html` tabs/markup, `assets/publisher.js` console logic, `assets/publish.css` components; `site/assets/publisher.js` syntax check via `tools/check-public-auth.sh` (`node --check` on every `site/assets/*.js` — new split console files under `site/assets/` are covered automatically, load them with `<script defer src="assets/…?v=1">`); `tools/check_site.py` already classifies `publish.html` as an AUTH_PAGE (needs `<main>` + footer-legal links; pins `tokens.css?v=1` + `style.css?v=5` — keep `style.css?v=5` untouched and put console styles in `publish.css`); bump `publisher.js?v=1`→`?v=2` and `publish.css?v=1`→`?v=2` when the console ships; keep the `publisher-root` id and `assets/publisher.js` reference; update `tools/web` publisher fixtures/tests + cloud `tools/webtest`; README/AGENTS updates |
 | `playos-marketplace` | only additive changes if needed: `GET admin/audit` filter/pagination parameters, `GET packages` response fields already sufficient; OpenAPI + tests; no contract breaks |
-| `playos-spec` | Document the BFF proxy boundary and console in `marketplace.md`/`store-client.md` if applicable; Sprint 147 Result; roadmap row |
+| `playos-spec` | Document the BFF proxy boundary and console in `marketplace.md` (§12, web-only — the device `store-client.md` contract is untouched); Sprint 147 Result; roadmap row |
 | `playos-memorymap` | `STATUS.md` update at close-out |
 
 ---
@@ -287,16 +330,16 @@ Admin:     Applications (search, paginate, drawer, approve/reject) · Audit (fil
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S147-T1 | BFF marketplace proxy namespace (`packages`, actions, metadata, channels, audit) with role/CSRF/token handling + tests | `playos-cloud` | not started |
-| S147-T2 | Streaming multipart upload proxy with size cap + error/status passthrough + tests | `playos-cloud` | not started |
-| S147-T3 | Compose/env wiring (`PLAYOS_WEB_MARKETPLACE_URL`, network, `.env.example`, config/local test scripts) | `playos-cloud` | not started |
-| S147-T4 | Console shell + tabs + Overview tab/onboarding checklist + signed-out/pending/rejected/approved states | `playos-foundation` | not started |
-| S147-T5 | Packages tab: list, filters, publish/unpublish, channel toggles, metadata edit, download, copy link, view in store | `playos-foundation` | not started |
-| S147-T6 | Upload tab: drag-and-drop, preflight, progress, result and mapped verification errors | `playos-foundation` | not started |
-| S147-T7 | Profile/app metadata tab + application lifecycle UX (timeline, re-apply prefill, role-refresh hint) | `playos-foundation` | not started |
-| S147-T8 | Admin tabs (applications search/details, audit table with filters/pagination) + additive accountd list `offset`/search + marketplace audit `offset`/`kind`/`actor_sub` params + tests | `playos-cloud`, `playos-foundation`, `playos-marketplace` | not started |
-| S147-T9 | Local publisher rehearsal in `test-public-local.sh` + console docs/check updates | `playos-cloud`, `playos-foundation` | not started |
-| S147-T10 | Close-out: Result write-up, roadmap/STATUS updates | `playos-spec`, `playos-memorymap` | not started |
+| S147-T1 | BFF marketplace proxy namespace (`packages`, actions, metadata, channels, audit) with role/CSRF/token handling + tests | `playos-cloud` | done |
+| S147-T2 | Streaming multipart upload proxy with size cap + error/status passthrough + tests | `playos-cloud` | done |
+| S147-T3 | Compose/env wiring (`PLAYOS_WEB_MARKETPLACE_URL`, network, `.env.example`, config/local test scripts) | `playos-cloud` | done |
+| S147-T4 | Console shell + tabs + Overview tab/onboarding checklist + signed-out/pending/rejected/approved states | `playos-foundation` | done |
+| S147-T5 | Packages tab: list, filters, publish/unpublish, channel toggles, metadata edit, download, copy link, view in store | `playos-foundation` | done |
+| S147-T6 | Upload tab: drag-and-drop, preflight, progress, result and mapped verification errors | `playos-foundation` | done |
+| S147-T7 | Profile/app metadata tab + application lifecycle UX (timeline, re-apply prefill, role-refresh hint) | `playos-foundation` | done |
+| S147-T8 | Admin tabs (applications search/details, audit table with filters/pagination) + additive accountd list `offset`/search + marketplace audit `offset`/`kind`/`actor_sub` params + tests | `playos-cloud`, `playos-foundation`, `playos-marketplace` | done |
+| S147-T9 | Local publisher rehearsal in `test-public-local.sh` + console docs/check updates | `playos-cloud`, `playos-foundation` | done |
+| S147-T10 | Close-out: Result write-up, roadmap/STATUS updates | `playos-spec`, `playos-memorymap` | done |
 
 ---
 
@@ -317,7 +360,8 @@ Admin:     Applications (search, paginate, drawer, approve/reject) · Audit (fil
    filters/pagination; non-admin gets 403 from the BFF.
 6. `identity/scripts/test-public-config.sh` and an extended `test-public-local.sh` pass (includes the console
    rehearsal and the existing CLI publish path unchanged); `security-audit.sh --static` stays at its baseline;
-   `node --check` passes for every changed JS file; S144 web checks (links/axe/Lighthouse) remain green.
+   `node --check` passes for every changed JS file; S144 web checks (links/axe/Lighthouse) and S146
+   marketplace Lighthouse budgets remain green.
 7. The console is keyboard-accessible and responsive to 360 px; dialogs manage focus; all server data is
    rendered with `textContent`; off-origin page load still redirects to `auth.playos.dev/publisher`.
 8. Existing `/publisher/api/me|apply|admin/applications` behaviour unchanged (tests); `go test ./...` in
@@ -334,8 +378,10 @@ Admin:     Applications (search, paginate, drawer, approve/reject) · Audit (fil
 - **Local stack rehearsal:** `identity/scripts/test-public-local.sh` extended with the browser-independent
   BFF proxy flow (using the BFF session or a scripted HTTP session) plus the existing CLI flow; run
   `test-public-config.sh`, `run-tests.sh`, and `security-audit.sh --static`.
-- **Browser:** Playwright smoke for `/publisher` against the local BFF (stubbed or local stack) — tabs,
-  upload, error mapping, admin views — and axe checks per S144.
+- **Browser:** Playwright for `/publisher` — existing foundation `tools/web/tests/{smoke,a11y,bff}.spec.js`
+  (via `serveAuthHost`, extend with pending/approved/admin fixtures) and cloud `tools/webtest/tests/auth.spec.js`
+  (BFF_URL against a locally started `cmd/web`, stubs `**/assets/config.js*`) — cover tabs, upload, error
+  mapping and admin views; axe per S144 (0 serious/critical).
 - **On device (ROG Ally):** none — web console only; the device Store and CLI publish paths are unchanged. No
   hardware acceptance is claimed.
 
@@ -351,10 +397,146 @@ Admin:     Applications (search, paginate, drawer, approve/reject) · Audit (fil
 | Marketplace API mismatch discovered late | read `api/marketplace-v1.yaml` first; add only additive params; fake server tests mirror real routes |
 | Role/session staleness confuses publishers | explicit hint + 403 handling; refresh path tested |
 | Console JS grows into an unmaintainable blob | split into small files (`publisher.js` + optional `publisher-console.js` etc.) with shared helpers; keep ES5-compatible style and `node --check`; document structure in `playos-foundation/AGENTS.md`/README |
-| Compose network change breaks local stack | verify `docker compose config`, run `test-public-local.sh`, update docs (`identity-selfhost.md`) |
+| Env/compose wiring mismatch (BFF→marketplace URL or upload cap) | both services are already on `networks: [identity]`; add only the `web` env vars, verify `docker compose config`, run `test-public-config.sh`/`test-public-local.sh`, update `identity-selfhost.md` |
 
 ---
 
-## Result
+## Result (2027-01-01)
 
-Not yet — filled at close-out.
+All ten tasks are implemented; the browser never receives a bearer token and the existing
+`/publisher/api/me|apply|admin/applications` contracts and CLI publish flow are unchanged.
+
+### Delivered
+
+- **BFF marketplace proxy (T1):** `playos-cloud/internal/web/marketplace.go` adds the
+  `/publisher/api/marketplace/*` namespace behind the session cookie: `GET/POST packages`,
+  `GET packages/{app}/{ver}`, `POST …/publish|unpublish`, `GET …/channels`,
+  `POST …/channels/{ch}/publish|unpublish`, `PUT …/metadata`, `PUT apps/{app}/meta` (S145),
+  `GET admin/audit`, plus additive `GET apps/{app}` (aliases `GET /api/v1/marketplace/apps/{app}`)
+  so the Profile tab can prefill existing metadata (S145 §5 leaves the route split additive; the
+  console only needs the publisher/admin role). Every route enforces: session → 401
+  `auth_required`; `sameOriginWrite` CSRF guard for mutations → 403; realm role `publisher` or
+  `admin` (packages/metadata) or `admin` only (audit) → 403 `forbidden_publisher`; path segments
+  validated (`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$` app id, version charset, channel in
+  `dev|beta|prod`, audit `kind` in the four known kinds) → 400 `bad_request`; empty
+  `MarketplaceURL` → 503 `unsupported`. Tokens come from `accessTokenFor(sess)` server-side and
+  are never logged or returned. `internal/web/publisher.go` adds a `/publisher/api/` fallback
+  (`405 method_not_allowed` for known API shapes, `404 not_found` otherwise — previously the
+  `/publisher/` subtree answered unmatched methods with the HTML page) and `handlePublisherPage`
+  now returns JSON 404 for unknown `/publisher/*` paths. `Config` gains `MarketplaceURL` and
+  `MaxUploadBytes` (1 GiB default); `cmd/web/main.go` maps `PLAYOS_WEB_MARKETPLACE_URL` and
+  `PLAYOS_WEB_MAX_UPLOAD_BYTES`.
+- **Streaming upload (T2):** the upload handler requires `multipart/form-data`, wraps `r.Body`
+  with `http.MaxBytesReader(w, r.Body, MaxUploadBytes+2 MiB)` (map `MaxBytesError` → 413
+  `payload_too_large`), forwards `Content-Type`/`Content-Length` to the marketplace with a
+  15-minute client timeout (shared transport), and streams the upstream response body
+  (`io.Copy`, `Cache-Control: no-store`) preserving status `201`/`200`/`409`/`422`/`413`/`403`;
+  transport timeouts → 504 `offline`, other transport errors → 502 `offline`. No full-body
+  buffering on either side.
+- **Compose/env wiring (T3):** `identity/docker-compose.yml` `web` service gets
+  `PLAYOS_WEB_MARKETPLACE_URL` (default `http://marketplaced:8080`) and
+  `PLAYOS_WEB_MAX_UPLOAD_BYTES` (default `1073741824`); both vars added to `identity/.env.example`,
+  the `docs/identity-selfhost.md` env table and `identity/scripts/test-public-config.sh`; no
+  compose network change was needed (`web` and `marketplaced` already share `identity`).
+- **Console shell + Overview (T4):** `playos-foundation/site/assets/publisher.js` rewritten as a
+  dependency-free ES5 tabbed console (`#pub-tabs` ARIA tablist with roving tabindex and
+  arrow/Home/End keys, `#pub-panel` tabpanel): `Overview` (identity, application lifecycle
+  timeline, onboarding checklist that ticks from the packages request, copyable CLI quickstart
+  with Store/docs links), `Packages`, `Upload`, `Profile`, plus admin-only `Applications` and
+  `Audit`. Signed-out (keeps the tested "Sign in to apply" heading), application form (prefilled
+  from a rejected application, with timeline/reason), pending card and approved console are the
+  gate states. `publish.html` moves the `aria-live` status to a new `#publisher-status` role=status
+  region, bumps `publisher.js?v=2` and `publish.css?v=2`; `id="publisher-root"` and the script
+  reference stay. `publish.css` gains the console component styles (tokens only, pointer-gated
+  hover, coarse-pointer 44 px targets, responsive to 360 px).
+- **Packages tab (T5):** status filter (`all|draft|published|unpublished` → `?status=`), rows
+  with icon, app/version/size/updated, status badge, architecture, channel toggles
+  (`dev|beta|prod`) and actions: Publish/Unpublish, Metadata (inline editor for `release_notes` +
+  `categories`), Download (when present), Copy store link (`https://store.playos.dev/app/<id>`),
+  View in store. Unpublish and channel removal use an inline two-step confirm (`Confirm …` +
+  Cancel, 6 s auto-reset, no listener rewiring); results come from the server refresh, never
+  optimistically.
+- **Upload tab (T6):** drag-and-drop or picker `#pub-dropzone`/`#pub-file` (keyboard-operable),
+  client preflight (`.gpk` extension, non-empty, ≤ 1 GiB, `GPK1` magic via `FileReader`), optional
+  release notes/categories, XHR progress bar, and result cards: `201` "Stored as a draft" +
+  Publish-to-prod CTA, `200 duplicate` "Package already stored", mapped errors for
+  `package_conflict`/`invalid_metadata`/`forbidden_publisher`/verification codes
+  (`invalid_signature`, `invalid_package`, `invalid_structure`, `invalid_header`,
+  `invalid_manifest`, `manifest_mismatch`, `hash_mismatch`, `bad_merkle`, `arch_mismatch`,
+  `api_too_new`), `payload_too_large`, `unsupported`/`offline` with the exact code + HTTP status
+  inside a `<details>` line and a role-refresh hint on `forbidden_publisher` when the session
+  already carries the publisher role.
+- **Profile + lifecycle UX (T7):** publisher identity, and app-level metadata (S145) editing for
+  a selected app (prefills via `GET /publisher/api/marketplace/apps/{app}`): long description,
+  homepage, license, screenshots (one URL per line) → `PUT …/apps/{app}/meta` with saved/error
+  states. Rejected applications show the reason and timeline and a prefilled re-apply form;
+  pending applications show the submitted → review → decision timeline; the off-origin forward
+  guard stays.
+- **Admin tabs + additive API params (T8):** accountd `Store.List` now takes
+  `publisher.ListFilter{Tenant, Status, Query; Limit, Offset}` (ILIKE search over publisher
+  name/username/email/website; Postgres `LIMIT/OFFSET`; memory equivalent);
+  `GET /api/v1/publisher/applications` accepts additive `offset` (0..1000000) and `query`
+  (≤ 100 chars) and returns `limit`/`offset` in the body. Marketplace
+  `Repository.ListAudit(ctx, market.AuditQuery{AppID, Version, Kind, ActorSub; Limit, Offset})`
+  filters `kind` (validated against the four kinds) and `actor_sub`, pages with
+  `LIMIT/OFFSET` on Postgres + memory; OpenAPI updated. The BFF forwards `status`/`limit`/
+  `offset`/`query` on the applications list and allowlists `app_id`/`version`/`actor_sub`/`kind`/
+  `limit`/`offset` on audit. Console admin views: Applications (status select, search,
+  pagination, details drawer with focus management, approve, reject with optional reason) and
+  Audit (app/version/kind/actor filters, paginated table, JSON details drawer).
+- **Rehearsal + tests + docs (T9):** `go test` coverage in `internal/web/marketplace_test.go`
+  (role/config guards, proxy + CSRF, wrong method/invalid path/invalid channel, body forwarding,
+  upload streaming/size cap/duplicate/422 passthrough/token refresh, admin list paging),
+  `internal/httpapi/audit_test.go` (kind/actor/limit/offset/400/403),
+  `internal/httpapi/publisher_test.go` + `internal/publisher/publisher_test.go` (paging/query);
+  `identity/scripts/test-public-local.sh` gains the BFF marketplace-proxy rehearsal (player 403,
+  admin lists/pages audit, cross-origin 403, unauthenticated 401, publisher console
+  list/pub-unpub/channel/meta/multipart upload/admin audit/invalid screenshot 400). Foundation:
+  `tools/web/tests/helpers.js` `serveAuthHost(context, options)` supports `me`, an `api`
+  handler and request recording; new `tools/web/tests/publisher.spec.js` (13 tests covering every
+  tab, actions, upload, profile, lifecycle states, forbidden hint, admin applications/audit
+  paging + drawers, axe and 360 px overflow). Docs: `playos-spec/src/marketplace.md` §12
+  (publisher console + BFF proxy), `playos-foundation/README.md`, `playos-marketplace/AGENTS.md`,
+  `playos-cloud/README.md`, `identity-selfhost.md`.
+
+### Verification evidence
+
+| Check | Result |
+|---|---|
+| `playos-marketplace`: `gofmt -l` (changed files), `go vet ./...`, `go build ./...`, `go test ./...` | clean / pass (httpapi + market incl. new audit tests) |
+| `playos-marketplace`: `node --check web/assets/portal.js`, `node web/tests/portal_logic_test.js`, `web/tools/check-web-tokens.sh`, OpenAPI YAML parse | pass (13 logic groups; openapi YAML parses) |
+| `playos-cloud`: `gofmt -l` (changed files), `go vet ./...`, `go test ./internal/web/... ./internal/httpapi/ ./internal/publisher/` | clean / pass (`internal/web` incl. new marketplace proxy/upload tests) |
+| `playos-cloud`: `bash identity/scripts/test-public-config.sh`, `bash -n identity/scripts/*.sh`, compose YAML parse | pass (includes the two new `.env.example` entries) |
+| `playos-cloud`: `go build ./...`, `go test ./...`, `bash identity/scripts/security-audit.sh --static` | pass; `static audit: 0 failure(s), 0 warning(s)` |
+| `playos-foundation`: `check-public-auth.sh`, `check-web-tokens.sh`, `check-site.sh`, `build-fonts.py --check` | pass |
+| `playos-foundation`: `cd tools/web && PORT=8090 npx playwright test` | 66 passed, 2 skipped (was 53+2; +13 `publisher.spec.js`) |
+| `playos-spec`: `bash tools/check-sprints.sh`, `mdbook build` | 164/0; builds (2 pre-existing warnings Sprint-106/137) |
+| Local stack rehearsal (`identity/scripts/test-public-local.sh`, disposable compose stack + local TLS) | **PASS** — all sections incl. the new "publisher console marketplace proxy (Sprint 147)" block (freshly approved session has publisher role; proxy lists package/channels; dev channel toggle; S145 app metadata update + read; streamed multipart upload duplicate passthrough; `kind=app_metadata_update` audit filter; publisher 403 on admin audit; `invalid_metadata` passthrough) and the unchanged CLI publish/channels flow |
+| Marketplace Postgres integration test (`TEST_DATABASE_URL`, `postgres:16-alpine`) | **PASS** (`TestPostgresRepository`, incl. audit kind/actor/offset filter + paging assertions) |
+
+### Decisions taken
+
+- **Additive `GET /publisher/api/marketplace/apps/{app}`** (and `GET /api/v1/marketplace/apps/{app}`
+  forwarding) was added for the Profile tab metadata prefill; it requires publisher/admin and
+  stays inside the existing role boundary.
+- **Admin detection uses `me.roles`** (never `me.role`), matching the `/publisher/api/me`
+  contract where `role` is `"publisher"` for admins too.
+- **Inline confirmations** (arm → confirm button + Cancel, timeout reset) instead of modal
+  dialogs, so no new focus-trap surface is introduced; drawers are regions with a focused Close
+  button.
+- **JSON fallback for `/publisher/api/*`** (405/404) fixes unmatched-method requests that
+  previously fell through to the HTML page.
+- **App-level metadata lives under Profile** (identity + app metadata) with per-app selection
+  from the publisher's packages; per-version notes/categories stay in the Packages row editor.
+- **`publish.html` status region** is now a dedicated `#publisher-status` `role=status`; the
+  `#publisher-root` container keeps its id for the existing smoke/cloud assertions.
+
+### Remaining / parked
+
+- Live VPS deploy of the new `web` env vars (`PLAYOS_WEB_MARKETPLACE_URL`,
+  `PLAYOS_WEB_MAX_UPLOAD_BYTES`) was not executed here; the disposable local compose stack
+  rehearsal passed.
+- Browser-side console walkthrough against a real stack (the Playwright suite uses the
+  `serveAuthHost` mock; the local rehearsal covers the BFF flows HTTP-level) remains a
+  manual/live step.
+- S148 (controller nav/demo/tour) is the next Lane R sprint.

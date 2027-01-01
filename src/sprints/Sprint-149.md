@@ -12,7 +12,7 @@ last catalog/meta offline; download counts are recorded server-side (aggregate, 
 in the publisher console package list and an additive stats endpoint; OpenAPI, spec docs and tests move with
 the changes.
 
-**Status:** 🟡 Specified (2027-01-01) — implementation not started. Realigned 2027-01-01 after S144 landed (marketplace portal CSP/asset-version bump sites + `portal_test.go` assertions, `web-test`/`tools/web`/`tools/webtest` Playwright wiring, and the signed-catalog allowlist guard in `playos-runtime/src/verify.c`).
+**Status:** 🟡 Specified (2027-01-01) — implementation not started. Realigned 2027-01-01 after S145/S146 landed (S145 metadata views + migration `0004_app_metadata.sql` + `app_metadata_update` audit; S146 SSR app head + per-app OG images + robots/sitemap + portal Lighthouse budgets and the asset-version bump to `portal.css?v=7`/`portal.js?v=6`).
 
 **Sequencing:** Phase 3 of the public web experience track (`playos-foundation/docs/web-experience-propositions.md`
 §4.2 B7[offline], B12, §4.3 C admin stats, §4.7 featured/store identity/publisher profile rows, §8 Q4/Q8).
@@ -36,7 +36,7 @@ cd ~/playos && for d in playos-marketplace playos-cloud playos-foundation playos
 
 Then read: the proposal doc (§4.2 B7/B12, §4.3, §4.7, §8 Q4/Q8), `playos-marketplace/internal/httpapi/server.go`
 (`handleStore`, `handleDownload`, `handleCatalog`, `handlePackagesList`, `handleAuditList`),
-`internal/market/migrations/000{1,2,3}_*.sql`, `api/marketplace-v1.yaml` (`Store`, `Package` schemas),
+`internal/market/migrations/000{1,2,3,4}_*.sql`, `api/marketplace-v1.yaml` (`Store`, `Package` schemas),
 `playos-marketplace/web/assets/{portal.js,portal.css}`, `playos-cloud/internal/web/publisher.go` (proxy from
 [Sprint 147](Sprint-147.md)), `playos-foundation/site/assets/publisher.js`, and
 [Sprint 142](Sprint-142.md), [Sprint 145](Sprint-145.md), [Sprint 146](Sprint-146.md),
@@ -48,8 +48,9 @@ Then read: the proposal doc (§4.2 B7/B12, §4.3, §4.7, §8 Q4/Q8), `playos-mar
   catalog_url, api_base, status}`; `store_id`/`name` come from `PLAYOS_MARKETPLACE_STORE_ID`/`STORE_NAME`
   env; `PLAYOS_MARKETPLACE_PUBLIC_BASE_URL` exists. The portal uses store name/fingerprint since S142.
 - `marketplaced` serves packages via `GET /packages/{app_id}/{version}/{filename}` (`handleDownload`), the
-  signed catalog (`handleCatalog`), `deltas.json`, the portal (`/`, `/app/<id>`, `/assets/*`, S146 adds
-  `robots.txt`, `sitemap.xml` and per-app OG images), and the publisher/admin API. Storage is Postgres (`internal/market`,
+  signed catalog (`handleCatalog`), `deltas.json`, the portal (`/`, `/app/<id>`, `/app/<id>/og.png`,
+  `/assets/*`; S146 adds `robots.txt`, `sitemap.xml`, the SSR app head and per-app OG images), and the
+  publisher/admin API. Storage is Postgres (`internal/market`,
   migrations in `internal/market/migrations/`: 0001 marketplace, 0002 deltas, 0003 channels, 0004 app metadata
   from S145) + filesystem under `PLAYOS_MARKETPLACE_DATA_DIR=/srv/marketplace`.
 - Package metadata already includes `publisher_id`, `publisher_name`, `release_notes`, `categories`,
@@ -95,9 +96,16 @@ Then read: the proposal doc (§4.2 B7/B12, §4.3, §4.7, §8 Q4/Q8), `playos-mar
   catalog/meta stale-while-revalidate; bump the cache version on every portal asset change; the worker does
   not call `skipWaiting()` — the new worker activates on the next full navigation and purges old caches
   (avoid a page pinned to old JS referencing new markup; test the update path explicitly). The asset-version
-  pins live in `web/index.html` + `web/app.html` (`tokens.css?v=1`, `portal.css?v=6`, `config.js?v=3`,
-  `portal.js?v=5`) and are asserted in `internal/httpapi/portal_test.go` (`tokens.css?v=1`, `portal.js?v=5`,
-  `portal.css?v=6`) — bump all of them together.
+  pins live in `web/index.html` + `web/app.html` (`tokens.css?v=1`, `portal.css?v=7`, `config.js?v=3`,
+  `portal.js?v=6`) and are asserted in `internal/httpapi/portal_test.go` (`tokens.css?v=1`, `portal.js?v=6`,
+  `portal.css?v=7`) — bump all of them together.
+- **Service worker must preserve S146's SSR pages:** `/app/<id>` HTML is server-injected (via the
+  `portal-head-start`/`portal-head-end` markers), `/app/<id>/og.png` is a generated image, `/app.html?id=` is a
+  302, and `/robots.txt`/`/sitemap.xml` are server routes. The SW must not cache 302 responses permanently, must
+  not treat `/app/<id>/og.png` as a navigation, must pass through `/api/...` mutations/auth unchanged, and must
+  not rewrite the server-injected head. `web-test/tests/support.js` already routes
+  `/api/v1/marketplace/meta.json` and `/api/v1/marketplace/apps/*`, so the catalog/detail pages render populated
+  in the Playwright fixtures.
 - **Download counting must not break downloads or inflate on range/retries:** count on a successful full
   response (`GET`, status 200, not `HEAD`, not a 416/404), increment best-effort (failure to count must never
   fail the download), dedupe per request not per byte; document that counts are approximate aggregate
@@ -110,7 +118,7 @@ Then read: the proposal doc (§4.2 B7/B12, §4.3, §4.7, §8 Q4/Q8), `playos-mar
 - **Migration numbering:** next is `0005_*` (after S145's `0004_app_metadata.sql`; S146 and S147 add no
   migrations) and `0006_*`; keep
   `IF NOT EXISTS`; `internal/market/migrate.go` applies every embedded file in lexical order
-  (`RunMigrations(ctx, db, migrations.Files)`) and `TestMigrationsEmbedded` only asserts the sorted list starts
+  (`RunMigrations(ctx, db, migrations.Files)`) and `TestMigrationsEmbedded` asserts the sorted list starts
   with `0001_marketplace.sql`, so new files are picked up automatically.
 - **Two repository implementations:** add new store methods to the `market.Repository` interface **and** both
   `PostgresRepository` and `MemoryRepository` in `internal/market/market.go` (handler tests use the memory

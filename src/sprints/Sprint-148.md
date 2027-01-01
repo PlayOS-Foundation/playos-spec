@@ -57,7 +57,7 @@ injection and screen stream), [Sprint 141](Sprint-141.md), [Sprint 143](Sprint-1
   0.55 s `cubic-bezier(0.22,0.61,0.36,1)`, `prefers-reduced-motion` globally collapses animations. S143 adds
   `tokens.css` with motion durations/easing and `docs/web-motion.md`.
 - No Gamepad API code exists anywhere in `site/`. External scripts today (all `?v=`-versioned):
-  `config.js?v=4` and `auth.js?v=4` on every page; `site.js?v=2` on all 10 full pages (including `404.html`);
+  `config.js?v=4` on every page; `auth.js?v=4` on every page except `signin.html`/`signup.html`; `site.js?v=2` on all 10 full pages (including `404.html`);
   `auth-redirect.js?v=1` on `signin.html`/`signup.html`; `publisher.js?v=1` on `publish.html`. The carousel,
   hero terminal and clock scripts remain inline in `index.html`.
 - Screenshot assets: `site/assets/screenshots/{profiles,home,library,game-detail,game,store,store-detail,
