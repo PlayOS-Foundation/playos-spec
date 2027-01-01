@@ -200,6 +200,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [150](Sprint-150.md) | Web Localization and Internationalization | Per-locale JSON strings + parity checkers, `?lang=`/`localStorage` loader, `hreflang`, `Intl` formatting, German draft locale across site/store/console/auth/Keycloak — **specified 2027-01-01; implementation-ready (realigned 2027-01-01 after S147; starts after S148/S149)** (web experience track, Phase 3) |
 | [151](Sprint-151.md) | Amazon SES Email Delivery, Verification and Password Reset | Live Amazon SES SMTP for PlayOSUniverse (`verifyEmail`/`resetPasswordAllowed`/`smtpServer`), accountd `POST /api/v1/accounts` `VERIFY_EMAIL` action, existing-user backfill script, local Mailpit verification/reset E2E, login-theme forgot-password check — **specified 2027-01-01; implementation-ready (operator-gated on AWS SES/DNS/SMTP credentials)** |
 | [152](Sprint-152.md) | Facebook and Instagram Presence and Content Pipeline | Official Facebook Page + Instagram Professional account, committed content calendar + branded renderer (1080×1350/1080×1080/1080×1920), stdlib Graph API publisher with dry-run/state/container polling, VPS scheduler, optional insights — **specified 2027-01-01; implementation-ready (operator-gated on Meta assets/token)** |
+| [153](Sprint-153.md) | Official playos.dev Email Addresses, Mail DNS and Website Contacts | Cloudflare Email Routing aliases (`hello@`, `support@`, `publishers@`, `press@`, `privacy@`, `security@`, `abuse@`, `postmaster@`, `dmarc@`), SES Send-as replies, Cloudflare DNS cutover preserving Pages/VPS/SES records, `check-mail-dns.sh`, website contacts + `/.well-known/security.txt` — **specified 2027-01-01; implementation-ready (operator-gated on Cloudflare/SES credentials + DNS)** |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -556,20 +557,23 @@ no OS/kernel/ABI/image change, and the signed `catalog-v1` stays byte-identical
 | R9 | [149](Sprint-149.md) — Community Store Identity, Offline Store, Merchandising and Publisher Stats | **specified** (2027-01-01; implementation-ready — realigned 2027-01-01 after S147) | **R5 + R6 + R7**; touches `playos-marketplace`, `playos-cloud` (+ store Caddy `/sw.js`), `playos-foundation` |
 | R10 | [150](Sprint-150.md) — Web Localization and Internationalization | **specified** (2027-01-01; implementation-ready — realigned 2027-01-01 after S147; after R8/R9) | **R1–R4, R6, R7, R8, R9**; touches `playos-foundation`, `playos-marketplace`, `playos-cloud` |
 
-### Lane S — PlayOSUniverse email delivery and social presence (S151–S152)
+### Lane S — PlayOSUniverse email delivery, official addresses and social presence (S151–S153)
 
-Two operator-gated growth sprints specified 2027-01-01. Neither changes the OS image,
-kernel, ABI or the signed `catalog-v1`: S151 is live identity infrastructure and S152 is
-website tooling/content. Both can run in parallel with Lane R and the optional SDK tracks:
-S151 touches `playos-cloud`; S152 adds only new social paths in `playos-foundation` (wait
-for S149–S150 shared-file edits before changing CI/checkers). Each sprint has human owner
-steps (AWS SES/DNS; Meta Business portfolio/Pages/App Review/token) and local dry-run
-rehearsals so code can land before credentials exist.
+Three operator-gated growth sprints specified 2027-01-01. None changes the OS image,
+kernel, ABI or the signed `catalog-v1`: S151 is identity infrastructure, S152 is website
+tooling/content and S153 is official mail addresses/DNS plus website contacts. They can run
+in parallel with Lane R and the optional SDK tracks with one dependency: S153 follows S151
+(SES domain/DKIM/MAIL FROM/DMARC records must exist before the DNS move); S151/S153 touch
+`playos-cloud`; S152/S153 add paths in `playos-foundation` and touch shared site/checker
+files only after S149–S150 land. Each sprint has human owner steps (AWS SES/DNS; Meta
+Business portfolio/Pages/App Review/token; Cloudflare nameservers/routing + Send-as) and
+local/read-only rehearsals so code can land before credentials exist.
 
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
 | S1 | [151](Sprint-151.md) — Amazon SES Email Delivery, Verification and Password Reset | **specified** (2027-01-01; implementation-ready; operator-gated on AWS SES/DNS/SMTP credentials) | S103/S120 identity stack + S141/S144 auth pages; touches `playos-cloud`, `playos-spec`, `playos-memorymap` |
 | S2 | [152](Sprint-152.md) — Facebook and Instagram Presence and Content Pipeline | **specified** (2027-01-01; implementation-ready; operator-gated on Meta assets/token and first approval) | S141/S143/S144 site assets + S148 media tooling (after S149/S150 for shared-file edits; S148 media tooling is in place); touches `playos-foundation`, `playos-spec`, `playos-memorymap` |
+| S3 | [153](Sprint-153.md) — Official playos.dev Email Addresses, Mail DNS and Website Contacts | **specified** (2027-01-01; implementation-ready; operator-gated on Cloudflare/SES credentials + DNS) | S151 (SES DKIM/MAIL FROM/DMARC + SMTP); S141/S144 site trust/footer pages (after S149/S150 for shared-page edits; parallel-safe with S152 once Lane R settles); touches `playos-cloud`, `playos-foundation`, `playos-spec`, `playos-memorymap` |
 
 ### Remaining implementation order (revised 2026-12-28)
 
@@ -587,13 +591,16 @@ S144 (done 2027-01-01) → S145 (done 2027-01-01) → S146 (done 2027-01-01) →
 image, kernel, ABI or the signed `catalog-v1` (device verifiers enforce a strict catalog key
 allowlist).
 
-**Email and social presence track (S151–S152, Lane S, specified 2027-01-01):** S151 wires
+**Email and social presence track (S151–S153, Lane S, specified 2027-01-01):** S151 wires
 Amazon SES into the live identity stack (verification + password reset, accountd
 `VERIFY_EMAIL` action, local Mailpit rehearsal); S152 creates the official Facebook Page
 and Instagram account plus the PlayOS social content pipeline (calendar, branded renderer,
-Graph API publisher, VPS scheduler, insights). Both are operator-gated and web/identity-only;
-they do not change the OS image, ABI or signed catalog. Recommended order: S151 (code tasks)
-→ S152 (code tasks) → operator credentials/approval → live enablement T6 in each.
+Graph API publisher, VPS scheduler, insights); S153 adds official `playos.dev` addresses
+with Cloudflare Email Routing + SES Send-as, a Cloudflare DNS cutover that preserves all
+existing records, a DNS check script, website contacts and `/.well-known/security.txt`.
+All three are operator-gated and web/identity-only; they do not change the OS image, ABI or
+signed catalog. Recommended order: S151 (code tasks) → S153 (code tasks after S151) → S152
+(code tasks) → operator credentials/approval → live enablement in each.
 
 **Strict order (single owner, sequential):**
 
