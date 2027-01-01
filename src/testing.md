@@ -77,6 +77,61 @@ is `parked`. The `device` tier is always `parked` in automated test runs; device
 lifecycle/sandbox checks require explicit `playos deploy`/`playos run --profile device`/
 `playos logs` against a dev image.
 
+### Acceptance tier (Sprint 139)
+
+`playos test <dir> --acceptance [--acceptance-timeout S] [--screenshot FILE |
+--screenshot-dir DIR] [--require-session] [--keep] [--report FILE] [--json]` runs one
+deterministic verdict for a generated (or hand-written) game. In acceptance mode the
+default device/desktop profile builds are skipped; an explicit `--profile P` adds them.
+The result is a `playos-acceptance-v1` object nested under `acceptance`, with
+`tiers.acceptance` added to `playos-test-report-v1` (existing fields unchanged).
+
+**Fixed step order** (`id`, `required`): `validate`, `check`, `asset_check`,
+`build:session`, `session_smoke`, `screenshot`, `package_verify`, `host_profile`
+(optional, always `parked` in v1). Statuses are `pass`, `fail`, `warn`, `parked`, `skip`;
+each step has `message` and optional `evidence`/`parked_reason`.
+
+- `validate`/`check` derive from the static `playos check` report; `asset_check` runs
+  `playos asset check` (`asset.run_asset_check`). A static/content failure marks those
+  steps `fail` and `skip`s dependent build/session/package steps.
+- `build:session` builds the session profile into a temporary build directory (no
+  project mutation). `session_smoke` and `screenshot` come from one
+  `playos session <dir> --no-build --build-dir <tmp> --launch --screenshot <file>
+  --screenshot-timeout <acceptance-timeout> --json` child run; `session_smoke` requires
+  `ok`/`launched`, shell ready (`entering main loop`), game start
+  (`async: game started`/`GameSurfaceReady`/`GAME_FOREGROUND`) and clean exit codes
+  (`0`/SIGTERM/SIGINT). `screenshot` validates PNG signature, IHDR CRC/dimensions against
+  session metadata, and a 1 KiB byte floor; `--screenshot FILE`/`--screenshot-dir DIR`
+  preserve the PNG, otherwise it lives in the temp acceptance dir (kept with `--keep`).
+- `package_verify` stages a temp copy of the project (ignoring build dirs), copies the
+  session build artifact to the manifest executable path when absent, packages and
+  verifies the `.gpk` in temp using the package public key (no project mutation, no
+  network).
+- **Display handling:** a parent `WAYLAND_DISPLAY` is used as-is; otherwise a private
+  headless Weston (`weston --backend=headless-backend.so --socket=wayland-0`, fresh 0700
+  temp `XDG_RUNTIME_DIR`, temp `PLAYOS_SESSION_ROOT`) is started with bounded socket
+  wait and torn down in `finally`; when `weston` is absent the two session steps are
+  `parked` with `completed:false` (`parked_reason`).
+- **Exit/report semantics:** `acceptance.ok` is true iff no required step `fail`ed;
+  `completed` is true iff every required step is `pass`/`warn`/`skip`; `tiers.acceptance`
+  is `fail` (required failure), `parked` (required step parked) or `pass`. Without
+  `--require-session`, parked session/screenshot leave `ok:true`, `completed:false` and
+  exit 0 only when all other required steps passed; `--require-session` converts those
+  parked steps to `fail` (`ok:false`, exit 1, message suffixed `--require-session`).
+- **Bounds/safety:** child CLI runs are process-group bounded
+  (`--acceptance-timeout`, default 60 s; build:session uses max(timeout, 300 s)); timeouts
+  kill the group and become `fail` steps with `timeout` evidence; log excerpts are capped
+  (40 lines / 4 KiB); temp dirs are removed unless `--keep`. Failed steps include an
+  actionable message; a `playos report <dir>` hint is emitted only when the optional
+  S131 `report` command exists, otherwise `playos explain`/log guidance.
+- **Fixtures:** `playos-tools/sdk/tests/fixtures/` carries a good minimal game
+  (first-frame raylib + lifecycle) and broken fixtures (bad manifest, bad icon,
+  forbidden runtime access, early crash, no first frame). Fake-driven unit tests cover
+  the step machine/headless manager without a display; real headless-Weston acceptance is
+  conditional where `weston`/`sdk/session` are unavailable. MCP `sdk_test` accepts
+  `acceptance`, `acceptance_timeout`, `screenshot`, `screenshot_dir`, `require_session`
+  and `keep` and returns the same payload (18 tools total).
+
 `playos ci init` generates the portable GitHub Actions workflow
 (`.github/workflows/playos-ci.yml`) implementing this contract against a standalone SDK
 bundle. Exported-SDK CI in `playos-refdistro` runs the same contract against the bundle it
