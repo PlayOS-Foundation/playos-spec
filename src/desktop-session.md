@@ -151,7 +151,7 @@ startup gate:
 
 | Real (same code) | Session-only difference | Not simulated |
 |---|---|---|
-| Compositor, shell, overlay, playos-v1/Wayland protocol, foreground state machine, first-frame rule, wlr-screencopy, raylib PlayOS backend, evdev input path, profiles/settings/saves/screenshot layouts, Library/Game Detail/launch/lifecycle, OSK (needs a controller/keyboard device) | Host GPU/Mesa instead of Ally RADV; fixed nested window size from `WLR_WL_OUTPUTS`; no `/data` or `/run/playos`; no `PLAYOS_ACCOUNT_FD`; device profile generic unless `PLAYOS_DEVICE_PROFILE` is set | Landlock/seccomp/uid sandbox; DRM/KMS/atomic modeset; 120 Hz vblank pacing; Wi-Fi/BT stacks; A/B updates/recovery/installer; Store worker/cloud/account daemons; battery/TDP/thermal; HDMI/4K output policy |
+| Compositor, shell, overlay, playos-v1/Wayland protocol, foreground state machine, first-frame rule, wlr-screencopy, raylib PlayOS backend, evdev input path, profiles/settings/saves/screenshot layouts, Library/Game Detail/launch/lifecycle, OSK (needs a controller/keyboard device) | Host GPU/Mesa instead of Ally RADV; nested output sized to at least the shell's 1920×1080 logical surface (`WLR_WL_OUTPUTS=name:WxH` honored above that; smaller requests clamp to 1920×1080 so the shell UI is never cropped); no `/data` or `/run/playos`; no `PLAYOS_ACCOUNT_FD`; device profile generic unless `PLAYOS_DEVICE_PROFILE` is set | Landlock/seccomp/uid sandbox; DRM/KMS/atomic modeset; 120 Hz vblank pacing; Wi-Fi/BT stacks; A/B updates/recovery/installer; Store worker/cloud/account daemons; battery/TDP/thermal; HDMI/4K output policy |
 
 ## Known limits
 

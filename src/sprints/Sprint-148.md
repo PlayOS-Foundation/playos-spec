@@ -522,16 +522,22 @@ All seven tasks are implemented; no OS/kernel/ABI/image change, the signed `cata
 - **Tour video (T4):** `tools/capture-tour.sh` captures from the real PlayOS host session under
   headless Weston (Sprint 135/137) using the shell `SIGUSR1` screencopy path at ~1.7 fps, encodes
   at 2 fps with `ffmpeg` and wipes `run/` between sessions (a stale `run/compositor-ready` marker
-  makes the session launch the shell before the compositor socket exists). Committed
-  `site/assets/media/tour.webm` (VP9, 417,713 B), `tour.mp4` (H.264, 839,855 B), `tour-poster.webp`
-  (41,456 B), `tour-captions.vtt`, `tour-transcript.txt`, `README.md`: **25.0 s** (1.5 s boot
-  splash → 1.5 s profile picker → 22 s SDK Reference 1.0.3 gameplay), 1280×720, silent, combined
-  video 1,257,568 B (≤ 3 MB). Landing page gains a `<video controls muted playsinline
-  preload="none" poster=…>` block with WebM + MP4 `<source>` and a default captions `<track>`
-  inside the `#screenshots` section + transcript link. Capture limits recorded in `README.md`: the
-  host session has no controller/keyboard forwarding and `/dev/uinput` is root-only, so interactive
-  navigation and the in-game overlay cannot be scripted; `/dev/input` has no gamepad (the sample
-  readout shows `controller: none`).
+  makes the session launch the shell before the compositor socket exists). **Capture resolution
+  bug found and fixed:** the nested Wayland session output was never configured (it stayed at
+  wlroots' 1280×720 default while the shell draws a fixed 1920×1080 surface), so the first clips
+  were a top-left crop with the shell UI off-centre. `playos-compositor` now configures the nested
+  `wayland` output to at least the shell's 1920×1080 logical surface (`WLR_WL_OUTPUTS=name:WxH`
+  from `playos session --size` is honoured above that, clamped at 1920×1080; refresh 0 for the
+  nested backend; logical size recorded so games also fill the output). The clip is captured at
+  1920×1080 and downscaled to 1280×720. Committed `site/assets/media/tour.webm` (VP9, 234,103 B),
+  `tour.mp4` (H.264, 466,615 B), `tour-poster.webp` (46,442 B), `tour-captions.vtt`,
+  `tour-transcript.txt`, `README.md`: **21.0 s** (1.5 s boot splash → 1.5 s profile picker → 18 s
+  SDK Reference 1.0.3 gameplay), 1280×720, silent, combined video 700,718 B (≤ 3 MB). Landing page
+  gains a `<video controls muted playsinline preload="none" poster=…>` block with WebM + MP4
+  `<source>` and a default captions `<track>` inside the `#screenshots` section + transcript link.
+  Capture limits recorded in `README.md`: the host session has no controller/keyboard forwarding
+  and `/dev/uinput` is root-only, so interactive navigation and the in-game overlay cannot be
+  scripted; `/dev/input` has no gamepad (the sample readout shows `controller: none`).
 - **Interactive preview (T5):** new `site/demo.html` (indexable `FULL_PAGES` page: canonical/OG/
   Twitter, `viewport`/`description`/`theme-color`/`color-scheme`, GoatCounter, `config.js?v=4`,
   `gamepad.js?v=1` + `demo.js?v=1` defer, `site.js?v=2`, `auth.js?v=4`, skip link, `footer-legal`,
@@ -568,7 +574,8 @@ All seven tasks are implemented; no OS/kernel/ABI/image change, the signed `cata
 | LHCI mobile (`lighthouserc.json`, temp copy on :8090) | `/` perf 1.00 a11y 1.00 bp 1.00 seo 1.00, LCP 1502 ms, CLS 0.0010, TBT 0 ms, script 43,422 B, css 48,320 B, img 53,914 B; `/demo.html` 1.00/1.00/1.00/1.00, LCP 1202 ms, CLS 0.0378, TBT 0 ms, script 40,994 B, css 48,320 B, img 13,674 B |
 | LHCI desktop (`lighthouserc.desktop.json`, temp copy on :8090) | `/install.html` 1.00/0.98/1.00/1.00, LCP 365 ms, CLS 0.0029, TBT 0 ms, script 19,224 B; `/demo.html` 1.00/1.00/1.00/1.00, LCP 325 ms, CLS 0.0029, TBT 0 ms, script 40,994 B |
 | `playos-cloud`: `go test ./internal/web/...` | pass (activate template asserts `style.css?v=6`, rejects v4/v5) |
-| `ffprobe` tour files | duration 25.0 s both; WebM 417,713 B, MP4 839,855 B |
+| `ffprobe` tour files | duration 21.0 s both; WebM 234,103 B, MP4 466,615 B, poster 46,442 B |
+| `playos-compositor` host build + `ctest` | builds; 3/3 pass (`gpu-select`, `perf-stats`, `paths`) |
 | `playos-spec`: `bash tools/check-sprints.sh`, `mdbook build` | 164/0; builds (2 pre-existing warnings) |
 
 ### Decisions taken
@@ -579,6 +586,12 @@ All seven tasks are implemented; no OS/kernel/ABI/image change, the signed `cata
   session has no input forwarding (`desktop-session.md`) and `/dev/uinput` is root-only; the clip
   is silent (no session audio device) and captured at ~1.7 fps / encoded at 2 fps. No frames were
   fabricated; transcript, captions and README state the limits.
+- **Nested session output fix (playos-compositor):** nested `wayland` outputs were left at the
+  wlroots default 1280×720 while the shell renders a fixed 1920×1080 surface → the shell UI was
+  cropped/off-centre in every nested session screenshot. The compositor now configures the nested
+  output to ≥1920×1080 (honouring `WLR_WL_OUTPUTS=name:WxH` above that, refresh 0, logical size
+  recorded for client sizing); host compositor tests 3/3 and the recaptured clip shows the shell
+  centred and the game full-screen.
 - **Input mapping:** landing A = activate focused control else `#today`; B = GitHub (or close
   lightbox); LB/RB and D-pad left/right = carousel/lightbox prev/next; D-pad up/down = sections;
   lightbox A = activate focused control. No global keyboard shortcuts on the landing page; `demo.html`
