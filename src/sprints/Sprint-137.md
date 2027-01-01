@@ -90,6 +90,22 @@ Read: `playos-tools/sdk/bin/playos`, `sdk/py/playos_cli/{cli,errors,templates,ch
   required for the session under headless Weston + llvmpipe (`playos session --timeout`
   is the existing CI-friendly smoke).
 
+- **Screenshot mechanics (verified):** the shell installs a `SIGUSR1` handler
+  (`playos-shell/src/main.c`: `g_screenshot_request` → main-loop check) that logs
+  `screenshot requested (SIGUSR1)`, calls `shell_take_screenshot()` (compositor screencopy
+  via `shell_capture_output`, so it works while a game is foreground and regardless of
+  `is_suspended`/`screenshot_enabled`), writes
+  `<PLAYOS_DATA_DIR>/profiles/<profile>/screenshots/playos-<ts>.png` and logs
+  `screenshot -> <path> (ok=1|0)`. `playos session` already waits for `entering main loop`
+  in `shell.log`; `--launch` success is observable via `shell.log` `async: game started`
+  (and session/compositor `GameSurfaceReady`/`GAME_FOREGROUND`).
+- **Timeouts:** `build.run_build`/`playos test` run build scripts without a timeout
+  parameter today; `session.run_session` already has bounded readiness/teardown and
+  kill-on-timeout. Long-running MCP tools therefore run the existing `playos` CLI with
+  `--json` in a child process group when a `timeout_s` is supplied (see Decisions), while
+  quick tools call the Python functions in-process. `tools/playos-dev/tests/test_workbench.py`
+  shows the existing MCP stdio test pattern (subprocess, line-delimited JSON-RPC).
+
 ### Gotchas that will cost hours
 
 - **Stdlib only.** The CLI has no third-party dependencies (no `mcp` package, no
@@ -123,6 +139,31 @@ Read: `playos-tools/sdk/bin/playos`, `sdk/py/playos_cli/{cli,errors,templates,ch
   fake/headless parent (existing `test_playos_session.py` fake binaries) and only use real
   Weston/llvmpipe smoke where available, marking it parked otherwise. Never claim a real
   screenshot test passed when the parent was fake.
+- **Screenshot discovery:** do not assume a single profile directory. Snapshot all
+  `data/profiles/*/screenshots/*.png` paths before signalling, then poll for a new
+  `playos-*.png` (profile id can differ) up to `--screenshot-timeout`; treat
+  `screenshot -> ... (ok=0)` or a new file that never appears as a structured failure;
+  parse PNG IHDR width/height with `struct` (stdlib) and compute bytes/sha256; copy to
+  the requested `FILE` (mkdir parents); always tear down the session (existing
+  session-first teardown) on both success and failure. `SIGUSR1` is not gated by
+  `screenshot_enabled`, and screencopy works while a game is foreground.
+- **MCP long-running tools need real process bounds:** `subprocess` via `run_build`
+  streams without a timeout, so `sdk_build`/`sdk_test`/`sdk_session_run`/
+  `sdk_run_desktop`/`sdk_session_screenshot` must either spawn the `playos` CLI
+  (`sys.executable` + `sdk/bin/playos --json`, `start_new_session=True`) with
+  `timeout_s` and kill the process group on expiry, or every long call can hang an agent
+  loop. Never use `shell=True`; never duplicate CLI logic in the MCP layer.
+- **Command/help/checker surfaces:** adding `context`, `explain`, `mcp` takes the CLI from
+  23 to 26 commands — update `build_parser` description/help, `docs/sdk.md`,
+  `docs/agent-api.md`, `README.md`, `AGENTS.md`, `tools/check-sdk-docs.sh` required
+  files/tokens/paths and `playos-skills`; baseline is 622 checker checks and 174 SDK
+  tests. `sdk/tests` discovers `test_*.py` automatically.
+- **Catalogue scope boundary:** `code="..."` literals appear ~104 times across
+  `sdk/py/playos_cli/*.py`; some are not `CliError` (e.g. `manifest.py` field error codes,
+  check evidence codes, delta/package field codes). The catalogue covers **all
+  `CliError` codes** (including `usage`/`error` defaults), `check.CHECK_IDS`, and the
+  asset finding IDs exported from `asset.py` (`FINDING_IDS`); the drift test must assert
+  those sets in both directions, not scrape arbitrary `code=` strings.
 - **Error-code catalogue drift.** `CliError(code=...)` callsites are scattered across
   `sdk/py/playos_cli/*.py` (and some plain strings/`code="error"`). Build the catalogue
   from a single source of truth and add a host test asserting every `code="..."` in the
@@ -144,19 +185,22 @@ Read: `playos-tools/sdk/bin/playos`, `sdk/py/playos_cli/{cli,errors,templates,ch
 You are implementing Sprint 137 — Agent-Native SDK Surface.
 
 START HERE: read /home/nikmes/playos/playos-spec/src/sprints/Sprint-137.md,
-playos-tools docs/{sdk,session,quickstart,ci}.md, sdk/py/playos_cli/{cli,errors,templates,
-check,run,session}.py, tools/playos-dev/playos_dev_mcp.py, sdk/tests/test_playos_*.py,
-playos-spec/src/desktop-session.md, playos-skills/skills/playos/references/sdk.md.
+playos-tools docs/{sdk,session,assets,quickstart,ci,troubleshooting}.md, sdk/py/playos_cli/
+{cli,errors,templates,check,asset,run,session,doctor}.py, tools/playos-dev/playos_dev_mcp.py,
+tools/playos-dev/tests/test_workbench.py, sdk/tests/test_playos_{cli,session,asset}.py,
+playos-spec/src/desktop-session.md, playos-skills/skills/playos/{SKILL.md,references/sdk.md}.
 
 WORK ISOLATED: implement in playos-tools (CLI modules, docs, tests, checker), playos-spec
 (new contract doc + SUMMARY/roadmap), playos-skills (references), close-out is
 coordinator-owned. No libplayos/compositor/shell/init/image changes.
 
-DELIVERABLE: `playos context --json` (bounded machine context pack); documented error
-catalogue + `playos explain <code> [--json]`; per-project `AGENTS.md` generated by
-`playos new`; `playos mcp` stdlib JSON-RPC stdio server wrapping project lifecycle tools
-with timeouts/typed schemas/safety gates; `playos session --screenshot FILE` capture with
-JSON metadata; tests, docs/checker/skills updates.
+DELIVERABLE: `codes.py` catalogue + `playos explain CODE [--json]` (playos-explain-v1;
+all CliError codes, check.CHECK_IDS, asset.FINDING_IDS); `playos context` (playos-sdk-context-v1,
+≤96 KiB, exported/unexported API fallback); `project_agents.py` + `playos new` AGENTS.md;
+`playos mcp` stdlib stdio JSON-RPC server (17 tools, strict schemas, in-process quick tools
++ bounded `--json` child process-group timeouts for build/test/run/session, no destructive
+tools); `playos session --screenshot FILE` (SIGUSR1 screencopy, metadata JSON, stop after
+capture); tests, docs/checker/skills updates.
 
 FIRST ACTIONS: cd /home/nikmes/playos && git -C playos-tools status -sb && git -C playos-tools log --oneline -3,
 then read the files above. Commit per task. Run `python3 -m unittest discover -s sdk/tests`,
@@ -166,55 +210,127 @@ before finishing.
 
 ---
 
+## Expected Files and Directories
+
+```text
+playos-tools/
+  sdk/py/playos_cli/codes.py            # NEW: single code catalogue (CliError codes,
+                                        #      check.CHECK_IDS, asset FINDING_IDS)
+  sdk/py/playos_cli/context.py          # NEW: playos-sdk-context-v1 builder
+  sdk/py/playos_cli/project_agents.py   # NEW: deterministic project AGENTS.md renderer
+  sdk/py/playos_cli/mcp.py              # NEW: stdlib stdio JSON-RPC MCP server
+  sdk/py/playos_cli/cli.py              # context/explain/mcp commands; session flags
+  sdk/py/playos_cli/session.py          # --screenshot FILE [--screenshot-timeout S]
+  sdk/py/playos_cli/asset.py            # export FINDING_IDS = (...)
+  sdk/tests/test_playos_agent.py        # NEW: context/explain/catalogue/AGENTS.md
+  sdk/tests/test_playos_mcp.py          # NEW: stdio initialize/tools/call/timeout
+  sdk/tests/test_playos_session.py      # extend: --screenshot fake-shell capture
+  docs/agent-api.md                     # NEW: context/explain/MCP/screenshot contract
+  docs/sdk.md docs/quickstart.md docs/session.md docs/ci.md docs/troubleshooting.md
+  README.md AGENTS.md
+  tools/check-sdk-docs.sh               # required files/tokens/paths for all the above
+playos-spec/
+  src/sdk-agent-surface.md              # NEW: contract (this sprint)
+  src/SUMMARY.md src/sprints/roadmap.md # register/close-out
+playos-skills/
+  skills/playos/SKILL.md skills/playos/references/sdk.md  # agent workflow/commands
+```
+
+Note: the project `AGENTS.md` template lives in `project_agents.py` (Python constant/
+renderer), so it is bundled with the Python package and needs no data-file staging.
+
+---
+
 ## Decisions locked
 
-1. **`playos context [--json] [--format json|markdown] [--template ID]`** prints a bounded,
-   deterministic context pack (`schema: "playos-sdk-context-v1"`): CLI/SDK versions,
-   `PLAYOS_API_VERSION`/minor, API surface summary (headers, functions, macros/enums from
-   `include/playos/*.h` when present, with a clear "SDK not exported" state), manifest
-   schema snapshot, profile matrix/capabilities, canonical templates, known platform limits
-   (musl/ALSA/single foreground app/no DRM video/etc.), documented error codes and
-   doc-pointers. No network, no timestamps, stable ordering, bounded size.
-2. **`playos explain <code> [--json]`** looks up a stable code in a single catalogue
-   module (`sdk/py/playos_cli/codes.py`: `code`, `kind` `error|check|asset-finding`,
-   `summary`, `hint`, `doc` path/anchor, `cli_commands`), with exit 0 on found / exit 2 on
-   unknown. The catalogue covers every `CliError(code=...)` callsite, every
-   `check.CHECK_IDS` entry and every S130 asset finding ID (`asset.manifest` … `asset.size`;
-   export/define them from `asset.py` as a constant so the drift test compares code, not
-   docs prose); adding a new code without cataloguing it fails a host test.
-3. **Per-project `AGENTS.md`:** `playos new` writes `AGENTS.md` (from a committed project
-   template, parameterised with project id/name, template/build system, SDK/API version,
-   profile commands, forbidden runtime rules, `playos context`/`check`/`test` pointers).
-   Existing files are preserved unless `--force`; `--json` reports the file. Deterministic
-   content, no timestamps or absolute workspace paths.
-4. **`playos mcp` (stdio JSON-RPC 2.0, protocol `2024-11-05`)** mirrors
-   `playos_dev_mcp.py` conventions and wraps existing CLI functions (not subprocess shell).
-   v1 tool set (typed schemas, bounded, non-interactive):
-   `sdk_context`, `sdk_explain`, `sdk_templates_list`, `sdk_project_new`, `sdk_validate`,
-   `sdk_check`, `sdk_asset_check` (S130), `sdk_build`, `sdk_run_desktop`,
-   `sdk_session_run`, `sdk_session_screenshot`, `sdk_logs_local` (session logs),
-   `sdk_test`, `sdk_doctor`, `sdk_lock_update`, `sdk_pkg_package`, `sdk_pkg_verify`.
-   `sdk_test` forwards the CLI's current options (`profiles`, `report`, `runtime`, …) and
-   is forward-compatible with S139's acceptance flags. Later sprints extend the tool
-   list: S138 adds `sdk_asset_generate`/recipe metadata, S131 adds
-   `sdk_crash`/`sdk_report`, S139 extends `sdk_test` params. Deploy/publish/device/update
-   tools are **not** exposed in this sprint (or require explicit confirmation — decide
-   once and document).
-   Tool errors return `isError: true` with the JSON error object; session/build/run tools
-   accept a timeout and clean up on cancel; the server never reads stdin beyond JSON-RPC
-   lines and never prints non-protocol output to stdout.
-5. **`playos session --screenshot FILE [--screenshot-timeout S]` (and `--json` metadata):**
-   after the shell is ready (and after `--launch` reaches `GameStarted` when given), request
-   a capture through the existing shell/compositor screenshot path, wait for the new PNG
-   with a bounded timeout, copy it to `FILE` (or report the path) and return
-   `{ok, path, width, height, bytes, sha256, captured_by, session_root}` in JSON. Failure
-   reasons are explicit (`screenshot_timeout`, `shell_not_ready`, …) and leave no orphan
-   processes. Real capture requires a running shell; the existing `--no-overlay`/fake-bin
-   tests report the unavailable case honestly.
-6. **Machine contracts stay additive:** existing `--json` objects and exit codes unchanged;
-   new fields/commands documented in `docs/sdk.md`; all new docs registered in
-   `tools/check-sdk-docs.sh`; `playos-skills` updated with the agent workflow; no new
-   Python third-party dependencies.
+1. **`playos context [--format json|markdown] [--template ID]` (with `--json` alias for
+   `--format json`; default markdown for humans)** prints a bounded, deterministic
+   `playos-sdk-context-v1` object (JSON ≤ 96 KiB; byte-identical across runs):
+   `schema`, `cli_version`, `api {version, minor, libplayos, exported, headers[],
+   symbols[]}` (parsed from `$SDK/include/playos/*.h` with tolerant regex when exported,
+   else `exported:false` with no fabricated symbols), `profiles[]` (from
+   `build.PROFILES`: device/desktop/emulator/session + toolchain/script), `templates[]`
+   (from `templates.list_templates`: id/build_system/profiles/variants/required_files),
+   `manifest_schema` (from `manifest.load_schema()`), `commands[]` (list of CLI commands),
+   `error_codes[]` (`code`, `kind`, `summary`, `doc` — from `codes.py`; no hints to bound
+   size), `limits[]` (static platform limits: single fullscreen foreground app, ALSA-only,
+   musl, no DRM/widevine video, no network API beyond cloud, etc.), `docs[]`
+   (`{path, topic}` for existing docs). `--template ID` scopes the template entry/profile
+   details (unknown template → exit 2 `unknown_template`); every doc path in `docs[]` must
+   exist (test). No host-absolute paths, timestamps or env secrets.
+2. **`playos explain <code> [--json]`** looks up a stable code in
+   `sdk/py/playos_cli/codes.py` (single catalogue: `code`, `kind`
+   `error|check|asset-finding`, `summary`, `hint`, `doc` path, `cli_commands[]`). JSON
+   output is `{"schema": "playos-explain-v1", "ok": true, ...entry}`; unknown code raises
+   `CliError(code="unknown_code", exit_code=2)` (JSON error object in `--json`).
+   The catalogue covers **every `CliError(code=...)` callsite** (currently ~104 distinct
+   `code="..."` literals across the package; include `usage`/`error` defaults),
+   **every `check.CHECK_IDS` entry** (8), and **every asset finding ID** (`asset.manifest`
+   … `asset.size`, 8; export `FINDING_IDS` from `asset.py`). Drift tests assert exact set
+   equality in both directions: `CliError` codes scanned from source/AST, `check.CHECK_IDS`,
+   `asset.FINDING_IDS`; every `doc` path must exist.
+3. **Per-project `AGENTS.md`:** `playos new` renders `AGENTS.md` via
+   `project_agents.render(...)` (committed Python template, no external data file) with
+   project id/name, template id/build system, SDK/CLI/API versions, profile commands
+   (`validate`, `asset check`, `check`, `build --profile device|desktop|emulator|session`,
+   `run`, `test`, `session` for CMake/Meson, `pkg package/verify`), forbidden runtime
+   rules (no `/run/playos`, DRM/KMS, raw evdev, reserved buttons; ALSA ownership), the
+   manifest/icon/locale conventions, and `playos context`/`playos explain`/`playos check`
+   pointers. Content is deterministic (no timestamps or absolute workspace paths); existing
+   `AGENTS.md` is preserved unless `--force`; `--json` adds `agents_md` (path) and
+   `agents_md_written` (bool). Tests cover a new project, idempotent rerun, preserved
+   existing file and `--force` overwrite for CMake/Meson/cargo/zig templates.
+4. **`playos mcp` (top-level command, stdio JSON-RPC 2.0, line-delimited, protocol
+   `2024-11-05`)** mirrors `tools/playos-dev/playos_dev_mcp.py`: `initialize` →
+   `{protocolVersion:"2024-11-05", capabilities:{tools:{}}, serverInfo:{name:"playos-sdk",
+   version:...}}`, `notifications/initialized`, `tools/list` (`inputSchema` per tool),
+   `tools/call` (result `content:[{type:"text",text:<JSON>}]`, errors `isError:true` with
+   `{"error": {...}}`), `-32601` unknown method, `-32700` parse error; stdout carries only
+   JSON-RPC lines (logs to stderr); EOF exits 0.
+   v1 tools (typed, bounded, non-interactive): `sdk_context`, `sdk_explain`,
+   `sdk_templates_list`, `sdk_project_new{template, dir, id?, name?, version?, description?,
+   force?}`, `sdk_validate{dir}`, `sdk_check{dir, report?}`,
+   `sdk_asset_check{dir}` (S130), `sdk_build{dir, profile, variant?, build_dir?,
+   timeout_s?}`, `sdk_run_desktop{dir, build?, timeout_s?}`,
+   `sdk_session_run{dir?, build?, no_build?, size?, no_overlay?, launch?, timeout_s?,
+   screenshot?}`, `sdk_session_screenshot{dir?, launch?, size?, no_overlay?, timeout_s?}`,
+   `sdk_logs_local{session_root?, lines?}` (reads session data logs),
+   `sdk_test{dir, profiles?, report?, runtime?, timeout_s?}`, `sdk_doctor`,
+   `sdk_lock_update{dir}`, `sdk_pkg_package{dir, out}`,
+   `sdk_pkg_verify{file}`. Quick tools call the same Python functions as the CLI
+   in-process; long-running build/test/run/session tools spawn `playos … --json`
+   (`sys.executable`, `sdk/bin/playos`, `start_new_session=True`) when bounded by
+   `timeout_s` (defaults: build/test 900 s, session/run 30 s; max 3600 s) and kill the
+   child process group on timeout (structured `timeout` error). `sdk_project_new` never
+   overwrites a non-empty dir unless `force:true`; deploy/publish/device/sdk-install/update
+   tools are **not** exposed. Later sprints extend the tool list: S138 adds
+   `sdk_asset_generate`/recipe metadata, S131 adds `sdk_crash`/`sdk_report`, S139 extends
+   `sdk_test` params with acceptance options.
+5. **`playos session --screenshot FILE [--screenshot-timeout S]`** (default timeout 10 s):
+   after the session is ready (`entering main loop` in `shell.log`), and after `--launch`
+   reaches `GameStarted` when `--launch` is given (wait for `shell.log` `async: game
+   started` (or session/compositor `GameSurfaceReady`/`GAME_FOREGROUND`) bounded by the
+   session timeout), snapshot existing PNGs under `data/profiles/*/screenshots/`, signal
+   the shell process with `SIGUSR1`, and wait up to `--screenshot-timeout` for a new
+   `playos-*.png` plus `shell.log` `screenshot -> ... (ok=1)`. Copy the PNG to `FILE`
+   (mkdir parents; if `FILE` is relative resolve from cwd), parse IHDR width/height with
+   `struct`, compute bytes/sha256 and add to the existing session JSON:
+   `"screenshot": {"path": str(FILE), "source_path": str(new_png), "width": W,
+   "height": H, "bytes": N, "sha256": "...", "captured_by": "shell"}`. With `--screenshot`
+   the CLI stops the session right after capture (existing session-first teardown) and
+   exits 0; without the flag, behavior is unchanged (run until `--timeout`/signal/exit).
+   Failure is a structured `CliError`: `shell_not_ready`, `game_start_timeout`,
+   `screenshot_timeout`, `screenshot_failed` (e.g. `ok=0`/session died); no orphan
+   processes/temp files remain. Capture works with `--no-overlay` and while a game is
+   foreground (screencopy; `SIGUSR1` is not gated by `screenshot_enabled`).
+6. **Machine contracts stay additive:** existing `--json` objects/exit codes unchanged;
+   `docs/agent-api.md` (NEW) + `docs/sdk.md`/`session.md`/`quickstart.md`/`ci.md`/
+   `troubleshooting.md`/`README.md`/`AGENTS.md` updated; `tools/check-sdk-docs.sh`
+   required files/tokens/paths include the new files/commands (`docs/agent-api.md`,
+   `codes.py`, `context.py`, `mcp.py`, `project_agents.py`, `test_playos_agent.py`,
+   `test_playos_mcp.py`; tokens `playos context`, `playos explain`, `playos mcp`,
+   `playos-sdk-context-v1`, `playos-explain-v1`, `AGENTS.md`); `playos-skills` workflow
+   updated; no new Python dependency.
 7. **No OS/runtime change:** no `libplayos`, compositor, shell, init, image, or sandbox
    change. Host session/payload rules from S135 apply unchanged.
 
@@ -223,32 +339,44 @@ before finishing.
 ## Design
 
 ```text
-Agent ──(MCP stdio: playos mcp)──▶ CLI functions (templates/check/build/session/test/…)
-   │                                   └─ returns the same JSON objects as `--json`
-   ├─ playos context --json ──▶ compact, versioned SDK/API/limits/doc map
-   ├─ playos explain CODE ────▶ error/check catalogue entry
-   ├─ playos new T dir ───────▶ project + AGENTS.md + playos.lock.json
+Agent ──(MCP stdio: playos mcp)──▶ in-process CLI functions (quick tools)
+   │                                   └─ same JSON objects as `--json`
+   │                                └─ `playos … --json` child (bounded build/test/run/session)
+   ├─ playos context --json ──▶ playos-sdk-context-v1 (≤96 KiB, deterministic)
+   ├─ playos explain CODE ────▶ playos-explain-v1 (error|check|asset-finding)
+   ├─ playos new T dir ───────▶ project + AGENTS.md (project_agents.py) + playos.lock.json
    └─ playos session . --launch --screenshot shot.png
                                   ├─ real compositor/shell/overlay in nested Wayland
-                                  ├─ capture via shell/compositor screencopy path
-                                  └─ JSON metadata {path,width,height,bytes,sha256}
+                                  ├─ SIGUSR1 → shell screencopy → profiles/*/screenshots/*.png
+                                  ├─ copy + IHDR dims/bytes/sha256
+                                  └─ JSON `screenshot` metadata; session stops
 ```
 
-`playos context` schema (`playos-sdk-context-v1`, deterministic) — sketch:
+`playos-sdk-context-v1` sketch (deterministic; no timestamps/host paths):
 
 ```json
 {
   "schema": "playos-sdk-context-v1",
   "cli_version": "…",
-  "api": {"version": 1, "minor": 12, "libplayos": "0.12.0", "headers": ["…"]},
-  "profiles": [{"id": "device", "toolchain": "musl", "script": "sdk/scripts/build-device.sh"}, "…"],
+  "api": {"version": 1, "minor": 12, "libplayos": "0.12.0", "exported": true,
+          "headers": ["playos.h", "…"], "symbols": ["playos_input_get_controller_state", "…"]},
+  "profiles": [{"id": "device", "toolchain": "musl", "script": "sdk/scripts/build-device.sh"}],
   "templates": [{"id": "raylib-2d-starter", "build_system": "cmake", "profiles": ["…"]}],
-  "manifest_schema": {…},
-  "error_codes": [{"code": "…", "kind": "error", "summary": "…", "doc": "…"}],
+  "manifest_schema": {},
+  "commands": ["templates", "new", "validate", "check", "asset", "context", "explain", "mcp", "…"],
+  "error_codes": [{"code": "usage", "kind": "error", "summary": "…", "doc": "docs/sdk.md"}],
   "limits": ["single fullscreen foreground app", "ALSA only", "no Widevine/DRM", "…"],
-  "docs": [{"path": "docs/sdk.md", "topic": "…"}]
+  "docs": [{"path": "docs/sdk.md", "topic": "SDK guide"}, "…"]
 }
 ```
+
+`playos-explain-v1` sketch: `{"schema":"playos-explain-v1","ok":true,"code":"asset.icon",
+"kind":"asset-finding","summary":"…","hint":"…","doc":"docs/assets.md",
+"cli_commands":["asset check"]}`.
+
+MCP tool response shape: `tools/call` result content text is the JSON payload (or
+`{"error": {"code", "message", "hint"?}}`); `tools/list` `inputSchema` is strict
+(`additionalProperties: false`) and lists the documented parameters/defaults.
 
 ---
 
@@ -256,7 +384,7 @@ Agent ──(MCP stdio: playos mcp)──▶ CLI functions (templates/check/buil
 
 | Repo | Work |
 |---|---|
-| `playos-tools` | Add `context.py`/`explain` catalogue, `mcp.py` (stdlib JSON-RPC), project `AGENTS.md` generation, `session --screenshot`, CLI wiring, tests, docs (`docs/agent-api.md`, `sdk.md`, `session.md`, `quickstart.md`, `ci.md`, `troubleshooting.md`), checker tokens/files |
+| `playos-tools` | `codes.py` catalogue, `context.py`, `project_agents.py`, `mcp.py` (stdlib JSON-RPC), `cli.py` (`context`/`explain`/`mcp`, session flags), `session.py` `--screenshot`, `asset.py` `FINDING_IDS` export, tests (`test_playos_agent.py`, `test_playos_mcp.py`, extended `test_playos_session.py`), docs (`docs/agent-api.md`, `sdk.md`, `session.md`, `quickstart.md`, `ci.md`, `troubleshooting.md`, `README.md`, `AGENTS.md`), checker files/tokens |
 | `playos-spec` | New `src/sdk-agent-surface.md` contract (context/explain/MCP/capture/AGENTS.md); `SUMMARY.md`, `roadmap.md`; no code repos |
 | `playos-skills` | `SKILL.md`/`references/sdk.md` agent workflow (context → new → generate/check → session screenshot → test/MCP), reference `docs/agent-api.md` |
 | `playos-memorymap` | Close-out STATUS/pins |
@@ -267,39 +395,52 @@ Agent ──(MCP stdio: playos mcp)──▶ CLI functions (templates/check/buil
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S137-T1 | Contract: `src/sdk-agent-surface.md` — context pack schema, error catalogue rules, MCP tool list/protocol (incl. S130 `sdk_asset_check`), session screenshot contract, project AGENTS.md; SUMMARY/roadmap | `playos-spec` | not started |
-| S137-T2 | `codes.py` catalogue (CliError codes + `check.CHECK_IDS` + S130 asset finding IDs exported from `asset.py`) + `playos explain CODE [--json]` + drift tests | `playos-tools` | not started |
-| S137-T3 | `playos context [--json] [--format markdown] [--template ID]` bounded context pack (includes S130 asset rules/finding IDs) + tests | `playos-tools` | not started |
-| S137-T4 | Per-project `AGENTS.md` from `playos new` (deterministic, preserved unless `--force`, parameterised) + tests/docs | `playos-tools` | not started |
-| S137-T5 | `playos mcp` stdlib stdio JSON-RPC server exposing the v1 project tools with typed schemas, timeouts, error-as-data and no destructive tools + stdio tests | `playos-tools` | not started |
-| S137-T6 | `playos session --screenshot FILE` capture via shell/compositor path with JSON metadata, timeout, cleanup and fake-bin/real-Weston tests | `playos-tools` | not started |
-| S137-T7 | Docs/skills/checker/CI: `docs/agent-api.md`, sdk/session/quickstart/ci/troubleshooting updates, `check-sdk-docs.sh`, `playos-skills`, required lists; evidence | `playos-tools`, `playos-skills`, `playos-spec` | not started |
+| S137-T1 | Contract docs: `src/sdk-agent-surface.md` (context/explain schemas, MCP protocol/tool table, screenshot contract, project AGENTS.md), `docs/agent-api.md`, SUMMARY/roadmap | `playos-spec`, `playos-tools` | not started |
+| S137-T2 | `codes.py` single catalogue (all `CliError` codes ~104, `check.CHECK_IDS` 8, asset `FINDING_IDS` 8 — export from `asset.py`) + `playos explain CODE [--json]` (`playos-explain-v1`) + bidirectional drift/doc-path tests | `playos-tools` | not started |
+| S137-T3 | `playos context [--format json|markdown] [--template ID]` (`--json` alias) → `playos-sdk-context-v1` (API symbols from exported headers / explicit unexported fallback, profiles, templates, manifest schema, commands, error_codes, limits, docs; ≤96 KiB; deterministic golden) + tests | `playos-tools` | not started |
+| S137-T4 | `project_agents.py` renderer + `playos new` writes parameterised deterministic `AGENTS.md` (preserve unless `--force`; `--json` `agents_md`/`agents_md_written`; CMake/Meson/cargo/zig tests) | `playos-tools` | not started |
+| S137-T5 | `playos mcp` stdlib stdio JSON-RPC server: protocol `2024-11-05`, serverInfo `playos-sdk`, 17 v1 tools with strict schemas, in-process quick tools + `--json` child process-group timeouts for build/test/run/session, errors-as-data, no destructive tools; `test_playos_mcp.py` | `playos-tools` | not started |
+| S137-T6 | `playos session --screenshot FILE [--screenshot-timeout S]`: snapshot `data/profiles/*/screenshots`, SIGUSR1 shell, wait for new PNG + `ok=1`, copy, IHDR dims/bytes/sha256, JSON `screenshot` block, stop session after capture, structured failure codes, cleanup; extend `test_playos_session.py` (fake shell + optional Weston) | `playos-tools` | not started |
+| S137-T7 | Docs/skills/checker/CI: `docs/agent-api.md` + sdk/session/quickstart/ci/troubleshooting/README/AGENTS, `check-sdk-docs.sh` required files/tokens/paths (622 baseline grows), `playos-skills` workflow, full suite evidence | `playos-tools`, `playos-skills`, `playos-spec` | not started |
 | S137-T8 | Close-out: Result/evidence, pins, roadmap/STATUS/MODULES, parked checks (MCP client interop only tested over stdio; no model-in-loop evaluation) | `playos-spec`, `playos-memorymap` | not started |
 
 ---
 
 ## Acceptance Criteria (exit)
 
-1. `playos context --json` emits a deterministic, bounded `playos-sdk-context-v1` object
-   (validated against schema in tests) covering versions/API surface/profiles/templates/
-   manifest schema/limits/error codes/doc pointers; it works with and without an exported
-   SDK (explicit fallback state, never fabricated values); repeated runs are byte-identical.
-2. `playos explain <code>` finds every documented CLI error code and check ID; a host test
-   proves the catalogue covers every `CliError(code=...)` in `sdk/py/playos_cli`; unknown
-   code returns exit 2 with a JSON error object.
-3. `playos new <template> <dir>` creates a valid project with a project-specific,
-   deterministic `AGENTS.md`; `--json` lists it; existing `AGENTS.md` is not overwritten
-   without `--force`; all tests/docs/templates updated.
-4. `playos mcp` speaks line-delimited JSON-RPC 2.0 (`initialize`, `tools/list`,
-   `tools/call`) over stdio with the published tool set; every tool wraps the CLI's real
-   code path, returns JSON results/errors as data, enforces timeouts and leaves no child
-   processes; deploy/publish/device actions are absent or explicitly gated.
-5. `playos session --screenshot FILE` captures a real PNG when a shell runs (headless
-   Weston + llvmpipe or a real Wayland parent) and returns width/height/bytes/sha256
-   metadata; timeout/failure paths return structured errors and clean up; fake-bin tests
-   cover the unavailable case honestly.
-6. Docs `agent-api.md` + `sdk.md`/`session.md`/`quickstart.md`/`ci.md`/`troubleshooting.md`
-   + `playos-skills` reflect the new surface; `check-sdk-docs.sh` (new counts),
+1. `playos context --json` (and `--format markdown`) emits a deterministic, **≤96 KiB**
+   `playos-sdk-context-v1` object covering cli/api (exported header symbols or explicit
+   `exported:false` fallback, never fabricated), profiles (device/desktop/emulator/
+   session), templates, manifest schema, commands (incl. context/explain/mcp/asset),
+   error_codes, limits and existing doc paths; repeated runs are byte-identical;
+   `--template ID` scopes correctly; unknown template exits 2.
+2. `playos explain <code>` (JSON `playos-explain-v1`) resolves every `CliError` code in
+   `sdk/py/playos_cli/*.py` (including `usage`/`error`), every `check.CHECK_IDS` entry and
+   every asset finding ID (`asset.FINDING_IDS`); drift tests enforce both directions and
+   that every `doc` path exists; unknown code → exit 2 `unknown_code` JSON error object.
+3. `playos new <template> <dir>` creates a valid project with deterministic, parameterised
+   `AGENTS.md` (no timestamps/absolute workspace paths); `--json` exposes
+   `agents_md`/`agents_md_written`; existing file preserved unless `--force`; CMake,
+   Meson, Cargo and Zig templates covered; `playos validate` still passes.
+4. `playos mcp` speaks line-delimited JSON-RPC 2.0 over stdio: `initialize`
+   (`2024-11-05`, `serverInfo.name == "playos-sdk"`), `tools/list` with the 17 documented
+   tools/strict schemas, `tools/call` returning the same JSON as CLI `--json` or
+   `isError:true` error data; unknown method -32601/parse -32700; only JSON-RPC on stdout;
+   `sdk_build`/`sdk_test`/`sdk_session_run`/`sdk_run_desktop` enforce `timeout_s` by
+   killing the child process group and leave no orphans; deploy/publish/device/install
+   tools are absent; `sdk_project_new` refuses non-empty dir without `force`.
+5. `playos session --screenshot FILE [--screenshot-timeout S]` captures through the shell
+   `SIGUSR1` screencopy path when a shell runs (headless Weston + llvmpipe or a real
+   Wayland parent), copies the new PNG to `FILE`, adds
+   `screenshot{path,source_path,width,height,bytes,sha256,captured_by}` to the session
+   JSON, stops the session after capture (exit 0) and leaves no processes; without the
+   flag existing behavior is unchanged; missing shell/launch/capture failures return
+   structured `CliError` codes (`shell_not_ready`, `game_start_timeout`,
+   `screenshot_timeout`, `screenshot_failed`); fake-bin tests cover success/timeout paths
+   honestly (no fake claim of a real screenshot).
+6. Docs `docs/agent-api.md` + `sdk.md`/`session.md`/`quickstart.md`/`ci.md`/
+   `troubleshooting.md`/`README.md`/`AGENTS.md` + `playos-skills` reflect the surface;
+   `tools/check-sdk-docs.sh` (with new required files/tokens/paths),
    `python3 -m unittest discover -s sdk/tests`, `playos-skills/scripts/check-repo.sh`,
    `check-sprints.sh` and `mdbook build` pass.
 7. Result records evidence, limits and parked checks; no OS/runtime/image change.
@@ -308,17 +449,32 @@ Agent ──(MCP stdio: playos mcp)──▶ CLI functions (templates/check/buil
 
 ## Test Strategy
 
-- **Host (Python unittest, stdlib only):** context deterministic/golden + no-export
-  fallback; explain coverage drift test (regex over `sdk/py/playos_cli/*.py` codes);
-  new-project AGENTS.md content/idempotence/`--force`; MCP stdio harness (initialize →
-  tools/list → tools/call for each tool, error-as-data, timeout/cancel, no stray stdout);
-  session screenshot via fake runtime bins (unavailable/timeout) and, when available,
-  headless Weston real capture; CLI JSON/exit-code regression tests.
-- **Skill/checker:** `tools/check-sdk-docs.sh` (add required files/tokens), skills
-  `check-repo.sh`, `check-sprints.sh`, `mdbook build`.
-- **CI:** existing `sdk-verify.yml` unittest discover covers the new tests automatically;
-  no network needed (MCP/session tests use local fakes; real Weston smoke documented and
-  parked when the host lacks Weston).
+- **Host (Python unittest, stdlib only):**
+  - `sdk/tests/test_playos_agent.py`: `context` schema/fields/determinism/≤96 KiB, exported
+    vs unexported SDK fallback (fake SDK trims header set), `--template` filter/unknown,
+    markdown output; `explain` JSON schema/found/unknown exit 2, bidirectional drift test
+    (scan `CliError(` codes from `sdk/py/playos_cli/*.py` AST/regex vs `codes.py`, plus
+    `check.CHECK_IDS` and `asset.FINDING_IDS`), doc-path existence; `playos new` AGENTS.md
+    content/determinism/idempotence/preserve/`--force` across CMake/Meson/cargo/zig.
+  - `sdk/tests/test_playos_mcp.py`: launch `playos mcp` via subprocess with line-delimited
+    JSON-RPC (mirror `tools/playos-dev/tests/test_workbench.py`): `initialize`,
+    `notifications/initialized`, `tools/list` (exact 17 names + strict schemas),
+    `tools/call` for every tool (quick ones against temp fixtures/fake runtime; error
+    `isError`), `-32601`/`-32700`, no non-JSON stdout, EOF exit 0, child-timeout case with
+    a fake long-running runtime/bin proving process-group kill and no orphan.
+  - `sdk/tests/test_playos_session.py` (extended): fake shell script that writes a valid
+    PNG into `data/profiles/<id>/screenshots/` and logs `screenshot -> … (ok=1)` on
+    `SIGUSR1`; assert copy/IHDR dims/bytes/sha256/JSON block, session stopped after
+    capture, no leftover pids; timeout/failure fixtures (`ok=0`, no new PNG, missing
+    shell/log, `--launch` game-start timeout) produce the structured error codes; real
+    headless-Weston capture documented/parked when unavailable.
+  - Existing suites stay green: `python3 -m unittest discover -s sdk/tests` (174 baseline
+    + new tests), `test_playos_cli.py` JSON/exit contracts.
+- **Docs/checker/skills/spec:** `tools/check-sdk-docs.sh` (new required files/tokens/paths;
+  also update README/AGENTS token lists as needed), `playos-skills/scripts/check-repo.sh`,
+  `tools/check-sprints.sh`, `mdbook build`.
+- **CI:** `sdk-verify.yml` unittest discover picks up the new tests; no network; real
+  Weston smoke documented and parked when the host lacks Weston.
 - **Device:** none (host tooling only).
 
 ---
@@ -327,10 +483,11 @@ Agent ──(MCP stdio: playos mcp)──▶ CLI functions (templates/check/buil
 
 | Risk | Mitigation |
 |---|---|
-| MCP wrapper drifts from CLI behaviour | Wrap CLI functions in-process (no subprocess/shell); shared JSON result tests; no duplicated validation/build logic. |
-| Agent tool triggers destructive actions | Omit deploy/publish/device tools in v1 or require explicit non-default confirmation; document; tests assert absence/gating. |
-| Context pack bloats tokens or leaks host paths/secrets | Fixed schema, bounded fields, deterministic sorting, no host paths beyond SDK root, no env tokens; size test; schema validation. |
-| Session screenshot hangs / orphans processes on timeout | Bounded poll timeout, terminate session children in `finally`, fake-bin timeout tests, explicit error codes; capture only when shell ready. |
-| Error catalogue goes stale | Single-source catalogue + harness test that every `CliError` code and check ID is catalogued; `explain` unknown returns structured exit 2. |
-| `AGENTS.md` clobbers user files | Write only when absent unless `--force`; deterministic content; explicit `--json` field; tests. |
-| Docs checker/tests break on new files | Add required files/tokens to `check-sdk-docs.sh` in the same change; run all checkers before close-out. |
+| MCP wrapper drifts from CLI behaviour | Quick tools call the same Python functions in-process; long tools spawn the same `playos … --json` CLI; shared JSON result tests; no duplicated validation/build/acceptance logic. |
+| Long-running MCP tool hangs an agent loop | Child process groups with `timeout_s` (build/test 900 s, session/run 30 s, max 3600 s), kill process group on expiry, timeout error as data; fake slow-runtime test asserts no orphans. |
+| Agent tool triggers destructive actions | Deploy/publish/device/sdk-install/update tools are absent; `sdk_project_new` requires `force:true` for non-empty dirs; document the exclusions in `docs/agent-api.md`. |
+| Context pack bloats tokens or leaks host paths/secrets | Fixed schema, ≤96 KiB bound test, deterministic sorting, no timestamps, project-relative/doc paths only, no env tokens; unexported SDK state explicit, never fabricated. |
+| Error catalogue goes stale | Single `codes.py` + `asset.FINDING_IDS`/`check.CHECK_IDS` constants; bidirectional drift tests over `CliError` codes and constants; `explain` unknown returns structured exit 2; doc paths checked. |
+| Screenshot hangs / orphans processes / wrong file | Bounded readiness/launch/capture timeouts, snapshot-before-signal over all profiles, `ok=1` log check, session-first teardown in `finally`, fake-shell timeout tests, explicit failure codes; `SIGUSR1` path verified independent of `screenshot_enabled`/foreground state. |
+| `AGENTS.md` clobbers user files | Write only when absent unless `--force`; deterministic content; `--json` flags; tests for preserve/force. |
+| Docs checker/tests break on new commands/files | Enumerate all new files/tokens in T7 (`docs/agent-api.md`, `codes.py`, `context.py`, `mcp.py`, `project_agents.py`, tests, command tokens) and run all checkers before close-out. |
