@@ -234,6 +234,7 @@
 - [Sprint 152 — Facebook and Instagram Presence and Content Pipeline](sprints/Sprint-152.md)
 - [Sprint 153 — Official playos.dev Email Addresses, Mail DNS and Website Contacts](sprints/Sprint-153.md)
 - [Sprint 154 — Licensing, Contribution Terms and Third-Party Compliance](sprints/Sprint-154.md)
+- [Sprint 155 — Legal Entity, IP and Trademark Ownership, and Monetization Readiness](sprints/Sprint-155.md)
 - [Post-MVP Features](post-mvp.md)
 - [Networking Options — Wi-Fi & Bluetooth](sprints/network-options.md)
 - [ROG Ally Input Handling](sprints/input-handling.md)
