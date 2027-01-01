@@ -536,7 +536,7 @@ independent of the completed marketplace/hardware image lanes above. **Recommend
 single-owner order is below**, chosen by dependency and repo-collision safety: quality and
 iteration tooling first (same CLI/tests), then SDK distribution and accessibility, then
 hardware runtime APIs (same `platform-api`/device-profile files), then ecosystem/cloud,
-with optional authoring/diagnostics last. S130/S131 are optional follow-ups updated for the agent-native track; **S137–S139 (specified 2027-01-01)** are the agent-native/content/verification follow-ups.
+with optional authoring/diagnostics last. **S130 is done 2027-01-01**; S131 is an optional follow-up updated for the agent-native track; **S137–S139 (specified 2027-01-01)** are the agent-native/content/verification follow-ups (next order: S137 → S138 → S131 → S139).
 
 | Order | Sprint | Track | Depends on / why this position |
 |---|---|---|---|

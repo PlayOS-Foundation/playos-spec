@@ -40,7 +40,8 @@ cd ~/playos && for d in playos-tools playos-refdistro playos-platform-api playos
   git -C "$d" status -sb && git -C "$d" log --oneline -3; done
 ```
 
-Read: `playos-tools/docs/sdk.md` § Device deploy/run/log loop,
+Read: `playos-tools/docs/sdk.md` § Device deploy/run/log loop, `docs/session.md`
+(S135 session logs/screenshots), `playos-tools/sdk/py/playos_cli/{cli,session,check}.py`,
 `playos-tools/tools/playos-dev/playos_dev.py` (`crashes`, `logs`, `profile`, `bench`),
 `playos-tools/tools/playos-dev/playos_dev_mcp.py`,
 `playos-refdistro/src/playos-devd/main.c` (crash/log/perf handlers),
@@ -55,7 +56,15 @@ Read: `playos-tools/docs/sdk.md` § Device deploy/run/log loop,
 - Games log via `playos_log` to stderr; `playos_log_crash_marker()` writes a crash marker;
   device logs live under `/data/log/game-<id>-stderr.log` (bounded/rotated) and devd has
   `logs`/`crashes`/`profile`/`bench` operations. `playos-dev` CLI/MCP exposes these; SDK CLI
-  exposes `logs`/`run`/`deploy`, not crash/report bundling.
+  exposes `logs`/`run`/`deploy` (23 subcommands incl. S130 `asset`), not crash/report
+  bundling.
+- **Session/desktop logs (S135):** `playos session` writes
+  `$PLAYOS_SESSION_ROOT/data/log/{session,compositor,shell}.log` and
+  `game-<id>-stderr.log` (plus screenshots under `data/profiles/<id>/screenshots/`);
+  `playos session --json`/exit codes and `playos test --report`/`check --report` are
+  deterministic JSON sources. `playos report --profile session|desktop` should collect
+  these bounded logs and any `playos-test-report-v1`/`playos-asset-check-v1` file when
+  present, alongside device devd evidence.
 - `PLAYOS_METRICS`/`playos_perf.h` and devd `perf`/`profile`/`bench` produce frame/service
   metrics and baselines; device info/profile can be queried via devd `device_profile`/
   `status`/`doctor` (dev image only). No bundled support archive or remote crash ingest

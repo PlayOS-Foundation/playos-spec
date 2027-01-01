@@ -38,9 +38,10 @@ cd ~/playos && for d in playos-tools playos-refdistro playos-spec playos-skills;
   git -C "$d" status -sb && git -C "$d" log --oneline -3; done
 ```
 
-Read: `playos-tools/sdk/py/playos_cli/{cli,templates,manifest,check,package,errors}.py`,
+Read: `playos-tools/sdk/py/playos_cli/{cli,templates,manifest,check,asset,package,errors}.py`,
 `sdk/py/playos_cli/schemas/game-manifest-v1.json`, `sdk/scripts/{validate-templates.sh,
 build-device.sh,build-session.sh,smoke.sh}`, `sdk/tests/test_playos_*.py`,
+`playos-tools/docs/assets.md`,
 `templates/raylib-game/`, `templates/raylib-2d-starter/`,
 `playos-refdistro/scripts/export-sdk-bundle.sh` (bundle canonical templates),
 `playos-tools/tools/check-sdk-docs.sh`, `playos-tools/docs/{sdk,cookbook,graphics,
@@ -68,11 +69,16 @@ session}.md`, `playos-spec/src/{game-window-contract,performance-metrics}.md`,
   copies `templates/.` and checks each canonical template dir), so **per-template data
   files** (e.g. `templates/raylib-recipe/recipes/*.json`) are bundled without a manifest
   schema change.
-- S130 (landed before this sprint) provides `playos asset check` (manifest refs/PNG/
-  audio/shader/locale validation, stable `playos-asset-check-v1` findings, stdlib-only)
-  and optional tool-gated optimize. S138 extends the same `playos asset` command family
-  with `generate` (palette/icon/sprite/sfx/music/level). The CLI has no image/audio
-  generators and no Pillow/ffmpeg dependency.
+- S130 (landed before this sprint, `playos-tools` `1da1fa8`) provides `playos asset
+  check` (`asset.py`: `run_asset_check`, `write_report`, `REPORT_SCHEMA =
+  "playos-asset-check-v1"`, finding IDs `asset.manifest`/`path`/`icon`/`image`/`audio`/
+  `shader`/`locale`/`size`, caps MAX_FILES=2000 / 16 MiB / icon square PNG 32..1024 px /
+  image dims 1..8192 / locale flat `assets/locales/<locale>.json` + `en.json` baseline,
+  stdlib-only) documented in `docs/assets.md`. `playos asset optimize` and glslang compile
+  verification are **parked** (no command). S138 extends the same `asset` command family
+  (`asset.py` + `asset generate` subparser; currently only `check`) with `generate`
+  (palette/icon/sprite/sfx/music/level). The CLI has no image/audio generators and no
+  Pillow/ffmpeg dependency; `docs/assets.md` rules/caps are the target contract.
 - `playos check` has fixed check IDs (S122); adding a check ID requires updating the
   documented ID list + report docs/checker. `playos-test-report-v1` is the deterministic
   report format. `playos test` builds supported profiles and writes the report.
@@ -84,7 +90,7 @@ session}.md`, `playos-spec/src/{game-window-contract,performance-metrics}.md`,
   device profile; SDL3 is available as a framework with Meson. **C99, `-Wall -Wextra`,
   zero warnings, musl-compatible** for C sources; game input/lifecycle/storage/saves use
   `libplayos`; games never touch `/run/playos`, DRM, or raw evdev.
-- `playos-tools/tools/check-sdk-docs.sh` runs ~594 checks and must stay green; the
+- `playos-tools/tools/check-sdk-docs.sh` runs **622** checks and must stay green; the
   standalone bundle has a sanitizer/size budget and verifies template dirs; skills are
   validated by `playos-skills/scripts/check-repo.sh`.
 
@@ -275,9 +281,9 @@ playos build my-game --profile session && playos session my-game --launch --time
 | S138-T1 | Specify `game-recipe-v1` schema, fixed behavior set, bounds, `recipe.valid` check ID and docs plan; add schema | `playos-spec` | not started |
 | S138-T2 | Implement `raylib-recipe` C99 raylib template runtime (data loader, fixed behaviors, input/lifecycle/saves/audio, errors) + 3 bundled recipe packs | `playos-tools` | not started |
 | S138-T3 | `playos new --recipe` + template metadata (`profiles` incl. session)/recipe listing (`templates list --json`), manifest/README/lockfile/AGENTS handling, S137 MCP `sdk_project_new`/`sdk_templates_list` + context/catalogue updates + tests | `playos-tools` | not started |
-| S138-T4 | Implement stdlib deterministic `playos asset generate` (palette/icon/sprite/sfx/music/level) with documented PRNG, bounds, golden-hash and validation tests; add `sdk_asset_generate` MCP tool + explain codes | `playos-tools` | not started |
+| S138-T4 | Implement stdlib deterministic `playos asset generate` in `asset.py` (`asset generate` subparser alongside S130 `check`; palette/icon/sprite/sfx/music/level) with documented PRNG, bounds, golden-hash and validation tests; extend `FINDING_IDS`/codes, `sdk_asset_generate` MCP tool + explain/context entries | `playos-tools` | not started |
 | S138-T5 | `game-recipe-v1` validator + `playos check` `recipe.valid` check ID (report/docs/list) + negative fixtures/tests | `playos-tools`, `playos-spec` | not started |
-| S138-T6 | Integrate template everywhere: `templates.py` registry, `validate-templates.sh` (device/desktop/session), `export-sdk-bundle.sh` canonical list/verify, `check-sdk-docs.sh` files/tokens, README/quickstart counts | `playos-tools`, `playos-refdistro` | not started |
+| S138-T6 | Integrate template everywhere: `templates.py` registry, `validate-templates.sh` (device/desktop/session + S130 asset-check loop), `export-sdk-bundle.sh` canonical list/verify, `check-sdk-docs.sh` files/tokens (`docs/recipes.md`, new template), README/quickstart counts (8→9), skills | `playos-tools`, `playos-refdistro` | not started |
 | S138-T7 | Docs/skills + end-to-end evidence: `docs/recipes.md`, cookbook/sdk updates, `playos-skills`, generated asset+recipe build/run/check/session smoke evidence | `playos-tools`, `playos-skills`, `playos-spec` | not started |
 | S138-T8 | Close-out: Result/evidence, pins, roadmap/STATUS/MODULES, parked checks (SDL3 recipe runtime, device/Ally run, bundle sanitizer if unavailable) | `playos-spec`, `playos-memorymap` | not started |
 

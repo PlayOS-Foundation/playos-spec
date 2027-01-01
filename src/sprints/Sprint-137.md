@@ -14,7 +14,8 @@ typed MCP tools (`project_new`, `validate`, `check`, `build`, `session_run`,
 what it built from a headless Wayland parent — all with stable JSON shapes, bounded
 outputs and unchanged exit-code contracts.
 
-**Status:** 🟡 Specified (2027-01-01) — implementation not started.
+**Status:** 🟡 Specified (2027-01-01) — implementation not started. **Implementation-ready
+(reviewed 2027-01-01, after S130 landed)** — start with S137-T1; decisions below are locked.
 
 **Sequencing:** Independent of OS image/runtime/ABI changes, but sequenced **after S130**
 so `playos asset check` exists when the surface is built. Recommended order in the
@@ -37,10 +38,10 @@ cd ~/playos && for d in playos-tools playos-skills playos-spec; do
   git -C "$d" status -sb && git -C "$d" log --oneline -3; done
 ```
 
-Read: `playos-tools/sdk/bin/playos`, `sdk/py/playos_cli/{cli,errors,templates,check,run,session,workbench,doctor}.py`,
+Read: `playos-tools/sdk/bin/playos`, `sdk/py/playos_cli/{cli,errors,templates,check,asset,run,session,workbench,doctor}.py`,
 `tools/playos-dev/playos_dev_mcp.py` (existing stdio JSON-RPC MCP server to mirror),
 `sdk/tests/test_playos_cli.py`, `sdk/tests/test_playos_session.py`,
-`playos-tools/docs/{sdk,quickstart,session,troubleshooting,ci}.md`,
+`sdk/tests/test_playos_asset.py`, `playos-tools/docs/{sdk,quickstart,session,assets,troubleshooting,ci}.md`,
 `playos-refdistro/scripts/build-host-session.sh`, `playos-spec/src/desktop-session.md`,
 `playos-skills/skills/playos/{SKILL.md,references/sdk.md}` and
 [`Sprint-135.md`](Sprint-135.md), [`Sprint-122.md`](Sprint-122.md),
@@ -48,12 +49,12 @@ Read: `playos-tools/sdk/bin/playos`, `sdk/py/playos_cli/{cli,errors,templates,ch
 
 ### State of the world (verified 2027-01-01)
 
-- `playos` CLI is stdlib Python 3 (`sdk/py/playos_cli/`, entry `sdk/bin/playos`), with 22
-  subcommands (`templates, new, validate, check, build, run, session, deploy, logs, dev,
-  profile, bench, crash, test, ci, lock, doctor, sdk, pkg, store, auth, publish`; S130
-  adds `asset`). Every
-  command supports `--json` (single JSON object) and stable exit codes (0/1/2); failures
-  use `CliError(code, message, hint, extra)` from `errors.py`. Error codes are not
+- `playos` CLI is stdlib Python 3 (`sdk/py/playos_cli/`, entry `sdk/bin/playos`), with
+  **23 subcommands** (`templates, new, validate, check, asset, build, run, session,
+  deploy, logs, dev, profile, bench, crash, test, ci, lock, doctor, sdk, pkg, store,
+  auth, publish`; `asset` landed in S130, currently `asset check`). Every command supports
+  `--json` (single JSON object) and stable exit codes (0/1/2); failures use
+  `CliError(code, message, hint, extra)` from `errors.py`. Error codes are not
   catalogued/documented today.
 - `playos new <template> <dir>` copies a canonical template (`templates/<id>` resolved via
   `PLAYOS_TEMPLATES_DIR` or `$SDK/../templates`), rewrites manifest id/name/version and
@@ -69,16 +70,21 @@ Read: `playos-tools/sdk/bin/playos`, `sdk/py/playos_cli/{cli,errors,templates,ch
 - `tools/playos-dev/playos_dev_mcp.py` is an existing stdlib line-delimited JSON-RPC 2.0
   stdio MCP server (protocol `2024-11-05`, `initialize`/`tools/list`/`tools/call`,
   `isError` as data) exposing `dev_*` device tools. There is no SDK/project MCP server.
-- S130 (landed before this sprint) provides `playos asset check <dir> --json` with stable
-  `playos-asset-check-v1` findings; this sprint catalogues its codes/finding IDs in
+- S130 (landed before this sprint, `playos-tools` `1da1fa8`) provides `playos asset check
+  <dir> [--json] [--report FILE]` (`sdk/py/playos_cli/asset.py`: `run_asset_check`,
+  `write_report`, `REPORT_SCHEMA = "playos-asset-check-v1"`) with stable finding IDs
+  (`asset.manifest`, `asset.path`, `asset.icon`, `asset.image`, `asset.audio`,
+  `asset.shader`, `asset.locale`, `asset.size`) and docs in `playos-tools/docs/assets.md`;
+  this sprint catalogues those finding IDs alongside CLI error codes/`check.CHECK_IDS` in
   `playos explain`/`playos context` and exposes `sdk_asset_check` through `playos mcp`.
 - `playos check` reports stable check IDs (`manifest.valid`, `manifest.assets`,
   `manifest.executable`, `paths.safe`, `package.hygiene`, `security.secrets`,
-  `source.forbidden_runtime`, `sdk.api_compatibility`) in `playos-test-report-v1`;
-  `playos test --report` writes tiers (`static`/`build`/`host`/`device`).
+  `source.forbidden_runtime`, `sdk.api_compatibility`; `check.CHECK_IDS`) in
+  `playos-test-report-v1`; `playos test --report` writes tiers
+  (`static`/`build`/`host`/`device`). Full SDK unittest suite is **174** tests.
 - `playos-tools/docs` has `sdk.md`, `quickstart.md`, `cookbook.md`, `api-reference.md`,
-  `session.md`, `troubleshooting.md`, `ci.md`; `tools/check-sdk-docs.sh` runs 594 path/
-  token/syntax checks and must stay green. `playos-skills` is the installed agent skill
+  `session.md`, `assets.md`, `troubleshooting.md`, `ci.md`; `tools/check-sdk-docs.sh` runs
+  **622** path/token/syntax checks and must stay green. `playos-skills` is the installed agent skill
   (`SKILL.md` router + `references/*.md`), validated by `scripts/check-repo.sh`.
 - Session profile builds (host glibc) and the `sdk/session/` payload exist; no GPU is
   required for the session under headless Weston + llvmpipe (`playos session --timeout`
@@ -92,7 +98,7 @@ Read: `playos-tools/sdk/bin/playos`, `sdk/py/playos_cli/{cli,errors,templates,ch
 - **Keep MCP a thin wrapper.** Reuse the same Python functions as the CLI (`templates.py`,
   `check.py`, `build.py`, `session.py`, `run.py`, `cli.py` helpers) so `--json` results
   and exit semantics stay identical. Do not fork validation/build logic in the MCP layer.
-- **Do not break the 22 existing commands or `--json` shapes.** Add fields/commands
+- **Do not break the 23 existing commands or `--json` shapes.** Add fields/commands
   additively; keep `check-sdk-docs.sh` (required files/tokens, documented SDK paths must
   exist) and `sdk/tests` green. New `sdk/py/playos_cli/*.py` files, docs and CLI words
   must be added to the checker's required lists/tokens.
@@ -169,11 +175,13 @@ before finishing.
    schema snapshot, profile matrix/capabilities, canonical templates, known platform limits
    (musl/ALSA/single foreground app/no DRM video/etc.), documented error codes and
    doc-pointers. No network, no timestamps, stable ordering, bounded size.
-2. **`playos explain <code> [--json]`** looks up a stable error/check code in a single
-   catalogue (`code`, `kind` error/check/warning, `summary`, `hint`, `doc` path/anchor,
-   `cli_commands`), with exit 0 on found / exit 2 on unknown. The catalogue is generated/
-   validated against every `CliError(code=...)` callsite and documented check IDs; adding
-   a new code without cataloguing it fails a host test.
+2. **`playos explain <code> [--json]`** looks up a stable code in a single catalogue
+   module (`sdk/py/playos_cli/codes.py`: `code`, `kind` `error|check|asset-finding`,
+   `summary`, `hint`, `doc` path/anchor, `cli_commands`), with exit 0 on found / exit 2 on
+   unknown. The catalogue covers every `CliError(code=...)` callsite, every
+   `check.CHECK_IDS` entry and every S130 asset finding ID (`asset.manifest` … `asset.size`;
+   export/define them from `asset.py` as a constant so the drift test compares code, not
+   docs prose); adding a new code without cataloguing it fails a host test.
 3. **Per-project `AGENTS.md`:** `playos new` writes `AGENTS.md` (from a committed project
    template, parameterised with project id/name, template/build system, SDK/API version,
    profile commands, forbidden runtime rules, `playos context`/`check`/`test` pointers).
@@ -260,7 +268,7 @@ Agent ──(MCP stdio: playos mcp)──▶ CLI functions (templates/check/buil
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
 | S137-T1 | Contract: `src/sdk-agent-surface.md` — context pack schema, error catalogue rules, MCP tool list/protocol (incl. S130 `sdk_asset_check`), session screenshot contract, project AGENTS.md; SUMMARY/roadmap | `playos-spec` | not started |
-| S137-T2 | Error-code catalogue from a single source (includes S130 asset-check codes/finding IDs) + `playos explain CODE [--json]` + drift test over all `CliError` codes | `playos-tools` | not started |
+| S137-T2 | `codes.py` catalogue (CliError codes + `check.CHECK_IDS` + S130 asset finding IDs exported from `asset.py`) + `playos explain CODE [--json]` + drift tests | `playos-tools` | not started |
 | S137-T3 | `playos context [--json] [--format markdown] [--template ID]` bounded context pack (includes S130 asset rules/finding IDs) + tests | `playos-tools` | not started |
 | S137-T4 | Per-project `AGENTS.md` from `playos new` (deterministic, preserved unless `--force`, parameterised) + tests/docs | `playos-tools` | not started |
 | S137-T5 | `playos mcp` stdlib stdio JSON-RPC server exposing the v1 project tools with typed schemas, timeouts, error-as-data and no destructive tools + stdio tests | `playos-tools` | not started |

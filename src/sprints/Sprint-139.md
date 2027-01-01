@@ -55,6 +55,12 @@ and [`Sprint-122.md`](Sprint-122.md), [`Sprint-135.md`](Sprint-135.md),
   [--report FILE] [--runtime] [--json]` runs check + builds profiles and writes the
   deterministic report (`tiers` currently `static`/`build`/`host`/`device`; `--runtime`
   adds an opt-in bounded desktop probe, timeout pass / missing display `parked`).
+- S130 (landed 2027-01-01) provides `playos asset check [dir] [--json] [--report FILE]`
+  (`sdk/py/playos_cli/asset.py`: `run_asset_check`, `write_report`;
+  `playos-asset-check-v1` with `ok`, `findings[]`, `summary`; exit 1 on error findings),
+  plus `docs/assets.md`, `templates/raylib-2d-starter/assets/locales/en.json` and
+  `playos-samples/sdk-reference/assets/locales/en.json` (live fixtures for the acceptance
+  asset step). The SDK suite is 174 tests; `tools/check-sdk-docs.sh` runs 622 checks.
 - `playos session` (S135) starts the real compositor/shell/overlay on a parent
   `WAYLAND_DISPLAY` (headless Weston works; software GL acceptable), stages a project
   from `build-session/` and `--launch` sends `LaunchGame`; exit JSON reports pids/exit
@@ -111,9 +117,9 @@ and [`Sprint-122.md`](Sprint-122.md), [`Sprint-135.md`](Sprint-135.md),
 - **Host profile/bench parity is optional.** `playos profile`/`bench` target devd; any
   host/session profiling must reuse existing `playos_perf.h`/PERF log parsing
   (`playos-tools/tools/playos-dev`) or be explicitly parked; do not invent metrics.
-- **MCP/CLI parity.** S137's `sdk_test` tool must expose `--acceptance`/report fields
-  identically; no duplicated acceptance logic outside the CLI. If S137 is not landed,
-  coordinate/implement the minimal hook rather than a second report format.
+- **MCP/CLI parity.** S137 (landed before S139) provides the `sdk_test` tool; S139 extends
+  its schema with the acceptance options/report fields so MCP and CLI results are
+  identical — no duplicated acceptance logic outside the CLI.
 - **Docs/checker coupling.** Register new docs/tokens/paths in
   `tools/check-sdk-docs.sh`; update `docs/ci.md`/`docs/sdk.md`/`testing.md` and skills;
   run `python3 -m unittest discover -s sdk/tests`, checker, skills checker,
@@ -154,8 +160,10 @@ checks and mdbook before finishing.
    [--screenshot FILE | --screenshot-dir DIR] [--require-session] [--keep]
    [--report FILE] [--json]` (name/signatures may add aliases but must keep existing
    `playos test` fields/flags working). It runs: `validate`/`check` (S122 contract
-   checks), `asset_check` (S130 `playos asset check --json`; error findings fail the
-   step), `build:session` (S135 profile), `session_smoke` (headless Weston auto-start
+   checks), `asset_check` (S130 `playos asset check --json` / `asset.run_asset_check`:
+   fail the step when `ok` is false or exit code is 1; include finding ids/paths in
+   evidence; do not re-implement asset parsing), `build:session` (S135 profile),
+   `session_smoke` (headless Weston auto-start
    when no `WAYLAND_DISPLAY`; `playos session <dir> --launch --timeout … --json` with
    positive assertions: shell ready log, `GameStarted`/`GameSurfaceReady`, clean exit/
    `GameExited` or graceful timeout-terminate, exit codes 0), `screenshot` (via S137's
@@ -237,7 +245,7 @@ required step fails; with `--require-session`, `parked` session/screenshot also 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
 | S139-T1 | Specify `playos-acceptance-v1` report + step statuses/CLI flags/headless/fixture contract; update `testing.md` + SUMMARY/roadmap | `playos-spec` | not started |
-| S139-T2 | Implement acceptance runner steps (`validate`/`check`/`asset_check`/`build:session`/`session_smoke`/`screenshot`/`package_verify`) + report extension, bounded timeouts and process cleanup | `playos-tools` | not started |
+| S139-T2 | Implement acceptance runner steps (`validate`/`check`/`asset_check` via S130 `asset.run_asset_check`/`--json`/`build:session`/`session_smoke`/`screenshot`/`package_verify`) + report extension, bounded timeouts and process cleanup | `playos-tools` | not started |
 | S139-T3 | Headless display manager (parent `WAYLAND_DISPLAY` or private headless Weston, temp runtime dir) + honest `parked`/`--require-session` semantics + tests | `playos-tools` | not started |
 | S139-T4 | Screenshot validation (stdout path/metadata from S137 capture, PNG IHDR dims/byte floor, bounded evidence) + broken fixture coverage | `playos-tools` | not started |
 | S139-T5 | Good/broken fixture projects + end-to-end acceptance evidence (real headless Weston when available, fakes otherwise) + `playos report` failure hint (S131) + optional host profile parity or park note | `playos-tools` | not started |
