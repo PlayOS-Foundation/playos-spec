@@ -201,6 +201,7 @@ Requires Linux ≥ 5.13 (ROG Ally ships with kernels that support this). Falls b
 | `/dev/shm` | Read + write + create + remove (wl_shm fallback) |
 | `/etc/asound.conf` | Read (single-file rule, optional) |
 | `/run/resolv.conf` | Read (single-file rule, optional; `/etc/resolv.conf` symlinks to it, so the `/etc/` directory rule alone does not cover DNS nameserver config — without it musl `getaddrinfo()` fails `EAI_AGAIN` for network-enabled games) |
+| `/run/media/sdcard` | Read + list + execute (optional directory rule, Sprint 140; the removable card is mounted read-only by `playos-init`, the rule is fixed at `exec` and a missing path is a no-op — a game launched with no card must be relaunched after insertion) |
 | `/usr/share/alsa/` | Read + list + traverse (ALSA config tree) |
 | `/etc/` | Read + list + traverse (NSS `/etc/group` for ALSA dmix) |
 | `/usr/share/vulkan/icd.d/` | Read + list + traverse (Vulkan ICD JSON, Sprint 55, optional) |

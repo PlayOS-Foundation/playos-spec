@@ -56,6 +56,29 @@ CONFIG_TMPFS_POSIX_ACL=y
 CONFIG_CGROUPS=y            # optional but useful for future process isolation
 ```
 
+### Removable SD card (Sprint 140)
+
+The ROG Ally microSD slot is a Genesys Logic GL9755 PCIe SD host controller
+(`17a0:9755`); kernel 7.4 `sdhci-pci` already carries `SDHCI_PCI_DEVICE(GLI, 9755,
+gl9755)` plus the generic `SYSTEM_SDHCI` class match. Without `CONFIG_MMC` the
+controller enumerates with no driver and there is no `/sys/class/mmc_host` or
+`/dev/mmcblk*`. All symbols are built-in (`=y`).
+
+```kconfig
+CONFIG_MMC=y                  # MMC/SD/SDIO core
+CONFIG_MMC_BLOCK=y            # /dev/mmcblk* block devices
+CONFIG_MMC_SDHCI=y            # SDHCI host controller core
+CONFIG_MMC_SDHCI_PCI=y        # PCI glue (includes sdhci-pci-gli.o); selects
+                              # MMC_CQHCI, MMC_SDHCI_UHS2, MMC_SDHCI_IO_ACCESSORS,
+                              # IOSF_MBI
+CONFIG_EXFAT_FS=y             # 64 GB+ cards (VFAT and EXT4_FS are already on)
+```
+
+`CONFIG_MMC_SDHCI_PCI` is also enabled in the QEMU kernel config so
+`scripts/qemu-boot-check.sh --sdcard` can attach an emulated `sdhci-pci` +
+`sd-card`. MMC block devices never set `GENHD_FL_REMOVABLE`, so
+`/sys/block/mmcblk0/removable` reads `0` — card presence is the block node itself.
+
 ### Storage
 
 ```kconfig

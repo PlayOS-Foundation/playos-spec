@@ -308,6 +308,8 @@ still need a human.
 - [ ] File written to save path survives reboot
 - [ ] Game list updates when new game directory is added
 - [ ] Cache clear via factory reset removes cache; system remains bootable
+- [ ] Removable microSD card mounts read-only at `/run/media/sdcard` (`QueryStatus.removable` = `mounted`, label/fs/sizes); `EjectRemovable` unmounts and latches, removal/reinsert remounts (Sprint 140)
+- [ ] `qemu-boot-check.sh --sdcard <fat32.img>` asserts `[storage] removable state=mounted` with an emulated `sdhci-pci` + `sd-card` device
 
 ### Power tests
 - [ ] Battery percentage shown and updates

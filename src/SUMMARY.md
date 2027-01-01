@@ -219,6 +219,7 @@
 - [Sprint 137 — Agent-Native SDK Surface](sprints/Sprint-137.md)
 - [Sprint 138 — Game Recipes and Procedural Content Kit](sprints/Sprint-138.md)
 - [Sprint 139 — Generated-Game Acceptance Kit](sprints/Sprint-139.md)
+- [Sprint 140 — MicroSD Card Support (Removable Storage)](sprints/Sprint-140.md)
 - [Post-MVP Features](post-mvp.md)
 - [Networking Options — Wi-Fi & Bluetooth](sprints/network-options.md)
 - [ROG Ally Input Handling](sprints/input-handling.md)

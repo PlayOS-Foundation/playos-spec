@@ -366,6 +366,11 @@ const char *playos_storage_get_screenshots_path(void);
 /* Shell-only: returns the games root path. Not available to game processes. */
 const char *playos_storage_get_games_path(void);
 
+/* Sprint 140 additions (additive; existing symbols unchanged).
+   Mounted removable SD card path (/run/media/sdcard, read-only, Sprint 140);
+   NULL when no card is mounted. Independent of PLAYOS_DATA_DIR. */
+const char *playos_storage_get_removable_path(void);
+
 /* Free space on the data partition in bytes. */
 int64_t playos_storage_free_bytes(void);
 
@@ -381,6 +386,8 @@ int playos_storage_atomic_write(const char *path, const void *data, size_t len);
 `playos-init` launches each game with `PLAYOS_PROFILE_ID`, `PLAYOS_SAVE_PATH`, and `PLAYOS_CACHE_PATH`; on device `playos_storage_get_saves_path()` / `_cache_path()` return those env paths. When they are absent (stub/desktop builds), the paths are derived from `PLAYOS_GAME_ID` and `PLAYOS_PROFILE_ID` (default `default`) under the same layout. Games never receive profile management paths; `get_profile_dir()` validates `[a-z0-9][a-z0-9._-]{0,31}` before constructing a path.
 
 **Isolation guarantee:** Each game receives paths scoped to its `game_id` and active profile. A game process cannot construct or access another game's or another profile's save path through this API; Landlock enforcement (Sprint 12, profile-scoped in Sprint 21) backs this up at the OS level.
+
+**Removable card (Sprint 140):** `playos-init` mounts an inserted microSD card read-only at `/run/media/sdcard` (`QueryStatus.removable`, `EjectRemovable`, `RemovableStorageChanged` — see `runtime-ipc.md`). `playos_storage_get_removable_path()` returns that fixed path while it is a mount point and `NULL` otherwise. Sandboxed games get a read-only Landlock rule on it; the rule is fixed at `exec`, so a game launched before a card was inserted must be relaunched to see it. The path does not follow `PLAYOS_DATA_DIR`.
 
 ---
 
@@ -636,8 +643,8 @@ int playos_cloud_save_sync(char **json_out, size_t *json_len);
   `(tenant, title, account_id, slot)`. Service quotas: 4 MiB/slot, 32 slots, 64 MiB per
   account+title defaults; local profile isolation is via the per-profile account binding.
   JSON result shapes: `schemas/cloud-saves-result-v1.json`.
-- `PLAYOS_API_VERSION` stays 1; `PLAYOS_API_VERSION_MINOR` is 12 and the library
-  version is 0.12.0 (additive symbols, SONAME `libplayos.so.0` unchanged).
+- `PLAYOS_API_VERSION` stays 1; `PLAYOS_API_VERSION_MINOR` is 13 and the library
+  version is 0.13.0 (additive symbols, SONAME `libplayos.so.0` unchanged).
 
 ### 5.11 `playos_store.h` (Sprint 24, additive — implemented)
 
@@ -726,8 +733,8 @@ int playos_store_poll(PlayOSStoreEvent *ev);
   `catalog_signature_invalid`, `package_unsupported_format`,
   `package_signature_invalid`, `package_hash_mismatch`, `api_too_new`,
   `arch_mismatch`, `insufficient_space`, `not_entitled`, `install_failed`).
-- `PLAYOS_API_VERSION` stays 1; `PLAYOS_API_VERSION_MINOR` is 12 and the library
-  version is 0.12.0 (additive symbols, SONAME `libplayos.so.0` unchanged).
+- `PLAYOS_API_VERSION` stays 1; `PLAYOS_API_VERSION_MINOR` is 13 and the library
+  version is 0.13.0 (additive symbols, SONAME `libplayos.so.0` unchanged).
 
 ---
 

@@ -187,6 +187,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [137](Sprint-137.md) | Agent-Native SDK Surface | `playos context`/`playos explain`/project `AGENTS.md`/`playos mcp` stdio server/session `--screenshot` capture — **done 2027-01-01** (`playos-tools` `244c8db`, `playos-skills` `5e36b1b`; 194 SDK tests, 694 doc checks; real headless-Weston `--launch --screenshot`, Claude Code MCP client health check and a 17-tool MCP agent loop verified; external model-in-loop parked) (agent-native track order: S130 → S137 → S138 → S131 → S139) |
 | [138](Sprint-138.md) | Game Recipes and Procedural Content Kit | `game-recipe-v1` schema + `recipe.valid` check, `raylib-recipe` template with bundled recipe packs, deterministic stdlib `playos asset generate` (palette/icon/sprite/sfx/music/level) — **done 2027-01-01** (`playos-tools` `7c6746b`, `playos-skills` `b8a5140`, `playos-refdistro` `412fbd8`; 207 SDK tests, 797 doc checks, all templates incl. session validated, 3 packs headless-Weston `--launch --screenshot` verified; SDL3 runtime/controller gamepad parked) |
 | [139](Sprint-139.md) | Generated-Game Acceptance Kit | `playos test --acceptance` deterministic `playos-acceptance-v1` steps (validate/check/build:session/session_smoke/screenshot/package_verify) with headless Weston + honest parked states — **specified 2027-01-01** (depends S137/S130/S138/S131) |
+| [140](Sprint-140.md) | MicroSD Card Support (Removable Storage) | Ally GL9755 SD host binding (kernel MMC/SDHCI-PCI/exFAT), `playos-init` read-only card mount at `/run/media/sdcard` + `QueryStatus.removable`/`EjectRemovable`/`RemovableStorageChanged`, Settings → Storage & Saves screen with Safe eject, Landlock read-only game access + `playos_storage_get_removable_path()` (libplayos 0.13.0), QEMU emulated-SDHCI validation — **specified 2027-01-01** (independent of the agent-native track; hardware acceptance needs the Ally) |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -296,6 +297,7 @@ Lane D   S62 metrics contract ──▶ S63 devd tune/profile/baseline ──┬
 Lane O   [Phase 1 — framework: S104 SDL3 runtime ─▶ S105 SDK SDL3 framework + Meson ─▶ S106 PlayOS-SDL bridge + smoke] ─▶ [Phase 2 — port: S107 Taisei build/bundle ─▶ S108 Taisei integration + playbook] (new 2026-12-25; independent of product lanes; Phase 2 adds no image change)
 Lane P   S109 cloud service scaffold ─┬─▶ S110 P4 leaderboards ─┐
                                       └─▶ S111 P5 achievements ─┴─▶ S112 SDK cloud API/offline queue ─▶ S113 shell Trophies/Leaderboards UI (new 2026-12-25; after S25/S103; no image change)
+Lane Q   S140 microSD card support (Ally GL9755 kernel bind ─▶ init read-only mount/IPC ─▶ shell Storage screen ─▶ Landlock/libplayos path ─▶ Ally + QEMU validation) (new 2027-01-01; independent of the agent-native SDK track)
 ```
 
 [ADR-0020](adr/ADR-0020-renderer-agnostic-sdk.md) governs Lane E.
@@ -501,10 +503,27 @@ change (SDK export uses existing payload).
 | P4 | [112](Sprint-112.md) — PlayOS SDK Cloud Services Integration | **done** (2026-12-25) | P2 + P3; S25/S102; unblocks P5 |
 | P5 | [113](Sprint-113.md) — PlayOS Shell Cloud Services UI | **done** (2026-12-26) | P2 + P3 + P4; S78/S101 shell OpenXMB patterns |
 
+### Lane Q — Removable storage (microSD, S140)
+
+The ROG Ally microSD slot is a Genesys Logic GL9755 PCIe SD host controller
+(`0000:07:00.0`, `17a0:9755`) that the kernel does not bind today: the Ally and QEMU kernel
+configs have `# CONFIG_MMC is not set`, while kernel 7.4 already carries the `GLI/9755`
+entry in `sdhci-pci`. S140 closes that gap and adds the userspace path — read-only mount at
+`/run/media/sdcard`, `control.sock` state and eject, the shell Storage & Saves screen and
+sandboxed read-only access. Independent of product and SDK lanes; touches the shared Ally
+kernel config and the `playos-shell` Settings hub. The slot hardware is declared in
+`playos-spec`/`playos-reference-devices` docs, not as a device-profile capability (state is
+dynamic).
+
+| Order | Sprint | Status | Depends on |
+|---|---|---|---|
+| Q1 | [140](Sprint-140.md) — MicroSD Card Support (Removable Storage) | **specified** (2027-01-01) | S83/S84 kernel 7.4, S97 tick/resume, S98 IPC convention, S119 shell patterns, S124 Landlock optional rule, S135 path roots; hardware acceptance on the Ally |
+
 ### Remaining implementation order (revised 2026-12-28)
 
 The lane tables above remain the dependency contract. Everything outside this list is done
-or parked. **S134 (S127 cloud-saves rollout/verification) and S135 (Desktop-Hosted PlayOS Session) are done (2026-12-31)**; S130, S137 and S138 are done (2027-01-01); the remaining work is the **agent-native track S131 → S139** (specified 2027-01-01) plus optional S65→S66/S20 parked; **S127 is done (2026-12-31)**, **S124 is done (2026-12-31)**, **S125 and S126 are done (2026-12-30)** and S129, S122, S123 and S128 are **done** (2026-12-28) after S95 (done 2026-12-28), and S117, S118, S120, S24 P2, S119 and S121 are **done**. This is the recommended best
+or parked. **S140 (MicroSD card support, Lane Q) is specified 2027-01-01** and is independent
+of the agent-native SDK track. **S134 (S127 cloud-saves rollout/verification) and S135 (Desktop-Hosted PlayOS Session) are done (2026-12-31)**; S130, S137 and S138 are done (2027-01-01); the remaining work is the **agent-native track S131 → S139** (specified 2027-01-01) plus optional S65→S66/S20 parked; **S127 is done (2026-12-31)**, **S124 is done (2026-12-31)**, **S125 and S126 are done (2026-12-30)** and S129, S122, S123 and S128 are **done** (2026-12-28) after S95 (done 2026-12-28), and S117, S118, S120, S24 P2, S119 and S121 are **done**. This is the recommended best
 order, chosen by user value (users download/install on the Ally from the live store),
 dependency fan-out, and parallel safety.
 

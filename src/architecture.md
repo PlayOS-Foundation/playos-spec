@@ -407,6 +407,22 @@ GPT disk
         settings.json         system settings (time zone, HDMI output)
 ```
 
+**Removable storage (Sprint 140):**
+
+```
+/run/media/sdcard/            read-only mount of an inserted microSD card
+                              (vfat, exFAT or ext4; owned by playos-init)
+```
+
+- A removable card is the first partition of an `mmcblk*` disk (the node exists only
+  while a card is inserted) or a removable `sd*` disk; the disks backing `/`, `/data`,
+  the ESP and any disk carrying a `playos-data` partition are never mounted as cards.
+- The card is mounted `MS_RDONLY`; PlayOS never writes, formats or fsck's it.
+- `QueryStatus.removable` reports the state, `EjectRemovable` unmounts and latches,
+  `RemovableStorageChanged` is emitted on transitions (`runtime-ipc.md`).
+- Games read the mount through a read-only Landlock rule and
+  `playos_storage_get_removable_path()`.
+
 **Rules:**
 - PlayOS must never silently format an unknown disk.
 - Factory reset operates on `/data` only; the immutable system slots are untouched.

@@ -480,6 +480,61 @@ Emitted when the game commits its first valid buffer. `playos-init` records this
 
 ---
 
+## Removable storage (Sprint 140)
+
+`playos-init` scans removable media on its 1 Hz tick (no uevent dependency), probes
+the filesystem by magic bytes and mounts a supported card **read-only** at
+`/run/media/sdcard`. `mmcblk*` disks are candidates whenever the block node exists
+(MMC never sets `GENHD_FL_REMOVABLE`, so `/sys/block/mmcblk0/removable` reads `0`);
+`sd*` disks require `/sys/block/<disk>/removable` = `1`. The disks backing `/`, `/data`
+or `/efi` and any disk carrying a `playos-data` partition are never treated as cards.
+
+`QueryStatus` adds a `removable` object to `StatusReport`:
+
+```json
+{
+  "v": 1,
+  "type": "StatusReport",
+  "removable": {
+    "state": "mounted",
+    "device": "/dev/mmcblk0p1",
+    "fs": "vfat",
+    "label": "GAMES",
+    "mount_path": "/run/media/sdcard",
+    "total_bytes": 31914983424,
+    "free_bytes": 12000000000
+  }
+}
+```
+
+`state` is one of `empty`, `mounted`, `ejected` (unmounted by request; latched until
+the card is removed), `unsupported` (card present, filesystem not FAT32/exFAT/ext4) or
+`error` (probe/mount failed). When `state` is not `mounted`, `device`, `fs`, `label`
+and `mount_path` are `null` and the sizes are `0`. An **absent** `removable` object
+(desktop session `playos-session`, older init) means unavailable.
+
+#### `EjectRemovable`
+```json
+{ "v": 1, "type": "EjectRemovable" }
+```
+Unmounts the card and sets the eject latch until the card is removed or the device
+reboots. **Response:**
+```json
+{ "v": 1, "type": "EjectRemovable", "accepted": true }
+{ "v": 1, "type": "EjectRemovable", "accepted": false, "reason": "busy" }
+```
+`reason` values: `no_card` (nothing mounted), `busy` (`umount` EBUSY), `failed`.
+
+#### `RemovableStorageChanged` (init → shell, async)
+Emitted on every state/size transition with the same `removable` object as
+`StatusReport`:
+```json
+{ "v": 1, "type": "RemovableStorageChanged", "removable": { "state": "empty", "device": null, "fs": null, "label": null, "mount_path": null, "total_bytes": 0, "free_bytes": 0 } }
+```
+Polling `QueryStatus` remains sufficient; the event is an accelerator.
+
+---
+
 ## 8. Protocol Versioning
 
 All messages include `"v": <version_integer>`. The current version is `1`.
