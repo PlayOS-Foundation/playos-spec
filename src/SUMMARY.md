@@ -230,6 +230,8 @@
 - [Sprint 148 — Controller Navigation, Interactive Demo and Media Tour](sprints/Sprint-148.md)
 - [Sprint 149 — Community Store Identity, Offline Store, Merchandising and Publisher Stats](sprints/Sprint-149.md)
 - [Sprint 150 — Web Localization and Internationalization](sprints/Sprint-150.md)
+- [Sprint 151 — Amazon SES Email Delivery, Verification and Password Reset](sprints/Sprint-151.md)
+- [Sprint 152 — Facebook and Instagram Presence and Content Pipeline](sprints/Sprint-152.md)
 - [Post-MVP Features](post-mvp.md)
 - [Networking Options — Wi-Fi & Bluetooth](sprints/network-options.md)
 - [ROG Ally Input Handling](sprints/input-handling.md)

@@ -198,6 +198,8 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [148](Sprint-148.md) | Controller Navigation, Interactive Demo and Media Tour | Gamepad/keyboard nav on landing, tour lightbox + responsive media + silent tour video, interactive OpenXMB `demo.html` — **specified 2027-01-01; realigned 2027-01-01 after S144** (web experience track, Phase 2/3) |
 | [149](Sprint-149.md) | Community Store Identity, Offline Store, Merchandising and Publisher Stats | Store presentation fields/theming, admin featured list + `featured.json` shelves, conservative service worker offline, aggregate download counters/stats, console UI — **specified 2027-01-01; realigned 2027-01-01 after S144** (web experience track, Phase 3) |
 | [150](Sprint-150.md) | Web Localization and Internationalization | Per-locale JSON strings + parity checkers, `?lang=`/`localStorage` loader, `hreflang`, `Intl` formatting, German draft locale across site/store/console/auth/Keycloak — **specified 2027-01-01; realigned 2027-01-01 after S144** (web experience track, Phase 3) |
+| [151](Sprint-151.md) | Amazon SES Email Delivery, Verification and Password Reset | Live Amazon SES SMTP for PlayOSUniverse (`verifyEmail`/`resetPasswordAllowed`/`smtpServer`), accountd `POST /api/v1/accounts` `VERIFY_EMAIL` action, existing-user backfill script, local Mailpit verification/reset E2E, login-theme forgot-password check — **specified 2027-01-01; implementation-ready (operator-gated on AWS SES/DNS/SMTP credentials)** |
+| [152](Sprint-152.md) | Facebook and Instagram Presence and Content Pipeline | Official Facebook Page + Instagram Professional account, committed content calendar + branded renderer (1080×1350/1080×1080/1080×1920), stdlib Graph API publisher with dry-run/state/container polling, VPS scheduler, optional insights — **specified 2027-01-01; implementation-ready (operator-gated on Meta assets/token)** |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -554,6 +556,21 @@ no OS/kernel/ABI/image change, and the signed `catalog-v1` stays byte-identical
 | R9 | [149](Sprint-149.md) — Community Store Identity, Offline Store, Merchandising and Publisher Stats | **specified** (2027-01-01; realigned 2027-01-01 after S144) | **R5 + R6 + R7**; touches `playos-marketplace`, `playos-cloud`, `playos-foundation` |
 | R10 | [150](Sprint-150.md) — Web Localization and Internationalization | **specified** (2027-01-01; realigned 2027-01-01 after S144) | **R1–R4, R6, R7**; touches `playos-foundation`, `playos-marketplace`, `playos-cloud` |
 
+### Lane S — PlayOSUniverse email delivery and social presence (S151–S152)
+
+Two operator-gated growth sprints specified 2027-01-01. Neither changes the OS image,
+kernel, ABI or the signed `catalog-v1`: S151 is live identity infrastructure and S152 is
+website tooling/content. Both can run in parallel with Lane R and the optional SDK tracks:
+S151 touches `playos-cloud`; S152 adds only new social paths in `playos-foundation` (wait
+for S148–S150 shared-file edits before changing CI/checkers). Each sprint has human owner
+steps (AWS SES/DNS; Meta Business portfolio/Pages/App Review/token) and local dry-run
+rehearsals so code can land before credentials exist.
+
+| Order | Sprint | Status | Depends on |
+|---|---|---|---|
+| S1 | [151](Sprint-151.md) — Amazon SES Email Delivery, Verification and Password Reset | **specified** (2027-01-01; implementation-ready; operator-gated on AWS SES/DNS/SMTP credentials) | S103/S120 identity stack + S141/S144 auth pages; touches `playos-cloud`, `playos-spec`, `playos-memorymap` |
+| S2 | [152](Sprint-152.md) — Facebook and Instagram Presence and Content Pipeline | **specified** (2027-01-01; implementation-ready; operator-gated on Meta assets/token and first approval) | S141/S143/S144 site assets + S148 media tooling (after S148/S149/S150 for shared-file edits); touches `playos-foundation`, `playos-spec`, `playos-memorymap` |
+
 ### Remaining implementation order (revised 2026-12-28)
 
 The lane tables above remain the dependency contract. Everything outside this list is done
@@ -570,6 +587,14 @@ S144 (done 2027-01-01) → S145 (done 2027-01-01) → S146 (done 2027-01-01) →
 run after S144 in parallel with the store/console sprints; S150 last. No sprint in the track changes the OS
 image, kernel, ABI or the signed `catalog-v1` (device verifiers enforce a strict catalog key
 allowlist).
+
+**Email and social presence track (S151–S152, Lane S, specified 2027-01-01):** S151 wires
+Amazon SES into the live identity stack (verification + password reset, accountd
+`VERIFY_EMAIL` action, local Mailpit rehearsal); S152 creates the official Facebook Page
+and Instagram account plus the PlayOS social content pipeline (calendar, branded renderer,
+Graph API publisher, VPS scheduler, insights). Both are operator-gated and web/identity-only;
+they do not change the OS image, ABI or signed catalog. Recommended order: S151 (code tasks)
+→ S152 (code tasks) → operator credentials/approval → live enablement T6 in each.
 
 **Strict order (single owner, sequential):**
 
