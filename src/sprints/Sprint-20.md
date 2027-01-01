@@ -16,10 +16,13 @@ toolchain, graphics, audio, TLS/time, kernel, Buildroot) with citations, (d) def
 gaps, (e) states a clear feasibility verdict, and (f) scopes an optional bounded host-only
 de-risking spike.
 
-**Status:** 🟡 Post-MVP — assessment only; not scheduled. No implementation work is
-approved. Refreshed 2026-12-31 against the current codebase (original assessment
-2026-09; see "Review delta 2026-12-31"). The bounded host-only de-risking spike was
-executed (partially) 2026-12-31 — see "Spike results (2026-12-31)".
+**Status:** 🟡 Post-MVP — **parked** (2027-01-01). Assessment refreshed 2026-12-31
+against the current codebase (original assessment 2026-09; see "Review delta
+2026-12-31"); the bounded host-only de-risking spike was executed partially 2026-12-31
+(see "Spike results (2026-12-31)"). Native-browser implementation is parked — no
+sprint is scheduled and no implementation work is approved; pick up BF-1…BF-8 and the
+remaining spike steps (WPE musl link, embed probe on a GPU Wayland host, input probe)
+when funded.
 
 **Prerequisites (current):** game sandbox (Sprint 12, landed); Wi-Fi/DHCP/DNS (Sprint 16);
 OSK/text entry and touch (Sprint 17, ADR-0013); internet TLS delivery (Sprint 23); system
