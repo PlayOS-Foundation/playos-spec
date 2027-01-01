@@ -179,13 +179,14 @@ deterministic acceptance verdict.
 **Sprints:** [Sprint 130 — Asset, Audio and Localization Pipeline](sprints/Sprint-130.md)
 (**done 2027-01-01**), [Sprint 137 — Agent-Native SDK Surface](sprints/Sprint-137.md)
 (**done 2027-01-01**), [Sprint 138 — Game Recipes and Procedural Content Kit](sprints/Sprint-138.md)
-(**specified 2027-01-01; implementation-ready reviewed 2027-01-01**, next),
+(**done 2027-01-01**),
 [Sprint 139 — Generated-Game Acceptance Kit](sprints/Sprint-139.md) (**specified
 2027-01-01**, not started), and [Sprint 131 — Crash Reporting, Diagnostics and Support
 Bundles](sprints/Sprint-131.md) (optional, updated for the track).  
 **Recommended order:** S130 (done 2027-01-01) → S137 (done 2027-01-01; context/explain,
-project `AGENTS.md`, `playos mcp`, `session --screenshot`) → S138 → S131 → S139 (S138
-extends the surface; S131 adds crash tools; S139 verifies end-to-end).  
+project `AGENTS.md`, `playos mcp`, `session --screenshot`) → S138 (done 2027-01-01; recipes,
+`recipe.valid`, `raylib-recipe`, `playos asset generate`) → S131 → S139 (S131 adds crash
+tools; S139 verifies end-to-end).  
 **Depends on:** existing CLI/check/test/report contracts (S91/S122/S123/S128), the
 desktop-hosted session (S135) for headless verification, and the asset/localization rules
 (S130). No OS image/runtime/ABI change.

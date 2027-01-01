@@ -185,7 +185,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [135](Sprint-135.md) | Desktop-Hosted PlayOS Session | Hosted compositor/shell/overlay/game window via `playos-session`, overridable runtime/data roots, SDK `session` profile, `playos session` launcher — **done 2026-12-31** (`playos-compositor` `09e883f`, `playos-runtime` `9fa5641`, `playos-platform-api` `7841412`, `playos-shell` `29ddaa7`, `playos-init` `9c5fdcd`, `playos-refdistro` `36ee3ad`, `playos-tools` `b3dd211`, `playos-skills` `9c3c011`, `playos-samples` `770e3d4`; headless-Weston session + `sdk-reference` launch verified with screenshots; host tests init 19/19, compositor 3/3, shell 31/31, runtime 7/7, platform-api 12/12, SDK 162; checker 594/0; `versions.lock` unchanged; real desktop/WSL2 runs, uinput keyboard help and bundle sanitizer parked) |
 | [136](Sprint-136.md) | Cloud Definitions Provisioning and Achievement Contract Alignment | Catalog reconcile (`identity/scripts/sync-cloud-defs.sh`) importing published `leaderboards`/`achievements` definitions into `leaderboardd`/`achievementd`; achievement defaults (`points`→0, `target`→1) + SDK validator/schema required-field alignment; 10 s cloud timeouts; selfhost/VPS/tools docs — **done 2026-12-31** (`playos-cloud` `b41ebf3`/`1c627a2`, `playos-tools` `1c76d1e`, `playos-platform-api` `c151656`; local-stack rehearsal PASS incl. reconcile + leaderboard/achievement round-trip; live VPS reconcile `titles=1 skipped=23 failed=0` with definitions unchanged, smoke OK, audit 0 failures/3 pre-existing warnings; SDK 153/153, checker 555/0) |
 | [137](Sprint-137.md) | Agent-Native SDK Surface | `playos context`/`playos explain`/project `AGENTS.md`/`playos mcp` stdio server/session `--screenshot` capture — **done 2027-01-01** (`playos-tools` `244c8db`, `playos-skills` `5e36b1b`; 194 SDK tests, 694 doc checks; real headless-Weston `--launch --screenshot`, Claude Code MCP client health check and a 17-tool MCP agent loop verified; external model-in-loop parked) (agent-native track order: S130 → S137 → S138 → S131 → S139) |
-| [138](Sprint-138.md) | Game Recipes and Procedural Content Kit | `game-recipe-v1` schema + `recipe.valid` check, `raylib-recipe` template with bundled recipe packs, deterministic stdlib `playos asset generate` (palette/icon/sprite/sfx/music/level) — **specified 2027-01-01; implementation-ready (reviewed 2027-01-01)** (depends S130/S137, both done) |
+| [138](Sprint-138.md) | Game Recipes and Procedural Content Kit | `game-recipe-v1` schema + `recipe.valid` check, `raylib-recipe` template with bundled recipe packs, deterministic stdlib `playos asset generate` (palette/icon/sprite/sfx/music/level) — **done 2027-01-01** (`playos-tools` `7c6746b`, `playos-skills` `b8a5140`, `playos-refdistro` `412fbd8`; 207 SDK tests, 797 doc checks, all templates incl. session validated, 3 packs headless-Weston `--launch --screenshot` verified; SDL3 runtime/controller gamepad parked) |
 | [139](Sprint-139.md) | Generated-Game Acceptance Kit | `playos test --acceptance` deterministic `playos-acceptance-v1` steps (validate/check/build:session/session_smoke/screenshot/package_verify) with headless Weston + honest parked states — **specified 2027-01-01** (depends S137/S130/S138/S131) |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
@@ -504,7 +504,7 @@ change (SDK export uses existing payload).
 ### Remaining implementation order (revised 2026-12-28)
 
 The lane tables above remain the dependency contract. Everything outside this list is done
-or parked. **S134 (S127 cloud-saves rollout/verification) and S135 (Desktop-Hosted PlayOS Session) are done (2026-12-31)**; S130 and S137 are done (2027-01-01); the remaining work is the **agent-native track S138 → S131 → S139** (specified 2027-01-01) plus optional S65→S66/S20 parked; **S127 is done (2026-12-31)**, **S124 is done (2026-12-31)**, **S125 and S126 are done (2026-12-30)** and S129, S122, S123 and S128 are **done** (2026-12-28) after S95 (done 2026-12-28), and S117, S118, S120, S24 P2, S119 and S121 are **done**. This is the recommended best
+or parked. **S134 (S127 cloud-saves rollout/verification) and S135 (Desktop-Hosted PlayOS Session) are done (2026-12-31)**; S130, S137 and S138 are done (2027-01-01); the remaining work is the **agent-native track S131 → S139** (specified 2027-01-01) plus optional S65→S66/S20 parked; **S127 is done (2026-12-31)**, **S124 is done (2026-12-31)**, **S125 and S126 are done (2026-12-30)** and S129, S122, S123 and S128 are **done** (2026-12-28) after S95 (done 2026-12-28), and S117, S118, S120, S24 P2, S119 and S121 are **done**. This is the recommended best
 order, chosen by user value (users download/install on the Ally from the live store),
 dependency fan-out, and parallel safety.
 
@@ -536,7 +536,7 @@ independent of the completed marketplace/hardware image lanes above. **Recommend
 single-owner order is below**, chosen by dependency and repo-collision safety: quality and
 iteration tooling first (same CLI/tests), then SDK distribution and accessibility, then
 hardware runtime APIs (same `platform-api`/device-profile files), then ecosystem/cloud,
-with optional authoring/diagnostics last. **S130 and S137 are done 2027-01-01**; S131 is an optional follow-up updated for the agent-native track; **S138 (implementation-ready reviewed 2027-01-01) → S131 → S139** are the agent-native/content/verification follow-ups (S138 is next).
+with optional authoring/diagnostics last. **S130, S137 and S138 are done 2027-01-01**; S131 is an optional follow-up updated for the agent-native track; **S131 → S139** are the remaining agent-native/content/verification follow-ups.
 
 | Order | Sprint | Track | Depends on / why this position |
 |---|---|---|---|
@@ -552,7 +552,7 @@ with optional authoring/diagnostics last. **S130 and S137 are done 2027-01-01**;
 | — | [132](Sprint-132.md) — Delta and Patch-Based App Updates | Store delivery/SDK tooling | **done 2026-12-28** (`playos-tools` `23468e0`, `playos-runtime` `53fc9e1`, `playos-marketplace` `dff3d52`, `playos-cloud` `22a84ee`, `playos-skills` `abe9d4b`); host/Go/C + local Docker E2E verified; VPS deploy + ROG Ally image E2E parked |
 | 5 | [130](Sprint-130.md) — Asset, Audio and Localization Pipeline *(optional)* | SDK content tooling | **done 2027-01-01** (`playos-tools` `1da1fa8`, `playos-samples` `f703fd3`, `playos-skills` `1c07d46`); `playos-asset-check-v1`, locked IDs/caps/locale convention, template/sample fixtures; S137 catalogue/MCP, S138 generators, S139 acceptance consume it |
 | 6 | [137](Sprint-137.md) — Agent-Native SDK Surface | SDK agents/tooling | **done 2027-01-01** (`playos-tools` `244c8db`, `playos-skills` `5e36b1b`); `playos-sdk-context-v1` (28,152 B), 126-code `explain` catalogue, project `AGENTS.md`, 17-tool stdio `playos mcp`, `session --screenshot`; 194 SDK tests, 694 doc checks; real headless-Weston `--launch --screenshot` + Claude Code MCP client + 17-tool MCP agent loop verified; external model-in-loop parked |
-| 7 | [138](Sprint-138.md) — Game Recipes and Procedural Content Kit | SDK content generation | **specified 2027-01-01; implementation-ready (reviewed 2027-01-01)**; after S130/S137 (both done); `game-recipe-v1` + `recipe.valid`, `raylib-recipe` template + 3 packs, deterministic `playos asset generate` (locked PRNG/formats), `data/` staging fix, extends S137 context/MCP (18 tools, 131 codes) |
+| 7 | [138](Sprint-138.md) — Game Recipes and Procedural Content Kit | SDK content generation | **done 2027-01-01** (`playos-tools` `7c6746b`, `playos-skills` `b8a5140`, `playos-refdistro` `412fbd8`): `game-recipe-v1` + `recipe.valid` (9th check), `raylib-recipe` template + 3 packs, `playos new --recipe`, deterministic `playos asset generate` (golden hashes), `data/` staging, 9 templates / 131 codes / 16 docs / 18 MCP tools; 207 SDK tests, 797 doc checks, validate-templates + 3-pack headless-Weston screenshots verified; SDL3 runtime/gamepad/Ally parked |
 | 8 | [131](Sprint-131.md) — Crash Reporting, Diagnostics and Support Bundles *(optional)* | SDK diagnostics | **specified 2026-12-28, updated 2027-01-01**; after S137 (and S126/S127 if optional cloud ingest); redacted support bundles + deterministic `playos-crash-report-v1` summary, S137 MCP/explain, S139 failure hint |
 | 9 | [139](Sprint-139.md) — Generated-Game Acceptance Kit | SDK verification | **specified 2027-01-01**; after S130/S137/S138/S131; `playos test --acceptance` (`playos-acceptance-v1`), headless Weston smoke + screenshot + package verify; extends S137 MCP `sdk_test` |
 | — | [135](Sprint-135.md) — Desktop-Hosted PlayOS Session | SDK host/session experience | **done 2026-12-31** (`playos-compositor` `09e883f`, `playos-runtime` `9fa5641`, `playos-platform-api` `7841412`, `playos-shell` `29ddaa7`, `playos-init` `9c5fdcd`, `playos-refdistro` `36ee3ad`, `playos-tools` `b3dd211`, `playos-skills` `9c3c011`, `playos-samples` `770e3d4`); headless Weston + `sdk-reference` launch/screenshot verified; real desktop/WSL2 validation and uinput helper parked | Real compositor+shell+overlay in a nested Wayland window on a Linux desktop or WSL2/WSLg; host `playos-session` init subset; `PLAYOS_RUNTIME_DIR`/`PLAYOS_DATA_DIR`; SDK `session` profile; `playos session` |
@@ -570,12 +570,12 @@ parallelize only where repos/files do not collide):**
   waves; `playos-tools` + `playos-marketplace` + `playos-runtime` + docs).
 - **Optional Wave E (agent-native content track, specified 2027-01-01):** S130 (assets/
   localization) **done 2027-01-01** → S137 (agent surface) **done 2027-01-01** → S138
-  (recipes + procedural content kit) → S131 (crash/diagnostics) → S139 (generated-game
-  acceptance).
+  (recipes + procedural content kit) **done 2027-01-01** → S131 (crash/diagnostics) →
+  S139 (generated-game acceptance).
 
 **Critical path (from 2026-12-28):** S122 (done 2026-12-28) → S123 (done 2026-12-28) →
 S128 (done 2026-12-28) → S129 (done 2026-12-28) → S125 (done 2026-12-30) → S124 (done
-2026-12-31) → S127 (done 2026-12-31; S126 done 2026-12-30) → S134 (done 2026-12-31) → S136 (done 2026-12-31) → S135 (done 2026-12-31); S130 and S137 done 2027-01-01; S138/S131/S139 agent-native track specified 2027-01-01 (order S138 → S131 → S139).
+2026-12-31) → S127 (done 2026-12-31; S126 done 2026-12-30) → S134 (done 2026-12-31) → S136 (done 2026-12-31) → S135 (done 2026-12-31); S130, S137 and S138 done 2027-01-01; S131/S139 agent-native track specified 2027-01-01 (order S131 → S139).
 
 **Parallel execution plan (multiple owners/sessions):**
 
@@ -586,13 +586,13 @@ S128 (done 2026-12-28) → S129 (done 2026-12-28) → S125 (done 2026-12-30) →
   downloads UX are complete (Ally 0.3.43 E2E; see Sprint 119 Result).
 - **Latest wave (done 2026-12-31):** **S134** cloud saves rollout/release/verification (S127 follow-ups) and
   **S135** desktop-hosted PlayOS session are **done 2026-12-31**; remaining work is the
-  agent-native track **S130 (done 2027-01-01) → S137 (done 2027-01-01) → S138 → S131 → S139** (S138/S131/S139 **specified 2027-01-01**)
+  agent-native track **S130 (done 2027-01-01) → S137 (done 2027-01-01) → S138 (done 2027-01-01) → S131 → S139** (S131/S139 **specified 2027-01-01**)
   plus optional **S65 → S66** (**S20** parked 2027-01-01); S132 delta updates are **done 2026-12-28**. S122 (contract test
   kit/CI), S123 (developer workbench/MCP/emulator fetch), S128 (lockfile/SDK manager/host
   matrix), S129 (Raylib/SDL starter expansion), S95 (SDK content/starter/docs), S121
   Store catalog icons, S124, S125/S126, S127, S134 and S136 are **done**.
 
-**Critical path:** S24 (done) → S119 (done) → S121 (done) → S95 (done 2026-12-28) → S122 (done 2026-12-28) → S123 (done 2026-12-28) → S128 (done 2026-12-28) → S129 (done 2026-12-28) → S125 (done 2026-12-30) → S124 (done 2026-12-31) → S127 (done 2026-12-31; S126 done 2026-12-30) → S134 (done 2026-12-31) → S136 (done 2026-12-31) → S132 (done 2026-12-28); S135 done 2026-12-31; S130 and S137 done 2027-01-01; only S138/S131/S139 remain (S131 optional).
+**Critical path:** S24 (done) → S119 (done) → S121 (done) → S95 (done 2026-12-28) → S122 (done 2026-12-28) → S123 (done 2026-12-28) → S128 (done 2026-12-28) → S129 (done 2026-12-28) → S125 (done 2026-12-30) → S124 (done 2026-12-31) → S127 (done 2026-12-31; S126 done 2026-12-30) → S134 (done 2026-12-31) → S136 (done 2026-12-31) → S132 (done 2026-12-28); S135 done 2026-12-31; S130, S137 and S138 done 2027-01-01; only S131 and S139 remain (S131 optional).
 
 **Recommended execution notes:**
 
@@ -613,8 +613,8 @@ S128 (done 2026-12-28) → S129 (done 2026-12-28) → S125 (done 2026-12-30) →
   display-aware game runtime), S124 (gamepad haptics, hotplug and input capabilities) and
   S133 (Store web portal), S127 (cloud saves and PlayOSUniverse SDK expansion) are done;
   S134 (cloud saves rollout/release/verification) is done 2026-12-31; S136 cloud
-  definitions provisioning is done 2026-12-31; S130 and S137 landed 2027-01-01; next is the agent-native track (S138 → S131 → S139;
-  S138/S131/S139 specified 2027-01-01).
+  definitions provisioning is done 2026-12-31; S130, S137 and S138 landed 2027-01-01; next is the agent-native track (S131 → S139;
+  S131/S139 specified 2027-01-01).
 - **Optional/assessment:** S65 → S66, then S20 assessment only; do these only after the
   critical path or to fill a gap.
 - **Done and not in the queue:** S0–S103 (except parked checks), Lane L (S86–S89), Lane O

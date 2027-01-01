@@ -101,10 +101,33 @@ always torn down. Failure codes (exit 1, structured): `shell_not_ready`,
 `game_start_timeout`, `screenshot_timeout`, `screenshot_failed`. Without `--screenshot`
 existing behaviour is unchanged.
 
+## Recipe and generator additions (S138, implemented 2027-01-01)
+
+Sprint 138 extends the same surface (contract: [`game-recipes.md`](game-recipes.md)):
+
+- `playos context --json`: templates 9 (every template entry adds `recipes:
+  [{id,title,genre}]`, empty when none), docs 16 (+ `docs/recipes.md`), limits 10, error
+  catalogue 131 entries (114 error + 9 check + 8 asset-finding); payload remains
+  deterministic and ≤ 96 KiB. `--template raylib-recipe` adds `required_files` (including
+  `data/recipe.json`) and the three recipe metadata entries.
+- `playos explain`: new error codes `unknown_recipe` (exit 2), `recipe_invalid` (exit 1),
+  `unknown_asset_kind` (exit 2), `asset_write_failed` (exit 1) and the `recipe.valid`
+  check ID (9th fixed check ID in `playos check`, `skip` without `data/recipe.json`).
+- Project `AGENTS.md`: recipe projects add the recipe id/path line and a generator hint
+  (`data/recipe.json` + `playos asset generate level ...`, `docs/recipes.md`).
+- `playos mcp`: **18** tools; adds in-process `sdk_asset_generate{kind,seed,out}` returning
+  `playos-asset-generate-v1`, and `sdk_project_new` accepts optional `recipe`;
+  `sdk_templates_list` entries include `recipes`.
+- `playos new raylib-recipe <dir> --recipe PACK`: reports `recipe`/`recipe_path` in
+  `--json`; unknown pack exits 2 `unknown_recipe`, broken bundled pack exits 1
+  `recipe_invalid`; scaffold strips the template `recipes/` directory after installing
+  `data/recipe.json`.
+
 ## Consumers
 
-- **S138 (recipes + procedural content kit):** extends the context/MCP surface with
-  recipe validation and `sdk_asset_generate`.
+- **S139 (generated-game acceptance):** recipe packs/generated projects are acceptance
+  fixtures; `playos test --acceptance` consumes `recipe.valid`, `level` output and
+  `session --screenshot`.
 - **S131 (crash reporting, optional):** adds `sdk_crash`/`sdk_report` and explain entries.
 - **S139 (generated-game acceptance):** extends `sdk_test` and `playos test` with
   acceptance steps and uses `session --screenshot` for preview verification.

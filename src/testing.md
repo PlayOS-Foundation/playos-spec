@@ -49,6 +49,7 @@ files.
 | `security.secrets` | error | `.env`, private keys, credential-like filenames |
 | `source.forbidden_runtime` | error | hard markers (`/run/playos`, `control.sock`, `compositor.sock`, `/dev/dri`, `drmOpen`, `DRM_IOCTL_`, private `playos_*_v1` interfaces) in comment-stripped C/C++/Rust/Zig sources; raw `/dev/input` is a warning |
 | `sdk.api_compatibility` | error | manifest `api_version` against SDK headers/bundle manifest; records `sdk.exported` |
+| `recipe.valid` | error | optional `data/recipe.json` (when present) is a strict bounded `game-recipe-v1` document with safe existing `.png`/`.wav` references; absent recipes report `skip` (S138; see [`game-recipes.md`](game-recipes.md)) |
 
 Check status is one of `pass`, `fail`, `warn`, `parked`, `skip` (dependent checks are
 `skip` when an earlier required check fails). `ok` is true iff no `error`-severity check

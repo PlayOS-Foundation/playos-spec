@@ -15,9 +15,9 @@ data is validated by a new `recipe.valid` check; at least three small recipe pac
 under `playos session`; docs (`docs/recipes.md`), schema, tests, skills and templates/
 bundle checks are updated. No `libplayos`/runtime/engine/OS change.
 
-**Status:** 🟡 Specified (2027-01-01) — **implementation-ready (reviewed 2027-01-01,
-after S137 landed)** — implementation not started; start with S138-T1; decisions below
-are locked.
+**Status:** ✅ Done (2027-01-01) — implemented on top of S130/S137 (`playos-tools`
+`7c6746b`, `playos-skills` `b8a5140`, `playos-refdistro` `412fbd8`; see Result).
+Implementation-ready review completed 2027-01-01.
 
 **Sequencing:** Recommended order in the agent-native track: **S130 (asset/localization
 pipeline) → S137 (agent surface) → S138 (this sprint) → S131 (crash/diagnostics) → S139
@@ -463,15 +463,15 @@ playos build my-game --profile session && playos session my-game --launch --scre
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S138-T1 | `game-recipe-v1` schema (`playos-spec/schemas/` + bundled copy + `SCHEMA_SHA256` pin test), `recipe.py` hand-written validator (bounds/matrix/refs/symlinks/strict fields), `docs/recipes.md` contract section; `testing.md` `recipe.valid` row; `codes.py`/`context` catalogue entries | `playos-spec`, `playos-tools` | not started |
-| S138-T2 | `templates/raylib-recipe`: C99 bounded JSON parser + generic runtime (kind×behavior matrix, objectives, lives/score/invuln, saves, audio, lifecycle, virtual canvas, error exits), CMake (es3/gl43), manifest/README, shared valid assets, default `data/recipe.json`, 3 bundled packs (`arcade-dodge`, `star-shooter`, `brick-breaker`) | `playos-tools` | not started |
-| S138-T3 | Stage `data/` in session `_stage_game` and `run.stage_payload` (emulator/device deploy) with safe bounded regular-file copy; tests for recipe payload staging | `playos-tools` | not started |
-| S138-T4 | `playos new --recipe`: `templates.py` registry + `recipes` metadata parsing/listing (every entry `recipes: []|[{id,title,genre}]`), pack install to `data/recipe.json`, strip `recipes/`, validate installed recipe, `--json` fields, `playos templates list --json`/human, `project_agents.py` recipe section, `context.py` template entry `recipes`, `mcp.py` `sdk_project_new` `recipe?` + tests | `playos-tools` | not started |
-| S138-T5 | `assetgen.py` + `playos asset generate` for palette/icon/sprite/sfx/music/level: locked LCG PRNG, stored-deflate PNG + CRC/Adler, 16-bit PCM WAV, JSON schemas, bounds/atomic writes/error codes, golden sha256 + `asset check`/`recipe.valid` integration tests; `mcp.py` `sdk_asset_generate` + `context`/`codes` (131 entries) + `explain` tests; `agent-api.md` update | `playos-tools` | not started |
-| S138-T6 | `recipe.valid` in `playos check` (append to `CHECK_IDS`, skip when no recipe, fail evidence), `docs/sdk.md` check table + `docs/assets.md` (`asset generate`), negative/positive fixtures + `playos test` report coverage | `playos-tools`, `playos-spec` | not started |
-| S138-T7 | Registry everywhere: `validate-templates.sh` (raylib-recipe device es3/gl43 + desktop + session when payload; asset check/recipe check/manifest/README), `export-sdk-bundle.sh` canonical list/file check, `check-sdk-docs.sh` required files/tokens/paths/global template loops, README/AGENTS/quickstart/graphics/sdk counts (eight → nine), `sdk-verify.yml` check, all hard-coded template/check/tool-count tests (`test_playos_cli/check/agent/mcp/session`) | `playos-tools`, `playos-refdistro` | not started |
-| S138-T8 | Docs/skills + end-to-end evidence: `docs/recipes.md` (authoring, behavior/runtime rules, generators/PRNG/limits, examples), cookbook/sdk/quickstart/graphics/session links, `playos-skills` `SKILL.md` + `sdk.md`/`raylib.md`; build/check/session runs for all 3 packs (real headless Weston `session --launch --screenshot`), device musl builds for all 3, generator demos, checker/skills/spec evidence | `playos-tools`, `playos-skills`, `playos-spec` | not started |
-| S138-T9 | Close-out: Result/evidence, pins, roadmap/STATUS/MODULES, parked checks (SDL3 recipe runtime, on-Ally run, optional exported bundle sanitizer if not run) | `playos-spec`, `playos-memorymap` | not started |
+| S138-T1 | `game-recipe-v1` schema (`playos-spec/schemas/` + bundled copy + `SCHEMA_SHA256` pin test), `recipe.py` hand-written validator (bounds/matrix/refs/symlinks/strict fields), `docs/recipes.md` contract section; `testing.md` `recipe.valid` row; `codes.py`/`context` catalogue entries | `playos-spec`, `playos-tools` | done (2027-01-01) |
+| S138-T2 | `templates/raylib-recipe`: C99 bounded JSON parser + generic runtime (kind×behavior matrix, objectives, lives/score/invuln, saves, audio, lifecycle, virtual canvas, error exits), CMake (es3/gl43), manifest/README, shared valid assets, default `data/recipe.json`, 3 bundled packs (`arcade-dodge`, `star-shooter`, `brick-breaker`) | `playos-tools` | done (2027-01-01) |
+| S138-T3 | Stage `data/` in session `_stage_game` and `run.stage_payload` (emulator/device deploy) with safe bounded regular-file copy; tests for recipe payload staging | `playos-tools` | done (2027-01-01) |
+| S138-T4 | `playos new --recipe`: `templates.py` registry + `recipes` metadata parsing/listing (every entry `recipes: []|[{id,title,genre}]`), pack install to `data/recipe.json`, strip `recipes/`, validate installed recipe, `--json` fields, `playos templates list --json`/human, `project_agents.py` recipe section, `context.py` template entry `recipes`, `mcp.py` `sdk_project_new` `recipe?` + tests | `playos-tools` | done (2027-01-01) |
+| S138-T5 | `assetgen.py` + `playos asset generate` for palette/icon/sprite/sfx/music/level: locked LCG PRNG, stored-deflate PNG + CRC/Adler, 16-bit PCM WAV, JSON schemas, bounds/atomic writes/error codes, golden sha256 + `asset check`/`recipe.valid` integration tests; `mcp.py` `sdk_asset_generate` + `context`/`codes` (131 entries) + `explain` tests; `agent-api.md` update | `playos-tools` | done (2027-01-01) |
+| S138-T6 | `recipe.valid` in `playos check` (append to `CHECK_IDS`, skip when no recipe, fail evidence), `docs/sdk.md` check table + `docs/assets.md` (`asset generate`), negative/positive fixtures + `playos test` report coverage | `playos-tools`, `playos-spec` | done (2027-01-01) |
+| S138-T7 | Registry everywhere: `validate-templates.sh` (raylib-recipe device es3/gl43 + desktop + session when payload; asset check/recipe check/manifest/README), `export-sdk-bundle.sh` canonical list/file check, `check-sdk-docs.sh` required files/tokens/paths/global template loops, README/AGENTS/quickstart/graphics/sdk counts (eight → nine), `sdk-verify.yml` check, all hard-coded template/check/tool-count tests (`test_playos_cli/check/agent/mcp/session`) | `playos-tools`, `playos-refdistro` | done (2027-01-01) |
+| S138-T8 | Docs/skills + end-to-end evidence: `docs/recipes.md` (authoring, behavior/runtime rules, generators/PRNG/limits, examples), cookbook/sdk/quickstart/graphics/session links, `playos-skills` `SKILL.md` + `sdk.md`/`raylib.md`; build/check/session runs for all 3 packs (real headless Weston `session --launch --screenshot`), device musl builds for all 3, generator demos, checker/skills/spec evidence | `playos-tools`, `playos-skills`, `playos-spec` | done (2027-01-01) |
+| S138-T9 | Close-out: Result/evidence, pins, roadmap/STATUS/MODULES, parked checks (SDL3 recipe runtime, on-Ally run, optional exported bundle sanitizer if not run) | `playos-spec`, `playos-memorymap` | done (2027-01-01) |
 
 ---
 
@@ -557,3 +557,103 @@ playos build my-game --profile session && playos session my-game --launch --scre
 | Output/assets paths unsafe | Safe project-relative path validation for recipe refs; reject `..`/absolute/symlinks/missing files; bounded reads; atomic generator writes refusing directory/symlink targets. |
 | Cross-sprint dependency drift (S130/S137) | Both are landed with green tests/checker; extend `codes.py`/`context.py`/`mcp.py`/`AGENTS.md` rather than duplicating parsers/catalogues; drift tests catch omissions. |
 | Hard-coded 8-template/17-tool/8-check counts break | T4/T5/T7 enumerate every count/list in tests, checker, docs, skills and scripts; update together and run all checks. |
+
+
+---
+
+## Result (2027-01-01)
+
+**Implemented.**
+
+- **T1 schema/validator/docs** — `playos-spec/schemas/game-recipe-v1.json` + bundled
+  `sdk/py/playos_cli/schemas/game-recipe-v1.json` with `SCHEMA_SHA256`
+  `4b3767a6dc675f235c29d3bb6daa46c8378886166fd3573ab8e851cf5d02dc26` and byte-equality
+  test; hand-written stdlib `recipe.py` validator (strict objects, exact bounds, kind×
+  behavior matrix, grid cols/rows/count, rules, safe existing `.png`/`.wav` refs,
+  64 KiB cap, duplicate-key rejection, `{code,field,message}` errors); spec contract
+  `src/game-recipes.md`, `testing.md` `recipe.valid` row, `SUMMARY.md`, `AGENTS.md`,
+  `post-mvp.md`.
+- **T2 `raylib-recipe` template** — `templates/raylib-recipe/` (`src/main.c`,
+  `src/recipe.c` bounded strict JSON parser, `src/recipe.h`, CMake es3/gl43, README,
+  manifest `com.example.template-raylib-recipe`), shared valid assets
+  (`icon.png` 128×128, `player/enemy/collectible/hazard/brick/ball.png` 64×64,
+  `sfx.wav` 44.1 kHz 16-bit), default `data/recipe.json` and three bundled packs
+  (`recipes/arcade-dodge.json`, `star-shooter.json`, `brick-breaker.json`). Runtime
+  implements virtual 1280×720 canvas, fixed-capacity entities/projectiles, controller
+  input, lives/invulnerability/scoring, objectives `survive`/`score`/`clear`,
+  `playos_storage_*` best score, guarded raylib audio, lifecycle pause/terminate and
+  non-zero exit on missing/invalid recipe. Zero C warnings on host GCC 13.3 and musl
+  GCC 15.3.
+- **T3 staging** — `session._stage_game` and `run.stage_payload` now copy `data/`
+  alongside `assets/`/`resources/` through a sorted bounded regular-file copy
+  (`copy_payload_tree`, symlinks skipped, 4000 files / 256 MiB cap) so recipe projects
+  work in session/emulator/device deploy; tests cover `stage_payload` and
+  `session._stage_game`.
+- **T4 `playos new --recipe` + metadata** — `templates.py` registry entry
+  `raylib-recipe` (cmake, es3/gl43, project files incl. `data/recipe.json`),
+  `list_templates` adds `recipes: [{id,title,genre}]` (sorted; `[]` for other
+  templates), `--recipe` installs the pack to `data/recipe.json`, validates it
+  (`recipe_invalid` exit 1 on broken pack), strips the template `recipes/` dir, reports
+  `recipe`/`recipe_path`; unknown pack / non-recipe template exits 2 `unknown_recipe`;
+  `AGENTS.md` recipe section; `context.py` template `recipes` + `docs/recipes.md` + 10th
+  limit; `mcp.py` `sdk_project_new recipe?`.
+- **T5 generators + agent surface** — new `assetgen.py` and
+  `playos asset generate <kind> --seed N --out PATH [--json]` for palette/icon/sprite/
+  sfx/music/level with locked LCG PRNG, stored-deflate PNG + CRC/Adler, 16-bit PCM WAV,
+  atomic writes and `playos-asset-generate-v1` payload. Golden SHA-256 (seed 7):
+  palette `1afa9028…`, icon `758b20bd…`, sprite `713bafa3…`, sfx `843074ad…`, music
+  `4cfa40c7…`, level `8f5f56fd…`; repeated runs byte-identical; generated PNG/WAV pass
+  `playos asset check`; generated `level` passes `recipe.valid` inside a `raylib-recipe`
+  project. Catalogue grows to **131** entries (114 error + 9 check + 8 asset-finding:
+  + `unknown_recipe`, `recipe_invalid`, `unknown_asset_kind`, `asset_write_failed`,
+  `recipe.valid`); MCP tool count 17 → **18** (`sdk_asset_generate`).
+- **T6 `recipe.valid`** — appended as the 9th `check.CHECK_IDS` entry after
+  `sdk.api_compatibility` (severity error); `data/recipe.json` absent → `skip`, present →
+  bounded parse/validate with `evidence.errors`, symlink → fail; `codes.py`
+  `CHECK_CODES`, `docs/sdk.md` check table, `testing.md` row, `playos explain
+  recipe.valid` updated.
+- **T7 registry/docs/tests/churn** — `validate-templates.sh` passes for all templates
+  including `raylib-recipe` device es3/gl43, desktop and session (plus asset check,
+  `recipe.valid`, manifest/README); fixed pre-existing `build-session.sh` executable
+  mode (`100644` → `100755`) exposed by the session validation loop;
+  `export-sdk-bundle.sh` canonical list + manifest file check; `sdk-verify.yml` recipe
+  check + generator smoke; `check-sdk-docs.sh` **797 checks / 0 failures** (was 694);
+  full SDK unittest suite **207/207** (was 194; +13 `test_playos_s138.py`); updated
+  `test_playos_cli/check/agent/mcp/lock_sdk/bundle.py` counts/lists (9 templates,
+  9 checks, 18 tools, 131 codes, 16 docs); `docs/recipes.md` (11.6 KB), `sdk`/`assets`/
+  `agent-api`/`quickstart`/`cookbook`/`graphics`/`session`/`troubleshooting`/README/
+  AGENTS and template READMEs (eight → nine); `playos-skills` `SKILL.md` +
+  `references/{sdk,raylib}.md` §6c; installed skill refreshed; `check-repo.sh` 0 failures.
+- **T8 end-to-end evidence** — each pack scaffolded with `playos new raylib-recipe
+  --recipe <pack>`, validated (`validate`/`check`/`asset check`), built for device (musl,
+  `ld-musl-x86_64.so.1`) and session, and run under real headless Weston 13.0.0
+  (`playos session --no-build --launch --screenshot --json`): `arcade-dodge` PNG 1280×720
+  / 37,818 B / sha256 `4909c200828e…`, `star-shooter` PNG 37,840 B / `8d3943926b43…`,
+  `brick-breaker` PNG 39,790 B / `2da908d1cc2a…` (visually verified: HUD/player for all
+  packs, brick grid for brick-breaker); all `launched:true`, pids/session/compositor/
+  shell exit codes `0`. Invalid recipe copy run directly exits `1` with
+  `[recipe] rules.duration_s is required for survive`. `validate-templates.sh` passes all
+  template builds including session.
+- **T9 close-out** — roadmap/post-mvp/STATUS/MODULES/root `AGENTS.md` updated; no
+  `versions.lock` change (playos-tools/skills/spec/refdistro script only; no image/runtime
+  change).
+
+**Commits:** `playos-tools` `7c6746b` (`tools: game recipes, recipe runtime template and
+procedural asset generators (S138)`), `playos-skills` `b8a5140` (`skills: document S138
+recipes and procedural content`), `playos-refdistro` `412fbd8` (`refdistro: include
+raylib-recipe in SDK bundle templates (S138)`); this spec commit; `playos-memorymap`
+STATUS/Pins commit.
+
+**Parked / not verified:**
+
+- SDL3 recipe runtime, multi-frame `sprite` sheets, per-kind generator flags and recipe
+  cloud fields are out of v1 scope (documented in `docs/recipes.md`/`game-recipes.md`).
+- Real controller gameplay (movement/fire/objective win/lose paths) was not exercised with
+  a physical gamepad in the headless-Weston runs (no `/dev/input` gamepad); runtime input/
+  objective mechanics are covered by code review and validator/runtime launch evidence.
+- On-Ally device run remains optional/parked; host headless-Weston `--launch --screenshot`
+  is the evidence bar. Exported bundle sanitizer/rebuild (`export-sdk-bundle.sh`) was not
+  run; `validate-templates.sh` was run against the workspace exported SDK.
+- Golden SHA-256 generator tests ran on Linux x86_64; PNG/WAV encoders were designed for
+  cross-version determinism (stored deflate, integer waveforms) but other platforms were
+  not executed.
