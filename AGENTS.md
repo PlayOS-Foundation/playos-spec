@@ -23,6 +23,7 @@ src/
 ├── testing.md                  ← 7-layer CI strategy + S135 host session-smoke layer
 ├── desktop-session.md          ← Sprint 135 desktop-hosted PlayOS session contract
 ├── sdk-assets-localization.md  ← Sprint 130 asset/audio/shader/localization contract
+├── sdk-agent-surface.md        ← Sprint 137 agent-native SDK surface contract
 ├── post-mvp.md                 ← Post-MVP feature backlog
 ├── sprints/
 │   ├── roadmap.md              ← MVP criteria and sprint table
