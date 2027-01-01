@@ -180,7 +180,7 @@ deterministic acceptance verdict.
 [Sprint 138 — Game Recipes and Procedural Content Kit](sprints/Sprint-138.md),
 [Sprint 139 — Generated-Game Acceptance Kit](sprints/Sprint-139.md) (all **specified
 2027-01-01**, not started); S130 and S131 are updated as part of the same track.  
-**Recommended order:** S137 → S130 → S138 → S131 → S139.  
+**Recommended order:** S130 → S137 → S138 → S131 → S139 (S130 lands first so the agent surface catalogues/exposes asset checks; S137 then adds context/MCP; S138 extends it; S131 adds crash tools; S139 verifies end-to-end).  
 **Depends on:** existing CLI/check/test/report contracts (S91/S122/S123/S128), the
 desktop-hosted session (S135) for headless verification, and the asset/localization rules
 (S130). No OS image/runtime/ABI change.

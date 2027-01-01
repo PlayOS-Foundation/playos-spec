@@ -14,15 +14,15 @@ matching `playos mcp` tool from S137) returns one JSON object/report with
 `pass`/`fail`/`warn`/`parked`/`skip` statuses and evidence (paths/hashes/log excerpts);
 exit `0` only when required steps pass; missing headless display/Weston is reported as
 `parked` with `completed: false` rather than a silent pass. Broken-game fixtures fail
-with actionable step messages (and a `playos report` hint when S131 is present).
+with actionable step messages and a `playos report` hint (S131 lands before S139).
 
 **Status:** 🟡 Specified (2027-01-01) — implementation not started.
 
-**Sequencing:** Recommended order in the agent-native track: **S137 (agent surface) →
-S130 (assets/localization) → S138 (recipes + procedural content kit) → S131 (crash/
-diagnostics) → S139 (this sprint)**. S139 consumes S137 (`playos session --screenshot`
-and MCP `sdk_test`), S130 (`playos asset check`), S138 recipe fixtures, and optionally
-S131 (`playos report` hint). Touches `playos-tools`, `playos-spec` (`testing.md`, report
+**Sequencing:** Recommended order in the agent-native track: **S130 (assets/localization)
+→ S137 (agent surface) → S138 (recipes + procedural content kit) → S131 (crash/diagnostics)
+→ S139 (this sprint)**. S139 consumes the already-landed S130 (`playos asset check`), S137 (`playos session
+--screenshot`, `playos explain`/context, MCP `sdk_test` — S139 extends its options), S138
+recipe fixtures, and S131 (`playos report` hint). Touches `playos-tools`, `playos-spec` (`testing.md`, report
 schema docs, SUMMARY/roadmap), `playos-skills`, `playos-refdistro` (CI/docs only),
 `playos-memorymap`. No OS/kernel/image/ABI change.
 
@@ -57,8 +57,8 @@ and [`Sprint-122.md`](Sprint-122.md), [`Sprint-135.md`](Sprint-135.md),
 - `playos session` (S135) starts the real compositor/shell/overlay on a parent
   `WAYLAND_DISPLAY` (headless Weston works; software GL acceptable), stages a project
   from `build-session/` and `--launch` sends `LaunchGame`; exit JSON reports pids/exit
-  codes. S137 adds `--screenshot FILE` capture (shell/compositor screencopy path). The
-  shell log shows readiness (`entering main loop`, `shell ready notification`), session/
+  codes. S137 provides `--screenshot FILE` capture (shell/compositor screencopy path) and S131
+  provides `playos crash`/`report`. The shell log shows readiness (`entering main loop`, `shell ready notification`), session/
   compositor logs show `GameSurfaceReady`/`GameStarted`/`GameExited`/`SHELL_FOREGROUND`.
 - `playos pkg package`/`pkg verify` builds and verifies `.gpk` packages; `playos test
   --report`/`check --report` write reports atomically; `playos ci init` generates GitHub
@@ -183,9 +183,9 @@ checks and mdbook before finishing.
    default. Optional `--screenshot-baseline` may be added only as tolerant (dimensions/
    pixel similarity) and documented as non-deterministic across renderers.
 6. **Fixtures and reporting:** add good and deliberately-broken fixture projects under
-   `sdk/tests/` (not shipped templates) so the suite proves pass/fail/parked paths; when
-   `playos report` (S131) exists, a failed acceptance step adds a hint to run it (no
-   hard dependency if S131 is absent).
+   `sdk/tests/` (not shipped templates) so the suite proves pass/fail/parked paths; S131
+   provides `playos report`, and a failed acceptance step adds a hint to run it (the CLI
+   stays functional if the command is somehow absent).
 7. **Optional host profiling:** only implement `playos profile`/`bench` for
    desktop/session if it reuses existing PERF/`playos_perf.h` parsing and is bounded;
    otherwise record a `parked` step/design note. Do not fabricate metrics.
@@ -237,8 +237,8 @@ required step fails; with `--require-session`, `parked` session/screenshot also 
 | S139-T2 | Implement acceptance runner steps (`validate`/`check`/`build:session`/`session_smoke`/`screenshot`/`package_verify`) + report extension, bounded timeouts and process cleanup | `playos-tools` | not started |
 | S139-T3 | Headless display manager (parent `WAYLAND_DISPLAY` or private headless Weston, temp runtime dir) + honest `parked`/`--require-session` semantics + tests | `playos-tools` | not started |
 | S139-T4 | Screenshot validation (stdout path/metadata from S137 capture, PNG IHDR dims/byte floor, bounded evidence) + broken fixture coverage | `playos-tools` | not started |
-| S139-T5 | Good/broken fixture projects + end-to-end acceptance evidence (real headless Weston when available, fakes otherwise) + optional host profile parity or park note | `playos-tools` | not started |
-| S139-T6 | Docs/skills/checker/CI: `docs/ci.md`/`sdk.md`/`troubleshooting.md`, `check-sdk-docs.sh`, `playos-skills`, S137 MCP parity (`sdk_test`), optional `ci init` acceptance step | `playos-tools`, `playos-skills`, `playos-spec` | not started |
+| S139-T5 | Good/broken fixture projects + end-to-end acceptance evidence (real headless Weston when available, fakes otherwise) + `playos report` failure hint (S131) + optional host profile parity or park note | `playos-tools` | not started |
+| S139-T6 | Docs/skills/checker/CI: `docs/ci.md`/`sdk.md`/`troubleshooting.md`, `check-sdk-docs.sh`, `playos-skills`, extend S137 MCP `sdk_test` schema with acceptance options + `playos context`/`explain` entries, optional `ci init` acceptance step | `playos-tools`, `playos-skills`, `playos-spec` | not started |
 | S139-T7 | Close-out: Result/evidence, pins, roadmap/STATUS/MODULES, parked checks (GPU renderer baseline, Ally device acceptance, host profile parity if parked) | `playos-spec`, `playos-memorymap` | not started |
 
 ---
@@ -260,8 +260,8 @@ required step fails; with `--require-session`, `parked` session/screenshot also 
 4. Broken fixtures fail with actionable step-level messages (missing first frame/hang/
    timeout, crash/early exit, bad manifest/icon, forbidden runtime path, invalid
    package) and non-zero exit; timeouts bound the run.
-5. S137 MCP parity exposes the same acceptance option/result (or a documented equivalent
-   if S137 is parked); S131 `playos report` hint appears on failure when available.
+5. S137 MCP parity exposes the same acceptance option/result (S139 extends `sdk_test`
+   schema); the S131 `playos report` hint appears on failure.
 6. Docs (`testing.md`, `ci.md`, `sdk.md`, `troubleshooting.md`), `check-sdk-docs.sh`,
    `python3 -m unittest discover -s sdk/tests`, `playos-skills/scripts/check-repo.sh`,
    `check-sprints.sh` and `mdbook build` pass.

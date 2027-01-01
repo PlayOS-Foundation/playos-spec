@@ -17,10 +17,11 @@ with the default remaining local-only.
 **Status:** 🟡 Specified (2026-12-28; updated 2027-01-01 for the agent-native track) —
 implementation not started.
 
-**Sequencing:** Recommended order in the agent-native track: **S137 (agent surface) →
-S130 (assets/localization) → S138 (recipes + procedural kit) → S131 (this sprint) → S139
-(generated-game acceptance)**; S139 consumes `playos report` as the failure hint, and
-S137's `playos mcp`/`playos explain` surface the same JSON. Follow-up after S94
+**Sequencing:** Recommended order in the agent-native track: **S130 (assets/localization)
+→ S137 (agent surface) → S138 (recipes + procedural content kit) → S131 (this sprint) →
+S139 (generated-game acceptance)**; S139 consumes `playos report` as the failure hint,
+and S137's `playos mcp`/`playos explain` surface the same JSON (S131 adds
+`sdk_crash`/`sdk_report` tools and the new codes to the catalogue/context). Follow-up after S94
 (deploy/run/log), S122 (test/report framework), S123 (workbench/CLI-MCP), S126/S127
 (identity/cloud) and reuses S63 crash/perf tools; independent of runtime/ABI changes
 unless an additive crash-report helper is needed.
@@ -149,10 +150,11 @@ doc checker, spec checks and mdbook before finishing.
    production endpoints or weakening of dev gating. Production crash upload remains out of
    scope unless explicitly designed/approved later.
 5. **Agent/MCP + acceptance integration:** `playos crash`/`report` return the same JSON
-   through CLI and S137 MCP tools; `playos test --acceptance` (S139) failure steps include
-   a `playos report` hint when this command exists; `playos explain` (S137) can point at
-   the relevant crash/check codes. No hard cross-repo dependency if S137/S139 are not
-   landed — document the optional hint.
+   through CLI and S137 MCP tools (`sdk_crash`/`sdk_report` added to the S137 server, both
+   tools in the S137 error/check catalogue + `playos context`); `playos test --acceptance`
+   (S139, landed after this sprint) failure steps include a `playos report` hint;
+   `playos explain` (S137) points at the relevant crash/check codes. S137 is a hard
+   prerequisite for the MCP/catalogue integration; S139 consumes the hint.
 6. **Optional PlayOSUniverse ingest:** if implemented, a separate opt-in service
    (`crashd` or documented ingest API) with verified account/publisher scope, explicit
    consent flag, retention/delete docs, Caddy/Compose/backup integration and self-host
@@ -198,7 +200,7 @@ in the archive for a human/support workflow.
 | S131-T2 | Implement `playos crash`/`report` collectors, redaction, safe archive creation and JSON summary; integrate failed-run summary | `playos-tools` | not started |
 | S131-T3 | Add devd/MCP parity where needed and safe host/device tests; update protocol/docs if a new bounded field is required | `playos-tools`, `playos-refdistro` | not started |
 | S131-T4 | Optional opt-in PlayOSUniverse ingest (service/auth/consent/retention/selfhost) or park with design note | `playos-cloud`, `playos-spec` | not started |
-| S131-T5 | Update SDK/agent skills/docs/checker (S137 MCP parity, S139 failure hint, `playos explain` codes); run bundle/redaction/path-safety tests and evidence capture | `playos-tools`, `playos-skills`, `playos-spec` | not started |
+| S131-T5 | Update SDK/agent skills/docs/checker (add `sdk_crash`/`sdk_report` to S137 MCP, `playos explain` + `playos context` entries, S139 failure hint); run bundle/redaction/path-safety tests and evidence capture | `playos-tools`, `playos-skills`, `playos-spec` | not started |
 | S131-T6 | Close-out: Result/evidence, pins, roadmap/STATUS/MODULES, parked production/upload/device checks | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
 
 ---

@@ -16,12 +16,15 @@ outputs and unchanged exit-code contracts.
 
 **Status:** 🟡 Specified (2027-01-01) — implementation not started.
 
-**Sequencing:** Independent of OS image/runtime/ABI changes; can start immediately.
-Recommended order in the agent-native track: **S137 (this sprint) → S130 (assets/
-localization) → S138 (recipes + procedural kit) → S131 (crash/diagnostics) → S139
-(generated-game acceptance)**. Touches `playos-tools`, `playos-spec` (new contract doc,
-`SUMMARY.md`, roadmap), `playos-skills`, `playos-memorymap`. No `libplayos`/compositor/
-shell/init/image change.
+**Sequencing:** Independent of OS image/runtime/ABI changes, but sequenced **after S130**
+so `playos asset check` exists when the surface is built. Recommended order in the
+agent-native track: **S130 (assets/localization) → S137 (this sprint) → S138 (recipes +
+procedural content kit) → S131 (crash/diagnostics) → S139 (generated-game acceptance)**.
+Later sprints extend this surface: S138 adds `sdk_asset_generate`/`--recipe` to the
+tools/context, S131 adds `sdk_crash`/`sdk_report`, S139 extends `sdk_test` with
+acceptance options. Touches `playos-tools`, `playos-spec` (new contract doc, `SUMMARY.md`,
+roadmap), `playos-skills`, `playos-memorymap`. No `libplayos`/compositor/shell/init/image
+change.
 
 ---
 
@@ -46,8 +49,9 @@ Read: `playos-tools/sdk/bin/playos`, `sdk/py/playos_cli/{cli,errors,templates,ch
 ### State of the world (verified 2027-01-01)
 
 - `playos` CLI is stdlib Python 3 (`sdk/py/playos_cli/`, entry `sdk/bin/playos`), with 22
-  subcommands: `templates, new, validate, check, build, run, session, deploy, logs, dev,
-  profile, bench, crash, test, ci, lock, doctor, sdk, pkg, store, auth, publish`. Every
+  subcommands (`templates, new, validate, check, build, run, session, deploy, logs, dev,
+  profile, bench, crash, test, ci, lock, doctor, sdk, pkg, store, auth, publish`; S130
+  adds `asset`). Every
   command supports `--json` (single JSON object) and stable exit codes (0/1/2); failures
   use `CliError(code, message, hint, extra)` from `errors.py`. Error codes are not
   catalogued/documented today.
@@ -65,6 +69,9 @@ Read: `playos-tools/sdk/bin/playos`, `sdk/py/playos_cli/{cli,errors,templates,ch
 - `tools/playos-dev/playos_dev_mcp.py` is an existing stdlib line-delimited JSON-RPC 2.0
   stdio MCP server (protocol `2024-11-05`, `initialize`/`tools/list`/`tools/call`,
   `isError` as data) exposing `dev_*` device tools. There is no SDK/project MCP server.
+- S130 (landed before this sprint) provides `playos asset check <dir> --json` with stable
+  `playos-asset-check-v1` findings; this sprint catalogues its codes/finding IDs in
+  `playos explain`/`playos context` and exposes `sdk_asset_check` through `playos mcp`.
 - `playos check` reports stable check IDs (`manifest.valid`, `manifest.assets`,
   `manifest.executable`, `paths.safe`, `package.hygiene`, `security.secrets`,
   `source.forbidden_runtime`, `sdk.api_compatibility`) in `playos-test-report-v1`;
@@ -176,10 +183,15 @@ before finishing.
    `playos_dev_mcp.py` conventions and wraps existing CLI functions (not subprocess shell).
    v1 tool set (typed schemas, bounded, non-interactive):
    `sdk_context`, `sdk_explain`, `sdk_templates_list`, `sdk_project_new`, `sdk_validate`,
-   `sdk_check`, `sdk_build`, `sdk_run_desktop`, `sdk_session_run`, `sdk_session_screenshot`,
-   `sdk_logs_local` (session logs), `sdk_test`, `sdk_doctor`, `sdk_lock_update`,
-   `sdk_pkg_package`, `sdk_pkg_verify`. Deploy/publish/device/update tools are **not**
-   exposed in this sprint (or require explicit confirmation — decide once and document).
+   `sdk_check`, `sdk_asset_check` (S130), `sdk_build`, `sdk_run_desktop`,
+   `sdk_session_run`, `sdk_session_screenshot`, `sdk_logs_local` (session logs),
+   `sdk_test`, `sdk_doctor`, `sdk_lock_update`, `sdk_pkg_package`, `sdk_pkg_verify`.
+   `sdk_test` forwards the CLI's current options (`profiles`, `report`, `runtime`, …) and
+   is forward-compatible with S139's acceptance flags. Later sprints extend the tool
+   list: S138 adds `sdk_asset_generate`/recipe metadata, S131 adds
+   `sdk_crash`/`sdk_report`, S139 extends `sdk_test` params. Deploy/publish/device/update
+   tools are **not** exposed in this sprint (or require explicit confirmation — decide
+   once and document).
    Tool errors return `isError: true` with the JSON error object; session/build/run tools
    accept a timeout and clean up on cancel; the server never reads stdin beyond JSON-RPC
    lines and never prints non-protocol output to stdout.
@@ -247,9 +259,9 @@ Agent ──(MCP stdio: playos mcp)──▶ CLI functions (templates/check/buil
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S137-T1 | Contract: `src/sdk-agent-surface.md` — context pack schema, error catalogue rules, MCP tool list/protocol, session screenshot contract, project AGENTS.md; SUMMARY/roadmap | `playos-spec` | not started |
-| S137-T2 | Error-code catalogue from a single source + `playos explain CODE [--json]` + drift test over all `CliError` codes | `playos-tools` | not started |
-| S137-T3 | `playos context [--json] [--format markdown] [--template ID]` bounded context pack + tests | `playos-tools` | not started |
+| S137-T1 | Contract: `src/sdk-agent-surface.md` — context pack schema, error catalogue rules, MCP tool list/protocol (incl. S130 `sdk_asset_check`), session screenshot contract, project AGENTS.md; SUMMARY/roadmap | `playos-spec` | not started |
+| S137-T2 | Error-code catalogue from a single source (includes S130 asset-check codes/finding IDs) + `playos explain CODE [--json]` + drift test over all `CliError` codes | `playos-tools` | not started |
+| S137-T3 | `playos context [--json] [--format markdown] [--template ID]` bounded context pack (includes S130 asset rules/finding IDs) + tests | `playos-tools` | not started |
 | S137-T4 | Per-project `AGENTS.md` from `playos new` (deterministic, preserved unless `--force`, parameterised) + tests/docs | `playos-tools` | not started |
 | S137-T5 | `playos mcp` stdlib stdio JSON-RPC server exposing the v1 project tools with typed schemas, timeouts, error-as-data and no destructive tools + stdio tests | `playos-tools` | not started |
 | S137-T6 | `playos session --screenshot FILE` capture via shell/compositor path with JSON metadata, timeout, cleanup and fake-bin/real-Weston tests | `playos-tools` | not started |

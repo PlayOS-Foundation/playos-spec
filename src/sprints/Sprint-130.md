@@ -18,11 +18,13 @@ bundled runtime dependency is required for basic validation.
 **Status:** 🟡 Specified (2026-12-28; updated 2027-01-01 for the agent-native track) —
 implementation not started.
 
-**Sequencing:** Recommended order in the agent-native track: **S137 (agent surface) →
-S130 (this sprint) → S138 (recipes + procedural content kit) → S131 (crash/diagnostics) →
-S139 (generated-game acceptance)**. S138 depends on this sprint's `playos asset` command
-family and rules; S139 consumes `playos asset check` findings. Independent of ABI/runtime
-changes. Touches `playos-tools`, `playos-samples`, `playos-spec` (asset/localization
+**Sequencing:** Recommended order in the agent-native track: **S130 (this sprint) →
+S137 (agent surface) → S138 (recipes + procedural content kit) → S131 (crash/diagnostics)
+→ S139 (generated-game acceptance)**. S130 is independent and lands first so S137 can
+catalogue its findings/error codes and expose `playos asset check` through `playos
+context`/`playos explain`/`playos mcp`; S138 depends on this sprint's `playos asset`
+command family and rules; S139 consumes `playos asset check` findings. Independent of
+ABI/runtime changes. Touches `playos-tools`, `playos-samples`, `playos-spec` (asset/localization
 schema docs only), `playos-skills`, `playos-memorymap`. No OS image or platform API change.
 
 ---
