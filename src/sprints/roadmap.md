@@ -201,6 +201,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [151](Sprint-151.md) | Amazon SES Email Delivery, Verification and Password Reset | Live Amazon SES SMTP for PlayOSUniverse (`verifyEmail`/`resetPasswordAllowed`/`smtpServer`), accountd `POST /api/v1/accounts` `VERIFY_EMAIL` action, existing-user backfill script, local Mailpit verification/reset E2E, login-theme forgot-password check — **specified 2027-01-01; implementation-ready (operator-gated on AWS SES/DNS/SMTP credentials)** |
 | [152](Sprint-152.md) | Facebook and Instagram Presence and Content Pipeline | Official Facebook Page + Instagram Professional account, committed content calendar + branded renderer (1080×1350/1080×1080/1080×1920), stdlib Graph API publisher with dry-run/state/container polling, VPS scheduler, optional insights — **specified 2027-01-01; implementation-ready (operator-gated on Meta assets/token)** |
 | [153](Sprint-153.md) | Official playos.dev Email Addresses, Mail DNS and Website Contacts | Cloudflare Email Routing aliases (`hello@`, `support@`, `publishers@`, `press@`, `privacy@`, `security@`, `abuse@`, `postmaster@`, `dmarc@`), SES Send-as replies, Cloudflare DNS cutover preserving Pages/VPS/SES records, `check-mail-dns.sh`, website contacts + `/.well-known/security.txt` — **specified 2027-01-01; implementation-ready (operator-gated on Cloudflare/SES credentials + DNS)** |
+| [154](Sprint-154.md) | Licensing, Contribution Terms and Third-Party Compliance | Coherent license stack (MIT code; AGPL-3.0-only servers with MIT daemon/worker; CC BY 4.0 docs/spec; reserved brand), per-repo LICENSE/NOTICE + SPDX, DCO/CLA contribution terms, third-party/SDK/image compliance, publisher license metadata, website licenses/terms/brand — **specified 2027-01-01; implementation-ready (operator-gated on legal/entity/CLA approval)** |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -575,6 +576,21 @@ local/read-only rehearsals so code can land before credentials exist.
 | S2 | [152](Sprint-152.md) — Facebook and Instagram Presence and Content Pipeline | **specified** (2027-01-01; implementation-ready; operator-gated on Meta assets/token and first approval) | S141/S143/S144 site assets + S148 media tooling (after S149/S150 for shared-file edits; S148 media tooling is in place); touches `playos-foundation`, `playos-spec`, `playos-memorymap` |
 | S3 | [153](Sprint-153.md) — Official playos.dev Email Addresses, Mail DNS and Website Contacts | **specified** (2027-01-01; implementation-ready; operator-gated on Cloudflare/SES credentials + DNS) | S151 (SES DKIM/MAIL FROM/DMARC + SMTP); S141/S144 site trust/footer pages (after S149/S150 for shared-page edits; parallel-safe with S152 once Lane R settles); touches `playos-cloud`, `playos-foundation`, `playos-spec`, `playos-memorymap` |
 
+### Lane T — Licensing, contribution terms and third-party compliance (S154)
+
+One cross-cutting sprint specified 2027-01-01. It puts a real, coherent license stack on
+the repositories (MIT for OS/runtime/SDK/tools/samples/skills/site code; AGPL-3.0-only for
+the `playos-cloud`/`playos-marketplace` servers with MIT `daemon/`/`worker/` client
+exceptions; CC BY 4.0 for spec/memory-map/device-notes/site prose; reserved brand/trademark
+policy), adds DCO/CLA terms, publisher license metadata, third-party/SDK/image compliance
+and a correct website licensing page. No runtime behavior change; it touches all repos and
+should be run as one coordinated pass. Operator-gated on S154-T1 (copyright holder/entity,
+stack approval, DCO/CLA, legal review). Website-page edits should follow S149–S150/S153.
+
+| Order | Sprint | Status | Depends on |
+|---|---|---|---|
+| T1 | [154](Sprint-154.md) — Licensing, Contribution Terms and Third-Party Compliance | **specified** (2027-01-01; implementation-ready; operator-gated on legal/entity/CLA approval) | S144/S153 site trust/footer pages (after Lane R/S153 shared-page edits), S151–S153 repos stable; touches all 15 repos + `playos-spec`, `playos-memorymap` |
+
 ### Remaining implementation order (revised 2026-12-28)
 
 The lane tables above remain the dependency contract. Everything outside this list is done
@@ -601,6 +617,16 @@ existing records, a DNS check script, website contacts and `/.well-known/securit
 All three are operator-gated and web/identity-only; they do not change the OS image, ABI or
 signed catalog. Recommended order: S151 (code tasks) → S153 (code tasks after S151) → S152
 (code tasks) → operator credentials/approval → live enablement in each.
+
+**Licensing and contribution track (S154, Lane T, specified 2027-01-01):** S154 adds a
+coherent license stack and compliance pass across all repositories — MIT for PlayOS
+OS/runtime/SDK/tools/samples/skills/site code, AGPL-3.0-only for `playos-cloud` and
+`playos-marketplace` servers with MIT `daemon/`/`worker/` client exceptions, CC BY 4.0 for
+spec/memory-map/device docs and site prose, reserved brand/trademark policy; per-repo
+LICENSE/NOTICE/SPDX, DCO/CLA, third-party/SDK/image compliance, publisher license
+metadata, and corrected website licenses/terms/brand pages. No runtime behavior change;
+operator-gated on legal/entity/CLA approval (S154-T1); run as one coordinated pass after
+Lane R/S153 shared-page edits settle.
 
 **Strict order (single owner, sequential):**
 
