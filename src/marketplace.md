@@ -279,6 +279,32 @@ signatures) with these public and publisher endpoints (full contract:
   (owner/admin, audited as `metadata_update`); invalid input → 400
   `invalid_metadata`. They are returned on package DTOs (and public app
   detail) and are never added to `catalog-v1`.
+- **Unsigned storefront metadata views (Sprint 145):** the signed `catalog-v1`
+  is unchanged; presentation metadata lives on separate unsigned endpoints.
+  `GET /api/v1/marketplace/meta.json` returns
+  `{ok, generated_at, apps: {<app_id>: {name, type, description, publisher,
+  categories[], updated_at, icon_url?}}}` for the prod-published set
+  (`status=published` + active `prod` channel), picking the latest version per
+  app by numeric-segment version comparison (matching the portal's
+  `versionCompare`), with `categories` the sorted union across published
+  versions, `updated_at` the newer of the app-metadata row and the latest
+  published version, and ETag/`Cache-Control: no-cache`/304 like `catalog.json`.
+  `GET /api/v1/marketplace/apps/{app_id}` keeps its existing keys and adds a
+  top-level `metadata` object (`publisher`, `categories[]`, optional
+  `long_description`/`homepage`/`license`/`screenshots[]`, `updated_at`) and, per
+  `versions[]` entry, `channels[]` and `architecture`. App-level metadata is stored
+  in the `app_metadata` table (migration `0004_app_metadata.sql`) and written via
+  `PUT /api/v1/marketplace/apps/{app_id}/meta` (owner of at least one version or
+  admin; partial update; audited as `app_metadata_update` with empty
+  `version`/`channel` only when content changes; limits: `long_description`
+  ≤ 4000 UTF-8 bytes, `homepage`/`license` ≤ 200 chars, `screenshots` ≤ 8 `https`
+  URLs ≤ 500 chars, no credentials; invalid → 400 `invalid_metadata`).
+  **Display-only rule:** consumers join metadata to the signed catalog by
+  `app_id`/version; the signed catalog remains authoritative for the app set,
+  version, size, sha256 and download URL — metadata never creates/removes apps
+  and never overrides catalog hashes/URLs. The server validates URL shape only
+  and never fetches screenshot/homepage URLs; render-time host
+  allowlisting/CSP is the portal's job (Sprint 146).
 - `playos publish` resolves credentials from `--token` >
   `PLAYOS_MARKETPLACE_TOKEN` > the `playos auth` cached token (refreshed once
   on expiry); `--channel dev|beta|prod` (repeatable, default `prod`),
@@ -420,8 +446,11 @@ embedded in `marketplaced` (same origin as the API, packages and icons).
 
 | Path | Meaning |
 |---|---|
-| `/` (alias `/index.html`) | Store catalog UI / signed-out front page; reads the signed `/api/v1/marketplace/catalog.json` same-origin; all asset and back links are root-absolute so both `/app/<app_id>` and `/app.html?id=<app_id>` render identically |
-| `/app/<app_id>` and `/app.html?id=<app_id>` | App detail page (both routes; catalog cards link `/app.html?id=<app_id>`); unknown or invalid ids return the themed 404 page with HTTP 404 |
+| `/` (alias `/index.html`) | Store catalog UI / signed-out front page; reads the signed `/api/v1/marketplace/catalog.json` and the unsigned `/api/v1/marketplace/meta.json` same-origin; all asset and back links are root-absolute |
+| `/app/<app_id>` (and `/app/<app_id>/`) | Server-rendered app detail page: the embedded `app.html` body with an injected head (title/description/canonical/Open Graph/Twitter/JSON-LD, Sprint 146); unknown or invalid ids return the themed 404 page with HTTP 404 |
+| `/app.html?id=<app_id>` | 302 redirect to the canonical `/app/<app_id>` for valid published ids; unknown/invalid ids return the themed 404 page |
+| `/app/<app_id>/og.png` | Per-app 1200×630 Open Graph PNG (bounded stdlib composition, ETag/`Cache-Control: public, max-age=3600`, in-memory cache, monogram fallback; 404 for unknown apps; never fetches external hosts) |
+| `/robots.txt`, `/sitemap.xml` | Crawl hints: allow `/app/`, disallow `/api/` and `/app.html`; sitemap of prod-published app URLs with `lastmod` from the S145 updated_at rule (ETag/304) |
 | `/assets/*` | Embedded static CSS/JS/fonts (PlayOS theme); traversal rejected |
 | `/api/v1/marketplace/*`, `/packages/*`, `/deltas/*`, `/healthz` | Unchanged Store API |
 
@@ -443,6 +472,25 @@ falls back to the cached catalog with a banner), app cards link to the canonical
 `/app/<app_id>` (with `/app.html?id=` forwarding), store identity/name/key fingerprint come
 from `GET /api/v1/marketplace/store`, and the signed-in header menu shows a Publisher console
 link only when the session `roles` include `publisher` or `admin`.
+
+**Rich app pages and metadata (S146):** app pages are indexable (no `noindex`): the server
+injects HTML-escaped `<title>`, description, canonical, `og:*`, `twitter:*` and a
+`application/ld+json` `SoftwareApplication` block into the embedded `app.html` head markers
+(unknown keys untouched; CSP `script-src 'self'` permits the non-executable JSON-LD data
+block) and keeps the client boot markers intact; `/app.html?id=` 302s to `/app/<app_id>`.
+The detail page joins the unsigned Sprint 145 metadata (`GET /apps/{app_id}` + `meta.json`)
+by `app_id`/version and renders publisher, category chips, long description, release notes,
+version history, screenshots gallery + keyboard-accessible lightbox and related rows — while
+the signed catalog stays authoritative for the app set, version, size, sha256 and download
+URL (metadata never overrides them; catalog values win on conflict). Screenshots are
+validated to `https` URLs on the store host or the page origin (matching the CSP
+`img-src 'self' data: https://store.playos.dev`) with `referrerpolicy="no-referrer"`; the
+install guidance is the primary action and the `.gpk` download/SHA-256/`playos pkg verify`
+live in a sideload disclosure. The catalog gains metadata-driven category chips
+(`?category=`) and a "Recently updated" sort (`?sort=updated`), hidden/disabled without
+metadata; grid re-renders use `document.startViewTransition` and catalog↔detail uses
+`@view-transition { navigation: auto; }` where supported, disabled under
+`prefers-reduced-motion: reduce`.
 
 **Signed-out front page:** a visitor without an authenticated PlayOSUniverse session sees a
 PlayOS-themed front page with Sign in / Create account calls to action (routed to the
