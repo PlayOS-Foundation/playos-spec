@@ -17,9 +17,7 @@ keeps its devd fields and adds the same structured summary/hint; `playos run --p
 device` adds `crash_summary`/`report_hint` when crash evidence is observed. No secrets/PII
 leak; no fabricated causes; no network or production image changes.
 
-**Status:** 🟡 Specified (2026-12-28; updated 2027-01-01 for the agent-native track) —
-**implementation-ready (reviewed 2027-01-01, after S139 landed)** — implementation not
-started; start with S131-T1; decisions below are locked.
+**Status:** 🟡 Specified (2026-12-28; updated 2027-01-01 for the agent-native track) — implementation-ready (reviewed 2027-01-01 after S139 landed; realigned 2027-01-01 after S144 — web-only, no SDK/playos-tools facts changed); implementation not started, start with S131-T1; decisions below are locked.
 
 **Sequencing:** S130, S137, S138 and S139 are **done (2027-01-01)**; S131 is the remaining
 optional SDK/agent-native follow-up. Earlier drafts placed S131 before S139; S139 already
@@ -47,7 +45,7 @@ Read: `playos-spec/src/sprints/Sprint-131.md`; `playos-spec/src/dev-companion-pr
 and `security-model.md`; `playos-tools/docs/{sdk,ci,troubleshooting,agent-api,recipes,session}.md`;
 `playos-tools/sdk/py/playos_cli/{cli,workbench,device,deploy,acceptance,codes,context,mcp,sdk_info}.py`;
 `playos-tools/sdk/tests/test_playos_workbench.py`, `test_playos_device.py`,
-`test_playos_s137.py`/`test_playos_agent.py`, `test_playos_s139.py`;
+`test_playos_agent.py`, `test_playos_s139.py`;
 `playos-tools/tools/playos-dev/playos_dev.py` / `playos_dev_mcp.py`;
 `playos-refdistro/src/playos-devd/main.c` (`crashes`, `logs`, `download`, `status`, `doctor`,
 `bench`); `playos-platform-api/include/playos/playos_logging.h` +

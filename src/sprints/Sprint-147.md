@@ -11,7 +11,7 @@ edit release notes/categories/app metadata, publish/unpublish per channel, downl
 public store page — all without the browser ever holding an access token; an admin can review applications
 with details and read the audit log; the existing CLI flow (`playos publish`) keeps working unchanged.
 
-**Status:** 🟡 Specified (2027-01-01) — implementation not started.
+**Status:** 🟡 Specified (2027-01-01) — implementation not started. Realigned 2027-01-01 after S144 landed (pinned `publisher.js?v=1`→`?v=2` and `/activate` `auth.css?v=3` bump sites; `publish.html` is an AUTH_PAGE).
 
 **Sequencing:** Phase 2 of the public web experience track (`playos-foundation/docs/web-experience-propositions.md`
 §4.3 C2–C8). Depends on [Sprint 126](Sprint-126.md) (applications, roles, channels, metadata, audit),
@@ -128,6 +128,11 @@ publisher.go,publisher_test.go}`, `playos-cloud/identity/docker-compose.yml` (`w
   code (no inline handlers/styles); keep rendering server data with `textContent`.
 - **Existing tests and scripts are the contract:** `go test ./internal/web/...`, `identity/scripts/run-tests.sh`,
   `test-public-config.sh`, `test-public-local.sh`, `security-audit.sh --static`. Extend, don't bypass.
+- **`auth.css` is shared but versioned per page.** `publish.html` loads `assets/auth.css?v=2` while `/activate`
+  loads `assets/auth.css?v=3`; `playos-cloud/internal/web/theme_tokens_test.go` asserts only the `/activate`
+  `?v=3` reference. Cache-bust the console by bumping `publish.html`'s own `publisher.js?v=1`→`?v=2` and
+  `publish.css?v=1`→`?v=2` when the console stylesheet changes (both are on `publish.html` only); do not
+  touch the `auth.css?v=3` reference or its test when restyling the console.
 - **Audit endpoint may return a large list:** add pagination/filter params in the marketplace endpoint if it
   lacks them (additive, admin only) rather than loading everything into the browser.
 - **Application `me` shape:** the console needs role (`role: "publisher"` or roles array), application status,
@@ -271,7 +276,7 @@ Admin:     Applications (search, paginate, drawer, approve/reject) · Audit (fil
 | Repo | Work |
 |---|---|
 | `playos-cloud` | `internal/web/publisher.go` marketplace proxy + streaming helper + role/CSRF/size guards + streaming upload; `server.go` route registration; `publisher_test.go` (fake marketplace: auth/role/CSRF/size/error passthrough/upload) and `server_test.go`; **accountd** `internal/publisher`/`internal/httpapi/publisher.go`: additive `offset` (and optional `query` search) on the applications list + tests; `identity/docker-compose.yml`, `.env.example`, `test-public-config.sh`, `test-public-local.sh` (publisher console rehearsal: apply → approve → profile → upload → publish → metadata → channels → audit; CLI publish still green) |
-| `playos-foundation` | `site/publish.html` tabs/markup, `assets/publisher.js` console logic, `assets/publish.css` components; `site/assets/publisher.js` syntax check via existing tooling; README/AGENTS updates; S144 web checks updated for the new markup |
+| `playos-foundation` | `site/publish.html` tabs/markup, `assets/publisher.js` console logic, `assets/publish.css` components; `site/assets/publisher.js` syntax check via `tools/check-public-auth.sh` (`node --check` on every `site/assets/*.js`); `tools/check_site.py` already classifies `publish.html` as an AUTH_PAGE (no GoatCounter/`site.js` requirement); bump the `publisher.js?v=1`→`?v=2` asset version when the console ships; README/AGENTS updates |
 | `playos-marketplace` | only additive changes if needed: `GET admin/audit` filter/pagination parameters, `GET packages` response fields already sufficient; OpenAPI + tests; no contract breaks |
 | `playos-spec` | Document the BFF proxy boundary and console in `marketplace.md`/`store-client.md` if applicable; Sprint 147 Result; roadmap row |
 | `playos-memorymap` | `STATUS.md` update at close-out |

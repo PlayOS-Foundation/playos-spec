@@ -12,7 +12,7 @@ categories) joined against the signed catalog with the catalog authoritative for
 list has category chips and a "Recently updated" sort; catalog ↔ detail animates with View Transitions and
 degrades cleanly under `prefers-reduced-motion`; robots/sitemap let public app pages be crawled.
 
-**Status:** 🟡 Specified (2027-01-01) — implementation not started.
+**Status:** 🟡 Specified (2027-01-01) — implementation not started. Realigned 2027-01-01 after S144 landed (browser tooling, trust/SEO pages, portal asset versions tokens.css?v=1 / portal.css?v=6 / portal.js?v=5 / config.js?v=3).
 
 **Sequencing:** Phase 2 of the public web experience track (`playos-foundation/docs/web-experience-propositions.md`
 §4.2 B2/B3/B5/B8, §8 open questions 2–3). Depends on [Sprint 145](Sprint-145.md) (metadata views) and
@@ -75,6 +75,12 @@ Sprint 145 endpoints in `api/marketplace-v1.yaml`, `playos-marketplace/internal/
   (`html.EscapeString` or `html/template`) and JSON-LD must be built with `encoding/json` then escaped for the
   `<script type="application/ld+json">` context (`</script>` must not be injectable). Catalog names/descriptions
   are publisher-controlled strings.
+- **JSON-LD vs `script-src 'self'`:** the injected `<script type="application/ld+json">` is a non-executable
+  data block and is not governed by `script-src 'self'` under CSP3, so no CSP change (and no `'unsafe-inline'`)
+  is required; `script-src 'self'` still blocks inline *executable* JS, which the portal has none of.
+  Foundation's S144 uses inline JSON-LD but sets no CSP, so it is not a precedent for the store portal. Assert
+  the JSON-LD block survives serving in the S144 Playwright test; if a target browser blocks it, add a
+  per-element `nonce` (or hash) for that one element — never weaken `script-src`.
 - **`app.html` is also served for `/app.html?id=`** — both routes must get the same injected head, or
   `/app.html?id=` should 302 to `/app/<id>` (S142) so only one URL carries metadata; do not leave a noindex
   duplicate. Canonical must point to `https://store.playos.dev/app/<app_id>`.
@@ -84,10 +90,38 @@ Sprint 145 endpoints in `api/marketplace-v1.yaml`, `playos-marketplace/internal/
 - **`web/embed.go` has an explicit embed list** (`//go:embed index.html app.html notfound.html assets`): any
   new template/asset (for example a head template fragment or extra script/CSS) must be added to that
   directive or it is missing from the binary; `servePortalPage`/`handlePortalAsset` read only from `webui.FS()`.
+- **Asset versions are asserted in tests.** Portal assets are cached aggressively (`public, max-age=86400`),
+  so the three pages pin versions — `tokens.css?v=1`, `portal.css?v=6`, `portal.js?v=5`, `config.js?v=3` in
+  `web/index.html`, `web/app.html`, `web/notfound.html`. Any portal CSS/JS change must bump the version in all
+  three pages **and** in `internal/httpapi/portal_test.go` (`TestPortalServesCatalogShellAndAssets` and
+  `TestPortalAppDetailAndNotFound` assert `portal.js?v=5`; `TestPortalCSPAndShellMarkers` asserts
+  `tokens.css?v=1`, `portal.js?v=5`, `portal.css?v=6`), and regenerate `web-test` visual baselines when UI
+  changes (rule documented in `web/README.md`).
+- **Store portal has no Lighthouse budget yet** (S144 added foundation-only budgets; the marketplace suite
+  is smoke/axe/visual). Close that in this sprint:
+  - Add `playos-marketplace/web-test/serve.py` (stdlib static server for `../web` on 127.0.0.1:8142, port arg,
+    `PORT` override) that also serves the fixture endpoints same-origin: `/api/v1/marketplace/store` (Test
+    Store JSON), `/api/v1/marketplace/catalog.json` = `fixtures/catalog.json` with `ETag: "cat-v1"` (304 on
+    `If-None-Match`), `/auth/session` signed-in `{enabled:true,authenticated:true,username:"player",
+    roles:["player","publisher"]}` with CORS headers, `/app/<id>` → `app.html`, `/assets/*` → `../web/assets`.
+  - Add `@lhci/cli` 0.18.0 to `web-test/package.json` + lock and two configs: `web-test/lighthouserc.json`
+    (mobile preset, `http://127.0.0.1:8142/`) and `web-test/lighthouserc.desktop.json` (desktop preset,
+    `http://127.0.0.1:8142/`), one run each, `settings.blockedUrlPatterns` for `*auth.playos.dev*` and
+    `https://store.playos.dev/*`, `skipAudits: ["is-on-https"]`, `chromeFlags: ["--no-sandbox"]`,
+    `upload.target: filesystem` (`.lighthouseci` is already gitignored). Assertions mirror S144: performance
+    ≥0.85, accessibility ≥0.95, best-practices ≥0.90, SEO ≥0.90, LCP ≤2000 ms, CLS ≤0.05, TBT ≤200 ms,
+    `resource-summary:script:size` ≤81920 B, `resource-summary:stylesheet:size` ≤51200 B,
+    `resource-summary:image:size` ≤819200 B.
+  - Extend the `marketplace-verify.yml` `portal browser tests` step: after Playwright, start
+    `python3 serve.py 8142 &`, wait for `GET /`, export `CHROME_PATH="$(node -e
+    'console.log(require("playwright").chromium.executablePath())')"` and run
+    `npx lhci autorun --config=lighthouserc.json` then `--config=lighthouserc.desktop.json`.
+  - Record the measured values in the Result; adjust thresholds only with recorded evidence. S149's
+    service-worker/featured changes must keep these budgets green. Update `web/README.md` test notes.
 - **Per-version fields already exist:** `GET /api/v1/marketplace/apps/{app_id}` already returns
-  `release_notes`, `categories`, `publisher_name`, `published_at`, `size`, `sha256`, `min_api`, `url`, `type`
-  per version — consume them instead of expecting new ones from S145; S145 adds only `channels`,
-  `architecture`, the top-level `metadata` object and `meta.json`.
+  `name`, `description`, `icon_url`, `release_notes`, `categories`, `publisher_name`, `published_at`, `size`,
+  `sha256`, `min_api`, `url`, `type` per version — consume them instead of expecting new ones from S145; S145
+  adds only `channels`, `architecture`, the top-level `metadata` object and `meta.json`.
 - **No caching surprises:** `servePortalPage` sets `Cache-Control: no-cache`; keep that for HTML (metadata
   changes), allow long cache for `/assets/*` and `og.png` (`public, max-age=…` with content hash/ETag).
 - **OG image generation must be bounded:** fixed 1200×630, icon decoded with size limits (reject huge images),
@@ -96,9 +130,11 @@ Sprint 145 endpoints in `api/marketplace-v1.yaml`, `playos-marketplace/internal/
   error for a valid app or 404 for an unknown app.
 - **Metadata join rule (S145):** never let metadata override catalog `url`, `sha256`, `size`, `version`; the
   detail page must show the catalog values for those and metadata only for presentation fields.
-- **Screenshots are untrusted URLs:** the portal validates scheme/host against the same allowlist as
-  `safeStoreUrl` (extend it explicitly for allowed screenshot hosts) and renders via `<img>` with
-  `loading="lazy"`; no HTML injection, no `on*` attributes.
+- **Screenshots are untrusted URLs:** no screenshot-host allowlist helper exists in `marketplaced` today —
+  `internal/config/config.go` `validateURL` only checks http(s)+host. This sprint must add a dedicated
+  allowlist of permitted screenshot hosts and validate each metadata screenshot URL against it before
+  rendering via `<img>` with `loading="lazy"` and `referrerpolicy="no-referrer"`; no HTML injection, no `on*`
+  attributes.
 - **View Transitions need stable element identities:** setting `view-transition-name` on every card causes
   duplicate-name failures; assign it only to the origin/destination pair (e.g. the clicked card's icon+title)
   around the navigation, or use a single named icon element keyed by app id; always guard
@@ -125,7 +161,7 @@ spec. Also read playos-marketplace/internal/httpapi/server.go (portal routes), w
 web/assets/portal.js, api/marketplace-v1.yaml (S145 endpoints), and playos-foundation/docs/
 web-experience-propositions.md (§4.2 B2/B3/B5/B8).
 
-WORK ISOLATED: implement in playos-marketplace (web/ + internal/httpapi/ + tests). Task S146-T8
+WORK ISOLATED: implement in playos-marketplace (web/ + internal/httpapi/ + tests). Task S146-T9
 (close-out) is coordinator-owned.
 
 DELIVERABLE: /app/<app_id> is server-rendered with escaped title/description/canonical/OG/Twitter/JSON-LD
@@ -137,8 +173,10 @@ command; catalog gets category chips and a Recently updated sort; grid↔detail 
 reduced-motion fallback; portal tests and Go tests extended; node --check and existing checks pass.
 
 FIRST ACTIONS: cd /home/nikmes/playos && git -C playos-marketplace status -sb && git -C playos-marketplace
-log --oneline -3, then read the portal handlers and tests. Commit per task. Run go test ./... and
-node --check web/assets/portal.js, and verify a local preview with a fixture catalog + metadata.
+log --oneline -3, then read the portal handlers and tests. Commit per task. Run go test ./...,
+node --check web/assets/portal.js, node web/tests/portal_logic_test.js,
+bash web/tools/check-web-tokens.sh, then cd web-test && npm ci && npx playwright install --with-deps chromium
+&& npx playwright test, and verify a local preview with a fixture catalog + metadata.
 ```
 
 ---
@@ -252,7 +290,7 @@ All values escaped for their context (HTML text/attribute and JSON-LD script con
 
 | Repo | Work |
 |---|---|
-| `playos-marketplace` | `internal/httpapi` SSR head injection + canonical redirect + `og.png` + `robots.txt`/`sitemap.xml`; `web/assets/portal.js` rich detail, screenshots lightbox, install guidance, category chips, updated sort, related rows, transitions; `web/assets/portal.css` new components; `web/app.html` marker/template updates; `portal_test.go` + new tests; `api/marketplace-v1.yaml` if any API doc note; `web/README.md` |
+| `playos-marketplace` | `internal/httpapi` SSR head injection + canonical redirect + `og.png` + `robots.txt`/`sitemap.xml`; `web/assets/portal.js` rich detail, screenshots lightbox, install guidance, category chips, updated sort, related rows, transitions; `web/assets/portal.css` new components; `web/app.html` marker/template updates; `web-test/` Playwright/axe/visual baseline updates + `serve.py` fixture server + `lighthouserc.json`/`lighthouserc.desktop.json` (`@lhci/cli` 0.18.0 in `web-test/package.json`/lock); `.github/workflows/marketplace-verify.yml` Lighthouse runs; `portal_test.go` + new tests; `api/marketplace-v1.yaml` if any API doc note; `web/README.md` |
 | `playos-spec` | `store-client.md`/`marketplace.md` notes for crawlable app pages and metadata join rule; Sprint 146 Result; roadmap row |
 | `playos-memorymap` | `STATUS.md` update at close-out |
 
@@ -269,7 +307,8 @@ All values escaped for their context (HTML text/attribute and JSON-LD script con
 | S146-T5 | Category chips + Recently updated sort + related rows/breadcrumb (URL-state compatible) | `playos-marketplace` | not started |
 | S146-T6 | View Transitions for grid/detail/filters with reduced-motion fallback | `playos-marketplace` | not started |
 | S146-T7 | Tests + preview verification (portal/httpapi tests, node --check, Playwright/axe updates from S144, visual check) | `playos-marketplace` | not started |
-| S146-T8 | Close-out: Result write-up, roadmap/STATUS updates | `playos-spec`, `playos-memorymap` | not started |
+| S146-T8 | Store portal Lighthouse CI budgets: `web-test/serve.py` fixture server, `lighthouserc.json` + `lighthouserc.desktop.json`, `marketplace-verify.yml` LHCI step, measured values recorded | `playos-marketplace` | not started |
+| S146-T9 | Close-out: Result write-up, roadmap/STATUS updates | `playos-spec`, `playos-memorymap` | not started |
 
 ---
 
@@ -293,9 +332,14 @@ All values escaped for their context (HTML text/attribute and JSON-LD script con
    (S142) retains them across reload/back; without metadata the chips hide and sort is disabled.
 7. Catalog ↔ detail/filter uses View Transitions where supported and is instant/faded elsewhere; reduced
    motion disables it; no animation during typing.
-8. `go test ./...` passes with new tests for all server routes; `node --check` on portal JS; existing
-   portal/API tests unchanged in behavior; S144 web checks (links/axe/Lighthouse/Playwright) remain green.
-9. Result section filled; roadmap/STATUS updated.
+8. `go test ./...` passes with new tests for all server routes; `node --check` on portal JS plus
+   `node web/tests/portal_logic_test.js` and `bash web/tools/check-web-tokens.sh`; existing portal/API tests
+   unchanged in behavior; S144 web checks (links/axe/Lighthouse/Playwright) remain green.
+9. Store portal Lighthouse budgets pass in CI: `web-test/lighthouserc.json` (mobile `/`) and
+   `web-test/lighthouserc.desktop.json` (desktop `/`) run against `web-test/serve.py` with the S144-aligned
+   budgets; measured values (category scores, LCP/CLS/TBT, script/stylesheet/image bytes) are recorded in the
+   Result.
+10. Result section filled; roadmap/STATUS updated.
 
 ---
 
@@ -303,10 +347,17 @@ All values escaped for their context (HTML text/attribute and JSON-LD script con
 
 - **Go tests (host):** `internal/httpapi` tests for head injection/escaping, JSON-LD, canonical redirect, 404,
   og.png content-type/dimensions/cache/fallback, robots/sitemap content, unchanged API routes.
-- **Browser:** Playwright (S144 tooling) assertions on the served page: document.title/meta/JSON-LD present,
-  rich detail sections render from fixture metadata, conflict fixture proves catalog precedence, lightbox
-  keyboard/focus, View Transition presence guarded, reduced-motion emulation.
+- **Browser:** Playwright (S144 tooling, `web-test/`: 13 portal smoke, 4 axe, 8 visual baselines across
+  desktop/mobile) assertions on the served page: document.title/meta/JSON-LD present, rich detail sections
+  render from fixture metadata, conflict fixture proves catalog precedence, lightbox keyboard/focus, View
+  Transition presence guarded, reduced-motion emulation. Run: `cd web-test && npm ci &&
+  npx playwright install --with-deps chromium && npx playwright test` (config serves `../web` on
+  127.0.0.1:8142). Node logic test: `node web/tests/portal_logic_test.js`; token check:
+  `bash web/tools/check-web-tokens.sh`.
 - **Visual:** update committed baselines (catalog with chips, detail rich, og.png sample).
+- **Lighthouse (store portal):** `python3 web-test/serve.py 8142 &` then `npx lhci autorun
+  --config=lighthouserc.json` (mobile) and `--config=lighthouserc.desktop.json` (desktop) with
+  `CHROME_PATH` from Playwright; external hosts blocked; budgets per S144; values recorded in the Result.
 - **Accessibility:** axe on detail/catalog remains clean (serious/critical 0); lightbox focus trap tested.
 - **On device (ROG Ally):** none — the device Store (shell) is unchanged and consumes the unchanged signed
   catalog. No hardware acceptance is claimed.

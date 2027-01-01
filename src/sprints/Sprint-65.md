@@ -11,13 +11,15 @@ vars on the next spawn; `docs/profiling.md` gives verified SSH commands for perf
 glmark2, fio, iperf3 and stress-ng with their limits; normal dev and production images remain
 unchanged and production lint still rejects all profiling binaries.
 
-**Status:** 🟡 Specified (2026-12-18) — implementation not started.
+**Status:** 🟡 Specified (2026-12-18) — implementation not started. Realigned 2027-01-01 after the platform/agent-native track landed (kernel now 7.4; S62–S64 metrics/devd/CI and S137 agent-native SDK are done; profiler packages still absent).
 
-**Sequencing:** Depends on [Sprint 63](Sprint-63.md) (devd report/sensor helpers, CLI/MCP
-patterns) and optionally informs [Sprint 64](Sprint-64.md) CI/evidence. Independent of
-Sprint 62 metrics format (uses existing logs). Touches `playos-refdistro` (defconfig, kernel
-fragment, packages, production lint, devd), `playos-init` (dev-gated env presets),
-`playos-tools` (CLI/MCP + `docs/profiling.md`), `playos-spec`, `playos-memorymap`.
+**Sequencing:** Depends on [Sprint 62](Sprint-62.md) (✅ done 2026-12-18; PERF metrics
+format) and [Sprint 63](Sprint-63.md) (✅ done 2026-12-18; devd report/sensor helpers,
+CLI/MCP patterns). Independent of [Sprint 64](Sprint-64.md) (✅ done 2026-12-23) and
+[Sprint 131](Sprint-131.md) (optional crash reporting, local-only host tooling). Touches
+`playos-refdistro` (defconfig, kernel fragment, packages, production lint, devd),
+`playos-init` (dev-gated env presets), `playos-tools` (CLI/MCP + `docs/profiling.md`),
+`playos-spec`, `playos-memorymap`.
 
 ---
 
@@ -31,43 +33,50 @@ cd ~/playos && for d in playos-refdistro playos-init playos-tools playos-spec; d
 ```
 
 Then read, in this order: [dev-companion-protocol.md](../dev-companion-protocol.md),
-[security-model.md](../security-model.md), this sprint, the six defconfigs and kernel
+[security-model.md](../security-model.md), this sprint, the five defconfigs and kernel
 configs/post-build in `playos-refdistro/br2-external/`, `playos-init/src/supervisor.c`
 spawn env, `playos-devd/main.c` capability/config ops, and memory-map recipes 03/04/13.
 
-### State of the world (verified 2026-12-18 — treat as authoritative)
+### State of the world (re-verified 2027-01-01)
 
-- **Kernel configs:** `board/ally/linux.config` (303 lines, 6.12.103; shared by Ally dev and
-  production) and `board/qemu-x86_64/linux.config` (Ally/QEMU/emulator) set no
-  `CONFIG_PERF_EVENTS`/`FTRACE`/`DEBUG_FS`/`PROFILING`/`DEBUG_INFO` (they do have
+- **Kernel configs:** `board/ally/linux.config` (370 lines, Linux 7.4; shared by Ally dev and
+  production) and `board/qemu-x86_64/linux.config` (157 lines, Linux 7.4; QEMU and emulator
+  only — not Ally) set no
+  `CONFIG_PERF_EVENTS`/`FTRACE`/`DEBUG_FS`/`PROFILING`/`DEBUG_INFO`/`KALLSYMS` (they do have
   `CONFIG_PROC_FS=y` and `CONFIG_INPUT_UINPUT=y`). Intel dev uses
-  `board/intel/linux-fragment.cfg` via `BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES`; Buildroot
-  supports fragments with custom configs.
-- **Defconfigs:** dev = `playos_ally_defconfig`, `playos_qemu_x86_64_defconfig`,
-  `playos_intel_pc_defconfig`; production = `playos_ally_production_defconfig` (common +
-  ally post-build). Root `AGENTS.md` currently says "five defconfigs" — update docs if a new
-  defconfig is added.
+  `board/intel/linux-fragment.cfg` (61 lines) via `BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES`;
+  Buildroot supports fragments with custom configs. (`board/qemu-installer/linux.config` is
+  still Linux 6.12 LTS, installer-only, out of scope.)
+- **Defconfigs (five, all in `br2-external/configs/`):** dev =
+  `playos_ally_defconfig`, `playos_qemu_x86_64_defconfig`, `playos_intel_pc_defconfig`;
+  production = `playos_ally_production_defconfig`; minimal =
+  `playos_emulator_defconfig`. Root `AGENTS.md` already says "five defconfigs" — update docs
+  if a new defconfig is added.
 - **Buildroot packages available in the pinned tree:** `BR2_PACKAGE_LINUX_TOOLS_PERF`
   (dynamic toolchain + threads; kernel must have `PERF_EVENTS`), `strace`, `gdb` +
   `BR2_PACKAGE_GDB_SERVER`, `glmark2` (C++14; Wayland/DRM flavors; libstdc++ already
   enabled), `fio`, `iperf3`, `stress-ng`, `apitrace`, `hyperfine`, `vulkan-tools`. Not
   packaged: MangoHud, vkmark, GHUL, AMD sysfs tools.
 - **Production lint:** `board/ally/post-build.sh` checks absence of `playos-devd`, devd
-  marker/token and scans `/usr/bin`/`/usr/sbin` for known debug binaries. It does **not**
-  yet list `perf`, `gdb`/`gdbserver`, `glmark2`, `fio`, `iperf3`, `stress-ng`.
-- **Devd:** single-threaded typed ops, fixed argv; capability list `main.c:1392-1400`;
-  audit `/data/log/devd.log`. No generic exec. Dev images already have root SSH/dropbear and
+  marker/token and scans `/usr/bin`/`/usr/sbin` for known debug binaries. It already lists
+  `gdbserver` (and `strace`/`ltrace`/`dropbear`/`sshd`/`tcpdump`/`playos-devd`); it does
+  **not** yet list `perf`, full `gdb`, `glmark2`, `fio`, `iperf3`, `stress-ng`.
+- **Devd:** single-threaded typed ops, fixed argv (`playos-devd/main.c`, 6593 lines; op
+  dispatch around line 5968, capability/doctor items around 1747); audit `/data/log/devd.log`.
+  No generic exec and no `env` op today. Dev images already have root SSH/dropbear and
   busybox, so tools are usable directly over SSH; devd only needs the tiny env-preset op.
 - **Sandbox:** games' seccomp denies `perf_event_open` (`seccomp_filter.c:116`); external
   root tracing via ptrace/perf works if kernel allows. Landlock allows `/usr/lib`, `/sys`,
   `/usr/share/{alsa,vulkan/icd.d,glvnd}`, `/etc`, DRM render nodes; no new paths needed.
-- **Mesa:** `mesa3d.mk` sets `-Dgallium-extra-hud=true` whenever a gallium driver is
-  selected (radeonsi Ally, softpipe QEMU/emulator), so `GALLIUM_HUD` is likely built in —
-  verify on device; needs env injection; may not work on all GLES/Vulkan paths. No X11/Xwayland.
+- **Mesa:** `mesa3d.mk` (Mesa 26.3.2) sets `-Dgallium-extra-hud=true` whenever
+  `BR2_PACKAGE_MESA3D_GALLIUM_DRIVER` is set (radeonsi Ally, softpipe QEMU/emulator), so
+  `GALLIUM_HUD` is likely built in — verify on device; needs env injection; may not work on
+  all GLES/Vulkan paths. No X11/Xwayland.
 - **Audio:** ADR-0007 direct ALSA, single exclusive PCM; no PipeWire/JACK. `/proc/asound`
   counters are the supported audio health source.
-- **Image size:** dev Ally rootfs ~65 MB in S55; kernel changes need USB/image boot update
-  (network updates carry rootfs only). Keep profiling packages out of standard images.
+- **Image size:** dev Ally rootfs was ~65 MB in S55 (historical, unverified against today's
+  tree); kernel changes need USB/image boot update (network updates carry rootfs only). Keep
+  profiling packages out of standard images.
 - **No host tests for overlay;** refdistro host tests exist for devd helpers and some scripts;
   target packages are validated by building the target tree and QEMU/Ally checks.
 

@@ -12,7 +12,7 @@ from marketplace storage, with OpenAPI and tests; `catalog-v1` and its golden ve
 spec documents that the signed catalog remains the authority for app list/hash/url and the metadata views are
 presentation-only data.
 
-**Status:** 🟡 Specified (2027-01-01) — implementation not started.
+**Status:** 🟡 Specified (2027-01-01) — implementation not started. Realigned 2027-01-01 after S144 (web trust/a11y/CI gates) landed.
 
 **Sequencing:** Phase 2 of the public web experience track (`playos-foundation/docs/web-experience-propositions.md`
 §4.7, §8 open question 1 — resolved by the decision below). Depends on S117/S126 (marketplace package
@@ -50,7 +50,10 @@ Then read: the proposal doc (§4.7 table, §8 Q1), `playos-marketplace/internal/
   description, icon_url, release_notes, categories, publisher_name` (`handleApp` in
   `internal/httpapi/server.go`). It does **not** return per-version `channels`/`architecture`, nor any
   app-level metadata (`long_description`, `homepage`, `license`, `screenshots`, `updated_at`), and there is no
-  bulk per-app metadata index for the catalog grid. `GET /api/v1/marketplace/store` returns `{ok, store_id,
+  bulk per-app metadata index for the catalog grid. (`channels` and `architecture` are already persisted and
+  exposed on the publisher/admin `Package` DTO — `packageDTO`/`handlePackageDetail` in
+  `internal/httpapi/server.go`, OpenAPI `Package` schema — so the app-view extension only surfaces columns the
+  store already stores.) `GET /api/v1/marketplace/store` returns `{ok, store_id,
   name, public_key, public_key_fingerprint, catalog_url, api_base, status}`.
 - `market.Repository` (`internal/market/market.go`) is the storage interface, implemented by **both**
   `PostgresRepository` and `MemoryRepository` in the same file; any new repository method must be added to the
@@ -65,9 +68,11 @@ Then read: the proposal doc (§4.7 table, §8 Q1), `playos-marketplace/internal/
   byte-equality tested against `internal/catalog/testdata/catalog.json` (generated via Python
   `playos_cli.store`), and `playos-tools/sdk/py/playos_cli/schemas/catalog-v1.json` is the bundled schema with
   a SHA-256 pin (`CATALOG_SCHEMA_SHA256` in `package.py`/`store.py`).
-- **Device verification is a strict allowlist:** `playos-runtime/src/verify.c` `catalog_item_key()` (around
-  line 2225) accepts only the 10 known item keys and `playos_verify_catalog()` rejects any unknown item key
-  (`items[%zu] unexpected key %s`) and any unknown top-level key (`catalog_allowed_key`). Devices run the
+- **Device verification is a strict allowlist:** `playos-runtime/src/verify.c` `catalog_item_key()` (line
+  2225) accepts only the 10 known item keys (7 required + 3 optional), and `playos_verify_catalog()` (line
+  2244) rejects any unknown item key (`items[%zu] unexpected key %s`, line 2381) and any unknown top-level
+  document key (`unexpected catalog key %s`, line 2292); `catalog_allowed_key()` (line 2212) is the 5-key
+  top-level allowlist (`catalog_version, store_id, generated_at, items, signature`). Devices run the
   embedded verifier from the image/bundle; a hosted catalog containing new item keys would fail verification
   on existing devices. **Therefore the signed catalog item shape must not change in this sprint.**
 - Migrations live in `internal/market/migrations/` and are applied by the migration runner;
@@ -110,8 +115,10 @@ Then read: the proposal doc (§4.7 table, §8 Q1), `playos-marketplace/internal/
   S133 clients (additive fields only; the portal ignores unknown fields).
 - **Categories normalization** already exists (`normalizeCategories(parseCategoryCSV(...))`): reuse it for
   metadata updates and the union across versions; sort for determinism.
-- **Updated timestamps:** use `TIMESTAMPTZ` UTC; serialize with the catalog's `2006-01-02T15:04:05Z` style
-  (`catalog.Timestamp`) or RFC3339 consistently — pick one and document it.
+- **Updated timestamps:** use `TIMESTAMPTZ` UTC and RFC3339 serialization (no fractional seconds). Existing
+  handlers already do this: `handleApp` (`published_at`), `packageDTO` (`created_at`/`updated_at`) and
+  `handleAuditList` (`created_at`) all use `time.RFC3339`, which for UTC is identical to
+  `catalog.Timestamp`'s `2006-01-02T15:04:05Z` (`internal/catalog/catalog.go` line 40).
 - **Screenshots are metadata URLs, not store-hosted assets in this sprint.** Do not build a file upload path
   (that needs limits, AV scanning, storage quota and retention — tracked as a follow-up in S149).
 
@@ -293,8 +300,14 @@ Not changed: `playos-runtime`, `playos-refdistro`, `playos-init`, `playos-platfo
   `internal/httpapi` tests: happy path, ownership/role denial, validation negatives (bad URL schemes, too many
   screenshots, overlong text, invalid categories), determinism/ETag, drafts hidden.
 - **Golden vectors:** confirm `internal/catalog` tests unchanged and failing if catalog bytes drift.
-- **Docs:** OpenAPI lint/shape checked by existing tooling (none specific? ensure YAML parses and operationIds
-  are present); `playos-spec` `tools/check-sprints.sh`/`mdbook build`.
+- **CI:** `.github/workflows/marketplace-verify.yml` gates every marketplace change — `verify` runs `gofmt`,
+  `go vet ./...`, `go test ./...`, `go build ./...`, portal asset checks (`node --check web/assets/portal.js`,
+  `node --check web/assets/config.js`, `node web/tests/portal_logic_test.js`,
+  `bash web/tools/check-web-tokens.sh`, CSP presence grep, `web/{index,app,notfound}.html` non-empty) and
+  Playwright browser tests in `web-test/`; `worker-verify` builds the store worker against `playos-runtime`
+  and runs `ctest`. Replicate the Go and portal checks locally before committing.
+- **Docs:** ensure the YAML parses and new endpoints carry `operationId`s in the existing style (no dedicated
+  OpenAPI lint in CI today); `playos-spec` `tools/check-sprints.sh`/`mdbook build`.
 - **On device (ROG Ally):** none — no device or image changes; the signed catalog that devices consume is
   byte-identical, so no device verification is required. No hardware acceptance is claimed.
 

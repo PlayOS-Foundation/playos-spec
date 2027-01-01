@@ -12,7 +12,7 @@ last catalog/meta offline; download counts are recorded server-side (aggregate, 
 in the publisher console package list and an additive stats endpoint; OpenAPI, spec docs and tests move with
 the changes.
 
-**Status:** 🟡 Specified (2027-01-01) — implementation not started.
+**Status:** 🟡 Specified (2027-01-01) — implementation not started. Realigned 2027-01-01 after S144 landed (marketplace portal CSP/asset-version bump sites + `portal_test.go` assertions, `web-test`/`tools/web`/`tools/webtest` Playwright wiring, and the signed-catalog allowlist guard in `playos-runtime/src/verify.c`).
 
 **Sequencing:** Phase 3 of the public web experience track (`playos-foundation/docs/web-experience-propositions.md`
 §4.2 B7[offline], B12, §4.3 C admin stats, §4.7 featured/store identity/publisher profile rows, §8 Q4/Q8).
@@ -49,7 +49,7 @@ Then read: the proposal doc (§4.2 B7/B12, §4.3, §4.7, §8 Q4/Q8), `playos-mar
   env; `PLAYOS_MARKETPLACE_PUBLIC_BASE_URL` exists. The portal uses store name/fingerprint since S142.
 - `marketplaced` serves packages via `GET /packages/{app_id}/{version}/{filename}` (`handleDownload`), the
   signed catalog (`handleCatalog`), `deltas.json`, the portal (`/`, `/app/<id>`, `/assets/*`, S146 adds
-  `robots.txt`, `sitemap.xml`, `og.png`), and the publisher/admin API. Storage is Postgres (`internal/market`,
+  `robots.txt`, `sitemap.xml` and per-app OG images), and the publisher/admin API. Storage is Postgres (`internal/market`,
   migrations in `internal/market/migrations/`: 0001 marketplace, 0002 deltas, 0003 channels, 0004 app metadata
   from S145) + filesystem under `PLAYOS_MARKETPLACE_DATA_DIR=/srv/marketplace`.
 - Package metadata already includes `publisher_id`, `publisher_name`, `release_notes`, `categories`,
@@ -66,8 +66,13 @@ Then read: the proposal doc (§4.2 B7/B12, §4.3, §4.7, §8 Q4/Q8), `playos-mar
 ### Gotchas that will cost hours
 
 - **The signed catalog stays unchanged** (strict verifier allowlist in `playos-runtime/src/verify.c`; golden
-  vectors in `internal/catalog/catalog_test.go` + Python `playos_cli.store`). Store identity, featured lists
-  and stats are unsigned presentation/ops data on separate endpoints.
+  vectors in `internal/catalog/catalog_test.go` + Python `playos_cli.store`). The allowlist is exact:
+  `catalog_allowed_key` accepts only `catalog_version, store_id, generated_at, items, signature`, and
+  `catalog_item_key` accepts only `app_id, type, version, size, sha256, url, min_api` (required) plus
+  `name, description, icon_url` (optional) — 10 known keys total; any unknown item key fails with
+  `invalid_catalog` `items[%zu] unexpected key %s`. New catalog fields must extend this allowlist or stay
+  off the signed catalog. Store identity, featured lists and stats are unsigned presentation/ops data on
+  separate endpoints.
 - **Store theming must not allow CSS injection.** Accent/logo values from store config are validated (hex
   colour only, https URL for logo) and applied via `document.documentElement.style.setProperty('--accent', …)`
   or a fixed set of allowed values — never interpolate arbitrary strings into `<style>` or class names.
@@ -75,6 +80,13 @@ Then read: the proposal doc (§4.2 B7/B12, §4.3, §4.7, §8 Q4/Q8), `playos-mar
   `<style>` injection is not.
 - **Service worker scope and CSP:** `/sw.js` must be served from the portal root with `Content-Type:
   text/javascript`, `Cache-Control: no-cache`, and `Service-Worker-Allowed: /`. `script-src 'self'` allows it.
+  The portal CSP (identical in `web/index.html` and `web/app.html`) is
+  `default-src 'self'; img-src 'self' data: https://store.playos.dev; style-src 'self'; script-src 'self';
+  connect-src 'self' https://auth.playos.dev; base-uri 'none'; form-action 'self'; object-src 'none'` —
+  `default-src 'self'` already covers workers, so no explicit `worker-src` is required today. If you add an
+  explicit `worker-src 'self'`, do it only in `index.html` + `app.html` (never `notfound.html`, whose CSP is
+  `script-src 'none'`) and keep `internal/httpapi/portal_test.go` lines 218–231 and 252–264 in sync (they
+  assert `connect-src 'self' https://auth.playos.dev;`).
   Never cache `/api/...` mutations or auth endpoints; only same-origin GETs with explicit allowlist; use
   versioned cache names and delete old caches on activate; skip interception for `?catalog=` previews and
   non-http schemes. Playwright tests must unregister or bypass the SW deterministically (`serviceWorkers:
@@ -82,7 +94,10 @@ Then read: the proposal doc (§4.2 B7/B12, §4.3, §4.7, §8 Q4/Q8), `playos-mar
 - **Service worker staleness is a real risk:** navigations network-first with a cached-shell fallback;
   catalog/meta stale-while-revalidate; bump the cache version on every portal asset change; the worker does
   not call `skipWaiting()` — the new worker activates on the next full navigation and purges old caches
-  (avoid a page pinned to old JS referencing new markup; test the update path explicitly).
+  (avoid a page pinned to old JS referencing new markup; test the update path explicitly). The asset-version
+  pins live in `web/index.html` + `web/app.html` (`tokens.css?v=1`, `portal.css?v=6`, `config.js?v=3`,
+  `portal.js?v=5`) and are asserted in `internal/httpapi/portal_test.go` (`tokens.css?v=1`, `portal.js?v=5`,
+  `portal.css?v=6`) — bump all of them together.
 - **Download counting must not break downloads or inflate on range/retries:** count on a successful full
   response (`GET`, status 200, not `HEAD`, not a 416/404), increment best-effort (failure to count must never
   fail the download), dedupe per request not per byte; document that counts are approximate aggregate
@@ -92,7 +107,8 @@ Then read: the proposal doc (§4.2 B7/B12, §4.3, §4.7, §8 Q4/Q8), `playos-mar
 - **Featured list must only reference real published apps:** validate on write and filter on read (unpublished
   or removed apps drop out), cap the list (e.g. ≤ 20), deterministic order; `featured.json` is public and
   unsigned presentation data — it never changes the catalog's app set.
-- **Migration numbering:** next is `0005_*` (after S145's `0004_app_metadata.sql`) and `0006_*`; keep
+- **Migration numbering:** next is `0005_*` (after S145's `0004_app_metadata.sql`; S146 and S147 add no
+  migrations) and `0006_*`; keep
   `IF NOT EXISTS`; `internal/market/migrate.go` applies every embedded file in lexical order
   (`RunMigrations(ctx, db, migrations.Files)`) and `TestMigrationsEmbedded` only asserts the sorted list starts
   with `0001_marketplace.sql`, so new files are picked up automatically.
@@ -102,12 +118,23 @@ Then read: the proposal doc (§4.2 B7/B12, §4.3, §4.7, §8 Q4/Q8), `playos-mar
 - **The service worker must be embedded:** `web/embed.go` lists `index.html app.html notfound.html assets` in
   its `//go:embed` directive — a root `sw.js` must be added to that directive (or lived at `assets/sw.js` and
   registered with `scope: '/'`, which the `Service-Worker-Allowed: /` header enables) so `handlePortalAsset`
-  can serve it; check the CSP `worker-src` fallback (`default-src 'self'` already allows a same-origin worker).
+  can serve it. `default-src 'self'` already allows a same-origin worker, so no CSP edit is strictly
+  required; if you add an explicit `worker-src 'self'`, do it only in `index.html` + `app.html` (never
+  `notfound.html`) and keep `internal/httpapi/portal_test.go` in sync.
 - **Console featured management is admin-only**; it goes through a new BFF proxy route (S147 pattern) with
   CSRF and role checks; the portal shelf renders it only when present.
-- **Existing tests and checks are the contract:** `go test ./...` (marketplace), `go test ./internal/web/...`
-  (cloud), `node --check`, S144 web checks (links/axe/Lighthouse/Playwright), `test-public-config.sh`,
-  `test-public-local.sh`, `security-audit.sh --static`.
+- **Existing tests and checks are the contract:**
+  - Marketplace: `go test ./...`, `node web/tests/portal_logic_test.js` (Node logic test; `portal.js` exports its pure helpers on
+    `module.exports`),
+    `bash web/tools/check-web-tokens.sh`, `cd web-test && npx playwright test` (webServer
+    `python3 -m http.server`, default `PORT` 8142; `--update-snapshots` to refresh baselines).
+  - Cloud BFF: `go test ./...` (or `go test ./internal/web/...`), `cd tools/webtest && npx playwright test`
+    with `BFF_URL=http://127.0.0.1:18080` (skips unless `BFF_URL` is set).
+  - Foundation: `bash tools/check-site.sh`, `bash tools/check-web-tokens.sh` (SHA pin
+    `13e4725b…e175d991`), `bash tools/check-public-auth.sh`, `cd tools/web && npx playwright test`
+    (`PORT` 8080, `python3 serve.py`), Lighthouse `npx lhci autorun`.
+  - Cloud identity: `identity/scripts/test-public-config.sh`, `identity/scripts/test-public-local.sh`,
+    `identity/scripts/security-audit.sh --static`.
 - **Local preview and CSP** in the portal HTML still need the preview path (`?catalog=`) to work with the SW
   disabled; keep `web/README.md` accurate.
 
@@ -148,7 +175,8 @@ web checks, and a local preview/stack rehearsal before finishing.
    `GET /api/v1/marketplace/store` adds optional `description`, `homepage`, `accent` (a `#rrggbb` colour,
    default `#5cc8ff`) and `logo_url` (https), set by env/config (`PLAYOS_MARKETPLACE_STORE_DESCRIPTION`,
    `PLAYOS_MARKETPLACE_STORE_HOMEPAGE`, `PLAYOS_MARKETPLACE_STORE_ACCENT`, `PLAYOS_MARKETPLACE_STORE_LOGO_URL`,
-   documented in `.env.example`). Existing fields unchanged. The portal validates and applies them via CSS
+   documented in `docs/selfhost.md` / `docs/vps-deploy.md` / `deploy/docker-compose.dev.yml`). Existing fields
+   unchanged. The portal validates and applies them via CSS
    custom properties; invalid values fall back to defaults.
 2. **Featured list is store config in the database, admin-managed.**
    Migration `0005_store_featured.sql` adds `store_featured (app_id TEXT PRIMARY KEY, position INT, blurb TEXT,
@@ -184,7 +212,10 @@ web checks, and a local preview/stack rehearsal before finishing.
    stats are unsigned ops/presentation data; the spec documents them as display-only.
 8. **OpenAPI and spec docs move with the code:** `api/marketplace-v1.yaml` (`Store` additive fields, featured
    endpoints, download stats, package list `downloads`), `playos-spec/src/marketplace.md` (store config,
-   featured, stats/privacy note), and tests.
+   featured, stats/privacy note), and tests. The existing `Store` fields — `ok, store_id, name, public_key,
+   public_key_fingerprint, catalog_url, api_base, status` — are the contract and must not change; new
+   presentation fields are optional and appended, and the OpenAPI `Store` required list stays
+   `[ok, store_id, name, public_key, catalog_url, api_base, status]` (extension is additive-only).
 
 ---
 
@@ -244,7 +275,7 @@ self.addEventListener('fetch', (event) => {
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S149-T1 | Store presentation fields (`/store` additive + config/env + `.env.example`) + portal theming with validation (B6 follow-up) | `playos-marketplace` | not started |
+| S149-T1 | Store presentation fields (`/store` additive + config/env docs) + portal theming with validation (B6 follow-up) | `playos-marketplace` | not started |
 | S149-T2 | Featured list: `0005_store_featured.sql` + admin API (GET/PUT, audited) + public `featured.json` + tests (B12) | `playos-marketplace` | not started |
 | S149-T3 | Portal shelves (Featured + New) joined with signed catalog; hidden when empty (B12) | `playos-marketplace` | not started |
 | S149-T4 | Service worker `/sw.js` + registration + versioned caches + offline test (B7 offline) | `playos-marketplace` | not started |
@@ -272,8 +303,9 @@ self.addEventListener('fetch', (event) => {
 5. Publisher console shows aggregate downloads per package and an Admin Featured panel that saves the ordered
    list through the BFF proxy (role/CSRF enforced, tests).
 6. `go test ./...` (marketplace), `go test ./internal/web/...` (cloud), `node --check`, the S144 web checks,
-   `test-public-config.sh`, and an extended local rehearsal pass; signed catalog golden tests unchanged;
-   `security-audit.sh --static` baseline unchanged.
+   the store-portal Lighthouse budgets added in S146 (`web-test/lighthouserc.json` +
+   `lighthouserc.desktop.json` against `web-test/serve.py`), `test-public-config.sh`, and an extended local
+   rehearsal pass; signed catalog golden tests unchanged; `security-audit.sh --static` baseline unchanged.
 7. OpenAPI and `playos-spec` docs describe the additions and the privacy/display-only rules.
 8. Result section filled; roadmap/STATUS updated.
 
@@ -284,6 +316,10 @@ self.addEventListener('fetch', (event) => {
 - **Go tests (host):** migration/store methods; store fields config; featured validation/ordering/published
   filtering; download counter (200 increments, HEAD/404/416 do not, failure tolerated); stats ownership;
   package list `downloads`; service worker route headers.
+- **Store portal Lighthouse budgets (added by S146):** `web-test/lighthouserc.json` and
+  `web-test/lighthouserc.desktop.json` against `web-test/serve.py` must stay green after the service worker,
+  shelves/featured and store theming land; new heavy assets are lazy/off the first paint and any budget
+  change needs recorded evidence.
 - **Browser (Playwright, S144 tooling):** portal shelves rendering (fixture featured/meta), store theming with
   valid/invalid config, offline flow with SW allowed vs blocked, preview mode unaffected; console Featured
   panel + downloads column against the local BFF.

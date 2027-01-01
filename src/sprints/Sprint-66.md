@@ -9,13 +9,17 @@ panel over a running sample game and the shell; `hud off` removes it; production
 render or poll it.
 
 **Status:** 🟡 Specified (2026-12-18) — implementation not started (optional; schedule after
-Sprint 63 host `monitor` and Sprints 62–64 have soaked).
+Sprint 63 host `monitor` and Sprints 62–64 have soaked). Realigned 2027-01-01 after the
+platform/agent-native track landed (S62–S64 metrics/devd/CI and S137 agent-native SDK are
+done; S62 already emits per-role PERF records; the `/run/playos/metrics.json` snapshot this
+sprint adds is still absent).
 
-**Sequencing:** Depends on [Sprint 62](Sprint-62.md) (`PERF` records/schema) and
-[Sprint 63](Sprint-63.md) (devd capability pattern, CLI/MCP, report helpers). Independent of
-[Sprint 64](Sprint-64.md) and [Sprint 65](Sprint-65.md). Touches `playos-refdistro`
-(compositor snapshot, overlay HUD, devd/CLI), `playos-compositor`, `playos-tools`,
-`playos-spec`, `playos-memorymap`.
+**Sequencing:** Depends on [Sprint 62](Sprint-62.md) (✅ done 2026-12-18; `PERF`
+records/schema) and [Sprint 63](Sprint-63.md) (✅ done 2026-12-18; devd capability pattern,
+CLI/MCP, report helpers). Independent of [Sprint 64](Sprint-64.md) (✅ done 2026-12-23),
+[Sprint 65](Sprint-65.md) and [Sprint 131](Sprint-131.md) (optional crash reporting).
+Touches `playos-refdistro` (compositor snapshot, overlay HUD, devd/CLI),
+`playos-compositor`, `playos-tools`, `playos-spec`, `playos-memorymap`.
 
 ---
 
@@ -31,28 +35,32 @@ cd ~/playos && for d in playos-refdistro playos-compositor playos-tools playos-s
 Then read, in this order: `performance-metrics.md` (S62), `dev-companion-protocol.md`,
 this sprint, `playos-compositor/src/compositor.c` metrics/commit stats,
 `playos-refdistro/src/playos-overlay/main.c` (state/render loop/power info),
-`playos-devd/main.c` (capabilities/config ops), `playos-tools/docs/profiling.md` and
-memory-map recipe 13.
+`playos-devd/main.c` (capabilities/config ops), `playos-tools/docs/profiling.md` (to be added
+by Sprint 65) and memory-map recipe 13.
 
 ### State of the world (verified 2026-12-18 — treat as authoritative)
 
-- **S62 assumed delivered:** shell/compositor/games emit `PERF` JSONL lines in their stderr
-  logs on dev images; no `/run/playos/metrics.json` snapshot exists yet (this sprint adds it
+- **S62 delivered (✅ 2026-12-18):** the compositor emits dev-image-only `PERF` JSONL lines
+  (`compositor.c:1163`, gated by `/etc/playos/devd.enable`) with per-role (`shell`/`game`/
+  `overlay`) `fps_avg`, `frame_ms` percentiles and 1%/0.1% lows every 5 s
+  (`perf_stats.c`); no `/run/playos/metrics.json` snapshot exists yet (this sprint adds it
   for the overlay), and no new ABI/files/FDs exist from S62.
-- **Compositor:** already tracks per-role commit counters and S62 adds 5 s interval stats.
+- **Compositor:** already tracks per-role commit counters; S62 (done) adds 5 s interval stats (see above).
   It is the only universal source for all games (regardless of SDK integration).
-- **Overlay:** trusted root client in `playos-refdistro/src/playos-overlay/main.c` (raylib +
-  LVGL OSK; `overlay_state` at ~`:82`; reads `power_info`/thermal state); supervised by init
-  (`supervisor.c:868`), log `/data/log/overlay-stderr.log`; shipped in dev **and** production
-  images, so any HUD must be dormant without the dev marker.
+- **Overlay:** trusted root client in `playos-refdistro/src/playos-overlay/main.c` (1360
+  lines, raylib; `overlay_state` at `:81`, `power_info` at `:97`; LVGL OSK lives in
+  `osk.c`); supervised by init, log `/data/log/overlay-stderr.log`; shipped in dev **and**
+  production images, so any HUD must be dormant without the dev marker.
 - **Dev marker/state:** `/etc/playos/devd.enable` only on dev images; `/data/devd/` is dev
-  writable state; devd is single-threaded and supports typed ops/capabilities; CLI
-  `playos_dev.py` and MCP `playos_dev_mcp.py` (strict `additionalProperties:false` schemas).
+  writable state; devd is single-threaded and supports typed ops/capabilities. CLI is
+  `playos-dev` (`tools/playos-dev/playos_dev.py`); MCP is `playos-dev mcp`
+  (`tools/playos-dev/playos_dev_mcp.py`, 29 `dev_*` tools, strict
+  `additionalProperties:false` schemas; no `dev_env`/`dev_hud` yet).
 - **UI/measurement facts:** all shell/overlay dimensions are screen fractions (no hardcoded
-  pixels); 1920×1080 Ally target, 1280×720 QEMU; shell idle ~8 fps policy; overlay has no
-  host test target yet (extract pure logic for host tests). `power_info` thermal state is
-  available; sysfs GPU temp/busy is `/sys/class/drm/card0/device/...`; `/proc/stat` gives CPU
-  load. No X11/Xwayland.
+  pixels); 1920×1080 Ally target, 1280×720 QEMU; shell idle ~8 fps (S63 baseline, treat as
+  indicative not a hard policy); overlay has no host test target yet (extract pure logic for
+  host tests). `power_info` thermal state is available; sysfs GPU temp/busy is
+  `/sys/class/drm/card0/device/...`; `/proc/stat` gives CPU load. No X11/Xwayland.
 - **S63 monitor:** host-side live terminal view of `perf` already exists; this on-device panel
   is optional convenience on top.
 
@@ -158,7 +166,7 @@ valid/invalid/stale snapshots, missing roles, zero frames, ring wrap.
 | `hud` | `{action:"status"|"on"|"off"|"mode", mode?:"fps"|"full"}` | `{enabled, mode}` |
 
 `playos-dev hud [on|off|status] [--mode full|fps]`; MCP `dev_hud`; docs addition to
-`playos-tools/docs/profiling.md` (or `docs/performance-hud.md`).
+`playos-tools/docs/profiling.md` (to be added by Sprint 65; or `docs/performance-hud.md`).
 
 ---
 

@@ -13,7 +13,7 @@ transcript; a new `demo.html` renders a dependency-free interactive preview of t
 scenes driven by keyboard/gamepad using the shared tokens and motion timings — all verified with Playwright
 (synthetic gamepad), axe and Lighthouse budgets.
 
-**Status:** 🟡 Specified (2027-01-01) — implementation not started.
+**Status:** 🟡 Specified (2027-01-01) — implementation not started. Realigned 2027-01-01 after S144 landed (page classes/`check_site.py`, `site.js` external script, sitemap/robots/metadata coupling, and the Playwright/axe/Lighthouse wiring + budgets updated to the current tree).
 
 **Sequencing:** Phase 2/3 of the public web experience track (`playos-foundation/docs/web-experience-propositions.md`
 §4.1 A4, A6, A7; §4.5 E3). Depends on [Sprint 141](Sprint-141.md) (pages/asset pipeline) and
@@ -36,7 +36,7 @@ cd ~/playos && for d in playos-foundation playos-spec; do
 Then read: the proposal doc (§3 principles, §4.1 A4/A6/A7, §4.5 E3), `playos-foundation/site/index.html`
 (hero gamepad hints, `#screenshot-carousel` block and inline script), `site/assets/style.css` (carousel/reveal
 rules), `site/assets/tokens.css` and `docs/web-motion.md` (S143), `site/assets/screenshots/` (12 PNGs,
-1920×1080, 1.4 MB), `tools/check-site.sh`/`tools/web/` (S141/S144), and
+1920×1080, ≈1.4 MB total), `tools/check-site.sh`/`tools/check_site.py`/`tools/web/` (S141/S144), and
 [Sprint 135](Sprint-135.md) (host session), [Sprint 43](Sprint-43.md)/[Sprint 44](Sprint-44.md) (devd input
 injection and screen stream), [Sprint 141](Sprint-141.md), [Sprint 143](Sprint-143.md),
 [Sprint 144](Sprint-144.md).
@@ -48,12 +48,18 @@ injection and screen stream), [Sprint 141](Sprint-141.md), [Sprint 143](Sprint-1
   is a 12-slide carousel (`#screenshot-carousel`) with prev/next buttons, dots, 5 s autoplay, pause on
   mouseenter/focusin, pointer swipe, keyboard ArrowLeft/ArrowRight, and `IntersectionObserver` start/stop.
   Each slide is a 1920×1080 PNG with `width`/`height` and alt text; there is no per-slide caption, no lightbox,
-  no pause control, no responsive image variants and no video.
+  no pause control, no responsive image variants and no video. There is already a static whole-carousel
+  `.carousel-caption` (`index.html:413`, "Captured on the ASUS ROG Ally (2023) · 1920 × 1080") — do not
+  duplicate it when adding per-slide captions. All 12 slide `<img>`s are currently `loading="lazy"` (including
+  the first); the acceptance target "first eager, rest lazy, next preloaded" is a change to make, not the
+  current behavior.
 - Motion today: `.reveal` IntersectionObserver toggles (opacity/translate 0.55 s), carousel `transform`
   0.55 s `cubic-bezier(0.22,0.61,0.36,1)`, `prefers-reduced-motion` globally collapses animations. S143 adds
   `tokens.css` with motion durations/easing and `docs/web-motion.md`.
-- No Gamepad API code exists anywhere in `site/`; `auth.js` is the only external script (plus config.js);
-  all other JS is inline in `index.html`/`404.html`.
+- No Gamepad API code exists anywhere in `site/`. External scripts today (all `?v=`-versioned):
+  `config.js?v=4` and `auth.js?v=4` on every page; `site.js?v=2` on all 10 full pages (including `404.html`);
+  `auth-redirect.js?v=1` on `signin.html`/`signup.html`; `publisher.js?v=1` on `publish.html`. The carousel,
+  hero terminal and clock scripts remain inline in `index.html`.
 - Screenshot assets: `site/assets/screenshots/{profiles,home,library,game-detail,game,store,store-detail,
   settings,power,network,system,account}.png` — actual unedited captures from the ROG Ally running the current
   build (copy stays "no mockups, no renders"; the interactive demo must be labelled as a preview).
@@ -114,7 +120,48 @@ injection and screen stream), [Sprint 141](Sprint-141.md), [Sprint 143](Sprint-1
   the Lighthouse/image budget), provide `poster` (the first frame) and a text transcript for accessibility;
   commit under `site/assets/media/` with a README note on how it was captured.
 - **`check-site.sh` / link checks** must cover the new `demo.html`, media files and `<source>` URLs; S144's
-  Playwright/axe/Lighthouse suites must include the demo and the upgraded carousel.
+  Playwright/axe/Lighthouse suites must include the demo and the upgraded carousel. The S144 gate details that
+  decide how `demo.html` lands:
+  - `tools/check_site.py` classifies pages: `FULL_PAGES` (10: index, install, developers, publishers, 404,
+    privacy, terms, governance, brand, security), `INDEXABLE_PAGES = FULL_PAGES - {"404.html"}` (derived — do
+    not edit separately), `AUTH_PAGES` (signin, signup, publish), `TRUST_PAGES` (privacy, terms, governance,
+    brand, security). Any page not in `FULL_PAGES` or `AUTH_PAGES` fails as an "unclassified page".
+  - **`demo.html` is an indexable public page (locked):** add it to `FULL_PAGES`, which pulls it into the
+    derived `INDEXABLE_PAGES` and the `sitemap.xml` expected URL set — `sitemap.xml` gains
+    `https://playos.dev/demo.html` (10 URLs) and `robots.txt` stays allow-all (no `Disallow`). The page must
+    carry the full-page markers: exactly one `.skip-link`→`#main`, one `<main id="main" tabindex="-1">`, one
+    `<h1>`, GoatCounter (`data-goatcounter="https://playos.goatcounter.com/count"` + `//gc.zgo.at/count.js`),
+    `assets/site.js?v=2` (+ any new `site/assets/*.js`), the `footer-legal` row linking all 5 `TRUST_PAGES`,
+    `lang="en"`, `<meta name="color-scheme" content="dark">`, `tokens.css?v=1` + `style.css?v=6`, and
+    canonical/OG/Twitter metadata (`canonical` and `og:url` = `https://playos.dev/demo.html`, `og:title`,
+    `og:description`, `og:type=website`, `og:image`/`twitter:image` = `https://playos.dev/assets/og.png`,
+    `twitter:card=summary_large_image`, `twitter:title`, `twitter:description`). JSON-LD Organization+WebSite
+    is required only on `index.html`; `demo.html` needs none. `check_site.py` and `sitemap.xml` change in the
+    same commit as `demo.html`.
+  - `tools/web/tests/helpers.js` `CONTENT_PAGES` (10) drives the Playwright loop: adding `demo.html` there
+    auto-includes it in the smoke (page-load), axe and visual suites. Current totals: smoke 22 tests, a11y 11
+    tests (axe `.withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa","wcag22aa"])`, fail on serious/critical),
+    visual 20 baselines (10 content pages × 1280×900 and 390×844, snapshots under
+    `tests/visual.spec.js-snapshots/`). Adding `demo.html` makes visual 22 baselines, regenerated with
+    `npx playwright test --update-snapshots`. Both `a11y.spec.js` and `visual.spec.js` have a `settle(page,
+    name)` helper that must await the new interactive/animating demo page before asserting.
+  - **Lighthouse (both configs gain `demo.html` in this sprint):** add
+    `http://127.0.0.1:8080/demo.html` to the `collect.url` list of `lighthouserc.json` (mobile; alongside
+    `/`) **and** `lighthouserc.desktop.json` (desktop; alongside `/install.html`), so `web-verify.yml` runs
+    four URLs with the S144 budgets (perf≥0.85 / a11y≥0.95 / best-practices≥0.90 / seo≥0.90, LCP≤2000 ms,
+    CLS≤0.05, TBT≤200 ms, script≤81920 B, stylesheet≤51200 B, image≤819200 B; external hosts blocked via
+    `blockedUrlPatterns`, `skipAudits: ["is-on-https"]`, `chromeFlags: ["--no-sandbox"]`). The tour lives on
+    `index.html` (covered). Record the measured demo values in the Result; adjust a budget only with
+    recorded evidence.
+- **Asset version bumps:** the stylesheet/script tags are versioned and pinned, and `check_site.py` hard-codes
+  the exact strings `assets/tokens.css?v=1` (line 229), `assets/style.css?v=5` (line 231) and
+  `assets/site.js?v=2` (line 244). The tour/lightbox/demo styles change `style.css`, so bump `style.css?v=5`
+  → `?v=6` and update `check_site.py` line 231 in the same commit. If the shared input helper goes into
+  `site.js` rather than the new `gamepad.js`/`tour.js`/`demo.js` files, bump `site.js?v=2` → `?v=3` and update
+  `check_site.py` line 244. Keep `tokens.css?v=1` unless tokens change (then also update
+  `tools/check-web-tokens.sh`'s SHA-256 pin). New `site/assets/*.js` files need no `?v` and need no explicit
+  registration for syntax checks — both `check-site.sh` and `check-public-auth.sh` already run `node --check`
+  on every `site/assets/*.js`.
 
 ---
 
@@ -181,7 +228,9 @@ task. Run the site checks, node --check, Playwright/axe and the media/image budg
    and Store list, navigable with arrows/Enter/Esc and a gamepad (same input helper as the landing page),
    using `tokens.css` variables and the motion timings from `web-motion.md`; labelled "Interactive preview —
    not device footage"; no network calls; a no-JS fallback showing screenshots and a link to the tour; linked
-   from the hero ("Try the interface") and the screenshots section.
+   from the hero ("Try the interface") and the screenshots section. `demo.html` is an **indexable** public
+   page (FULL/INDEXABLE page class, sitemap entry, canonical/OG/Twitter metadata, GoatCounter, footer-legal
+   row, skip link) and is measured by Lighthouse at mobile and desktop via both S144 configs.
 7. **No visual redesign of existing sections** beyond the tour/demo additions; all new assets count against
    the S144 Lighthouse/image budgets (adjust only with recorded evidence).
 8. **Accessibility:** carousel/lightbox/demo are keyboard operable, have landmarks and labels, respect
@@ -252,8 +301,8 @@ Read-only used: `playos-tools` (`playos session` for capture), `playos-refdistro
 | S148-T2 | Tour upgrade: captions, counter, pause/play, lightbox with thumbnails/focus trap, `<picture>` AVIF/WebP sources, next preload, content-visibility (A4) | `playos-foundation` | not started |
 | S148-T3 | Media generator script + committed AVIF/WebP derivatives (A4) | `playos-foundation` | not started |
 | S148-T4 | Silent tour video capture + encode + poster + transcript (park honestly if capture unavailable) (A4) | `playos-foundation` | not started |
-| S148-T5 | `demo.html` interactive OpenXMB preview (Home/Library/Store) driven by keyboard/gamepad with tokens/motion, labelled as preview (A6) | `playos-foundation` | not started |
-| S148-T6 | Playwright (synthetic gamepad/keyboard) + axe + Lighthouse + visual baselines for tour/demo (A4/A6/A7) | `playos-foundation` | not started |
+| S148-T5 | `demo.html` interactive OpenXMB preview (Home/Library/Store) driven by keyboard/gamepad with tokens/motion, labelled as preview (A6); indexable page metadata, `check_site.py` `FULL_PAGES` + `sitemap.xml` entry, GoatCounter, footer-legal and skip link | `playos-foundation` | not started |
+| S148-T6 | Playwright (synthetic gamepad/keyboard, `CONTENT_PAGES` +1, 22 visual baselines) + axe + Lighthouse (`lighthouserc.json` + `lighthouserc.desktop.json` both include `/demo.html`, measured values recorded) for tour/demo (A4/A6/A7) | `playos-foundation` | not started |
 | S148-T7 | Close-out: Result write-up, roadmap/STATUS updates | `playos-spec`, `playos-memorymap` | not started |
 
 ---
@@ -275,9 +324,10 @@ Read-only used: `playos-tools` (`playos session` for capture), `playos-refdistro
    fallback, and is linked from the landing page.
 5. Reduced-motion emulation: no autoplay, instant scrolling/navigation, no non-essential transitions in tour
    or demo.
-6. axe serious/critical = 0 on landing + demo; Lighthouse budgets from S144 remain green (or a budget update
-   is recorded with measured evidence); `tools/build-media.py` is idempotent and documented; `check-site.sh`,
-   `node --check` and Playwright suites pass in CI.
+6. axe serious/critical = 0 on landing + demo; both Lighthouse configs include `/demo.html` and every
+   budget from S144 stays green (measured values recorded in the Result; any budget change needs recorded
+   evidence); `tools/build-media.py` is idempotent and documented; `check-site.sh` (including the new
+   `demo.html` page-class/sitemap/metadata checks), `node --check` and Playwright suites pass in CI.
 7. Result section filled; roadmap/STATUS updated.
 
 ---
@@ -287,7 +337,9 @@ Read-only used: `playos-tools` (`playos session` for capture), `playos-refdistro
 - **Playwright (host):** synthetic Gamepad API stub + keyboard navigation for landing page, lightbox and demo;
   axe per page; visual baselines for tour (slide/lightbox) and demo scenes; reduced-motion emulation.
 - **Static checks:** `node --check`, link/asset checks for `<picture>` sources and video/poster files,
-  Lighthouse budgets.
+  Lighthouse budgets — `npx lhci autorun --config=lighthouserc.json` (mobile `/` + `/demo.html`) and
+  `--config=lighthouserc.desktop.json` (desktop `/install.html` + `/demo.html`) against
+  `python3 serve.py 8080` with `CHROME_PATH` from Playwright.
 - **Media pipeline:** run `tools/build-media.py --check` (verify committed derivatives match sources/hash) and
   confirm the video poster/transcript present.
 - **Capture verification:** the recording script (or documented steps) runs against `playos session` under
