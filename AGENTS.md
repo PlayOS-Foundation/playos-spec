@@ -26,7 +26,7 @@ src/
 ├── sprints/
 │   ├── roadmap.md              ← MVP criteria and sprint table
 │   ├── _TEMPLATE.md            ← sprint document shape (copy it; not a book page)
-│   └── Sprint-0.md … Sprint-136.md
+│   └── Sprint-0.md … Sprint-139.md
 └── adr/
     └── ADR-0001.md … ADR-0027.md
 ```

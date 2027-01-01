@@ -170,6 +170,21 @@ shell.
 **Foundation gaps (BF-1…BF-8 in Sprint 20):** physical **keyboard/mouse input API** in `libplayos` (+ raylib/SDL3 PlayOS backends), OSK→web-text bridge, WPE WebKit packaging/size/license proof on musl (Buildroot has the packages but none are enabled; system fonts missing), web-content sandbox decision (kernel `CONFIG_USER_NS` is off; bubblewrap not installed), storage/downloads + Media-screen app mapping, session dev harness, TLS/CA verification for libsoup3/GnuTLS, and 1080p software-decode measurement (no hardware video decode; no ffmpeg in the image). A partial host-only spike ran 2026-12-31 (see Sprint 20 "Spike results"): WPE musl deps + configure + 2206 objects compiled cleanly, 237 MB deps-only target delta, libsoup3/GnuTLS HTTPS verified with the image CA bundle, sandbox/USER_NS and decode reference recorded; the full WPE link, embed probe and input probe remain parked.  
 **Recommended posture:** treat as a post-MVP native-app strategy; optionally run the bounded host-only spike in Sprint 20 before any implementation sprint. A browser implementation sprint should start only after BF-1/BF-3/BF-4/BF-8 are settled.
 
+### Agent-Native SDK, Game Recipes and Generated-Game Acceptance
+**Motivation:** AI agents (and automation) should be able to create, modify, verify and
+ship PlayOS games from a compact machine contract: a bounded SDK context, documented
+error/check codes, a per-project `AGENTS.md`, an SDK MCP server, headless preview capture,
+declarative game recipes with seeded procedural asset/level generators, and one
+deterministic acceptance verdict.  
+**Sprints:** [Sprint 137 — Agent-Native SDK Surface](sprints/Sprint-137.md),
+[Sprint 138 — Game Recipes and Procedural Content Kit](sprints/Sprint-138.md),
+[Sprint 139 — Generated-Game Acceptance Kit](sprints/Sprint-139.md) (all **specified
+2027-01-01**, not started); S130 and S131 are updated as part of the same track.  
+**Recommended order:** S137 → S130 → S138 → S131 → S139.  
+**Depends on:** existing CLI/check/test/report contracts (S91/S122/S123/S128), the
+desktop-hosted session (S135) for headless verification, and the asset/localization rules
+(S130). No OS image/runtime/ABI change.
+
 ### Delta Updates (Games and System)
 **Motivation:** Reduce download size for incremental game and system updates  
 **Stack:** `casync` or `bsdiff` or a PlayOS-specific delta tool  

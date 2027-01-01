@@ -1,22 +1,29 @@
 # Sprint 131 — Crash Reporting, Diagnostics and Support Bundles
 
-**Goal:** Optional follow-up. Make game failures diagnosable by humans and agents without
-manual SSH archaeology: a structured crash/log support bundle command, consistent crash
-marker/manifest/device/perf capture, devd/CLI/MCP parity for crash triage, and an opt-in
-path for publishing sanitized diagnostics to PlayOSUniverse with explicit consent.
+**Goal:** Optional follow-up. Make game failures diagnosable by humans and **AI agents**
+without manual SSH archaeology: a structured, deterministic crash/log support-bundle
+command, consistent crash marker/manifest/device/perf capture, devd/CLI/MCP parity for
+crash triage, and an opt-in path for publishing sanitized diagnostics to PlayOSUniverse
+with explicit consent. This closes the agent loop when a generated game fails.
 
-**Primary outcome:** `playos report <project> --profile device|desktop [--out FILE]` and
-`playos crash --json` collect logs, manifest, package/SDK/build metadata, device/profile
-info, perf state and crash markers into a redacted archive/report; `playos run --profile
-device` surfaces a structured crash summary on failure; a local support bundle works
-without network, and optional opt-in upload is scoped/sanitized/access-controlled with the
-default remaining local-only.
+**Primary outcome:** `playos report <project> --profile device|desktop|session [--out
+FILE]` and `playos crash --json` collect logs, manifest, package/SDK/build metadata,
+device/profile/session info, perf state and crash markers into a bounded redacted archive
+plus a deterministic `playos-crash-report-v1` JSON summary (stable fields, no secrets);
+`playos run`/failed acceptance runs surface a structured crash summary; a local support
+bundle works without network; optional opt-in upload is scoped/sanitized/access-controlled
+with the default remaining local-only.
 
-**Status:** 🟡 Specified (2026-12-28) — implementation not started.
+**Status:** 🟡 Specified (2026-12-28; updated 2027-01-01 for the agent-native track) —
+implementation not started.
 
-**Sequencing:** Optional follow-up after S94 (deploy/run/log), S122 (test/report framework),
-S123 (workbench/CLI-MCP), S126/S127 (identity/cloud) and S131 can reuse S63 crash/perf
-tools; independent of runtime/ABI changes unless an additive crash-report helper is needed.
+**Sequencing:** Recommended order in the agent-native track: **S137 (agent surface) →
+S130 (assets/localization) → S138 (recipes + procedural kit) → S131 (this sprint) → S139
+(generated-game acceptance)**; S139 consumes `playos report` as the failure hint, and
+S137's `playos mcp`/`playos explain` surface the same JSON. Follow-up after S94
+(deploy/run/log), S122 (test/report framework), S123 (workbench/CLI-MCP), S126/S127
+(identity/cloud) and reuses S63 crash/perf tools; independent of runtime/ABI changes
+unless an additive crash-report helper is needed.
 Touches `playos-tools`, `playos-refdistro` (devd/logging if needed), `playos-platform-api`
 (docs/test of existing crash marker only), `playos-cloud` (optional upload service),
 `playos-spec`, `playos-memorymap`.
@@ -86,6 +93,13 @@ Read: `playos-tools/docs/sdk.md` § Device deploy/run/log loop,
   extracting untrusted files.
 - **Machine contract:** `playos report`/`crash` must work with `--json` and avoid printing
   secrets; JSON summary is enough for agents while the archive holds detailed evidence.
+- **Agent consumption (S137/S139):** emit one deterministic `playos-crash-report-v1`
+  summary object (schema, `ok`, `observed` exit/signal markers, `sources` with
+  present/parked/missing, `redactions`, `warnings`, `parked`, artifact path/sha256; no
+  timestamps in the deterministic summary — keep raw timestamps inside bounded evidence
+  excerpts), expose the same tool via S137 MCP (`sdk_crash`/`sdk_report`), and have S139
+  acceptance failures include a hint to run it (optional dependency only). Never
+  fabricate a cause; distinguish observed evidence from parked/missing sources.
 
 ---
 
@@ -134,12 +148,17 @@ doc checker, spec checks and mdbook before finishing.
 4. **Dev-only boundary:** remote collection uses existing devd tunnel/auth; no new
    production endpoints or weakening of dev gating. Production crash upload remains out of
    scope unless explicitly designed/approved later.
-5. **Optional PlayOSUniverse ingest:** if implemented, a separate opt-in service
+5. **Agent/MCP + acceptance integration:** `playos crash`/`report` return the same JSON
+   through CLI and S137 MCP tools; `playos test --acceptance` (S139) failure steps include
+   a `playos report` hint when this command exists; `playos explain` (S137) can point at
+   the relevant crash/check codes. No hard cross-repo dependency if S137/S139 are not
+   landed — document the optional hint.
+6. **Optional PlayOSUniverse ingest:** if implemented, a separate opt-in service
    (`crashd` or documented ingest API) with verified account/publisher scope, explicit
    consent flag, retention/delete docs, Caddy/Compose/backup integration and self-host
    docs; default local-only and all upload failures non-fatal. If not implemented, record
    as parked with design notes rather than claiming remote support.
-6. **No runtime/ABI change required:** `playos_log_crash_marker`/logging APIs remain
+7. **No runtime/ABI change required:** `playos_log_crash_marker`/logging APIs remain
    additive/unchanged; any extra helper is documented/tested but this sprint primarily
    improves tooling/diagnostics.
 
@@ -179,7 +198,7 @@ in the archive for a human/support workflow.
 | S131-T2 | Implement `playos crash`/`report` collectors, redaction, safe archive creation and JSON summary; integrate failed-run summary | `playos-tools` | not started |
 | S131-T3 | Add devd/MCP parity where needed and safe host/device tests; update protocol/docs if a new bounded field is required | `playos-tools`, `playos-refdistro` | not started |
 | S131-T4 | Optional opt-in PlayOSUniverse ingest (service/auth/consent/retention/selfhost) or park with design note | `playos-cloud`, `playos-spec` | not started |
-| S131-T5 | Update SDK/agent skills/docs/checker; run bundle/redaction/path-safety tests and evidence capture | `playos-tools`, `playos-skills`, `playos-spec` | not started |
+| S131-T5 | Update SDK/agent skills/docs/checker (S137 MCP parity, S139 failure hint, `playos explain` codes); run bundle/redaction/path-safety tests and evidence capture | `playos-tools`, `playos-skills`, `playos-spec` | not started |
 | S131-T6 | Close-out: Result/evidence, pins, roadmap/STATUS/MODULES, parked production/upload/device checks | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
 
 ---
@@ -199,7 +218,10 @@ in the archive for a human/support workflow.
 4. SDK/CLI tests, fake-devd tests, doc checker, spec checks and mdbook pass; optional remote
    ingest is either implemented with auth/consent/retention/selfhost evidence or explicitly
    parked with design notes.
-5. Result records local bundle/evidence, redaction proof, parked production/device/upload
+5. Deterministic `playos-crash-report-v1` JSON summary is exposed identically via CLI
+   `--json` and S137 MCP tools; S139 acceptance failures include a report hint when
+   available; `playos explain` covers the new error/check codes.
+6. Result records local bundle/evidence, redaction proof, parked production/device/upload
    checks and pins.
 
 ---
@@ -223,3 +245,4 @@ in the archive for a human/support workflow.
 | Agents misinterpret missing evidence as root cause | Structured `parked/absent` markers and evidence references; no fabricated diagnostics. |
 | Production/dev boundary broken | Reuse devd tunnel/auth, no new production endpoints; explicit parked production crash upload. |
 | Optional cloud ingest adds security/ops burden | Treat as optional task with auth/consent/retention/docs/tests; park cleanly if not implemented. |
+| Agent summary schema drifts from CLI/MCP or leaks secrets | Single summary builder + schema/golden tests, MCP/CLI parity test, redaction regression fixtures, no timestamps in deterministic summary. |

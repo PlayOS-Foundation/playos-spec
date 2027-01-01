@@ -1,21 +1,28 @@
 # Sprint 130 — Asset, Audio and Localization Pipeline
 
-**Goal:** Optional follow-up. Give game developers and agents a safe, repeatable way to
-validate and prepare the content games ship with: manifest-referenced assets, icons,
-audio files, shaders and localization strings, exposed through a machine-readable
-`playos asset` command and copyable template conventions.
+**Goal:** Give game developers and AI agents a safe, repeatable way to validate and
+prepare the content games ship with — including **procedurally generated** assets — covering
+manifest-referenced assets, icons, audio files, shaders and localization strings, exposed
+through a machine-readable `playos asset` command and copyable template conventions. This is
+the validation layer for the agent-native content loop: every generator in
+[Sprint 138](Sprint-138.md) must emit output that passes this check.
 
 **Primary outcome:** `playos asset check <game> --json` inspects a project’s assets against
 the SDK’s documented rules (PNG/icon format+dimensions, audio formats/headers, shader
-sources/SPIR-V, font/localization coverage) and reports stable findings; a template/sample
-demonstrates the recommended asset layout plus localization strings; generated CI runs the
-check; no new bundled runtime dependency is required for basic validation.
+sources/SPIR-V, font/localization coverage) and reports stable findings in a deterministic
+`playos-asset-check-v1` object (schema, findings with stable IDs/severities/paths, `ok`,
+`parked`); a template/sample demonstrates the recommended asset layout plus localization
+strings; generated CI and [Sprint 139](Sprint-139.md) acceptance consume the check; no new
+bundled runtime dependency is required for basic validation.
 
-**Status:** 🟡 Specified (2026-12-28) — implementation not started.
+**Status:** 🟡 Specified (2026-12-28; updated 2027-01-01 for the agent-native track) —
+implementation not started.
 
-**Sequencing:** Optional follow-up after S95 (starter/docs), S122 (check/report framework)
-and S129 (language/engine starters) if available; independent of ABI/runtime changes.
-Touches `playos-tools`, `playos-samples`, `playos-spec` (optional manifest/localization
+**Sequencing:** Recommended order in the agent-native track: **S137 (agent surface) →
+S130 (this sprint) → S138 (recipes + procedural content kit) → S131 (crash/diagnostics) →
+S139 (generated-game acceptance)**. S138 depends on this sprint's `playos asset` command
+family and rules; S139 consumes `playos asset check` findings. Independent of ABI/runtime
+changes. Touches `playos-tools`, `playos-samples`, `playos-spec` (asset/localization
 schema docs only), `playos-skills`, `playos-memorymap`. No OS image or platform API change.
 
 ---
@@ -76,6 +83,15 @@ Read: `playos-tools/docs/sdk.md`, `docs/graphics.md`, `docs/sdl3-porting.md`,
   unexpectedly.
 - **Machine contract:** every new command supports `--json` and stable exit codes; the
   `playos check`/CI framework (S122) should be able to consume/invoke asset findings.
+- **This sprint validates; S138 generates.** Do not put generators/asset creation in
+  `playos asset check`; S138 adds `playos asset generate` in the same command family and
+  every generated PNG/WAV/JSON must pass this sprint's rules. Keep the rules documented
+  as data (formats/sizes/headers) so generators cannot drift from the validator.
+- **Agent consumption:** emit one deterministic `playos-asset-check-v1` object (no
+  timestamps, stable ordering, stable finding IDs/severities), expose it via CLI `--json`
+  and S137 MCP/context, and make findings actionable (path + rule + hint) so an agent can
+  fix or regenerate the offending asset. Report `parked` for checks needing unavailable
+  optional tools; never fabricate pass results.
 
 ---
 
@@ -113,6 +129,9 @@ template validation/smoke, doc checker, spec checks and mdbook before finishing.
    as applicable per docs), shader source extension/profile checks and optional host
    `glslangValidator` compile verification for Vulkan, and localization key/UTF-8 coverage.
    Findings use stable IDs/severities and integrate with the S122 report model if present.
+   JSON output is a deterministic `playos-asset-check-v1` object (`schema`, `ok`, `project`,
+   `findings[]`, `summary`, `warnings`, `parked`; no timestamps) consumable by S137/S138/
+   S139 and CI.
 2. **Optional optimize/convert:** `playos asset optimize [dir] [--dry-run]` may provide
    deterministic helper transformations only when required host tools are present and
    explicitly reported; default behavior validates/reports, never modifies source files,
@@ -131,6 +150,10 @@ template validation/smoke, doc checker, spec checks and mdbook before finishing.
 6. **Template/sample:** at least one starter demonstrates an asset folder, a valid icon,
    a small audio file or documented absence, and a minimal locale file, passing `asset
    check` and `playos validate`/template validation.
+7. **Cross-sprint contract:** the documented rules/formats are the target for S138's
+   deterministic generators (`playos asset generate`), and `playos asset check` is a
+   step in S139's acceptance report; add tests with generated fixture assets so validator
+   and generators cannot drift. No asset generation is implemented in this sprint.
 
 ---
 
@@ -166,11 +189,11 @@ prints what would change under `--dry-run`.
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S130-T1 | Define asset check rules/report IDs, localization convention/schema impact and bounds in spec/docs | `playos-spec`, `playos-tools` | not started |
+| S130-T1 | Define asset rules/finding IDs + `playos-asset-check-v1` schema, localization convention/schema impact and bounds in spec/docs (target for S138 generators) | `playos-spec`, `playos-tools` | not started |
 | S130-T2 | Implement stdlib asset validators (manifest/image/audio/shader/locale) + `asset check` JSON/report and tests | `playos-tools` | not started |
 | S130-T3 | Add optional tool-gated optimize/conversion path with dry-run/safety tests, or document parked conversion scope | `playos-tools` | not started |
 | S130-T4 | Update template/sample asset+locale layout and negative fixtures; validate all templates/samples | `playos-samples`, `playos-tools` | not started |
-| S130-T5 | Update SDK docs/skills/checker and template validation/CI; record asset check evidence | `playos-tools`, `playos-skills`, `playos-spec` | not started |
+| S130-T5 | Update SDK docs/skills/checker and template validation/CI; document generator/S139 consumption (S137/S138/S139 cross-links); record asset check evidence | `playos-tools`, `playos-skills`, `playos-spec` | not started |
 | S130-T6 | Close-out: Result/evidence, pins, roadmap/STATUS/MODULES, parked tool-format checks | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
 
 ---
@@ -185,7 +208,9 @@ prints what would change under `--dry-run`.
 3. Optional optimize/conversion, if included, is tool-gated, dry-run-safe and covered by
    tests; if not implemented, scope is explicitly documented and parked.
 4. SDK docs/checker/skills, CLI tests, template validation/smoke, spec checks and mdbook pass.
-5. Result records evidence, findings/limits and parked checks.
+5. JSON output is deterministic `playos-asset-check-v1` (stable IDs/ordering/no timestamps)
+   and is usable by S137 context/MCP and S139 acceptance; S138 generator fixtures pass it.
+6. Result records evidence, findings/limits and parked checks.
 
 ---
 
@@ -207,3 +232,4 @@ prints what would change under `--dry-run`.
 | External tool assumptions make CI flaky | Optional tool detection with skipped/parked reporting; tests use stdlib fixtures only. |
 | Overpromising audio conversion | Scope conversion behind explicit tool-gated dry-run or park it; validate formats without rewriting. |
 | Duplicate rules between `asset check` and packaging | Share validators/helpers with `package.py`/manifest validator and test consistency. |
+| Validator/generator drift (S138) or unstable findings for agents | Publish rules/formats as documented data, stable IDs/order/schema, golden/fixture tests; S138 generators tested against `asset check`; no timestamps. |
