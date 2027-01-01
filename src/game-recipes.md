@@ -29,8 +29,8 @@ the `templates/raylib-recipe` C99 runtime. Recipes are data only: strict objects
   collectible; `chase`→enemy/hazard; `shoot`→enemy; `bounce`→ball.
 - **Levels:** unique `id`, `spawns` 0..32 entries `{entity ref, pattern:
   top|sides|random|grid, count 1..64, interval_s 0.1..10 default 1.0, delay_s 0..300
-  default 0}`; `grid` requires `cols` 1..16 + `rows` 1..8 with `count == cols*rows`;
-  other patterns reject `cols`/`rows`.
+  default 0}`; `grid` requires `cols` 1..16 + `rows` 1..8 with `count == cols*rows`
+  (product bounded by `count`, ≤ 64); other patterns reject `cols`/`rows`.
 - **Rules:** `objective` (`survive|score|clear`); `duration_s` 5..600 (required for
   `survive`, optional time limit otherwise); `target_score` 1..1000000 (required for
   `score`, rejected otherwise).
@@ -64,8 +64,12 @@ the `templates/raylib-recipe` C99 runtime. Recipes are data only: strict objects
   build): fixed-buffer strict JSON parser and generic interpreter on a virtual 1280×720
   canvas; caps 256 live entities / 128 projectiles; controller input (`libplayos`),
   lives/invulnerability/scoring, objectives (`survive`/`score`/`clear`), best score via
-  `playos_storage_*`, guarded raylib audio, lifecycle pause/terminate, clear error log +
-  non-zero exit on missing/invalid recipe. No cloud calls; SDL3 runtime parked.
+  `playos_storage_*` (saved immediately on win/lose and on clean exit), guarded raylib
+  audio, lifecycle pause/terminate, clear error log + non-zero exit on missing/invalid
+  recipe. `top`-spawned `drift` entities start above the canvas (`y = -size`); other
+  behaviors start visible (`y = size/2 + 60`). Runtime logs recipe load, controller
+  connect/disconnect, life lost, score, won/lost, and best-score saves. No cloud calls;
+  SDL3 runtime parked.
 - **`playos asset generate <kind> --seed N --out PATH [--json]`** (stdlib-only
   `assetgen.py`): kinds `palette` (JSON), `icon` (128×128 PNG), `sprite` (64×64 PNG),
   `sfx` (44.1 kHz mono 16-bit WAV 250 ms), `music` (22.05 kHz mono 16-bit WAV 2 s loop),

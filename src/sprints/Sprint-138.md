@@ -16,8 +16,9 @@ under `playos session`; docs (`docs/recipes.md`), schema, tests, skills and temp
 bundle checks are updated. No `libplayos`/runtime/engine/OS change.
 
 **Status:** ✅ Done (2027-01-01) — implemented on top of S130/S137 (`playos-tools`
-`7c6746b`, `playos-skills` `b8a5140`, `playos-refdistro` `412fbd8`; see Result).
-Implementation-ready review completed 2027-01-01.
+`7c6746b` + follow-ups `1e06409`/`ccd423e`, `playos-skills` `b8a5140`,
+`playos-refdistro` `412fbd8` + bundle-staging prune; see Result). Review completed
+2027-01-01; realigned against the implemented code 2027-01-01.
 
 **Sequencing:** Recommended order in the agent-native track: **S130 (asset/localization
 pipeline) → S137 (agent surface) → S138 (this sprint) → S131 (crash/diagnostics) → S139
@@ -55,9 +56,10 @@ performance-metrics,testing}.md`, `playos-spec/schemas/`,
 
 ### State of the world (verified 2027-01-01)
 
-- **Eight canonical templates** in `playos-tools/templates/` (`gl-wsi`, `raylib-game`,
-  `raylib-2d-starter`, `cpp-game`, `sdl3-game`, `vulkan-wsi`, `rust-game`,
-  `zig-game`), registered in `templates.py` `REGISTRY` with per-template metadata
+- **Nine canonical templates** in `playos-tools/templates/` (`gl-wsi`, `raylib-game`,
+  `raylib-2d-starter`, `raylib-recipe`, `cpp-game`, `sdl3-game`, `vulkan-wsi`,
+  `rust-game`, `zig-game`; the readiness review started from eight and S138 registers the
+  ninth), registered in `templates.py` `REGISTRY` with per-template metadata
   (build system, variants, profiles, required files). `playos templates list --json` and
   `playos new <id> <dir>` are the discovery/scaffold path; `playos new` rewrites manifest
   id/name/version + README and writes `playos.lock.json` (S128) and `AGENTS.md` (S137
@@ -227,7 +229,8 @@ validation, doc checker, skills checker, spec checks and mdbook before finishing
 ## Implementation-readiness notes (reviewed 2027-01-01)
 
 - Assumption check: S130 and S137 are both landed and their tests/checker are green
-  (194 SDK tests, checker 694/0); no rebase needed.
+  (194 SDK tests, checker 694/0 at review time; 207/797 at S138 close-out, 221/841 after
+  S139); no rebase needed.
 - `data/recipe.json` is invisible to `session`/`emulator`/`device deploy` today because
   staging copies only `assets/` and `resources/`; fixed by S138-T3 (staging).
 - `asset.py` has no generators and the CLI asset parser has only `check`; S138 adds a
@@ -268,8 +271,10 @@ validation, doc checker, skills checker, spec checks and mdbook before finishing
    - `levels`: array 1..8, unique `id` slugs, each `spawns` array 0..32 of
      `{entity (ref), pattern: top|sides|random|grid, count (1..64), interval_s
      (0.1..10, default 1.0), delay_s (0..300, default 0)}`; `pattern:"grid"` requires
-     `cols` (1..16) + `rows` (1..8) and `count == cols*rows` (≤128); other patterns
-     reject `cols`/`rows`; spawn refs must exist in `entities`.
+     `cols` (1..16) + `rows` (1..8) and `count == cols*rows` (product bounded by
+     `count`, ≤ 64); other patterns reject `cols`/`rows`; spawn refs must exist in
+     `entities`. Asset references are case-sensitive lowercase `.png`/`.wav` in both the
+     validator and the runtime parser (matching the schema patterns).
    - `rules`: `objective` (`survive|score|clear`); `duration_s` (5..600; required for
      `survive`, optional time limit otherwise); `target_score` (1..1000000; required for
      `score`, rejected otherwise).
@@ -294,14 +299,18 @@ validation, doc checker, skills checker, spec checks and mdbook before finishing
    generic interpreter over the locked kind×behavior matrix on a virtual 1280×720 canvas
    scaled/letterboxed to the window: controller movement (left stick/D-pad), `fire:
    bullet` spawns projectiles while SOUTH/A is held, entity patterns (top/sides/random/
-   grid), behaviors (static/patrol/drift/chase/shoot/bounce), AABB collisions, lives +
-   1.0 s invulnerability on enemy/hazard/projectile contact, collectible scoring,
-   brick destruction by player projectile or ball, ball bounce off walls/player (lost
-   below bottom), objectives (`survive` duration, `score` target, `clear` destroyed
-   bricks + spawns exhausted), best score saved via `playos_storage_get_saves_path` +
-   `playos_storage_atomic_write` (`recipe-best.txt`), audio cues via raylib guarded by
-   `IsAudioDeviceReady()` and paused on background/suspend, `playos_lifecycle_poll`
-   (pause/WaitTime, graceful TERMINATE/SIGTERM exit 0), `PLAYOS_LOG_*` diagnostics, and
+   grid; `top` drift entities start above the canvas at `y = -size`, other `top`
+   behaviors start visible at `y = size/2 + 60`), behaviors
+   (static/patrol/drift/chase/shoot/bounce), AABB collisions, lives + 1.0 s
+   invulnerability on enemy/hazard/projectile contact, collectible scoring, brick
+   destruction by player projectile or ball, ball bounce off walls/player (lost below
+   bottom), objectives (`survive` duration, `score` target, `clear` destroyed bricks +
+   spawns exhausted), best score saved via `playos_storage_get_saves_path` +
+   `playos_storage_atomic_write` (`recipe-best.txt`) immediately on win/lose and on clean
+   exit, audio cues via raylib guarded by `IsAudioDeviceReady()` and paused on
+   background/suspend, `playos_lifecycle_poll` (pause/WaitTime, graceful
+   TERMINATE/SIGTERM exit 0), `PLAYOS_LOG_*` diagnostics (recipe load, controller
+   connected/disconnected, `life lost`, `score`, `won`/`lost`, best-score saved), and
    clear error log + non-zero exit on missing/invalid recipe. Runtime caps: 256 live
    entities, 128 projectiles. No cloud calls. SDL3 recipe runtime parked.
 4. **Bundled packs + template assets:** `templates/raylib-recipe/` ships a shared asset
@@ -581,9 +590,13 @@ playos build my-game --profile session && playos session my-game --launch --scre
   (`recipes/arcade-dodge.json`, `star-shooter.json`, `brick-breaker.json`). Runtime
   implements virtual 1280×720 canvas, fixed-capacity entities/projectiles, controller
   input, lives/invulnerability/scoring, objectives `survive`/`score`/`clear`,
-  `playos_storage_*` best score, guarded raylib audio, lifecycle pause/terminate and
-  non-zero exit on missing/invalid recipe. Zero C warnings on host GCC 13.3 and musl
-  GCC 15.3.
+  `playos_storage_*` best score (immediate save on win/lose), guarded raylib audio,
+  lifecycle pause/terminate and non-zero exit on missing/invalid recipe. Follow-up
+  `1e06409` fixed `top` spawn placement so non-`drift` entities (patrol/shoot) start
+  visible and are reachable, added the runtime logs (controller transitions, life lost,
+  score, won/lost, best-score saved) and immediate best-score save on win/lose;
+  `ccd423e` untracked template build dirs and added the `build-*/` ignore rule.
+  Zero C warnings on host GCC 13.3 and musl GCC 15.3.
 - **T3 staging** — `session._stage_game` and `run.stage_payload` now copy `data/`
   alongside `assets/`/`resources/` through a sorted bounded regular-file copy
   (`copy_payload_tree`, symlinks skipped, 4000 files / 256 MiB cap) so recipe projects
@@ -638,22 +651,52 @@ playos build my-game --profile session && playos session my-game --launch --scre
   `versions.lock` change (playos-tools/skills/spec/refdistro script only; no image/runtime
   change).
 
-**Commits:** `playos-tools` `7c6746b` (`tools: game recipes, recipe runtime template and
-procedural asset generators (S138)`), `playos-skills` `b8a5140` (`skills: document S138
-recipes and procedural content`), `playos-refdistro` `412fbd8` (`refdistro: include
-raylib-recipe in SDK bundle templates (S138)`); this spec commit; `playos-memorymap`
-STATUS/Pins commit.
+**Post-close-out verification (2027-01-01; parked items closed):**
 
-**Parked / not verified:**
+- **ROG Ally device run** (`192.168.0.115`, dev image spec `671d461`, shell `0b98444`,
+  kernel 7.4.0; AMD Radeon Graphics GLES 3.2 Mesa 26.3.2, ALSA audio): deployed recipe
+  projects via `playos deploy` and launched them through devd. Verified:
+  - lose path: `lost: score=0 lives=0 elapsed=0.4` with `life lost: lives=0` and
+    auto-restart;
+  - win/best-score path: `score=10`/`score=20`, `won: score=20 best=20 elapsed=0.0`,
+    immediate `best score saved: 20`, `/data/profiles/default/saves/com.example.rog-win/
+    recipe-best.txt` = `20`;
+  - controller input path: devd virtual pad primary (physical X-Box pad temporarily
+    unbound, rebound afterwards) → libplayos `found gamepad: PlayOS Virtual Gamepad
+    (/dev/input/event14)`, `controller connected`, SOUTH fire scored `score=10`, LEFT_X
+    moved the player (1920×1080 screenshot `/tmp/rog-recipe/shots/star-moved.png`, HUD
+    `score 10 best 10 lives 3`). Physical pad detection (`Microsoft X-Box 360 pad`) was
+    also observed; real physical button presses were not manually exercised.
+  - Test games/saves removed and virtual pad destroyed; physical pad restored to
+    `/dev/input/event6`.
+- **Exported SDK bundle verification** — `export-sdk-bundle.sh --target ally --version
+  0.3.50` produced `/tmp/s138-bundle/playos-sdk-0.3.50-linux-x86_64.tar.xz`
+  (`sha256 c5c44ff0f4abef3acf0a907c21d8e0acf11eeb1027e0a0d4d7bd845110fdff5c`); clean
+  extraction verification passed `doctor`, `sdk info`, `new/validate/build device+desktop`,
+  `templates` (including `raylib-recipe` es3/gl43/desktop and session), `smoke.sh` and
+  `validate-templates.sh`. The bundle script now excludes template `build-*`
+  directories from staging (local untracked build dirs had been present in the first
+  archive).
+
+**Commits:** `playos-tools` `7c6746b` (`tools: game recipes, recipe runtime template and
+procedural asset generators (S138)`), follow-ups `1e06409` (`tools: recipe runtime
+top-spawn visibility, objective logs and immediate best-score save (S138)`) and
+`ccd423e` (`tools: untrack recipe template build dirs and ignore build-* directories`);
+`playos-skills` `b8a5140` (`skills: document S138 recipes and procedural content`);
+`playos-refdistro` `412fbd8` (`refdistro: include raylib-recipe in SDK bundle templates
+(S138)`) plus the bundle-staging prune commit; this spec realignment commit;
+`playos-memorymap` STATUS/Pins commits.
+
+**Parked / not verified (still open):**
 
 - SDL3 recipe runtime, multi-frame `sprite` sheets, per-kind generator flags and recipe
   cloud fields are out of v1 scope (documented in `docs/recipes.md`/`game-recipes.md`).
-- Real controller gameplay (movement/fire/objective win/lose paths) was not exercised with
-  a physical gamepad in the headless-Weston runs (no `/dev/input` gamepad); runtime input/
-  objective mechanics are covered by code review and validator/runtime launch evidence.
-- On-Ally device run remains optional/parked; host headless-Weston `--launch --screenshot`
-  is the evidence bar. Exported bundle sanitizer/rebuild (`export-sdk-bundle.sh`) was not
-  run; `validate-templates.sh` was run against the workspace exported SDK.
+- Real physical gamepad button presses were not manually exercised on the Ally; the devd
+  virtual gamepad was attached as the primary controller and exercised the same libplayos
+  evdev/input path (movement/fire/scoring), and the physical X-Box pad was detected as
+  connected and restored afterward.
 - Golden SHA-256 generator tests ran on Linux x86_64; PNG/WAV encoders were designed for
   cross-version determinism (stored deflate, integer waveforms) but other platforms were
   not executed.
+- Real on-device long play to a natural `survive`/`clear` win (beyond the deterministic
+  test recipes) and Store/entitlement flows for recipe projects remain out of scope.
