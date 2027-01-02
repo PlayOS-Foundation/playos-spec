@@ -219,6 +219,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [169](Sprint-169.md) | Dedicated Audio Service (optional) | — ****specified 2027-01-02; implementation-ready** (Lane V Phase 4, V11; optional/feature bet, ADR-first)** |
 | [170](Sprint-170.md) | Input Service (remapping, rear buttons, gyro, multi-controller) (optional) | — ****specified 2027-01-02; implementation-ready** (Lane V Phase 4, V12; optional/feature bet, ADR-first)** |
 | [171](Sprint-171.md) | Memory-Map Housekeeping and Documentation Health | Split/trim oversized memory-map docs (`STATUS.md`, `08-gotchas.md`, `MODULES/sdk.md`), add `CONTRIBUTING.md` freshness header, fix MkDocs warnings, refresh pins/status/next-up/costs, and add docs-health CI (`check-map.sh`, `token-audit.sh`, `serve-map.sh build`) — **specified 2027-01-02; implementation-ready (Lane W; docs-only, run immediately/in parallel)** |
+| [172](Sprint-172.md) | Multi-Platform Social Footprint, Cross-Posting Pipeline and Community Channels | Official-accounts registry + `playos.dev/channels.html`, owned News page + Atom feed, multi-platform extension of the S152 pipeline (Bluesky custom-domain handle, Mastodon, X pay-per-use budget guard, Threads, YouTube, TikTok audit gate, Discord webhook), clip/thumbnail renderer, Discord/GitHub Discussions/Reddit community runbook, pillars + seeded launch calendar — **specified 2027-01-02; implementation-ready (Lane S; operator-gated on account claiming/credentials/audits and first approval; extends S152)** |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -578,17 +579,21 @@ no OS/kernel/ABI/image change, and the signed `catalog-v1` stays byte-identical
 | R10 | [150](Sprint-150.md) — Web Localization and Internationalization | **done** (2027-01-02; realigned 2027-01-02 after S149/S154 and S158) | **R1–R4, R6–R9** + S154 licenses/license strings + storefront publisher-filter/account-menu follow-up; touches `playos-foundation`, `playos-marketplace`, `playos-cloud` |
 | R11 | [158](Sprint-158.md) — Store App Display Metadata: Publisher Names, App-Level Categories and Category Vocabulary | **done** (2027-01-02; after R10/S150) | **R5 + R6 + R7 + R9** + storefront publisher-filter/account-menu follow-up (2027-01-02) and **R10/S150** (shared portal/console strings and pins); touches `playos-marketplace`, `playos-foundation`, `playos-cloud` (rehearsal/tests), `playos-spec`, `playos-memorymap` |
 
-### Lane S — PlayOSUniverse email delivery, official addresses and social presence (S151–S153)
+### Lane S — PlayOSUniverse email delivery, official addresses and social presence (S151–S153, S172)
 
-Three operator-gated growth sprints specified 2027-01-01. None changes the OS image,
-kernel, ABI or the signed `catalog-v1`: S151 is identity infrastructure, S152 is website
-tooling/content and S153 is official mail addresses/DNS plus website contacts. They can run in parallel
+Four operator-gated growth sprints: three specified 2027-01-01 (S151, S152, S153) and S172
+(multi-platform social footprint + community channels, specified 2027-01-02, extending S152).
+None changes the OS image, kernel, ABI or the signed `catalog-v1`: S151 is identity
+infrastructure, S152 is the Facebook/Instagram website tooling/content core, S172 extends that
+pipeline to the remaining social/community channels (registry, owned News feed, adapters,
+community runbook) and S153 is official mail addresses/DNS plus website contacts. They can run in parallel
 with the optional SDK track with one dependency: S153 follows S151 (SES domain/DKIM/MAIL
-FROM/DMARC records must exist before the DNS move); S151/S153 touch `playos-cloud`; S152/S153
-add paths in `playos-foundation`. **Lane R and S150 are complete (2027-01-02), so shared
-site/checker/i18n files are free** — S152/S153 must add `en`/`de` keys to the S150 locale
+FROM/DMARC records must exist before the DNS move); S151/S153 touch `playos-cloud`; S152/S153/S172
+add paths in `playos-foundation`; **S172 depends on S152-T2..T5** (same pipeline files). **Lane R and S150 are complete (2027-01-02), so shared
+site/checker/i18n files are free** — S152/S153/S172 must add `en`/`de` keys to the S150 locale
 files and pass both `i18n-check.py` checkers. Each sprint has human owner steps (AWS SES/DNS;
-Meta Business portfolio/Pages/App Review/token; Cloudflare nameservers/routing + Send-as) and
+Meta Business portfolio/Pages/App Review/token; Cloudflare nameservers/routing + Send-as;
+account claiming/Bluesky `_atproto` DNS TXT/platform audits) and
 local/read-only rehearsals so code can land before credentials exist.
 
 | Order | Sprint | Status | Depends on |
@@ -596,6 +601,7 @@ local/read-only rehearsals so code can land before credentials exist.
 | S1 | [151](Sprint-151.md) — Amazon SES Email Delivery, Verification and Password Reset | **specified** (2027-01-01; implementation-ready; operator-gated on AWS SES/DNS/SMTP credentials) | S103/S120 identity stack + S141/S144 auth pages; touches `playos-cloud`, `playos-spec`, `playos-memorymap` |
 | S2 | [152](Sprint-152.md) — Facebook and Instagram Presence and Content Pipeline | **specified** (2027-01-01; implementation-ready; operator-gated on Meta assets/token and first approval) | S141/S143/S144 site assets + S148 media tooling + S150 i18n (all done/available); touches `playos-foundation`, `playos-spec`, `playos-memorymap` |
 | S3 | [153](Sprint-153.md) — Official playos.dev Email Addresses, Mail DNS and Website Contacts | **specified** (2027-01-01; implementation-ready; operator-gated on Cloudflare/SES credentials + DNS) | S151 (SES DKIM/MAIL FROM/DMARC + SMTP); S141/S144 site trust/footer pages + S150 i18n (done); parallel-safe with S152; touches `playos-cloud`, `playos-foundation`, `playos-spec`, `playos-memorymap` |
+| S4 | [172](Sprint-172.md) — Multi-Platform Social Footprint, Cross-Posting Pipeline and Community Channels | **specified** (2027-01-02; implementation-ready; operator-gated on account claiming/credentials/audits and first approval) | **S152-T2..T5** (pipeline core; same wave), S150 i18n + S148 media + S154 brand (done), S153 contacts (when landed); touches `playos-foundation`, `playos-spec`, `playos-memorymap` |
 
 ### Lane T — Licensing, legal entity and third-party compliance (S154–S156)
 
@@ -704,19 +710,20 @@ credentials/legal steps arrive.
 | 5 | [155](Sprint-155.md) — Legal Entity, IP and Trademark Ownership, and Monetization Readiness | Lane T (legal) | **specified, implementation-ready**; operator/legal-gated on Cyprus company, IP assignment, trademark filing, legal review | S154 license stack landed; incorporation can start immediately; gates S156/S157; legal-page edits unblocked after S150 |
 | 6 | [156](Sprint-156.md) — Donations, Sponsorships and Community Funding | Lane T (funding) | **specified, implementation-ready**; operator/legal-gated on funding route/platform KYC/accountant/legal wording | after S155 (entity/legal register) + S154 (licensing/brand) + S153 contacts; adds `support.html`, `.github/FUNDING.yml`, policies |
 | 7 | [157](Sprint-157.md) — Device Compatibility Registry, Porting Kit and Certification Framework | Lane U (devices) | **specified, implementation-ready**; operator/legal/brand-gated on tier/mark approval, trademark filing, agreement/legal review | after S155 (trademark/entity/legal policy), S154–S156, S153 contacts; registry/porting kit/`playos device check` code can start early, final Verified/Certified marks after S155 |
+| 8 | [172](Sprint-172.md) — Multi-Platform Social Footprint, Cross-Posting Pipeline and Community Channels | Lane S (social/community) | **specified, implementation-ready**; operator-gated on account claiming/credentials/audits + first approval | after S152-T2..T5 (pipeline core; then adapters, registry, News feed, community runbook); shared site files free after S150 — add `en`/`de` i18n keys; S153 contacts used in bios/reporting |
 
 **Strict single-owner order (from 2027-01-02):** **Lane V:** S131 → S159 → S160 → S161 → S162
 → S163 → S164 → S165 → S166 → S167 → S168 → *(optional S169 → S170)*; **Lane W housekeeping:**
 S171 is done (2027-01-02); **operator/legal-gated
-Lane S/T/U:** S151 → S153 → S152 → S155 → S156 → S157 (runs in parallel with Lane V where
+Lane S/T/U:** S151 → S153 → S152 → S172 → S155 → S156 → S157 (runs in parallel with Lane V where
 owners/credentials/legal steps allow).
 
 **Parallel-safe waves (multiple owners/sessions):**
 
-- **Wave A — identity/site code (no blocker for code tasks):** S151 → S153 code, S152 code,
-  optional S131. Shared `playos-foundation`/`playos-cloud` edits coordinate with the S150
+- **Wave A — identity/site code (no blocker for code tasks):** S151 → S153 code, S152 code →
+  S172 code, optional S131. Shared `playos-foundation`/`playos-cloud` edits coordinate with the S150
   i18n checkers (`tools/i18n-check.py`, `web/tools/i18n-check.py`); live enablement waits on
-  AWS SES/DNS, Cloudflare DNS and Meta approval.
+  AWS SES/DNS, Cloudflare DNS, Meta approval and account claiming/platform audits.
 - **Wave B — legal/entity (operator/legal steps start immediately):** S155 incorporation, IP
   assignment, domain/account ownership and trademark filings can run in parallel with Wave A;
   its website/legal-register tasks wait only for the legal inputs and S154 (done).
