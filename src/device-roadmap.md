@@ -1,6 +1,7 @@
 # PlayOS Device Market and Support Roadmap
 
-> **Status:** research/roadmap — 2027-01-02 (market snapshot Jan 2027). Companion to
+> **Status:** research/roadmap — 2027-01-02 (market snapshot Jan 2027; value-based
+> prioritisation added 2027-01-02). Companion to
 > [Supported Hardware Matrix](hardware-matrix.md), [Device Profiles](device-profiles.md) and
 > [Sprint 157](sprints/Sprint-157.md) (tiered registry + porting kit + certification).
 > This document is strategy and prioritisation; the executable work packages are S157 and
@@ -112,7 +113,8 @@ listed in the S157 registry at its honest tier.
 ## 4. Device inventory (x86_64)
 
 Legend — **SoC** = APU/CPU family; **PlayOS delta** = work beyond a device profile;
-**Wave / tier**: W0 = now, W1–W5 as in §5; *C* = community-support target, *V* = PlayOS
+**Wave / tier**: W0–W5 as in §6, **W-P** = continuous parallel community track; *C* =
+community-support target, *V* = PlayOS
 Verified target, *Cert* = PlayOS Certified candidate (OEM-gated). Specs are as published
 by vendors/press at Jan 2027; confirm at bring-up where marked *TBC*.
 
@@ -124,8 +126,8 @@ by vendors/press at Jan 2027; confirm at bring-up where marked *TBC*.
 | **ASUS ROG Ally X RC72LA (2024)** | Z1 Extreme · RDNA3 12 CU | 24 GB LPDDR5X-7500 · 7" 1080p 120 Hz · 80 Wh, M.2 2280 | DMI ID + battery/TDP tables/EC differences (same vendor stack); likely a profile-only delta with one kernel quirk pass | **W0 · V** |
 | **ASUS ROG Xbox Ally (2025)** | Ryzen Z2 A (Zen2 4c/8t + RDNA2 8 CU) · entry tier | 16 GB LPDDR5 · 7" 1080p 120 Hz · 60 Wh | ASUS EC/WMI reuse; different APU (RDNA2/`amdgpu` already); Z2 A package/PMF table; Xbox button layout aliases; audio codec check | **W0 · V** |
 | **ASUS ROG Xbox Ally X (2025)** | Ryzen AI Z2 Extreme (Zen5 + RDNA3.5 16 CU) | 24 GB LPDDR5X · 7" 1080p 120 Hz · 80 Wh | new APU support (kernel 7.4/Mesa ok per ecosystem), PMF/TDP tables, Xbox layout aliases, audio/Wi-Fi check | **W0 · V · Cert candidate** |
-| **ASUS ROG Xbox Ally X20 (2026)** | Z2 Extreme class (same performance class as Ally X per reviews; *APU/OLED panel TBC*) | 24 GB+ · **OLED** (larger) · ~same battery · TMR sticks | OLED panel + HDR/VRR path, new DMI/EC, TMR-stick deadzones in profile, firmware | **W0/W1 · V** |
-| *ASUS ROG Flow Z13 (2025)* | Ryzen AI Max+ 395 (Strix Halo) tablet | 13" LPDDR5X | not a handheld — treat with desktop/tablet wave (W3+) | W3+ · C |
+| **ASUS ROG Xbox Ally X20 (2026)** | Z2 Extreme class (same performance class as Ally X per reviews; *APU/OLED panel TBC*) | 24 GB+ · **OLED** (larger) · ~same battery · TMR sticks | OLED panel + HDR/VRR path, new DMI/EC, TMR-stick deadzones in profile, firmware | **W0 · V** |
+| *ASUS ROG Flow Z13 (2025)* | Ryzen AI Max+ 395 (Strix Halo) tablet | 13" LPDDR5X | not a handheld — desktop/tablet path | W-P/watchlist · C |
 
 ### 4.2 Lenovo Legion Go family (AMD; Wave 1 — SteamOS-validated hardware)
 
@@ -140,7 +142,7 @@ by vendors/press at Jan 2027; confirm at bring-up where marked *TBC*.
 
 | Device (year) | SoC / GPU | Memory · Display · Battery | PlayOS delta | Wave / tier |
 |---|---|---|---|---|
-| **MSI Claw A8 (2025/2026)** | Ryzen Z2 Extreme · RDNA3.5 16 CU | 24 GB · 8" 1200p 120 Hz · 80 Wh | Z2 Extreme reuse; MSI EC/WMI (TDP/fan/charge), audio, Wi-Fi, button aliases | **W1 · V** |
+| **MSI Claw A8 (2025/2026)** | Ryzen Z2 Extreme · RDNA3.5 16 CU | 24 GB · 8" 1200p 120 Hz · 80 Wh | Z2 Extreme reuse; MSI EC/WMI (TDP/fan/charge), audio, Wi-Fi, button aliases | **W2 · V** |
 | **MSI Claw 8 AI+ (2025)** | Core Ultra 7 258V (Lunar Lake) · Arc 140V (Xe2, 8 Xe cores) | 32 GB LPDDR5X · 8" 1200p 120 Hz VRR · 80 Wh | Intel platform path: `xe` DRM, Mesa Xe2, Intel SOF audio, Intel Wi-Fi 7, MSI WMI, Thunderbolt 4 | **W4 · V** |
 | **MSI Claw 7 AI+ (2025)** | Core Ultra 7 258V | 16/32 GB · 7" 1080p 120 Hz | same as Claw 8 AI+ (profile delta) | **W4 · C/V** |
 | **MSI Claw A1M (2024)** | Core Ultra 5 135H / 7 155H (Meteor Lake) · Arc Alchemist 8 Xe | 16 GB LPDDR5-6400 · 7" 1080p 120 Hz · 53 Wh | older Intel path (`i915` vs `xe`), Meteor Lake graphics, SOF audio, Killer BE1750 Wi-Fi 7 | **W4 · C** (low priority) |
@@ -150,17 +152,17 @@ by vendors/press at Jan 2027; confirm at bring-up where marked *TBC*.
 
 | Device (year) | SoC / GPU | Memory · Display · Battery | PlayOS delta | Wave / tier |
 |---|---|---|---|---|
-| **Acer Nitro Blaze 7 (2024)** | Ryzen 7 8840HS · RDNA3 12 CU | 16 GB · 7" 1080p 144 Hz | 8840U-class (W2 APU) + Acer WMI/EC + audio/Wi-Fi quirks | W2 · C |
-| **Acer Nitro Blaze 8 / Blaze 11 (2025)** | Ryzen Z2 Extreme (Blaze 8) / 8840HS-or-Z2E (Blaze 11, *TBC*) | 8.8" 1600p 144 Hz / 10.95" 2560×1600 120 Hz | Acer WMI + big-display scaling (shell uses fractions), audio, input | **W1/W2 · V (8), C (11)** |
+| **Acer Nitro Blaze 7 (2024)** | Ryzen 7 8840HS · RDNA3 12 CU | 16 GB · 7" 1080p 144 Hz | 8840U-class + Acer WMI/EC + audio/Wi-Fi quirks | **W2 · C** |
+| **Acer Nitro Blaze 8 / Blaze 11 (2025)** | Ryzen Z2 Extreme (Blaze 8) / 8840HS-or-Z2E (Blaze 11, *TBC*) | 8.8" 1600p 144 Hz / 10.95" 2560×1600 120 Hz | Acer WMI + big-display scaling (shell uses fractions), audio, input | **W2 · V (8), C (11)** |
 | **Acer Predator Atlas 8 / Atlas 8 Extreme (Oct 2026)** | **Intel Arc G3 / Arc G3 Extreme** | 16–32 GB · 8" · 60/80 Wh · TMR sticks · dual-mode triggers | new Intel handheld platform: `xe` (Arc G3), Mesa 26.x, Intel audio/Wi-Fi, Acer WMI, TMR stick profile, dual-mode trigger mapping | **W4 · V** |
 
 ### 4.5 Valve (Wave 5 — community-first, distinct OS baseline)
 
 | Device (year) | SoC / GPU | Memory · Display · Battery | PlayOS delta | Wave / tier |
 |---|---|---|---|---|
-| **Steam Deck LCD (2022)** | "Aerith" Zen2 4c/8t + RDNA2 8 CU | 16 GB LPDDR5 · 7" 1280×800 60 Hz · 40 Wh | amdgpu RDNA2, `hid-steam` controller, panel/backlight, fan/thermal, Wi-Fi; no SteamOS stack | **W5 · C** |
-| **Steam Deck OLED (2023)** | "Sephiroth" 6 nm | 16 GB LPDDR5X · 7.4" 1280×800 90 Hz HDR OLED · 50 Wh · Wi-Fi 6E | OLED/HDR + 90 Hz mode, Wi-Fi 6E, `hid-steam` | **W5 · C** |
-| **Steam Machine (Valve, Jun 2026)** | AMD Zen 4 6c + RDNA3 dGPU, SteamOS | console desktop form factor | discrete-AMD desktop path (see W3+/§4.7), no handheld battery/TDP/EC | W5 · C/V |
+| **Steam Deck LCD (2022)** | "Aerith" Zen2 4c/8t + RDNA2 8 CU | 16 GB LPDDR5 · 7" 1280×800 60 Hz · 40 Wh | amdgpu RDNA2, `hid-steam` controller, panel/backlight, fan/thermal, Wi-Fi; no SteamOS stack | **W3 · C** |
+| **Steam Deck OLED (2023)** | "Sephiroth" 6 nm | 16 GB LPDDR5X · 7.4" 1280×800 90 Hz HDR OLED · 50 Wh · Wi-Fi 6E | OLED/HDR + 90 Hz mode, Wi-Fi 6E, `hid-steam` | **W3 · C** |
+| **Steam Machine (Valve, Jun 2026)** | AMD Zen 4 6c + RDNA3 dGPU, SteamOS | console desktop form factor | discrete-AMD desktop path (see W5/§4.7), no handheld battery/TDP/EC | W5 · C/V |
 | *Steam Deck 2* (not released; rumoured Zen 6/RDNA 5, 2027–2028) | — | — | watchlist; add when shipping | watchlist |
 | *Steam Frame (VR, Dec 2026)* | — | — | out of scope (VR) | out |
 
@@ -174,13 +176,13 @@ registry is the canonical list):
 
 | Family / vendor | Representative devices (year) | SoC / GPU | Wave / tier |
 |---|---|---|---|
-| **Ayaneo** | Ayaneo 2/2S (2022–23, 6800U/7840U), Geek/Geek 1S (2023), Air/Air Plus/Air 1S (2022–23, 5560U–7840U), Slide (2023, 7840U), Flip DS/Flip KB (2024, 7840U dual-screen/clamshell), Kun (2023–24, 7840U/HX 370), Next Lite (2024, 4500U budget), **Ayaneo 3 (2024–25, Ryzen AI 9 HX 370, modular controllers, HDR OLED)**, Next 2 (*TBC*) | RDNA2/RDNA3/RDNA3.5 | W2 · C (Ayaneo 3: V candidate) |
-| **GPD** | Win 4 (2023, 6800U/7840U), Win Mini (2023–24, 7840U/8840U clamshell), Win Max 2 (2024, 8840U 10.1"), **Win 5 (2025–26, Ryzen AI Max+ 395)**, **Win Max 3 (Jul 2026, Ryzen AI Max+ 395/388, 9.06" 165 Hz)** | RDNA2/RDNA3/RDNA3.5/Strix Halo | W2 · C (Win 5/Max 3: W3 · C/V) |
-| **OneXPlayer / One-Netbook** | OneXPlayer 2/2 Pro (2023, 6800U/7840U 8.4"), X1 (2024, 8840U/155H 10.95"), X1 Mini (2024, 8840U), F1 / F1 Pro (2024–25, 8840U/HX 370 OLED), X1 Pro (2025, HX 370), G1 (2025, mini laptop), **OneXFly Apex (2026, high-power Strix Halo-class)**, **OneXPlayer 3 (Jun–Jul 2026, Intel Arc G3 Extreme, 3-in-1)**, OneXPlayer X2 Mini Pro (2026) | AMD + Intel | W2 · C (HX 370/Strix Halo), **W4 · V (OneXPlayer 3, Intel)** |
-| **AOKZOE** | A1/A1 Pro (2022–23, 6800U/7840U), A2 (2024, 8840U), **A1X (2025, HX 370)** | RDNA3/RDNA3.5 | W2 · C |
+| **Ayaneo** | Ayaneo 2/2S (2022–23, 6800U/7840U), Geek/Geek 1S (2023), Air/Air Plus/Air 1S (2022–23, 5560U–7840U), Slide (2023, 7840U), Flip DS/Flip KB (2024, 7840U dual-screen/clamshell), Kun (2023–24, 7840U/HX 370), Next Lite (2024, 4500U budget), **Ayaneo 3 (2024–25, Ryzen AI 9 HX 370, modular controllers, HDR OLED)**, Next 2 (*TBC*) | RDNA2/RDNA3/RDNA3.5 | **W-P · C** (Ayaneo 3: W-P · V candidate) |
+| **GPD** | Win 4 (2023, 6800U/7840U), Win Mini (2023–24, 7840U/8840U clamshell), Win Max 2 (2024, 8840U 10.1"), **Win 5 (2025–26, Ryzen AI Max+ 395)**, **Win Max 3 (Jul 2026, Ryzen AI Max+ 395/388, 9.06" 165 Hz)** | RDNA2/RDNA3/RDNA3.5/Strix Halo | **W-P · C** (Win 5/Max 3: W-P · C/V) |
+| **OneXPlayer / One-Netbook** | OneXPlayer 2/2 Pro (2023, 6800U/7840U 8.4"), X1 (2024, 8840U/155H 10.95"), X1 Mini (2024, 8840U), F1 / F1 Pro (2024–25, 8840U/HX 370 OLED), X1 Pro (2025, HX 370), G1 (2025, mini laptop), **OneXFly Apex (2026, high-power Strix Halo-class)**, **OneXPlayer 3 (Jun–Jul 2026, Intel Arc G3 Extreme, 3-in-1)**, OneXPlayer X2 Mini Pro (2026) | AMD + Intel | **W-P · C** (HX 370/Strix Halo), **W4 · V (OneXPlayer 3, Intel)** |
+| **AOKZOE** | A1/A1 Pro (2022–23, 6800U/7840U), A2 (2024, 8840U), **A1X (2025, HX 370)** | RDNA3/RDNA3.5 | **W-P · C** |
 | **Zotac** | Zone (2024, Ryzen 7 8840U, 7" AMOLED 120 Hz, dual trackpads) | RDNA3 | W2 · C |
-| **Tecno** | Pocket Go (2024, 8840U) | RDNA3 | W2 · C |
-| **Legacy/budget** | Anbernic Win600 (2022, Athlon/3020e), Ayaneo Next Lite (4500U) | old Vega | W2 · C only if demand; low priority |
+| **Tecno** | Pocket Go (2024, 8840U) | RDNA3 | **W-P · C** |
+| **Legacy/budget** | Anbernic Win600 (2022, Athlon/3020e), Ayaneo Next Lite (4500U) | old Vega | **W-P · C** only if demand; low priority |
 
 **Cross-family notes:** these devices usually differ only in EC namespace/WMI, audio
 codec/amp, Wi-Fi/BT part, panel (some OLED, some portrait/rotated) and button aliases —
@@ -193,105 +195,215 @@ evidence from an owned/borrowed unit. Strix Halo (AI Max+ 395/388) is a distinct
 
 | Class | Examples | Status | Wave / tier |
 |---|---|---|---|
-| **Intel PC (iGPU)** | ASUS ZenBook UX530 (S13 target), other Intel iGPU laptops/mini PCs | target builds in CI; on-device validation pending | W3 · C |
-| **AMD desktop/mini PC (amdgpu)** | Ryzen APUs, AMD dGPUs (RDNA2–4) | generic AMD desktop image path (`amdgpu` only; no handheld EC) | W3 · C |
-| **NVIDIA dGPU** | Any laptop/desktop with RTX 30/40/50 series | **not supported** — PlayOS binds no NVIDIA driver today (S13 disables nouveau/NVIDIA on Intel config); open kernel module + userspace path is a platform decision (ADR needed) | W4+/platform decision |
+| **Intel PC (iGPU)** | ASUS ZenBook UX530 (S13 target), other Intel iGPU laptops/mini PCs | target builds in CI; on-device validation pending | **W2 · C** |
+| **AMD desktop/mini PC (amdgpu)** | Ryzen APUs, AMD dGPUs (RDNA2–4) | generic AMD desktop image path (`amdgpu` only; no handheld EC) | **W2 · C** |
+| **NVIDIA dGPU** | Any laptop/desktop with RTX 30/40/50 series | **not supported** — PlayOS binds no NVIDIA driver today (S13 disables nouveau/NVIDIA on Intel config); open kernel module + userspace path is a platform decision (ADR needed) | **W5 · decision** |
 | **Console-form-factor PC** | Valve Steam Machine (Jun 2026), mini-PCs | see W5; desktop console experience is a PlayOS fit (controller-first boot) | W5 · C/V |
 
 ---
 
-## 5. Phased roadmap
+## 5. Value-added prioritisation model
 
-Priority logic: **(1) reuse of the existing ASUS bring-up → (2) upstream-SteamOS-clean AMD
-→ (3) generic AMD community platform → (4) Intel platform → (5) Valve/Steam Deck and
-discrete-GPU PCs**. Each wave ends with S157 registry entries at honest tiers and refreshed
-[Supported Hardware Matrix](hardware-matrix.md) / `playos.dev/devices`.
+Engineering reuse alone is necessary but not sufficient: PlayOS should spend limited
+device-lab time where support creates the most value — owner reach, Store/SDK growth, OEM
+credibility and fulfilled public promises — per sprint of effort. Every device family is
+scored 1–5 on six weighted criteria; the scores are relative estimates for ordering and are
+revisited quarterly (next review 2027-04).
 
-### Wave 0 — ASUS ROG / Xbox Ally family (now → 2027 Q1; 3–5 sprints)
+| Criterion | Weight | What a 5 looks like |
+|---|---:|---|
+| Player reach / installed base | 25% | large, growing owner cohort with retail presence and an active install base |
+| Effort efficiency / reuse | 25% | near-zero new bring-up — same vendor stack/APU, profile-only delta (the inverse of effort; 1 = multi-sprint platform work) |
+| Store & SDK value | 15% | owners buy/install games, publishers care, developers target the device |
+| OEM / strategic value | 15% | vendor open to a Certified relationship, flagship or console brand, retail volume |
+| Upstream readiness & risk | 10% | kernel 7.4 / Mesa / SteamOS / community support already lands; hardware-access risk low |
+| Momentum / community visibility | 10% | recent launch, press/community buzz, word-of-mouth reach |
 
-Targets: ROG Ally (already validated), **ROG Ally X**, **ROG Xbox Ally**, **ROG Xbox Ally
-X**, **ROG Xbox Ally X20**.
+- **Value** = weighted score (0–5).
+- **Value/sprint** = Value ÷ estimated sprints (ROI) — the **primary ordering key**; ties go
+  to the higher absolute Value, with a floor that keeps low-reach devices behind mainstream
+  ones of comparable value.
+- **Effort** estimates are the same ones used in §7 (one agent + unit + on-device time).
 
-- **Reuse:** ASUS EC/WMI (`asus-armoury`), ALC294/CS35L41 audio path, MediaTek/Intel Wi-Fi,
-  `xpad` controller, existing Ally quirks. Most of the work is DMI identification,
-  per-SKU tables (battery/TDP/charge limit, fan curves), Xbox button aliases (Xbox/View/
-  Menu/Armoury/Command Center), new-APU PMF tables (Z2 A, Z2 Extreme) and the X20 OLED/HDR
-  panel mode.
-- **Deliverables:** profiles (`rog-ally-x`, `rog-xbox-ally`, `rog-xbox-ally-x`,
-  `rog-xbox-ally-x20`), image target/variant mapping, S157 registry entries + `playos
-  device check` evidence on owned units, S157 Verified where evidence exists; X20 needs a
-  unit or a community contributor.
-- **Business:** the Xbox Ally family is the biggest new console-branded handheld cohort;
-  close to an ASUS OEM conversation once Verified evidence exists (S157/S155).
+### 5.1 Scoring table (2027-01-02)
 
-### Wave 1 — SteamOS-class AMD handhelds (2027 Q1–Q2; 4–6 sprints)
+| Rank | Device / family | Reach | Reuse | Store/SDK | OEM | Ready | Momentum | **Value** | Sprints | **Value/sprint** | Wave |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 1 | **ROG Xbox Ally / Ally X** (2025) | 5 | 4 | 4 | 5 | 4 | 5 | **4.50** | 2.5 | 1.80 | W0 |
+| 2 | **ROG Xbox Ally X20** (2026) | 3 | 4 | 4 | 5 | 4 | 5 | **4.00** | 2 | 2.00 | W0 |
+| 2 | **Lenovo Legion Go S** (2025) | 4 | 4 | 3 | 5 | 5 | 3 | **4.00** | 2.5 | 1.60 | W1 |
+| 2 | **Lenovo Legion Go 2** (2025/26) | 4 | 3 | 4 | 5 | 5 | 4 | **4.00** | 3 | 1.33 | W1 |
+| 5 | **ROG Ally X** (2024) | 3 | 5 | 3 | 4 | 5 | 2 | **3.75** | 1 | **3.75** | W0 |
+| 6 | **Valve Steam Deck LCD/OLED** | 5 | 3 | 2 | 2 | 5 | 5 | **3.60** | 3 | 1.20 | W3 |
+| 7 | **MSI Claw A8** (AMD Z2 Extreme) | 3 | 4 | 3 | 4 | 4 | 3 | **3.50** | 2.5 | 1.40 | W2 |
+| 8 | **Intel PC + generic AMD desktop** (S13 finish) | 4 | 4 | 4 | 1 | 3 | 2 | **3.25** | 3 | 1.08 | W2 |
+| 9 | **Lenovo Legion Go** (2023) | 3 | 3 | 3 | 4 | 4 | 2 | **3.15** | 3 | 1.05 | W1 |
+| 9 | **Acer Predator Atlas 8 / Extreme** (Intel Arc G3) | 3 | 2 | 4 | 4 | 2 | 5 | **3.15** | 6 | 0.53 | W4 |
+| 11 | **MSI Claw 8 AI+ / 7 AI+ / 8 EX AI+** (Intel) | 3 | 2 | 4 | 4 | 2 | 4 | **3.05** | 6 | 0.51 | W4 |
+| 11 | **Steam Machine** (Valve, 2026) | 3 | 3 | 3 | 2 | 4 | 4 | **3.05** | 3 | 1.02 | W5 |
+| 13 | **NVIDIA dGPU PCs** | 5 | 1 | 5 | 2 | 1 | 3 | **2.95** | 5+ | 0.59 | W5 |
+| 14 | **Acer Nitro Blaze 8 / 11 / 7** | 2 | 3 | 3 | 4 | 3 | 2 | **2.80** | 3 | 0.93 | W2 |
+| 15 | **Boutique AMD** (Ayaneo/GPD/OneXPlayer/AOKZOE/Zotac) | 2 | 4 | 2 | 1 | 4 | 3 | **2.65** | 0.5–1 each | 2.65–5.30/profile | W-P |
+| 16 | **OneXPlayer 3** (Intel Arc G3 Extreme) | 2 | 2 | 2 | 2 | 2 | 3 | **2.10** | 6 | 0.35 | W4 |
 
-Targets: **Lenovo Legion Go S**, **Legion Go 2**, **Legion Go**, **MSI Claw A8**, **Acer
-Nitro Blaze 8** (and Blaze 11 as profile).
+### 5.2 What the value lens changes versus the engineering-first order
 
-- **Why first:** Valve/Lenovo already enabled these in Linux (SteamOS on Legion Go S and
-  Go 2), so kernel 7.4 + Mesa 26.x should drive them; the new work is Lenovo/MSI/Acer
-  WMI/EC (TDP, fan, charge limit), detachable-controller input and trackpad for Legion Go,
-  OLED/VRR panels, audio and suspend quirks.
-- **Deliverables:** vendor quirk modules + profiles; Verified evidence for at least Legion
-  Go S/Go 2 and Claw A8; registry + devices page.
-- **Reuse:** Z2 Extreme from Wave 0; generic AMD AMD64 image.
+1. **ASUS family stays first, reordered by ROI:** ROG Ally X (3.75/sprint for 1 sprint) is
+   the cheapest high-value win, then ROG Xbox Ally / Ally X (highest absolute value, 4.50),
+   then Ally X20 (4.00, newest momentum).
+2. **Lenovo Legion family becomes W1** (Go S → Go 2 → Go): 4.00/4.00/3.15 absolute value
+   with SteamOS-proven upstream support and the strongest OEM/Certified relationship path.
+3. **Steam Deck moves up from the engineering-first tail (was W5) to W3:** it has the single
+   largest reach of any device (5) and is cheap (3 sprints) — high value, with the
+   documented product gap (no Steam client) and third-party trademark rules.
+4. **The desktop promise joins W2:** finishing Intel PC validation (S13) + a generic AMD
+   desktop image (3.25 value, 3 sprints) delivers the public "Intel PCs with AMD and NVIDIA
+   GPUs" claim for AMD/Intel without waiting for NVIDIA.
+5. **Intel handhelds remain W4, gated:** Atlas 8 (3.15) and Claw 8 AI+ (3.05) are valuable,
+   but the ~6-sprint Intel platform bring-up halves their ROI and Arc G3 is a brand-new
+   2026 SoC — wait for upstream readiness before committing.
+6. **NVIDIA stays W5 (decision):** the biggest reach (5) and Store/SDK value (5) but the
+   worst readiness (1) and reuse (1) — an ADR and platform decision first.
+7. **Boutique AMD becomes a continuous parallel community track (W-P), not a serial wave:**
+   per-profile ROI is the highest in the table (0.5–1 sprint for value ~2.65) but absolute
+   value is low (OEM 1). A generic AMD image + DMI detection + community profiles keeps it
+   cheap alongside the waves.
 
-### Wave 2 — Boutique AMD handhelds, community-first (2027 Q2–Q3; 4–6 sprints + community)
+### 5.3 Value-added levers (make each supported device worth more)
 
-Targets: **Ayaneo 3**, **GPD Win 5 / Win Mini / Win Max**, **OneXPlayer X1 Pro / F1 Pro /
-OneXFly Apex**, **AOKZOE A1X/A2**, **Zotac Zone**, **Acer Nitro Blaze 7**, Ayaneo legacy
-(2/Geek/Air/Slide/Flip), GPD Win 4.
-
-- **Strategy:** ship a **generic AMD handheld image** with DMI detection + profile
-  auto-selection + an S89 quirk layer, then accept community profiles (S157 Community tier)
-  and spend PlayOS Verified effort only on devices with real user demand or donated units.
-  Strix Halo (Win 5, Win Max 3, OneXFly Apex, Ayaneo HX 370) gets a dedicated APU validation
-  pass (kernel 7.4 amdgpu, Mesa, TDP controls).
-- **Deliverables:** generic image/defconfig + detection; profile template; quirk recipes
-  per vendor (EC namespace, audio amp, Wi-Fi, panel rotation); community submission guide
-  (S157 porting kit); registry entries with honest `community` tier.
-
-### Wave 3 — Intel PC / AMD discrete-GPU desktop track (2027 Q2–Q3; 3–5 sprints)
-
-Targets: finish **Intel PC** validation (ASUS ZenBook UX530 / S13), generic **AMD desktop
-and mini-PC** image, and the **NVIDIA decision** (open kernel module + userspace + ADR, or
-explicit "unsupported" statement on `playos.dev`).
-
-- **Deliverables:** refreshed hardware matrix, Intel/AMD desktop targets, ADR for NVIDIA,
-  desktop-session/Steam-Machine-class console experience evaluation (links to S20 parked
-  browser/media and S135 desktop session).
-
-### Wave 4 — Intel handhelds (2027 Q3–Q4; 5–8 sprints)
-
-Targets: **MSI Claw 8 AI+ / Claw 7 AI+** (Lunar Lake, Arc 140V), **MSI Claw 8 EX AI+**,
-**Acer Predator Atlas 8 / Atlas 8 Extreme** (Intel Arc G3/G3 Extreme, Oct 2026),
-**OneXPlayer 3** (Arc G3 Extreme), **MSI Claw A1M** (Meteor Lake, community).
-
-- **Prerequisites:** Intel graphics (`xe` DRM + Mesa Xe2/Arc G3), Intel SOF audio, Intel
-  Wi-Fi/BT firmware, Intel PMF/TDP via vendor WMI (MSI/Acer), TMR-stick and dual-mode
-  trigger mapping in profiles. This is a platform bring-up, not a device-by-device port;
-  start from the S13 Intel PC target and kernel 7.4 + Mesa 26.x.
-- **Risk:** Arc G3 is a brand-new 2026 Intel handheld SoC — confirm kernel/Mesa readiness
-  on 7.4 before committing; if upstream is late, mark the devices `community`/`parked` and
-  re-evaluate in Q4 2027.
-
-### Wave 5 — Valve Steam Deck and console PCs (2027 Q4+; 3–4 sprints, community-first)
-
-Targets: **Steam Deck OLED / LCD**, **Steam Machine** (desktop console), Steam Deck 2
-watchlist.
-
-- **Why late:** Steam Deck ships SteamOS (a competing console OS); users replacing SteamOS
-  are a smaller, technically motivated audience. The port itself is attractive (`amdgpu`
-  Van Gogh, `hid-steam` controller, standard panel/Wi-Fi/fan quirks), so treat it as a
-  **community tier** showcase that demonstrates PlayOS is hardware-agnostic, not a
-  first-party priority.
-- **Steam Machine** exercises the discrete-AMD desktop path and the console-form-factor
-  experience; candidate for a PlayOS Verified/desktop experiment after Wave 3/4.
+- **First-boot account + Store attach:** a verified device profile unlocks Store catalog
+  recommendations and PlayOSUniverse onboarding for that hardware (S24/S101/S127).
+- **Device-aware Store/SDK:** `playos device check` and registry capability data let the
+  Store and SDK surface "PlayOS Verified" hardware and let publishers state compatibility —
+  value returned to OEMs and players.
+- **Per-device install guide + `playos.dev/devices`:** generated page per verified device
+  (spec, install steps, known quirks) lowers the barrier for non-technical owners and turns
+  reach into installs.
+- **OEM co-marketing and the Certified badge (S157/S155):** the only lever that creates
+  partner revenue and retail/preload interest; needs Verified evidence first.
+- **Launch-week awareness (S172):** an approved device wave gets a News entry and social
+  posts (human-approved, no auto-publish) — turns device support into an audience moment
+  (Xbox Ally X, Legion Go 2 SteamOS, Steam Deck community port).
+- **Hardware-lab ROI:** buy/borrow/donate each unit once; community profiles substitute for
+  units where evidence is solid (S157 Community tier), keeping cost per supported device low.
 
 ---
 
-## 6. What each device bring-up costs (checklist)
+## 6. Value-ordered phased roadmap
+
+Ordering follows §5 (value/sprint, then absolute value, with mainstream floor). Each wave
+ends with S157 registry entries at honest tiers and a refreshed
+[Supported Hardware Matrix](hardware-matrix.md) / `playos.dev/devices`.
+
+### Wave 0 — Complete the ASUS ROG / Xbox Ally family (now → 2027 Q1; 4–5 sprints)
+
+Targets, in order: **ROG Ally X** (1 sprint, ROI 3.75), **ROG Xbox Ally** + **ROG Xbox Ally
+X** (2–3 sprints, value 4.50), **ROG Xbox Ally X20** (2 sprints, value 4.00). ROG Ally
+(2023) is already validated.
+
+- **Reuse:** ASUS EC/WMI (`asus-armoury`), ALC294/CS35L41 audio, MediaTek/Intel Wi-Fi,
+  `xpad`, existing Ally quirks. Work is DMI identification, per-SKU battery/TDP/charge-limit
+  and fan tables, Xbox button aliases, new-APU PMF tables (Z2 A, Z2 Extreme) and the X20
+  OLED/HDR panel mode.
+- **Deliverables:** profiles (`rog-ally-x`, `rog-xbox-ally`, `rog-xbox-ally-x`,
+  `rog-xbox-ally-x20`), image variant mapping, S157 registry entries + `playos device
+  check` evidence on owned units, Verified tiers where evidence exists; X20 needs a unit or
+  a community contributor.
+- **Value:** highest absolute value (console-branded 2025/2026 cohort) at the lowest cost;
+  the fastest route to an ASUS OEM conversation once Verified evidence exists (S157/S155).
+
+### Wave 1 — Lenovo Legion family (2027 Q1–Q2; 5–6 sprints)
+
+Targets, in order: **Legion Go S** (value 4.00, SteamOS SKU → upstream-clean), **Legion Go
+2** (4.00, SteamOS version June 2026), **Legion Go** (3.15, detachable controllers/trackpad
+/8.8" 144 Hz).
+
+- **Why:** SteamOS licensing proves Valve/Lenovo enabled these in Linux; the new work is
+  Lenovo WMI/EC (TDP/fan/charge), detachable-controller input + trackpad, OLED/VRR panels,
+  audio and suspend quirks; Z2 Extreme reuse from Wave 0.
+- **Deliverables:** vendor quirk modules + profiles; Verified evidence for at least Legion
+  Go S and Go 2; registry + `playos.dev/devices`; OEM relationship opening (Lenovo already
+  ships a non-Windows OS).
+- **Value:** 4.00 across two flagship devices plus the #1 PC-vendor relationship path.
+
+### Wave 2 — Mainstream AMD cross-vendor + desktop promise (2027 Q2; 5–6 sprints)
+
+Targets: **MSI Claw A8** (3.50), **Acer Nitro Blaze 8** (2.80; Blaze 11/7 as profiles),
+**finish Intel PC validation** (S13, ZenBook UX530) and a **generic AMD desktop/mini-PC
+image** (3.25 combined).
+
+- **Why:** broadens the AMD platform beyond ASUS/Lenovo at low cost (Z2 Extreme reuse,
+  MSI/Acer WMI quirks) and pays the public "Intel PCs with AMD GPUs" promise before the
+  NVIDIA decision. This is the cheapest way to turn PlayOS from "Ally OS" into a platform
+  OS.
+- **Deliverables:** MSI/Acer quirk modules + profiles, refreshed hardware matrix, validated
+  Intel PC target, AMD desktop target + install note, Verified evidence for Claw A8 and
+  Nitro Blaze 8.
+
+### Wave 3 — Valve Steam Deck (community-first; 2027 Q2–Q3; 2–3 sprints)
+
+Targets: **Steam Deck OLED** and **LCD** (community tier; highest reach of any single
+device, value 3.60).
+
+- **Why now (moved up from the engineering-first tail):** the hardware is upstream-clean
+  (`amdgpu` Van Gogh, `hid-steam`, standard panel/Wi-Fi/fan quirks) and the owner community
+  is the largest and most technical in the market — a cheap, visible "PlayOS is
+  hardware-agnostic" showcase.
+- **Caveats (documented):** SteamOS is the competing console OS; PlayOS does not run the
+  Steam client, so Deck owners lose Steam library access (product gap, not a legal one);
+  use only nominative third-party mark usage ("Steam Deck (community-supported PlayOS
+  device)") with the attribution line; no Valve endorsement, no Certified claim without a
+  Valve agreement (S154/S157).
+- **Deliverables:** community profile + quirks + evidence checklist, registry entry
+  (Community tier), install guide note.
+
+### Wave 4 — Intel handhelds (2027 Q3–Q4; 6–9 sprints; gated)
+
+Targets: **MSI Claw 8 AI+ / Claw 7 AI+** (Lunar Lake, Arc 140V), **MSI Claw 8 EX AI+**,
+**Acer Predator Atlas 8 / Extreme** (Intel Arc G3/G3 Extreme, Oct 2026), **OneXPlayer 3**
+(Arc G3 Extreme); **MSI Claw A1M** (Meteor Lake) community.
+
+- **Gate:** kernel 7.4 + Mesa 26.x readiness for Arc G3 must be confirmed before
+  committing; if upstream is late, mark `community`/`parked` and re-evaluate in Q4 2027.
+- **Prerequisites:** `xe` DRM + Mesa, Intel SOF audio, Intel Wi-Fi/BT firmware, Intel
+  PMF/TDP via MSI/Acer WMI, TMR-stick and dual-mode trigger profiles.
+- **Value:** Atlas 8 (3.15) and Claw 8 AI+ (3.05) are valuable, but the shared ~6-sprint
+  platform bring-up halves their ROI — hence after W0–W3.
+
+### Wave 5 — NVIDIA dGPU decision + desktop console (2027 Q4+; decision, then 3–5+ sprints)
+
+Targets: **NVIDIA dGPU ADR** (open kernel module + userspace path, or an explicit
+"unsupported" statement on `playos.dev`), then **Steam Machine** and console-form-factor
+PCs after the W2 desktop track.
+
+- **Why the decision gate:** NVIDIA has the largest reach (5) and Store/SDK value (5) but
+  the worst readiness (1) and reuse (1) — 2.95 value for 5+ sprints and a platform
+  investment; decide with the ADR before scheduling.
+- **Steam Machine** (3.05, 3 sprints) exercises the discrete-AMD desktop path and the
+  controller-first console-PC experience once Wave 2's desktop image exists.
+
+### Continuous parallel track W-P — Boutique AMD community programme (all waves)
+
+Targets: **Ayaneo 3** (HX 370), **GPD Win 5 / Win Mini / Win Max** (Win 5/Max 3 Strix
+Halo), **OneXPlayer X1 Pro / F1 Pro / OneXFly Apex**, **AOKZOE A1X/A2**, **Zotac Zone**,
+**Acer Nitro Blaze 7**, Ayaneo legacy (2/Geek/Air/Slide/Flip), GPD Win 4.
+
+- **Strategy:** ship a **generic AMD handheld image** with DMI detection + profile
+  auto-selection + S89 quirk layer; accept community profiles (S157 Community tier) and
+  spend Verified effort only on devices with real demand or donated units. Strix Halo
+  (Win 5, Win Max 3, OneXFly Apex) gets one dedicated APU validation pass.
+- **Value:** highest per-profile ROI in the table (0.5–1 sprint each) at low absolute value
+  — run it in parallel, never as a blocking wave.
+
+### Watchlist (2027–2028)
+
+- **Steam Deck 2** (not released; rumoured Zen 6/RDNA 5, 2027–2028) — add when shipping.
+- **Lenovo Legion Go Beam** (announced Nov 2026; specs TBC) — likely Legion Go S-class.
+- **ASUS ROG Flow Z13 / Strix Halo tablets and premium handhelds** — desktop/tablet path.
+- **New 2027 Intel Arc and AMD Z-series refreshes** — re-score with the quarterly review.
+- **Steam Frame (VR)** — out of scope.
+
+## 7. What each device bring-up costs (checklist)
 
 Use the S157 porting kit; every device needs:
 
@@ -338,7 +450,7 @@ each wave since 2026 flagships stay expensive ($1,000–$2,000).
 
 ---
 
-## 7. Verification and claims (ties to S157)
+## 8. Verification and claims (ties to S157)
 
 - **No device is "supported" without evidence.** Community profile → Community tier
   (honest caveats). Owned unit + conformance report + review → PlayOS Verified. Written
@@ -351,7 +463,7 @@ each wave since 2026 flagships stay expensive ($1,000–$2,000).
   waves are the planning input, not a public promise of dates. Planned devices are
   labelled planned on the website (S141 truth rules and Sprint 172 content rules).
 
-## 8. OEM and market-development targets
+## 9. OEM and market-development targets
 
 | Vendor | Devices | PlayOS angle | First move |
 |---|---|---|---|
@@ -367,7 +479,7 @@ security & release operations), firmware/update story and support commitments be
 Certified agreement — those gaps are tracked in Lane V (S159–S163), S155 and S157. Free
 user installation and community porting stay free regardless (S154/S157).
 
-## 9. Risks and open questions
+## 10. Risks and open questions
 
 | Risk | Mitigation |
 |---|---|
@@ -379,18 +491,18 @@ user installation and community porting stay free regardless (S154/S157).
 | Testing time and hardware cost | shared quirk modules and reusable APU/vendor stacks; reuse the dev MCP/device-farm (S41–S45, S161) for regression |
 | Over-promising device support publicly | roadmap waves are planning input; only S157 registry tiers are public claims; `playos.dev/devices` generated from evidence |
 
-## 10. Open questions for the owner
+## 11. Open questions for the owner
 
 1. **Which wave next after Wave 0?** Recommendation: Wave 1 (Legion Go S/Go 2 + Claw A8)
    because SteamOS already proves upstream support and Lenovo ships a SteamOS device.
-2. **Device lab budget:** approve ~5–7 units (or borrow) — priority list in §6.
+2. **Device lab budget:** approve ~5–7 units (or borrow) — priority list in §7.
 3. **Intel commitment:** Wave 4 (Claw 8 AI+/Predator Atlas 8/OneXPlayer 3) needs an Intel
    machine and 5–8 sprints; approve after Wave 1/2 or start platform bring-up in parallel?
 4. **NVIDIA:** confirm "AMD GPUs first, NVIDIA decision later" as the public line.
 5. **OEM outreach:** when should the first OEM conversations start (after Verified
    evidence for Wave 0/1, and S155 entity + S157 agreement terms)?
 
-## 11. Sources (verified 2027-01-02 unless marked)
+## 12. Sources (verified 2027-01-02 unless marked)
 
 - PlayOS: [hardware-matrix.md](hardware-matrix.md), [device-profiles.md](device-profiles.md),
   [Sprint 157](sprints/Sprint-157.md), `playos-reference-devices/*/device-profile.toml`.
