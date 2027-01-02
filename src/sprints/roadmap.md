@@ -220,6 +220,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [170](Sprint-170.md) | Input Service (remapping, rear buttons, gyro, multi-controller) (optional) | — ****specified 2027-01-02; implementation-ready** (Lane V Phase 4, V12; optional/feature bet, ADR-first)** |
 | [171](Sprint-171.md) | Memory-Map Housekeeping and Documentation Health | Split/trim oversized memory-map docs (`STATUS.md`, `08-gotchas.md`, `MODULES/sdk.md`), add `CONTRIBUTING.md` freshness header, fix MkDocs warnings, refresh pins/status/next-up/costs, and add docs-health CI (`check-map.sh`, `token-audit.sh`, `serve-map.sh build`) — **specified 2027-01-02; implementation-ready (Lane W; docs-only, run immediately/in parallel)** |
 | [172](Sprint-172.md) | Multi-Platform Social Footprint, Cross-Posting Pipeline and Community Channels | Official-accounts registry + `playos.dev/channels.html`, owned News page + Atom feed, multi-platform extension of the S152 pipeline (Bluesky custom-domain handle, Mastodon, X pay-per-use budget guard, Threads, YouTube, TikTok audit gate, Discord webhook), clip/thumbnail renderer, Discord/GitHub Discussions/Reddit community runbook, pillars + seeded launch calendar — **specified 2027-01-02; implementation-ready (Lane S; operator-gated on account claiming/credentials/audits and first approval; extends S152)** |
+| [173](Sprint-173.md) | Community Device Porting Programme and Contributor Pipeline | Roadmap-derived `device-requests.json` wishlist + validator/drift check, `playos.dev/porting` page with generated wishlist/credits, GitHub issue templates + adopt-a-device issues + Discussions category, contributor quickstart (live-boot test, offline `playos device check`, DCO profile/quirks PR), recognition, device-loan/micro-grant policy, community outreach kit — **specified 2027-01-02; implementation-ready (Lane U; operator-gated on S156 fund/S155 loan wording/GitHub-Discord settings; builds on S157 + S172)** |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -619,7 +620,7 @@ lands. S155 can start its incorporation/IP/trademark steps immediately.
 | T2 | [155](Sprint-155.md) — Legal Entity, IP and Trademark Ownership, and Monetization Readiness | **specified** (2027-01-01; implementation-ready; operator/legal-gated on Cyprus company/IP assignment/trademark/legal review) | S154 (license stack/CLA to hold), S153 (contacts), S149/S150 site legal-page edits; incorporation can start immediately; touches all 15 repos + `playos-foundation` docs/legal/site + `playos-spec`, `playos-memorymap` |
 | T3 | [156](Sprint-156.md) — Donations, Sponsorships and Community Funding | **specified** (2027-01-02; implementation-ready; operator/legal-gated on funding route/platform KYC/accountant/legal wording) | S155 (entity/legal register), S153 (contacts), S154 (licensing/brand), S150 site edits; touches `playos-foundation` docs/legal/site + all public repos `.github/FUNDING.yml` + `playos-spec`, `playos-memorymap` |
 
-### Lane U — Device compatibility, porting and certification (S157)
+### Lane U — Device compatibility, porting and certification (S157, S173)
 
 One host-tooling/registry/docs sprint specified 2027-01-02. It makes “PlayOS works on this
 device” verifiable without gating community ports: a committed compatibility registry and
@@ -641,13 +642,19 @@ prioritisation model (value/sprint) and the value-ordered device waves (W0 ASUS 
 Ally family → W1 Lenovo Legion → W2 mainstream AMD + Intel PC/AMD desktop → W3 Steam Deck →
 W4 Intel handhelds → W5 NVIDIA decision/desktop console; W-P boutique AMD community track)
 live in [Device Market and Support Roadmap](../device-roadmap.md). S157 is the delivery
-vehicle; the roadmap feeds its registry entries and device-lab priorities.
+vehicle (registry/porting kit/`playos device check`); **S173 is the contributor programme**
+that turns device support into a community pipeline instead of a first-party purchase list
+(device wishlist + `playos.dev/porting`, issue templates and adopt issues, live-boot
+quickstart, recognition, device-loan/micro-grant process).
 
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
 | U1 | [157](Sprint-157.md) — Device Compatibility Registry, Porting Kit and Certification Framework | **specified** (2027-01-02; implementation-ready; operator/legal/brand-gated on tier/mark approval, trademark filing, agreement/legal review) | S86–S89 device-profile contract/exporter/loader/quirks, S137/S139 CLI/report/doc patterns, S154–S156 licensing/brand/legal/funding; touches `playos-spec` (contract+schemas), `playos-reference-devices` (registry/porting/validator), `playos-tools` (`playos device check`), `playos-foundation` (devices page/brand/legal docs), `playos-memorymap` |
+| U2 | [173](Sprint-173.md) — Community Device Porting Programme and Contributor Pipeline | **specified** (2027-01-02; implementation-ready; operator-gated on S156 fund/S155 loan wording/GitHub-Discord settings) | **S157-T3/T4/T6** (registry, `PORTING.md`, `playos device check`, devices page), S172 (Discord/Discussions/social), S156 (device fund), S155 (loan agreement review); touches `playos-reference-devices`, `playos-foundation`, `playos-spec`, `playos-memorymap` |
 
 *Device targets and wave order: [Device Market and Support Roadmap](../device-roadmap.md) (2027-01-02 research + value-based prioritisation; W0–W5, W-P, hardware lab list, OEM targets).*
+
+*Community porting programme: [Sprint 173](Sprint-173.md) — wishlist, `/porting` page, adopt-a-device issues, live-boot quickstart, recognition, loans/micro-grants.*
 
 ### Lane V — PlayOS OS maturity and polish (S159–S170, specified 2027-01-02)
 

@@ -254,6 +254,7 @@
 - [Sprint 170 — Input Service (remapping, rear buttons, gyro, multi-controller) (optional)](sprints/Sprint-170.md)
 - [Sprint 171 — Memory-Map Housekeeping and Documentation Health](sprints/Sprint-171.md)
 - [Sprint 172 — Multi-Platform Social Footprint, Cross-Posting Pipeline and Community Channels](sprints/Sprint-172.md)
+- [Sprint 173 — Community Device Porting Programme and Contributor Pipeline](sprints/Sprint-173.md)
 - [Post-MVP Features](post-mvp.md)
 - [Networking Options — Wi-Fi & Bluetooth](sprints/network-options.md)
 - [ROG Ally Input Handling](sprints/input-handling.md)
