@@ -205,6 +205,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [155](Sprint-155.md) | Legal Entity, IP and Trademark Ownership, and Monetization Readiness | Cyprus Ltd incorporation, IP assignment/domains/accounts ownership, PlayOS trademark filings, company copyright holder across LICENSE/CLA/licensing, legal register + terms/privacy/brand/governance/licenses pages, Store/payout/VAT/publisher/commercial-license readiness — **specified 2027-01-01; implementation-ready (operator/legal-gated)** |
 | [156](Sprint-156.md) | Donations, Sponsorships and Community Funding | Operator-chosen funding route (GitHub Sponsors/company/fiscal host), approved donation & corporate-sponsorship policy, `playos.dev/support.html` + footer link, `.github/FUNDING.yml` across public repos, ledger/transparency templates, no-perks/no-tax-deductibility wording, accounting setup — **specified 2027-01-02; implementation-ready (operator/legal-gated)** |
 | [157](Sprint-157.md) | Device Compatibility Registry, Porting Kit and Certification Framework | Committed `device-registry-v1` compatibility registry + porting kit (`PORTING.md`, profile/entry templates), `playos device check` deterministic `playos-device-conformance-v1` evidence, generated `playos.dev/devices` page, tiered **Community / PlayOS Verified / PlayOS Certified** program with restricted trademark/badge/logo licensing and OEM agreement framework — **specified 2027-01-02; implementation-ready (operator/legal/brand-gated on tier/mark approval, trademark filing, agreement/legal review)** |
+| [158](Sprint-158.md) | Store App Display Metadata: Publisher Names, App-Level Categories and Category Vocabulary | Editable app-level display `publisher` + `categories` in `app_metadata` (migration `0007`), publisher override/fallback and category union in `meta.json`/`apps/{id}`, canonical category vocabulary with human labels in console/portal, portal chips/Publisher filter — **specified 2027-01-02; implementation-ready (run after S150)** |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -536,15 +537,17 @@ dynamic).
 |---|---|---|---|
 | Q1 | [140](Sprint-140.md) — MicroSD Card Support (Removable Storage) | **specified** (2027-01-01) | S83/S84 kernel 7.4, S97 tick/resume, S98 IPC convention, S119 shell patterns, S124 Landlock optional rule, S135 path roots; hardware acceptance on the Ally |
 
-### Lane R — Public web experience (playos.dev, store.playos.dev, auth/publisher pages; S141–S150)
+### Lane R — Public web experience (playos.dev, store.playos.dev, auth/publisher pages; S141–S150, S158)
 
-Ten sprints derived from `playos-foundation/docs/web-experience-propositions.md` mature the public
+Eleven sprints derived from `playos-foundation/docs/web-experience-propositions.md` mature the public
 web surfaces: the Foundation site (`playos.dev`, also served by the BFF), the embedded Store player
 portal (`store.playos.dev`), the BFF auth/activate pages and the publisher console
 (`auth.playos.dev/publisher`). Phase 1 (S141–S144, done 2027-01-01) is truth, conversion, design-system/motion and
 CI gates with no API/spec change; Phase 2 (S145–S148; S145, S146, S147 and S148 done 2027-01-01) adds unsigned store metadata views, rich
 shareable app pages, the publisher console and controller/media experiences; Phase 3 (S149–S150)
-adds community-store identity/featured/offline/stats and localization. Every sprint is web-only:
+adds community-store identity/featured/offline/stats and localization; and follow-up R11/S158 adds
+app display metadata (editable publisher display name, app-level categories and the canonical
+category vocabulary with human labels). Every sprint is web-only:
 no OS/kernel/ABI/image change, and the signed `catalog-v1` stays byte-identical
 (`playos-runtime/src/verify.c` rejects unknown item keys on existing devices).
 
@@ -560,6 +563,7 @@ no OS/kernel/ABI/image change, and the signed `catalog-v1` stays byte-identical
 | R8 | [148](Sprint-148.md) — Controller Navigation, Interactive Demo and Media Tour | **done** (2027-01-01) | **R1 + R3** (R4 tooling for tests); touches `playos-foundation`, `playos-cloud` (`/activate` `style.css?v=6` pin) |
 | R9 | [149](Sprint-149.md) — Community Store Identity, Offline Store, Merchandising and Publisher Stats | **done** (2027-01-01) | **R5 + R6 + R7**; touches `playos-marketplace`, `playos-cloud` (+ store Caddy `/sw.js`), `playos-foundation` |
 | R10 | [150](Sprint-150.md) — Web Localization and Internationalization | **specified** (2027-01-01; implementation-ready — realigned 2027-01-01 after S147; after R8/R9) | **R1–R4, R6, R7, R8, R9**; touches `playos-foundation`, `playos-marketplace`, `playos-cloud` |
+| R11 | [158](Sprint-158.md) — Store App Display Metadata: Publisher Names, App-Level Categories and Category Vocabulary | **specified** (2027-01-02; implementation-ready — run after R10/S150) | **R5 + R6 + R7 + R9** + storefront publisher-filter/account-menu follow-up (2027-01-02) and **R10/S150** (shared portal/console strings and pins); touches `playos-marketplace`, `playos-foundation`, `playos-cloud` (rehearsal/tests), `playos-spec`, `playos-memorymap` |
 
 ### Lane S — PlayOSUniverse email delivery, official addresses and social presence (S151–S153)
 
@@ -623,11 +627,11 @@ of the agent-native SDK track. **S134 (S127 cloud-saves rollout/verification) an
 order, chosen by user value (users download/install on the Ally from the live store),
 dependency fan-out, and parallel safety.
 
-**Public web experience track (S141–S150, Lane R; S141–S149 done 2027-01-02, S150 realigned
-2027-01-01 and implementation-ready — S150 next):** independent of the agent-native SDK track, [Sprint 140](Sprint-140.md) and the
+**Public web experience track (S141–S150 + S158, Lane R; S141–S149 done 2027-01-02, S150 realigned
+2027-01-01 and implementation-ready — S150 next; S158 implementation-ready after S150):** independent of the agent-native SDK track, [Sprint 140](Sprint-140.md) and the
 hardware lanes; web-only (`playos-foundation`, `playos-marketplace/web` + API, `playos-cloud`
 BFF/web templates/Keycloak theme). Recommended order: **S141 (done 2027-01-01) → S142 (done 2027-01-01) → S143 (done 2027-01-01) →
-S144 (done 2027-01-01) → S145 (done 2027-01-01) → S146 (done 2027-01-01) → S147 (done 2027-01-01) → S148 (done 2027-01-01) → S149 (done 2027-01-01) → S150**; S146/S147 gate on S145 (satisfied); S150 last. No sprint in the track changes the OS
+S144 (done 2027-01-01) → S145 (done 2027-01-01) → S146 (done 2027-01-01) → S147 (done 2027-01-01) → S148 (done 2027-01-01) → S149 (done 2027-01-01) → S150 → S158**; S146/S147 gate on S145 (satisfied); S150 then S158 (S158 edits the same portal/console strings and asset pins, so it follows localization). No sprint in the track changes the OS
 image, kernel, ABI or the signed `catalog-v1` (device verifiers enforce a strict catalog key
 allowlist).
 
@@ -755,9 +759,9 @@ S128 (done 2026-12-28) → S129 (done 2026-12-28) → S125 (done 2026-12-30) →
   kit/CI), S123 (developer workbench/MCP/emulator fetch), S128 (lockfile/SDK manager/host
   matrix), S129 (Raylib/SDL starter expansion), S95 (SDK content/starter/docs), S121
   Store catalog icons, S124, S125/S126, S127, S134 and S136 are **done**.
-- **Wave 5 (S141–S149 done 2027-01-02; S150 realigned 2027-01-01, implementation-ready, parallel to the
+- **Wave 5 (S141–S149 done 2027-01-02; S150 realigned 2027-01-01, implementation-ready; S158 specified 2027-01-02, after S150, parallel to the
   optional/agent-native lanes):** public web experience track **S141 → S142 → S143 → S144 → S145 → S146 → S147 (done 2027-01-01) → S148 (done 2027-01-01) →
-  S149 (done 2027-01-01) → S150** (Lane R; S150 next) — `playos-foundation`, `playos-marketplace/web` + metadata API,
+  S149 (done 2027-01-01) → S150 → S158** (Lane R; S150 next, then S158) — `playos-foundation`, `playos-marketplace/web` + metadata API,
   `playos-cloud` BFF publisher console/Keycloak; web-only, no image/ABI change, signed catalog
   unchanged.
 

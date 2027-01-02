@@ -549,6 +549,53 @@ console for `publisher`/`admin` roles, Sign out). Sign out uses
 `https://playos.dev`; the `playos-web` client's post-logout redirect URIs are rendered from
 `PLAYOS_WEB_ORIGIN` and `PLAYOS_SITE_ORIGIN`), so signing out returns to the site signed out.
 
+**App display metadata: publisher names, app-level categories and vocabulary (Sprint 158):**
+app-level metadata gains a display `publisher` (≤ 80 characters, trimmed single line, no
+control characters; empty clears and falls back to the latest published package
+`publisher_name`) and app-level `categories` (≤ 8 unique slugs matching
+`^[a-z0-9][a-z0-9-]{0,23}$`, trimmed and sorted; empty clears), stored in migration
+`0007_app_metadata_display.sql` (`app_metadata.publisher`, `app_metadata.categories`) and
+written through the existing partial-update `PUT /api/v1/marketplace/apps/{app_id}/meta`
+(owner of at least one version or admin; other limits and the 32 KiB cap unchanged;
+`app_metadata_update` audited only when the stored row changes). `GET
+/api/v1/marketplace/meta.json` and `GET /api/v1/marketplace/apps/{app_id}` return the
+display name override when set (else the package `publisher_name` fallback) and the sorted
+deduplicated union of app-level and published-version categories. `GET /apps/{app_id}`
+metadata stays display-only joined by `app_id`; the signed `catalog-v1` stays unchanged.
+The canonical PlayOS **category vocabulary** is an open list — the server keeps accepting
+any slug matching the pattern above so self-hosted and community stores can extend it —
+while the official console offers the canonical slugs and the portal renders human labels
+(URLs, `meta.json` values and category matching stay slug-based):
+
+| Slug | Label | Group |
+|---|---|---|
+| `game` | Game | kind |
+| `demo` | Demo | kind |
+| `sdk-sample` | SDK Sample | kind |
+| `sample` | Sample | kind |
+| `tool` | Tool | kind |
+| `theme` | Theme | kind |
+| `audio` | Audio | kind |
+| `graphics` | Graphics | kind |
+| `asset-pack` | Asset Pack | kind |
+| `action` | Action | genre |
+| `adventure` | Adventure | genre |
+| `arcade` | Arcade | genre |
+| `puzzle` | Puzzle | genre |
+| `racing` | Racing | genre |
+| `rpg` | RPG | genre |
+| `shooter` | Shooter | genre |
+| `simulation` | Simulation | genre |
+| `sports` | Sports | genre |
+| `strategy` | Strategy | genre |
+
+Non-canonical slugs are labelled by replacing `-` with spaces and capitalizing the first
+letter. The Store publisher filter (`?publisher=`) and the detail "By <publisher>" link
+use the display name, and the publisher console Profile tab edits the publisher display
+name, app-level categories (canonical picker plus extra slugs) and the existing app-level
+fields. Demo / SDK Sample are categories, not a manifest `type`: GPK v1 `type` stays
+`"game"`.
+
 **Signed-out front page:** a visitor without an authenticated PlayOSUniverse session sees a
 PlayOS-themed front page with Sign in / Create account calls to action (routed to the
 PlayOS-themed Keycloak login/register page via

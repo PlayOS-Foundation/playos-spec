@@ -237,6 +237,7 @@
 - [Sprint 155 — Legal Entity, IP and Trademark Ownership, and Monetization Readiness](sprints/Sprint-155.md)
 - [Sprint 156 — Donations, Sponsorships and Community Funding](sprints/Sprint-156.md)
 - [Sprint 157 — Device Compatibility Registry, Porting Kit and Certification Framework](sprints/Sprint-157.md)
+- [Sprint 158 — Store App Display Metadata: Publisher Names, App-Level Categories and Category Vocabulary](sprints/Sprint-158.md)
 - [Post-MVP Features](post-mvp.md)
 - [Networking Options — Wi-Fi & Bluetooth](sprints/network-options.md)
 - [ROG Ally Input Handling](sprints/input-handling.md)
