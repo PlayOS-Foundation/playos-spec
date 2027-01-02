@@ -163,8 +163,9 @@ site/assets/publisher.js` (Profile tab ~line 1020+, package metadata editor ~lin
   validation messages and any new portal/console text to `en.json` and the `de.json` draft
   in the surface that renders them (foundation for the console, marketplace for the
   portal), annotate console elements with `data-i18n`/`data-i18n-attr`, keep keys sorted
-  and placeholder sets identical, and run both `i18n-check.py` parity checkers. Keep the
-  canonical English labels as a code fallback so offline/no-i18n rendering still works;
+  and placeholder sets identical, and run both `i18n-check.py` parity checkers. S150 documents
+  the key convention and reserves `category.<slug>` in `docs/web-i18n.md`. Keep the canonical
+  English labels as a code fallback so offline/no-i18n rendering still works;
   the service worker caches locale JSON per S150 — verify `offline.spec.js` still passes.
 - **Pin/env churn from S150/S154.** Both neighbours edit `portal.js`/`publisher.js` and
   bump asset versions; rebase onto their current state, keep the S154 license fallback /
