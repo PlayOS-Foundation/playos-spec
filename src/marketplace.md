@@ -598,6 +598,28 @@ the S150 locale files (`playos-foundation/site/i18n`, `playos-marketplace/web/i1
 the canonical English table as fallback. Demo / SDK Sample are categories, not a manifest
 `type`: GPK v1 `type` stays `"game"`.
 
+**Web localization (Sprint 150):** the public web surfaces (playos.dev, the Store
+portal, `/publisher`, BFF `/activate`/error pages and the Keycloak login theme) are
+localized at runtime from committed per-locale JSON files with an English baseline
+(`playos-foundation/site/i18n/{en,de}.json`, `playos-marketplace/web/i18n/{en,de}.json`;
+BFF maps in `playos-cloud/internal/web/i18n.go`; Keycloak `messages_{en,de}.properties`
+with `locales=en,de`). Selection precedence is `?lang=` (allowlisted + persisted to
+`localStorage["playos.lang"]`) → stored value → browser language prefix → `<html lang>`
+→ `en`; the dependency-free loaders (`site/assets/i18n.js`, `web/assets/i18n.js`)
+expose `window.PlayOSI18n` (`t(key, vars, fallback)`, `ready`, `setLocale`), apply
+`data-i18n`/`data-i18n-attr` with textContent/attribute writes only, set `<html lang>`,
+inject the footer language switcher and fire `playos:i18n`. Missing keys fall back to
+English and then to the caller's fallback text; static HTML keeps English defaults so
+pages work without JavaScript and `notfound.html` (CSP `script-src 'none'`) stays
+English. Parity checkers (`tools/i18n-check.py`, `web/tools/i18n-check.py`) enforce
+identical key sets/placeholder sets, sorted non-empty values and scan HTML/JS for
+`data-i18n`/`data-i18n-attr`/`t()` keys; `identity/scripts/check-keycloak-messages.sh`
+enforces Keycloak message parity in CI. Indexable pages and `sitemap.xml` carry
+`hreflang` alternates (`en`/`de`/`x-default`); sizes/dates/counts use `Intl`; the
+`de` locale is a flagged community draft. The portal service worker precaches the
+locale files for offline use. The `category.<slug>` key namespace is reserved for
+Sprint 158. The signed `catalog-v1` and device Store client are unchanged.
+
 **Signed-out front page:** a visitor without an authenticated PlayOSUniverse session sees a
 PlayOS-themed front page with Sign in / Create account calls to action (routed to the
 PlayOS-themed Keycloak login/register page via

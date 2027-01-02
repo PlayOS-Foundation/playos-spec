@@ -20,7 +20,8 @@ display names; the signed `catalog-v1` bytes stay unchanged.
 **Status:** 🟡 Specified (2027-01-02) — implementation not started; implementation-ready.
 Readiness review 2027-01-02 verified the handler/line references, pins and rehearsal hooks
 against the tree and added the S150 i18n keys/parity, console override-vs-fallback prefill
-and pin-refresh requirements.
+and pin-refresh requirements. **S150 landed 2027-01-02** — the i18n files/loaders/checkers and
+`docs/web-i18n.md` (reserving `category.<slug>`) now exist; S158 adds its keys to both locales.
 
 **Sequencing:** Lane R follow-up (R11). Depends on [S145](S145.md) (app metadata table,
 `meta.json`, extended `apps/{id}`, `PUT /apps/{id}/meta`), [S146](S146.md) (rich detail,
@@ -86,14 +87,15 @@ site/assets/publisher.js` (Profile tab ~line 1020+, package metadata editor ~lin
   `copy` semantics: `categories` is per version; the app-level view is the union across
   published versions. The console Packages → Metadata editor edits one version at a time
   (release notes + categories); the Profile tab edits app-level metadata only.
-- **Localization (S150) is the immediate predecessor:** S150 externalizes every
-  user-visible string into `playos-foundation/site/i18n/{en,de}.json` (+ `site/assets/
-  i18n.js`, `data-i18n`/`data-i18n-attr` annotations incl. `publisher.js`) and
-  `playos-marketplace/web/i18n/{en,de}.json` (+ portal loader), checked by
-  `tools/i18n-check.py` and `web/tools/i18n-check.py` (baseline presence, key parity,
-  placeholder equality, scanned `data-i18n` keys present in `en.json`). At review time
-  S150 is still specified/not implemented — confirm it is done before starting; S158 adds
-  its new strings/keys to those locale files rather than hardcoding English.
+- **Localization (S150) is done (2027-01-02):** every user-visible string lives in
+  `playos-foundation/site/i18n/{en,de}.json` (660 keys) / `playos-marketplace/web/i18n/
+  {en,de}.json` (93 keys) with `site/assets/i18n.js` + `web/assets/i18n.js` loaders,
+  `data-i18n`/`data-i18n-attr` annotations (incl. `publisher.js`) and
+  `t("key", null, "English fallback")` calls; checkers `tools/i18n-check.py` +
+  `web/tools/i18n-check.py` enforce parity and scan HTML/JS for keys. `docs/web-i18n.md`
+  documents the key convention and reserves `category.<slug>` for this sprint. S158 adds
+  its new keys to both `en` and `de` and never hardcodes new user-visible English
+  strings (the canonical English label table remains the code fallback).
 - **Store portal (S142/S146/S149 + publisher filter follow-up):** `portal.js` loads
   `meta.json` before first paint, renders catalog category chips
   (`#category-chips`, `?category=<slug>`), a Publisher `<select id="publisher-filter">`
@@ -103,17 +105,18 @@ site/assets/publisher.js` (Profile tab ~line 1020+, package metadata editor ~lin
   changes (S150/S154 touch the same files): re-read `web/index.html`/`web/app.html`,
   `web/sw.js` (`VERSION` + precache), `internal/httpapi/portal_test.go`/
   `portal_ssr_test.go` and `web/README.md`/`AGENTS.md` at start and bump from the current
-  values (reviewed 2027-01-02 with S154 licensing work in the tree: `portal.css?v=9`,
-  `portal.js?v=9`, SW `playos-store-v9`).
+  values (after S150: `portal.css?v=10`, `portal.js?v=10`, SW `playos-store-v10`,
+  `i18n.js?v=1`; locale files under `web/i18n/`; embed list includes `i18n`).
 - **Publisher console (S147 + S149):** `playos-foundation/site/assets/publisher.js`
   Profile tab has an App selector (`#pub-profile-app`) and inputs for long description,
   homepage, license, screenshots, saved via
   `PUT /publisher/api/marketplace/apps/{app}/meta` (BFF proxies `PUT …/meta` already;
-  no new route needed). Pins change with S150/S154: re-read `site/publish.html` (reviewed
-  2027-01-02 with S154 licensing work in the tree: `publisher.js?v=4`, `publish.css?v=3`;
-  bump the versioned asset you change, and keep the S154 `licenses.html` footer link and
-  license fallback in `publisher.js`). Tests: `tools/web/tests/publisher.spec.js`
-  (14 tests) with `serveAuthHost` mocked `auth.playos.dev`.
+  no new route needed). Pins after S150/S154: `publisher.js?v=5`, `publish.css?v=3`,
+  `style.css?v=8`, `auth.js?v=6`, `i18n.js?v=1` in `site/publish.html` (+ `site/i18n/`
+  keys and `data-i18n` annotations); bump the versioned asset you change and keep the
+  S154 `licenses.html` footer link/license fallback. Tests:
+  `tools/web/tests/publisher.spec.js` (14 tests) with `serveAuthHost` mocked
+  `auth.playos.dev`.
 - **Cloud BFF:** `internal/web/marketplace.go` forwards `PUT /apps/{app}/meta` body
   unchanged with session/role/CSRF guards; `internal/web/marketplace_test.go` already
   asserts that body passes through unchanged (`/api/v1/marketplace/apps/com.example.a/meta`)
