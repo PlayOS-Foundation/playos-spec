@@ -12,7 +12,7 @@ last catalog/meta offline; download counts are recorded server-side (aggregate, 
 in the publisher console package list and an additive stats endpoint; OpenAPI, spec docs and tests move with
 the changes.
 
-**Status:** 🟡 Specified (2027-01-01) — implementation not started; implementation-ready (readiness review 2027-01-01 after S148 landed). Verified against the post-S148 tree: S147 console + BFF `/publisher/api/marketplace/*` proxy are live; **the store host's `identity/proxy/Caddyfile` mirrors an explicit path list** (`/api/v1/marketplace/*`, `/packages/*`, `/deltas/*`, `/healthz`, `/assets/*`, `/app.html`, `/app/*`, `/robots.txt`, `/sitemap.xml`, `/`, `/index.html`, fallback 404) — a root-level **`/sw.js` must be added there + to `test-public-config.sh`** (the S147 deploy fixed `/robots.txt`/`/sitemap.xml` the same way, `playos-cloud` `8104318`); `handleDownload` uses `http.ServeContent` and serves `.gpk` + `icon.png`; package routes dispatch `case 3` subpaths (publish/unpublish/deltas/metadata/channels) so `stats` slots in there; `packageDTO` (`server.go:603`) is used by the **public** published-detail handler too (`handlePackageDetail` line ~1067) — `downloads` must be gated to owner/admin (see gotchas); `marketplace_audit` has a `kind` CHECK constraint (0004: 4 kinds) and `AuditEvent.AppID` is `NOT NULL`; `meta.json` entries carry `updated_at` (New shelf feasible); portal pins `tokens.css?v=1`/`portal.css?v=7`/`portal.js?v=6`/`config.js?v=3`; portal HTML has **no inline scripts** (CSP `script-src 'self'`) and `loadStoreInfo` caches store info in `sessionStorage` for a TTL; `web-test` has 31 tests, its Playwright webServer is `python3 -m http.server` (LHCI uses `serve.py 8142`); S148 bumped Foundation `style.css?v=6` / `publisher.js?v=2` / `publish.css?v=2` and the S148 interaction suite is at `tools/web/tests/interaction.spec.js`.
+**Status:** ✅ Done (2027-01-02) — store identity/presentation, admin featured list + shelves, conservative service worker, aggregate download stats and console Featured tab shipped and verified; see Result. Verified against the post-S148 tree: S147 console + BFF `/publisher/api/marketplace/*` proxy are live; **the store host's `identity/proxy/Caddyfile` mirrors an explicit path list** (`/api/v1/marketplace/*`, `/packages/*`, `/deltas/*`, `/healthz`, `/assets/*`, `/app.html`, `/app/*`, `/robots.txt`, `/sitemap.xml`, `/`, `/index.html`, fallback 404) — a root-level **`/sw.js` must be added there + to `test-public-config.sh`** (the S147 deploy fixed `/robots.txt`/`/sitemap.xml` the same way, `playos-cloud` `8104318`); `handleDownload` uses `http.ServeContent` and serves `.gpk` + `icon.png`; package routes dispatch `case 3` subpaths (publish/unpublish/deltas/metadata/channels) so `stats` slots in there; `packageDTO` (`server.go:603`) is used by the **public** published-detail handler too (`handlePackageDetail` line ~1067) — `downloads` must be gated to owner/admin (see gotchas); `marketplace_audit` has a `kind` CHECK constraint (0004: 4 kinds) and `AuditEvent.AppID` is `NOT NULL`; `meta.json` entries carry `updated_at` (New shelf feasible); portal pins `tokens.css?v=1`/`portal.css?v=7`/`portal.js?v=6`/`config.js?v=3`; portal HTML has **no inline scripts** (CSP `script-src 'self'`) and `loadStoreInfo` caches store info in `sessionStorage` for a TTL; `web-test` has 31 tests, its Playwright webServer is `python3 -m http.server` (LHCI uses `serve.py 8142`); S148 bumped Foundation `style.css?v=6` / `publisher.js?v=2` / `publish.css?v=2` and the S148 interaction suite is at `tools/web/tests/interaction.spec.js`.
 
 **Sequencing:** Phase 3 of the public web experience track (`playos-foundation/docs/web-experience-propositions.md`
 §4.2 B7[offline], B12, §4.3 C admin stats, §4.7 featured/store identity/publisher profile rows, §8 Q4/Q8).
@@ -422,13 +422,13 @@ self.addEventListener('fetch', (event) => {
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S149-T1 | Store presentation fields (`/store` additive only when set, config validation + env docs) + portal theming with client validation and CSP-safe logo/homepage (B6 follow-up) + hostile-value tests | `playos-marketplace` | not started |
-| S149-T2 | Featured list: `0005_store_featured.sql` (table + `featured_update` audit kind) + repo methods (Postgres + memory) + admin API (GET/PUT, audited, validated, capped) + public `featured.json` (ETag/304/HEAD) + tests; audit kind across `handleAuditList`, OpenAPI, BFF `validAuditKind`, console filter (B12) | `playos-marketplace`, `playos-cloud`, `playos-foundation` | not started |
-| S149-T3 | Portal shelves (`#shelves`: Featured + New) joined with signed catalog, awaited before first paint; hidden when empty or filtered; `#store-*` theming hooks; fixture `featured.json`; regen catalog visual baselines (B12) | `playos-marketplace` | not started |
-| S149-T4 | Service worker `web/sw.js` + embed/route/Caddy headers + `portal.js` deferred registration + versioned caches/allowlist + `serviceWorkers: "block"` default in web-test + offline/cache-purge spec (B7 offline) | `playos-marketplace`, `playos-cloud` | not started |
-| S149-T5 | Download counters (`0006_package_downloads.sql`, status-capturing best-effort increment) + stats endpoint (owner/admin 403/404) + owner/admin-only `downloads` in DTOs (public detail unchanged) + privacy docs + tests (C admin stats) | `playos-marketplace` | not started |
-| S149-T6 | Console UI: `packageRow` downloads, admin-only `Featured` tab/panel via BFF proxy (`publisher.js?v=3`/`publish.css?v=3`), `featured_update` audit filter; BFF featured routes + route-regex/405 + tests | `playos-foundation`, `playos-cloud` | not started |
-| S149-T7 | Docs/OpenAPI (`marketplace.md`, `web/README.md`, selfhost/vps docs, `api/marketplace-v1.yaml`) + `test-public-local.sh` rehearsal (featured → featured.json → download → stats) + LHCI/web checks + close-out: Result write-up, roadmap/STATUS updates | `playos-marketplace`, `playos-spec`, `playos-memorymap` | not started |
+| S149-T1 | Store presentation fields (`/store` additive only when set, config validation + env docs) + portal theming with client validation and CSP-safe logo/homepage (B6 follow-up) + hostile-value tests | `playos-marketplace` | done |
+| S149-T2 | Featured list: `0005_store_featured.sql` (table + `featured_update` audit kind) + repo methods (Postgres + memory) + admin API (GET/PUT, audited, validated, capped) + public `featured.json` (ETag/304/HEAD) + tests; audit kind across `handleAuditList`, OpenAPI, BFF `validAuditKind`, console filter (B12) | `playos-marketplace`, `playos-cloud`, `playos-foundation` | done |
+| S149-T3 | Portal shelves (`#shelves`: Featured + New) joined with signed catalog, awaited before first paint; hidden when empty or filtered; `#store-*` theming hooks; fixture `featured.json`; regen catalog visual baselines (B12) | `playos-marketplace` | done |
+| S149-T4 | Service worker `web/sw.js` + embed/route/Caddy headers + `portal.js` deferred registration + versioned caches/allowlist + `serviceWorkers: "block"` default in web-test + offline/cache-purge spec (B7 offline) | `playos-marketplace`, `playos-cloud` | done |
+| S149-T5 | Download counters (`0006_package_downloads.sql`, status-capturing best-effort increment) + stats endpoint (owner/admin 403/404) + owner/admin-only `downloads` in DTOs (public detail unchanged) + privacy docs + tests (C admin stats) | `playos-marketplace` | done |
+| S149-T6 | Console UI: `packageRow` downloads, admin-only `Featured` tab/panel via BFF proxy (`publisher.js?v=3`/`publish.css?v=3`), `featured_update` audit filter; BFF featured routes + route-regex/405 + tests | `playos-foundation`, `playos-cloud` | done |
+| S149-T7 | Docs/OpenAPI (`marketplace.md`, `web/README.md`, selfhost/vps docs, `api/marketplace-v1.yaml`) + `test-public-local.sh` rehearsal (featured → featured.json → download → stats) + LHCI/web checks + close-out: Result write-up, roadmap/STATUS updates | `playos-marketplace`, `playos-spec`, `playos-memorymap` | done |
 
 ---
 
@@ -513,6 +513,129 @@ self.addEventListener('fetch', (event) => {
 
 ---
 
-## Result
+## Result (2027-01-02)
 
-Not yet — filled at close-out.
+All seven tasks are implemented; the signed `catalog-v1`, the device Store client and the
+golden vectors are unchanged.
+
+### Delivered
+
+- **Store presentation fields (T1):** `internal/config` adds `StoreDescription`,
+  `StoreHomepage`, `StoreAccent`, `StoreLogoURL` (`PLAYOS_MARKETPLACE_STORE_{DESCRIPTION,
+  HOMEPAGE,ACCENT,LOGO_URL}`) validated at startup (description ≤ 300 chars no control chars;
+  homepage https/no credentials; accent `^#[0-9a-fA-F]{6}$`; logo same-origin `/path` or an
+  https URL on the store's own public host). `handleStore` appends `description`, `homepage`,
+  `accent`, `logo_url` **only when configured** (the unconfigured response is byte-identical
+  to S133). `portal.js` extends `parseStoreInfo`/`loadStoreInfo`/`applyStoreInfo`: validated
+  accent applied via `documentElement.style.setProperty("--accent", …)` (no CSS text
+  injection), description/homepage/logo via `textContent`/`href`/`src` into
+  `#store-description`, `#store-homepage`, `#store-logo` (hidden when absent/invalid; logo
+  restricted to the CSP `img-src` allowlist). Docs: `docs/selfhost.md` env table,
+  `docs/vps-deploy.md`, `deploy/docker-compose.dev.yml`.
+- **Featured list API (T2):** migration `0005_store_featured.sql` creates `store_featured`
+  (`app_id`, `position`, `blurb`, `updated_at`) and recreates `marketplace_audit_kind_check`
+  with `featured_update`; `market.AuditFeaturedUpdate`, `FeaturedEntry`,
+  `Repository.ListFeatured`/`ReplaceFeatured` (Postgres transactional replace + audit on
+  change only + Memory equivalent). Admin `GET/PUT /api/v1/marketplace/admin/featured`
+  (admin role; PUT body ≤ 16 KiB, ≤ 20 entries, unique `safeID` app ids, each app must have
+  a published version, blurb ≤ 200 via `normalizeShortText`, empty clears; audited
+  `featured_update` only on change with `detail` = comma-joined app ids) and public
+  `GET /api/v1/marketplace/featured.json` (`{ok, generated_at, items:[{app_id, blurb?}]}`,
+  filtered on read to apps with ≥1 published version, sha256 ETag, `Cache-Control:
+  no-cache`, 304, HEAD). Audit kind added to `handleAuditList` (+ message), cloud BFF
+  `validAuditKind`, OpenAPI enums (2), console Audit filter; OpenAPI endpoints/schemas
+  added.
+- **Portal shelves (T3):** `web/index.html` gains `<div id="shelves" hidden>` between
+  `#category-chips` and `#catalog-notice`; `portal.js` adds `parseFeaturedDoc` and
+  `shelfNewItems` (pure helpers exported for the Node tests), fetches `featured.json`
+  alongside the catalog and `meta.json` before the first paint (no CLS), and renders a
+  **Featured** shelf (cover cards + blurb) and a **New** shelf (top 6 by `meta.json`
+  `updated_at` desc, tie-break app id) with a "Browse all" → `#catalog-list` link; shelves
+  hide while search/type/category filters are active and when empty. `portal.css` shelf/
+  store styles; versions bumped to `portal.css?v=8` / `portal.js?v=7` (all HTML + portal
+  tests). Fixture `web-test/fixtures/featured.json`, `support.js`/`serve.py` mocks; catalog
+  desktop/mobile visual baselines regenerated.
+- **Service worker (T4):** `web/sw.js` (cache `playos-portal-playos-store-v8`): install
+  precaches `/` + versioned assets; navigations network-first with cached-shell fallback;
+  `/assets/*` cache-first; allowlisted data GETs (`catalog.json` incl. `?channel=`,
+  `meta.json`, `featured.json`, `store`, `apps/<id>`) stale-while-revalidate; never
+  intercepts non-GET, cross-origin, `/auth*`, `/api/v1/marketplace/admin/*`, `/sw.js`,
+  `*.og.png` or `?catalog=` previews; no `skipWaiting()`; `activate` deletes old
+  `playos-portal-*` caches and claims clients. Route `GET/HEAD /sw.js` in `server.go`
+  (`Content-Type: text/javascript; charset=utf-8`, `Cache-Control: no-cache`,
+  `Service-Worker-Allowed: /`), `web/embed.go` embeds `sw.js`, Caddy store block
+  `handle /sw.js` + `test-public-config.sh` check. Registration in `portal.js`
+  (`window` `load`, `'serviceWorker' in navigator`, https/localhost only, skipped for
+  previews). `web-test/playwright.config.js` runs `serve.py` and sets `serviceWorkers:
+  "block"` for existing suites; new SW-allowed `offline.spec.js` (offline shell+catalog,
+  cache purge, preview no-registration).
+- **Download counters + stats (T5):** migration `0006_package_downloads.sql`
+  (`package_downloads`); `Repository.IncrementDownload`/`DownloadCount`/`DownloadCounts`
+  (Postgres upsert + memory). `handleDownload` wraps `http.ServeContent` with a
+  status-capturing writer and fires a best-effort goroutine (`2 s` timeout, logs failures)
+  only for `GET` + status 200 + `.gpk` (HEAD/Range 206/304/404/`icon.png` excluded).
+  `GET /api/v1/marketplace/packages/{app}/{ver}/stats` (new `case 3` subpath; owner/admin,
+  401 anonymous, 403 other publisher, 404 unknown). Owner/admin package responses
+  (list, owner detail, metadata update) include `downloads`; the **public** published-detail
+  response is unchanged (no `downloads`). Portal does not show counts; privacy/display-only
+  rules documented in `marketplace.md`.
+- **Cloud BFF + console (T6):** `GET/PUT /publisher/api/marketplace/admin/featured`
+  (admin only via `requireMarketplaceSession(…, true)`, `sameOriginWrite` CSRF on PUT,
+  `readJSONBody` 16 KiB, 503 `unsupported` when unconfigured, bearer forward, upstream
+  status/JSON passthrough), registered in `server.go`, `publisherAPIRoutes` updated for
+  JSON 405 fallback, `marketplace_test.go` `TestPublisherMarketplaceAdminFeatured`,
+  `validAuditKind` + `featured_update`. Foundation console: `packageRow` shows
+  `N downloads`; new admin-only **Featured** tab (after Audit) with
+  `renderAdminFeaturedPanel` (loads current list + published apps, add select, move
+  up/down, remove, blurb input ≤ 200, Save → PUT), `featured_update` in the Audit kind
+  filter; `publisher.js?v=3` / `publish.css?v=3`. Tests extended in
+  `tools/web/tests/publisher.spec.js` (downloads text, no Featured tab for publishers,
+  audit option, full admin Featured edit/reorder/save round-trip).
+- **Docs/rehearsal/close-out (T7):** OpenAPI (`Store` additive fields, `featured.json`,
+  `admin/featured`, `stats`, `/sw.js`, `FeaturedItem` schema, `Package.downloads`, audit
+  enums), `marketplace.md` §12 paragraph, `web/README.md`, selfhost/vps docs,
+  dev-compose envs, `playos-cloud/README.md`, `playos-foundation/README.md`,
+  `playos-marketplace/AGENTS.md`; `test-public-local.sh` S149 rehearsal block; this
+  Result, `roadmap.md`, `playos-memorymap/STATUS.md`.
+
+### Verification evidence
+
+| Check | Result |
+|---|---|
+| `playos-marketplace`: `gofmt -l`, `go vet ./...`, `go build ./...`, `go test ./...` | clean; all packages pass (new `storefront_test.go`: presentation fields, featured API/JSON/audit, download counters/stats/DTO gating, `/sw.js`) |
+| Marketplace Postgres integration (`TEST_DATABASE_URL`, `postgres:16-alpine`) | **PASS** — migrations 0005/0006 idempotent; `ReplaceFeatured`/audit-on-change, `IncrementDownload`/counts on Postgres |
+| Marketplace JS/portal: `node --check web/sw.js web/assets/portal.js`, `node web/tests/portal_logic_test.js`, `web/tools/check-web-tokens.sh` | pass (16 logic groups; token check OK) |
+| `web-test` Playwright (`npx playwright test`) | **38 passed** (31 existing with `serviceWorkers: "block"` + 4 `storefront.spec.js` + 3 `offline.spec.js`); catalog visual baselines regenerated |
+| `web-test` LHCI mobile + desktop (`serve.py 8142`) | all assertions pass (budgets unchanged) |
+| `playos-cloud`: `gofmt` (changed files), `go vet ./...`, `go test ./internal/web/... ./internal/httpapi/ ./internal/publisher/` | pass (`TestPublisherMarketplaceAdminFeatured` covers admin/publisher 403, CSRF, content-type/size, passthrough, 405/404 fallback, audit filter, 503 unconfigured) |
+| Cloud config/security: `test-public-config.sh`, `bash -n identity/scripts/*.sh`, `security-audit.sh --static`, compose YAML | pass (new `/sw.js` Caddy route check; audit 0 failures/0 warnings) |
+| Local public-stack rehearsal (`identity/scripts/test-public-local.sh`, disposable compose stack) | **PASS** — existing flows + S149 block: publisher 403 on featured GET/PUT, admin featured round-trip, public `featured.json` shows curated app+blurb, `/sw.js` served with worker headers through Caddy, `.gpk` download increments the owner-visible `downloads`, stats 401 anonymously and public detail has no `downloads`, `featured_update` audit event |
+| `playos-foundation`: `check-site.sh`, `check-public-auth.sh`, `check-web-tokens.sh`, `build-media.py --check`, `tools/web` Playwright | pass; **78 passed, 2 skipped** (80 tests; publisher spec 15 incl. Featured tab) |
+| `playos-spec`: `bash tools/check-sprints.sh`, `mdbook build` | 168 docs, 0 failures; builds (pre-existing warnings only) |
+
+### Decisions taken
+
+- **No extra BFF route for package stats:** the console reads `downloads` from the package
+  list response (already proxied by S147); the stats endpoint remains a direct marketplace
+  API (used by CLI/tools), so the rehearsal verifies the counter through the owner package
+  list and asserts anonymous stats → 401.
+- **Service worker version/caches:** `playos-store-v8` matches `portal.css?v=8` /
+  `portal.js?v=7`; registration lives in `portal.js` after `window.load` (CSP-friendly),
+  skipped in preview mode.
+- **`web-test` harness:** `python3 serve.py` is now the Playwright webServer (so
+  SW-originated fetches hit fixture APIs) and `serviceWorkers: "block"` keeps the existing
+  suites deterministic; the offline spec opts in with `"allow"`.
+- **Existing suite selectors** were scoped to `#catalog-list .app-card`/`.app-name` so the
+  new shelf cards do not change the grid counts.
+- **Store presentation envs** are documented (selfhost/vps/dev-compose) but not added to
+  the official `playos-cloud/identity/docker-compose.yml` (defaults leave `/store`
+  unchanged); add them there when a community store wants custom branding.
+- **Featured shelf in preview mode:** `featured.json` is still fetched (a static preview
+  without the file just gets an empty shelf; `meta.json`-driven New shelf still works).
+
+### Remaining / parked
+
+- Live VPS/GitHub deploy of S149 is not part of this implementation turn.
+- Optional store presentation envs in the official cloud compose (documented only).
+- S150 (web localization, German draft) is the last Lane R sprint and is now next.
+

@@ -196,7 +196,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [146](Sprint-146.md) | Rich App Detail, Shareable Pages and Store Transitions | Server-rendered app meta/JSON-LD/OG image, robots/sitemap, rich detail (screenshots, release notes, version history, install guidance), category chips/updated sort, View Transitions — **done 2027-01-01** (`playos-marketplace`: SSR head injection + `/app.html?id=` 302 + `/app/<id>/og.png` (stdlib 1200×630, ETag/cache/monogram) + `robots.txt`/`sitemap.xml`; rich detail from S145 metadata with lightbox/version history/related/sideload disclosure, catalog-wins precedence; `?category=` chips + `?sort=updated`; View Transitions w/ reduced-motion fallback; `portal.css?v=7`/`portal.js?v=6`; `web-test` `serve.py` + LHCI mobile/desktop budgets + `detail.spec.js`; 31 Playwright tests + Go SSR/OG/sitemap tests, LHCI 1.00 across categories mobile+desktop; see Result) |
 | [147](Sprint-147.md) | Publisher Console (Web Dashboard, Upload and Admin) | BFF marketplace proxy with server-side tokens/roles/CSRF/streamed upload, tabbed console (overview, packages, upload, profile, admin applications/audit), additive accountd list paging/search + marketplace audit filters/paging — **done 2027-01-01** (`playos-cloud`: 12-route `/publisher/api/marketplace/*` proxy + streamed upload with size cap, `/publisher/api/` JSON fallback, `PLAYOS_WEB_MARKETPLACE_URL`/`PLAYOS_WEB_MAX_UPLOAD_BYTES` compose/env, `ListFilter` offset/query on accountd, `AuditQuery` kind/actor/offset, Go tests incl. `TestAuditListFiltersAndOffset` + `marketplace_test.go`; `playos-marketplace`: audit filters/paging + OpenAPI; `playos-foundation`: `publisher.js?v=2`/`publish.css?v=2` tabbed console, upload/preflight/error mapping, profile metadata, admin drawers, `publisher.spec.js` 13 tests, foundation suite 66 passed/2 skipped; `marketplace.md` §12 + READMEs; local-stack rehearsal PASS incl. S147 proxy block + Postgres integration PASS; live VPS deploy parked; see Result) |
 | [148](Sprint-148.md) | Controller Navigation, Interactive Demo and Media Tour | Gamepad/keyboard nav on landing, tour lightbox + responsive media + silent tour video, interactive OpenXMB `demo.html` — **done 2027-01-01** (`playos-foundation`: `gamepad.js?v=1`/`tour.js?v=1`/`demo.js?v=1`; 12 `<picture>` WebP+PNG slides, pause/counter/captions, full-size lightbox with thumbnails/focus trap, next-slide preload, `content-visibility`; 36 WebP derivatives + `tools/build-media.py` + `derivatives.json`; `tools/capture-tour.sh` + 25 s silent `tour.{webm,mp4}` + poster/captions/transcript/README from the host session; `demo.html` interactive Home/Library/Store preview (`FULL_PAGES`, sitemap 10 URLs, no-JS fallback, links from hero/screenshots); `check_site.py` all-`srcset` validation; `style.css?v=6` + cloud `/activate` pin; `interaction.spec.js` 7 tests + visual baselines 22 + LHCI 4 URLs (all 1.00/1.00/1.00/1.00 except pre-existing install a11y 0.98); Playwright 77 passed/2 skipped; AVIF skipped (no encoder on host); see Result) |
-| [149](Sprint-149.md) | Community Store Identity, Offline Store, Merchandising and Publisher Stats | Store presentation fields/theming, admin featured list + `featured.json` shelves, conservative service worker offline, aggregate download counters/stats, console UI — **specified 2027-01-01; implementation-ready (realigned 2027-01-01 after S147)** (web experience track, Phase 3) |
+| [149](Sprint-149.md) | Community Store Identity, Offline Store, Merchandising and Publisher Stats | Store presentation fields/theming, admin featured list + `featured.json` shelves, conservative service worker offline, aggregate download counters/stats, console UI — **done 2027-01-02** (`playos-marketplace`: `/store` additive presentation fields + config validation, migration `0005_store_featured.sql` (table + `featured_update` audit kind) + admin featured API + public `featured.json`, migration `0006_package_downloads.sql` + status-captured counters + owner/admin `stats`/`downloads` (public detail unchanged), `web/sw.js` embedded + `GET /sw.js` headers, portal theming + Featured/New shelves + SW registration, `portal.css?v=8`/`portal.js?v=7`; `playos-cloud`: BFF `GET/PUT /publisher/api/marketplace/admin/featured`, `featured_update` audit kind, Caddy `/sw.js` route + config check, rehearsal extended; `playos-foundation`: Packages downloads, admin Featured tab, audit filter, `publisher.js?v=3`/`publish.css?v=3`; verification: marketplace Go + Postgres integration + 38 web-test Playwright + LHCI mobile/desktop, cloud Go + config/security checks + local rehearsal, foundation 78 passed/2 skipped, check-sprints/mdbook; see Result) |
 | [150](Sprint-150.md) | Web Localization and Internationalization | Per-locale JSON strings + parity checkers, `?lang=`/`localStorage` loader, `hreflang`, `Intl` formatting, German draft locale across site/store/console/auth/Keycloak — **specified 2027-01-01; implementation-ready (realigned 2027-01-01 after S147; starts after S148/S149)** (web experience track, Phase 3) |
 | [151](Sprint-151.md) | Amazon SES Email Delivery, Verification and Password Reset | Live Amazon SES SMTP for PlayOSUniverse (`verifyEmail`/`resetPasswordAllowed`/`smtpServer`), accountd `POST /api/v1/accounts` `VERIFY_EMAIL` action, existing-user backfill script, local Mailpit verification/reset E2E, login-theme forgot-password check — **specified 2027-01-01; implementation-ready (operator-gated on AWS SES/DNS/SMTP credentials)** |
 | [152](Sprint-152.md) | Facebook and Instagram Presence and Content Pipeline | Official Facebook Page + Instagram Professional account, committed content calendar + branded renderer (1080×1350/1080×1080/1080×1920), stdlib Graph API publisher with dry-run/state/container polling, VPS scheduler, optional insights — **specified 2027-01-01; implementation-ready (operator-gated on Meta assets/token)** |
@@ -557,7 +557,7 @@ no OS/kernel/ABI/image change, and the signed `catalog-v1` stays byte-identical
 | R6 | [146](Sprint-146.md) — Rich App Detail, Shareable Pages and Store Transitions | **done** (2027-01-01) | **R2 + R5**; touches `playos-marketplace` |
 | R7 | [147](Sprint-147.md) — Publisher Console (Web Dashboard, Upload and Admin) | **done** (2027-01-01) | **R5** + S126; touches `playos-cloud`, `playos-foundation`, `playos-marketplace` (additive) |
 | R8 | [148](Sprint-148.md) — Controller Navigation, Interactive Demo and Media Tour | **done** (2027-01-01) | **R1 + R3** (R4 tooling for tests); touches `playos-foundation`, `playos-cloud` (`/activate` `style.css?v=6` pin) |
-| R9 | [149](Sprint-149.md) — Community Store Identity, Offline Store, Merchandising and Publisher Stats | **specified** (2027-01-01; implementation-ready — realigned 2027-01-01 after S147) | **R5 + R6 + R7**; touches `playos-marketplace`, `playos-cloud` (+ store Caddy `/sw.js`), `playos-foundation` |
+| R9 | [149](Sprint-149.md) — Community Store Identity, Offline Store, Merchandising and Publisher Stats | **done** (2027-01-01) | **R5 + R6 + R7**; touches `playos-marketplace`, `playos-cloud` (+ store Caddy `/sw.js`), `playos-foundation` |
 | R10 | [150](Sprint-150.md) — Web Localization and Internationalization | **specified** (2027-01-01; implementation-ready — realigned 2027-01-01 after S147; after R8/R9) | **R1–R4, R6, R7, R8, R9**; touches `playos-foundation`, `playos-marketplace`, `playos-cloud` |
 
 ### Lane S — PlayOSUniverse email delivery, official addresses and social presence (S151–S153)
@@ -568,14 +568,14 @@ tooling/content and S153 is official mail addresses/DNS plus website contacts. T
 in parallel with Lane R and the optional SDK tracks with one dependency: S153 follows S151
 (SES domain/DKIM/MAIL FROM/DMARC records must exist before the DNS move); S151/S153 touch
 `playos-cloud`; S152/S153 add paths in `playos-foundation` and touch shared site/checker
-files only after S149–S150 land. Each sprint has human owner steps (AWS SES/DNS; Meta
+files only after S150 lands. Each sprint has human owner steps (AWS SES/DNS; Meta
 Business portfolio/Pages/App Review/token; Cloudflare nameservers/routing + Send-as) and
 local/read-only rehearsals so code can land before credentials exist.
 
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
 | S1 | [151](Sprint-151.md) — Amazon SES Email Delivery, Verification and Password Reset | **specified** (2027-01-01; implementation-ready; operator-gated on AWS SES/DNS/SMTP credentials) | S103/S120 identity stack + S141/S144 auth pages; touches `playos-cloud`, `playos-spec`, `playos-memorymap` |
-| S2 | [152](Sprint-152.md) — Facebook and Instagram Presence and Content Pipeline | **specified** (2027-01-01; implementation-ready; operator-gated on Meta assets/token and first approval) | S141/S143/S144 site assets + S148 media tooling (after S149/S150 for shared-file edits; S148 media tooling is in place); touches `playos-foundation`, `playos-spec`, `playos-memorymap` |
+| S2 | [152](Sprint-152.md) — Facebook and Instagram Presence and Content Pipeline | **specified** (2027-01-01; implementation-ready; operator-gated on Meta assets/token and first approval) | S141/S143/S144 site assets + S148 media tooling (after S150 for shared-file edits; S148 media tooling is in place); touches `playos-foundation`, `playos-spec`, `playos-memorymap` |
 | S3 | [153](Sprint-153.md) — Official playos.dev Email Addresses, Mail DNS and Website Contacts | **specified** (2027-01-01; implementation-ready; operator-gated on Cloudflare/SES credentials + DNS) | S151 (SES DKIM/MAIL FROM/DMARC + SMTP); S141/S144 site trust/footer pages (after S149/S150 for shared-page edits; parallel-safe with S152 once Lane R settles); touches `playos-cloud`, `playos-foundation`, `playos-spec`, `playos-memorymap` |
 
 ### Lane T — Licensing, legal entity and third-party compliance (S154–S156)
@@ -587,7 +587,7 @@ exceptions; CC BY 4.0 for spec/memory-map/device-notes/site prose; reserved bran
 policy), adds DCO/CLA terms, publisher license metadata, third-party/SDK/image compliance
 and a correct website licensing page. No runtime behavior change; it touches all repos and
 should be run as one coordinated pass. Operator-gated on S154-T1 (copyright holder/entity,
-stack approval, DCO/CLA, legal review). Website-page edits should follow S149–S150/S153.
+stack approval, DCO/CLA, legal review). Website-page edits should follow S150/S153.
 
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
@@ -603,11 +603,11 @@ of the agent-native SDK track. **S134 (S127 cloud-saves rollout/verification) an
 order, chosen by user value (users download/install on the Ally from the live store),
 dependency fan-out, and parallel safety.
 
-**Public web experience track (S141–S150, Lane R; S141–S148 done 2027-01-01, S149–S150 realigned 2027-01-01
-after S147 and implementation-ready — S149 next):** independent of the agent-native SDK track, [Sprint 140](Sprint-140.md) and the
+**Public web experience track (S141–S150, Lane R; S141–S149 done 2027-01-02, S150 realigned
+2027-01-01 and implementation-ready — S150 next):** independent of the agent-native SDK track, [Sprint 140](Sprint-140.md) and the
 hardware lanes; web-only (`playos-foundation`, `playos-marketplace/web` + API, `playos-cloud`
 BFF/web templates/Keycloak theme). Recommended order: **S141 (done 2027-01-01) → S142 (done 2027-01-01) → S143 (done 2027-01-01) →
-S144 (done 2027-01-01) → S145 (done 2027-01-01) → S146 (done 2027-01-01) → S147 (done 2027-01-01) → S148 (done 2027-01-01) → S149 → S150**; S146/S147 gate on S145 (satisfied); S150 last. No sprint in the track changes the OS
+S144 (done 2027-01-01) → S145 (done 2027-01-01) → S146 (done 2027-01-01) → S147 (done 2027-01-01) → S148 (done 2027-01-01) → S149 (done 2027-01-01) → S150**; S146/S147 gate on S145 (satisfied); S150 last. No sprint in the track changes the OS
 image, kernel, ABI or the signed `catalog-v1` (device verifiers enforce a strict catalog key
 allowlist).
 
@@ -726,9 +726,9 @@ S128 (done 2026-12-28) → S129 (done 2026-12-28) → S125 (done 2026-12-30) →
   kit/CI), S123 (developer workbench/MCP/emulator fetch), S128 (lockfile/SDK manager/host
   matrix), S129 (Raylib/SDL starter expansion), S95 (SDK content/starter/docs), S121
   Store catalog icons, S124, S125/S126, S127, S134 and S136 are **done**.
-- **Wave 5 (S141–S148 done 2027-01-01; S149–S150 realigned 2027-01-01 after S147, implementation-ready, parallel to the
+- **Wave 5 (S141–S149 done 2027-01-02; S150 realigned 2027-01-01, implementation-ready, parallel to the
   optional/agent-native lanes):** public web experience track **S141 → S142 → S143 → S144 → S145 → S146 → S147 (done 2027-01-01) → S148 (done 2027-01-01) →
-  S149 → S150** (Lane R; S149 next) — `playos-foundation`, `playos-marketplace/web` + metadata API,
+  S149 (done 2027-01-01) → S150** (Lane R; S150 next) — `playos-foundation`, `playos-marketplace/web` + metadata API,
   `playos-cloud` BFF publisher console/Keycloak; web-only, no image/ABI change, signed catalog
   unchanged.
 

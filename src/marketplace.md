@@ -518,6 +518,26 @@ additive paging parameters are `offset`/`query` on accountd
 `GET /api/v1/publisher/applications` and `offset`/`kind`/`actor_sub` on marketplace
 `GET /api/v1/marketplace/admin/audit`; the CLI `playos publish` flow is unchanged.
 
+**Store identity, shelves, offline worker and stats (Sprint 149):** `GET /api/v1/marketplace/store`
+appends optional presentation fields (`description`, `homepage`, `accent` `#rrggbb`, `logo_url` —
+same-origin path or https on the store host) only when configured via
+`PLAYOS_MARKETPLACE_STORE_{DESCRIPTION,HOMEPAGE,ACCENT,LOGO_URL}` (validated at startup); the
+portal validates again client-side, applies accent through the `--accent` custom property and
+never injects styles. Admins curate an ordered featured list (≤ 20 published apps, optional
+blurb ≤ 200) via `GET/PUT /api/v1/marketplace/admin/featured` (audited as `featured_update` only
+on change); `GET /api/v1/marketplace/featured.json` returns it filtered to apps with ≥1
+published version (ETag/304, display-only — the signed catalog stays authoritative). The portal
+renders **Featured** and **New** (top 6 by `meta.json` `updated_at`) shelves above the grid,
+hidden when empty or filtered. A conservative versioned service worker (`/sw.js`, served with
+`Content-Type: text/javascript`, `Cache-Control: no-cache`, `Service-Worker-Allowed: /`) caches
+the shell, versioned assets and allowlisted storefront GETs for offline use and never caches
+mutations, auth, admin endpoints, previews or redirects; it is registered from `portal.js`
+after load on secure origins. Successful full `.gpk` downloads increment an aggregate
+`package_downloads` counter (privacy-preserving: no per-player data; approximate, not unique
+players); `GET /api/v1/marketplace/packages/{app}/{ver}/stats` and the owner/admin package
+responses expose `downloads`, while the public published-detail response does not. The device
+Store client and the signed `catalog-v1` are unchanged.
+
 **Signed-out front page:** a visitor without an authenticated PlayOSUniverse session sees a
 PlayOS-themed front page with Sign in / Create account calls to action (routed to the
 PlayOS-themed Keycloak login/register page via
