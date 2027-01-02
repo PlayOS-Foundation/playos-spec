@@ -218,6 +218,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [168](Sprint-168.md) | Networking and Bluetooth Maturity | — ****specified 2027-01-02; implementation-ready** (Lane V Phase 3, V10; device evidence gated)** |
 | [169](Sprint-169.md) | Dedicated Audio Service (optional) | — ****specified 2027-01-02; implementation-ready** (Lane V Phase 4, V11; optional/feature bet, ADR-first)** |
 | [170](Sprint-170.md) | Input Service (remapping, rear buttons, gyro, multi-controller) (optional) | — ****specified 2027-01-02; implementation-ready** (Lane V Phase 4, V12; optional/feature bet, ADR-first)** |
+| [171](Sprint-171.md) | Memory-Map Housekeeping and Documentation Health | Split/trim oversized memory-map docs (`STATUS.md`, `08-gotchas.md`, `MODULES/sdk.md`), add `CONTRIBUTING.md` freshness header, fix MkDocs warnings, refresh pins/status/next-up/costs, and add docs-health CI (`check-map.sh`, `token-audit.sh`, `serve-map.sh build`) — **specified 2027-01-02; implementation-ready (Lane W; docs-only, run immediately/in parallel)** |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -661,7 +662,24 @@ Four phases:
 **Phases:** Phase 1 is the reliability/verification foundation (S159–S162; S162 needs S131 first);
 Phase 2 hardens security/release operations and storage/data lifecycle (S163–S164); Phase 3
 polishes the device experience (S165–S168); Phase 4 holds optional feature bets (S169–S170).
-S159–S168 are the recommended next implementation wave; S169/S170 only if prioritized/funded.
+S159–S168 are the recommended next implementation wave; S169/S170 only if prioritized/funded. **Lane W (S171, docs-only, specified 2027-01-02) can run immediately in parallel** to
+restore memory-map health: `tools/check-map.sh` currently fails 4 checks/2 warnings until
+S171 splits STATUS/gotchas/sdk, fixes CONTRIBUTING/MkDocs warnings and adds docs-health CI.
+
+### Lane W — Memory-map housekeeping and documentation health (S171, specified 2027-01-02)
+
+One docs/tooling-only sprint that restores the memory map to a healthy state after rapid
+sprint growth: split the over-budget `STATUS.md` (concise dashboard + archive) and
+`08-gotchas.md` (index + detail pages), trim/split `MODULES/sdk.md`, give `CONTRIBUTING.md`
+its freshness header, fix MkDocs build warnings, refresh pins/costs/next-up/last-verified,
+and add a docs-health CI workflow. Currently `tools/check-map.sh` reports 4 failures / 2
+warnings (STATUS ~49.9k tokens, 08-gotchas ~20.6k tokens over the 14k cap; CONTRIBUTING
+header; MODULES/sdk heavy). Independent of Lane V and the operator-gated lanes — can run
+immediately in parallel; touches `playos-memorymap` + `playos-spec` (sprint/roadmap/Result).
+
+| Order | Sprint | Status | Depends on |
+|---|---|---|---|
+| W1 | [171](Sprint-171.md) — Memory-Map Housekeeping and Documentation Health | **specified** (2027-01-02; implementation-ready; docs-only, run immediately/in parallel) | S150/S158/Lane V docs present; parallel P3-S* files untouched; touches `playos-memorymap`, `playos-spec`, `playos-memorymap` |
 
 ### Remaining implementation order (revised 2027-01-02)
 
@@ -688,7 +706,8 @@ credentials/legal steps arrive.
 | 7 | [157](Sprint-157.md) — Device Compatibility Registry, Porting Kit and Certification Framework | Lane U (devices) | **specified, implementation-ready**; operator/legal/brand-gated on tier/mark approval, trademark filing, agreement/legal review | after S155 (trademark/entity/legal policy), S154–S156, S153 contacts; registry/porting kit/`playos device check` code can start early, final Verified/Certified marks after S155 |
 
 **Strict single-owner order (from 2027-01-02):** **Lane V:** S131 → S159 → S160 → S161 → S162
-→ S163 → S164 → S165 → S166 → S167 → S168 → *(optional S169 → S170)*; **operator/legal-gated
+→ S163 → S164 → S165 → S166 → S167 → S168 → *(optional S169 → S170)*; **Lane W housekeeping:**
+S171 can run at any point (docs-only; recommended first/parallel); **operator/legal-gated
 Lane S/T/U:** S151 → S153 → S152 → S155 → S156 → S157 (runs in parallel with Lane V where
 owners/credentials/legal steps allow).
 
@@ -708,6 +727,9 @@ owners/credentials/legal steps allow).
 - **Wave E — OS maturity (Lane V, implementation-ready):** Phase 1 S159–S162 (S131 first for
   S162) → Phase 2 S163–S164 → Phase 3 S165–S168 → optional Phase 4 S169–S170. Hardware evidence
   gates (Ally flash/SD/BT/thermal, production keys) are recorded honestly or parked.
+- **Wave F — documentation health (Lane W, docs-only, run immediately/in parallel):** S171
+  splits over-budget memory-map pages, fixes headers/links/MkDocs warnings, refreshes pins and
+  costs, and adds `map-check.yml` CI running `check-map.sh`, `token-audit.sh` and the MkDocs build.
 
 **Operator-gated sprints (S151–S153, S155–S157):** all are implementation-ready; code and
 local/read-only rehearsals can land before credentials exist, while live enablement waits on

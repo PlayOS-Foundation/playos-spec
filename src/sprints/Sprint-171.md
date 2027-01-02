@@ -1,0 +1,130 @@
+# Sprint 171 — Memory-Map Housekeeping and Documentation Health
+
+**Goal:** Bring the `playos-memorymap` back to a clean, budget-compliant, up-to-date state: split the oversized `STATUS.md`, `08-gotchas.md` and `MODULES/sdk.md` into indexed pages that fit the token budget, give `CONTRIBUTING.md` its required freshness header, refresh every stale pin/status/next-up/date against the current HEADs, fix the remaining MkDocs build warnings, and keep the map checks running in CI.
+
+**Primary outcome:** `tools/check-map.sh` passes with **0 failures and 0 warnings**, every memory-map page is under the 14k-token cap with an accurate declared cost, `tools/serve-map.sh build` completes with no warnings, all sprint status/pins/next-up entries match the 2027-01-02 tree (S150/S158/Lane V/S171 included), and a lightweight CI workflow runs `check-map.sh`, `token-audit.sh` and the MkDocs build on map changes.
+
+**Status:** 🟡 Specified (2027-01-02) — implementation not started; implementation-ready. Docs/tooling-only in `playos-memorymap`; `playos-spec` changes are limited to this sprint + roadmap/Result. No OS image, code repo, API or runtime behavior change.
+
+**Sequencing:** Lane W (documentation health), independent housekeeping that can run immediately and in parallel with Lane V (S159–S170) and the operator-gated lanes. Depends on S150/S158/Lane V docs being in place (they are, 2027-01-02) and the parallel P3-S* shell track whose files must not be clobbered.
+
+---
+
+## Handover for a new agent — start here
+
+### First action (mandatory)
+
+```sh
+cd ~/playos && for d in playos-memorymap playos-spec; do
+  git -C "$d" status -sb && git -C "$d" log --oneline -3; done
+```
+
+Then read: `playos-memorymap/AGENTS.md` (freshness contract, routing, link rules), `tools/check-map.sh`, `tools/token-audit.sh`, `tools/serve-map.sh`, `mkdocs.yml`, `STATUS.md`, `08-gotchas.md`, `MODULES/sdk.md`, `CONTRIBUTING.md`, `INTENTS.md`, `RECIPES/README.md`, `AGENTS.md` §3; `playos-spec/src/sprints/roadmap.md` (Lane V/W, remaining order).
+
+### State of the world (verified 2027-01-02)
+
+- **`tools/check-map.sh` fails 4 / warns 2:** `STATUS.md` ~49.9k tokens and `08-gotchas.md` ~20.6k tokens exceed the 14k hard cap; `CONTRIBUTING.md` lacks the required `**scope**` and `**last-verified**` header; `MODULES/sdk.md` measures ~10.3k tokens (warn heavy) while declaring ~4.8k; `MODULES/shell/maturity-phase1.md` (~9.9k) is near the warn line but under the cap.
+- **Checking machinery assumptions:** `tools/check-map.sh` scans `*.md RECIPES/*.md MODULES/*.md MODULES/*/index.md MODULES/*/*.md` and validates G-### IDs only in `08-gotchas.md` (contiguous from G-001, index rows == entries). `tools/serve-map.sh` stages root `*.md`, `RECIPES/`, `MODULES/` and `assets/` into `.mkdocs-docs/`; `mkdocs.yml` has an explicit `nav`. Splitting docs requires updating all three (checker globs/G-ID scan, staging dirs, nav).
+- **MkDocs warnings:** `README.md` has an unrecognized relative `LICENSE` link; `RECIPES/18-stitch-to-shell.md` contains `../../playos-shell/docs/stitch-screen-contract.md` which does not resolve in the staged site (cross-repo references must be absolute GitHub URLs or plain code paths per AGENTS §5).
+- **Freshness (2027-01-02):** `STATUS.md` is last-verified 2027-01-02 and refreshed for S150/S158/Lane V; pins: spec `a9055b9`→HEAD `cfe392a`, cloud `d832cc7`→`0ae4e0e`, marketplace `3969c76`→`6fd5fab` flagged as spec/web-only drift; shell `857926a`, playos-tools `c49527e` already updated (P3-S2 parallel track); other component pins equal HEAD. `STATUS.md` §Next up lists Lane V S159–S170 (specified 2027-01-02) + operator-gated Lanes S/T/U; S171 is being added by this sprint.
+- **Large content:** `STATUS.md` mixes current dashboard with long historical per-sprint evidence (rows for S117–S158 and earlier) and duplicated best-order/waves blocks; `08-gotchas.md` has the full G-001…G-058 entries below a large index; `MODULES/sdk.md` is a single 41 KB page.
+- **Parallel sessions:** `MODULES/shell/maturity-phase1/2/3.md` and P3-S* shell/tools commits are owned by another active session; do not overwrite their working-tree files or rewrite their content (only link/reference if needed). `playos-memorymap` may have uncommitted parallel changes — stage only your files.
+
+### Gotchas that will cost hours
+
+- **Do not lose content while splitting:** every G-### entry and every STATUS evidence block must survive; keep git history and verify counts (G-ID continuity, index rows, STATUS archive references) and spot-check link targets. Deleting stale claims beats annotating stale text (AGENTS §5).
+- **Tooling is coupled to layout:** update `tools/check-map.sh` (docs globs, G-ID validation across split gotcha files, no false failures), `tools/serve-map.sh` staging (`GOTCHAS/` or chosen dir), `token-audit.sh` if it globs fixed paths, and `mkdocs.yml` nav in the same change; then run `tools/check-map.sh` and `tools/serve-map.sh build`.
+- **Budget mechanics:** the cap is `wc -c / 4` ≤ 14,000 tokens per page; `token-audit.sh` is the measured truth. Every new/split page needs a freshness header (`**scope**` or `**module**` or `**trigger**`, plus `**last-verified** YYYY-MM-DD`); declared cost must be within 2x of measured.
+- **Link rules:** within-repo relative links must resolve; cross-repo references must be absolute GitHub URLs (`https://github.com/PlayOS-Foundation/...`) or backticked code paths — never `../playos-spec/...` (AGENTS §5; MkDocs serves one repo).
+- **Concurrent edits:** `STATUS.md`/pins/AGENTS are updated by other sessions (P3-S* track, Lane V work). Re-read them at start and before commit; stage only the files this sprint changes (`git add <files>`, no blanket `git add -A`), and leave `.mkdocs-docs/`/`site/` (ignored build output) clean.
+- **No fabricated freshness:** bump `last-verified` only after checking claims against code/spec/`versions.lock`; refresh pins against current HEADs at execution time (they move).
+- **Archive vs append-only log:** `05-sprint-status.md` is the append-only historical log (do not rewrite history); STATUS.md is the only status/dashboard. Put STATUS historical detail in linked archive page(s) with their own headers rather than growing `05` past the budget.
+
+---
+
+## Paste-ready agent prompt
+
+```text
+You are implementing Sprint 171 — Memory-Map Housekeeping and Documentation Health.
+
+START HERE: read /home/nikmes/playos/playos-spec/src/sprints/Sprint-171.md, playos-memorymap/AGENTS.md, tools/check-map.sh, tools/token-audit.sh, tools/serve-map.sh, mkdocs.yml, STATUS.md, 08-gotchas.md, MODULES/sdk.md and CONTRIBUTING.md.
+
+WORK ISOLATED: implement in playos-memorymap (docs + its check/serve tooling); playos-spec changes are only the sprint/roadmap/Result (close-out S171-T7 is coordinator-owned — do NOT do it). Commit per task; stage only your files (parallel sessions touch MODULES/shell and STATUS).
+
+DELIVERABLE: check-map.sh 0 failures/0 warnings (split STATUS into concise dashboard + archive, split 08-gotchas into index + detail pages with tooling updated, trim/split MODULES/sdk.md, add CONTRIBUTING header, fix MkDocs warnings), refreshed pins/status/next-up/last-verified and AGENTS §3 costs, a docs-health CI workflow running check-map/token-audit/MkDocs build, docs/spec/Result.
+
+FIRST ACTIONS: cd /home/nikmes/playos && git -C playos-memorymap status -sb && git -C playos-spec status -sb; run tools/check-map.sh and tools/token-audit.sh to capture the baseline; then split/refactor with content-preservation checks.
+```
+
+---
+
+## Decisions locked
+
+1. **STATUS.md becomes a concise dashboard:** one current-state overview (done/in-progress/spec/parked tracks), pins-vs-HEAD table, parked-checks/open-follow-ups as bounded indexes, Lane V/W + operator-gated next-up; historical per-sprint evidence moves to linked archive page(s) (e.g., `STATUS-ARCHIVE.md` or split by year/track) that keep the freshness header and stay under the 14k-token cap. `05-sprint-status.md` stays the append-only log.
+2. **08-gotchas.md becomes an index + detail pages:** root index keeps the symptom table (row per G-ID with destination link) under budget; full G-### entries live in `GOTCHAS/<topic/range>.md` pages; `tools/check-map.sh` validates G-IDs across the split files (unique, contiguous G-001..N, indexed once), and `INTENTS.md`/`mkdocs.yml`/`serve-map.sh` point to the new layout.
+3. **MODULES/sdk.md is trimmed or split:** keep an overview under ~8k tokens with accurate declared cost; move detailed reference into `MODULES/sdk/*.md` (explicit mkdocs nav) if needed; don't touch parallel-owned `MODULES/shell/maturity-phase*.md` except declared-cost/header accuracy if required by checks.
+4. **CONTRIBUTING.md receives the standard freshness header** (`scope`, `last-verified`, `source of truth`/method, `cost`); MkDocs build must be warning-free (fix the `README.md` LICENSE link and `RECIPES/18` cross-repo link to absolute GitHub URL or valid relative target).
+5. **Freshness sweep is part of the sprint:** verify and refresh `STATUS.md` pins/next-up/date, AGENTS §3 table costs/dates via `tools/token-audit.sh`, and the maturity/roadmap docs links/statuses against the current HEADs/`versions.lock` at execution time.
+6. **Checks run in CI:** add a lightweight `playos-memorymap` workflow (e.g., `.github/workflows/map-check.yml`) running `tools/check-map.sh`, `tools/token-audit.sh` and `tools/serve-map.sh build` (install mkdocs/material if needed or use a pinned container/requirements) so budget/header/link regressions fail PRs. Docs-only; no build artifacts committed.
+7. **No content loss / no cross-repo edits:** preserve all gotchas and status evidence; only `playos-memorymap` docs/tooling + `playos-spec` sprint/roadmap/Result change; leave parallel sessions' files untouched.
+
+---
+
+## Required Repository Changes
+
+| Repo | Work |
+|---|---|
+| `playos-memorymap` | Split/trim `STATUS.md` (+ archive pages); split `08-gotchas.md` (+ `GOTCHAS/` pages); trim/split `MODULES/sdk.md`; `CONTRIBUTING.md` header; `INTENTS.md`, `mkdocs.yml`, `tools/{check-map,serve-map,token-audit}.sh` updates; `AGENTS.md` §3 freshness/cost refresh; fix MkDocs warnings; docs-health workflow; refresh pins/next-up/last-verified |
+| `playos-spec` | This sprint, `SUMMARY.md` + `sprints/roadmap.md` Lane W/remaining-order/sprint-plan registration, close-out Result |
+
+---
+
+## Agent Task Breakdown
+
+| Task ID | Task | Primary repo | Status |
+|---|---|---|---|
+| S171-T1 | Split/trim `STATUS.md`: concise dashboard (current state, pins vs HEAD, parked/open-follow-up indexes, next-up incl. Lane V/W) + linked archive page(s) preserving historical evidence; verify budgets/headers/links | `playos-memorymap` | not started |
+| S171-T2 | Split `08-gotchas.md`: root symptom index + `GOTCHAS/*.md` detail pages; update `INTENTS.md`, `mkdocs.yml`, `serve-map.sh` staging, and `check-map.sh` G-ID validation (unique/contiguous/indexed) | `playos-memorymap` | not started |
+| S171-T3 | Trim or split `MODULES/sdk.md` to budget with accurate declared cost (and audit other MODULES docs headers/costs, without touching parallel `MODULES/shell/maturity-phase*.md` content) | `playos-memorymap` | not started |
+| S171-T4 | Add CONTRIBUTING.md freshness header; fix MkDocs build warnings (`README.md` LICENSE link, `RECIPES/18` cross-repo link); verify `serve-map.sh build` warning-free | `playos-memorymap` | not started |
+| S171-T5 | Freshness/pin sweep: run `token-audit.sh`, refresh AGENTS §3 costs/dates, verify/refresh STATUS pins/next-up/last-verified and maturity/roadmap docs against current HEADs/`versions.lock` | `playos-memorymap` | not started |
+| S171-T6 | Docs-health CI: add `.github/workflows/map-check.yml` running `check-map.sh`, `token-audit.sh`, `serve-map.sh build` (with pinned mkdocs deps/artifact handling) + dry-run/parse check | `playos-memorymap` | not started |
+| S171-T7 | Close-out: result write-up, pins, roadmap/STATUS updates | `playos-spec`, `playos-memorymap` | not started |
+
+---
+
+## Acceptance Criteria (exit)
+
+1. `tools/check-map.sh` reports **0 failures and 0 warnings**; every memory-map page (including new split/archive/gotcha pages) is ≤14k tokens with declared cost within 2x of measured.
+2. `STATUS.md` is a concise current-state dashboard (under the cap) with pins/next-up reflective of the 2027-01-02/current tree and links to archive page(s) that preserve all prior sprint evidence; `05-sprint-status.md` remains the append-only log.
+3. `08-gotchas.md` is an index under cap with one linked row per G-ID; all G-### entries preserved in detail pages with unique contiguous IDs; `INTENTS.md` pointers resolve; `tools/check-map.sh` validates the split layout.
+4. `MODULES/sdk.md` is within budget with accurate declared cost; `CONTRIBUTING.md` carries the required header; `tools/serve-map.sh build` completes with **zero warnings**.
+5. AGENTS §3 costs/dates and STATUS/maturity/roadmap freshness verified against current HEADs/`versions.lock`; no stale Lane R/Lane V/next-up contradictions.
+6. The docs-health CI workflow is committed, its YAML parses, and its commands (`check-map.sh`, `token-audit.sh`, `serve-map.sh build`) pass locally.
+7. No content loss (gotcha count and status evidence preserved), no cross-repo/parallel-session file overwritten, generated `.mkdocs-docs/`/`site/` not committed; Result/roadmap/STATUS updated.
+
+---
+
+## Test Strategy
+
+- **Docs/tooling checks:** `tools/check-map.sh` (headers, links, G-ID integrity, budgets/costs, STATUS shape), `tools/token-audit.sh` report diff, `tools/serve-map.sh build` warning-free, YAML parse of the new workflow, `bash -n` on edited scripts.
+- **Content-preservation checks:** compare G-### count/index rows before and after; grep archive for each moved STATUS sprint row; spot-check `INTENTS.md` and gotcha destinations resolve.
+- **QEMU/on-device:** none — docs/tooling-only sprint; no OS/image/runtime change.
+
+---
+
+## Risks
+
+| Risk | Mitigation |
+|---|---|
+| Content lost or links broken during split | Preservation checks (G counts, archive references), link scan in check-map, git history; review diff before commit |
+| Tooling/checker break after layout change | Update check-map/serve-map/token-audit/mkdocs nav in the same task; run all checks + MkDocs build |
+| Parallel sessions edit STATUS/MODULES concurrently | Re-read before edit, stage explicit files only, avoid overwriting `MODULES/shell/maturity-phase*.md`; rebase/re-verify pins at commit |
+| Budget creep returns | CI docs-health workflow enforces check-map/token-audit; declared costs refreshed by token-audit |
+| Stale freshness claims after restructure | Freshness sweep task (T5) re-verifies pins/next-up/dates against HEAD/versions.lock at run time |
+
+---
+
+## Result
+
+Not yet — filled at close-out.
