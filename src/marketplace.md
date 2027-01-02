@@ -538,6 +538,17 @@ players); `GET /api/v1/marketplace/packages/{app}/{ver}/stats` and the owner/adm
 responses expose `downloads`, while the public published-detail response does not. The device
 Store client and the signed `catalog-v1` are unchanged.
 
+**Catalog publisher filter and site account menu:** the store portal's catalog toolbar adds a
+Publisher filter (`?publisher=`) populated from the display-only `meta.json` publisher values
+(distinct, sorted, enabled with ≥2 publishers; unknown URL values fall back to all; shelves
+hide while active), and the detail page "By <publisher>" line links into that filtered view.
+On `playos.dev`, `auth.js` replaces the nav Sign in / Sign up links with an account menu when
+`GET /auth/session` reports an authenticated session (username, PlayOS Store, Publisher
+console for `publisher`/`admin` roles, Sign out). Sign out uses
+`/auth/logout?next=<allowlisted origin>` (`PLAYOS_WEB_ALLOWED_NEXT_ORIGINS` includes
+`https://playos.dev`; the `playos-web` client's post-logout redirect URIs are rendered from
+`PLAYOS_WEB_ORIGIN` and `PLAYOS_SITE_ORIGIN`), so signing out returns to the site signed out.
+
 **Signed-out front page:** a visitor without an authenticated PlayOSUniverse session sees a
 PlayOS-themed front page with Sign in / Create account calls to action (routed to the
 PlayOS-themed Keycloak login/register page via
