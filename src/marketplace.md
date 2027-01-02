@@ -632,3 +632,12 @@ otherwise forward immediately to the hosted login/register flow.
 flows (the in-device Store remains canonical), and any catalog/format or worker/device
 change. `deltas.json` availability on the VPS stays governed by Sprint 132. Publisher
 self-service, channels and release metadata are Sprint 126 (§7.1).
+
+## Publisher license metadata (Sprint 154)
+
+App-level metadata `license` (≤200 chars, optional; empty string clears) is chosen by the
+publisher and displayed on the public Store app detail page with a “License not specified”
+fallback/link to the Licenses page. The optional `license` field in `manifest.json`
+(`game-manifest-v1.json`) is propagated by `playos publish` into app metadata when the
+metadata license is unset; the catalog remains authoritative for package data and the
+PlayOS code license never applies to publisher packages. See `licensing.md`.

@@ -1,0 +1,9 @@
+PlayOS — playos-spec
+Copyright (c) 2026-2027 PlayOS contributors
+
+License structure:
+- Prose, documentation and specification text: Creative Commons Attribution
+  4.0 International (CC BY 4.0); see LICENSE.
+- JSON schemas, code snippets and scripts/tools: MIT License; see LICENSE-CODE and the SPDX headers.
+- Third-party names, marks and references remain the property of their owners;
+  the PlayOS name/logo and brand marks are not licensed by these licenses.

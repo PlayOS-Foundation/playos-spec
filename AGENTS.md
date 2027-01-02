@@ -1,3 +1,5 @@
+> **License:** see [`README.md`](README.md) `## License`, `LICENSE` and `NOTICE`/`THIRD_PARTY_NOTICES.md`.
+
 # AGENTS.md — playos-spec
 
 This repository is the **single source of truth** for the PlayOS project. It contains architecture documents, component specifications, API contracts, sprint plans, and Architecture Decision Records (ADRs). It is structured as an [mdBook](https://rust-lang.github.io/mdBook/).

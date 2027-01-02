@@ -47,3 +47,7 @@ mdbook serve      # live preview at http://localhost:3000
 - **Cross-links:** relative paths
 
 See [`AGENTS.md`](AGENTS.md) for AI agent guidance.
+
+## License
+
+Licensed under **CC BY 4.0** — see [`LICENSE`](LICENSE): for prose/docs; JSON schemas, code snippets and scripts are MIT (`LICENSE-CODE`).

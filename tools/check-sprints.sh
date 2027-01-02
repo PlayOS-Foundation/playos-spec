@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
 # Shape check for sprint documents.
 #
 # Sprint docs are executable work packages: an agent should be able to start from one with no

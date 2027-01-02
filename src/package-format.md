@@ -368,3 +368,13 @@ names where applicable, plus `base_mismatch` (installed base tree/identity
 differs from `base.files`/`base.package_sha256`) and `catalog_mismatch` (target
 version/package_sha256 differs from the catalog item). The worker maps all delta
 failures to full-download fallback rather than surfacing a new Shell error.
+
+## Manifest license metadata (Sprint 154)
+
+`manifest.json` may include an optional `license` string (SPDX identifier or short
+expression, 1–200 characters, no control characters/surrounding whitespace). It is
+additive metadata; existing manifests without it remain valid. `playos publish` carries a
+manifest license into the Store app-level metadata when the publisher has not set one;
+the Store app page displays the publisher's license (or “License not specified”) and links
+to the Licenses page. Publisher games keep their chosen license — the PlayOS code license
+does not apply to game packages. See `licensing.md`.

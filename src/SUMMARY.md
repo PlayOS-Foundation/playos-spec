@@ -27,6 +27,7 @@
 - [Part XV — PlayOSUniverse (Online Identity & Cloud Services)](playosuniverse.md)
 - [Part XVI — Identity Backbone (OIDC / Keycloak reference)](identity-backbone.md)
 - [Part XV-A — PlayOSUniverse Cloud Services (Service Pattern, Leaderboards, Achievements)](cloud-services.md)
+- [Licensing and Contribution Terms](licensing.md)
 
 ---
 
