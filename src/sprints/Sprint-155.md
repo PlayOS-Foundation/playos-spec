@@ -266,6 +266,32 @@ Suggested files (all markdown, no sensitive documents/secrets):
   list, retention, deletion/export request process, EU representative/DPO assessment notes
   (lawyer-reviewed), data-processing agreement checklist for vendors.
 
+### Brand/trademark enforcement and OEM/Store agreements
+
+`ip-and-trademarks.md` and the brand/terms pages record how the marks are enforced and
+what requires an agreement (cross-linked to S157 device certification and S154 licensing):
+- **Free install, no agreement:** users may install/build PlayOS on a personal ROG Ally,
+  handheld or custom PC for free, with no account/agreement/charge (donations/paid cloud
+  optional, never gating free install).
+- **Unofficial distribution without agreement:** MIT/AGPL code allows redistributing or
+  preinstalling PlayOS on hardware without a PlayOS agreement if the distributor keeps
+  PlayOS/third-party notices, satisfies GPL/LGPL/Buildroot source offers, removes/rebrands
+  PlayOS name/logo/boot marks, makes no “official/Verified/Certified/endorsed” claims, and
+  does not use the official Store/PlayOSUniverse services or PlayOS production signing
+  keys.
+- **Agreement required (templates/register here):** trademark/brand license for PlayOS
+  logo/name official marketing and `PlayOS on <device>` claims; OEM certification/partner
+  agreement for PlayOS Certified/Verified marks, production signing/Secure Boot keys,
+  support/SLA/compliance claims; official Store/PlayOSUniverse preload/cloud agreement
+  (accounts, catalog/entitlements, data/tax terms); commercial AGPL exception for a closed
+  hosted fork of the server code. ASUS/ROG example: ASUS can publish compatibility/profiles
+  or ship an unmodified community image without an agreement under the no-marks/
+  no-official-services rules, but “PlayOS Certified on ROG”, PlayOS branding, official
+  Store/cloud, PlayOS signing and official support require these agreements.
+- Record trademark ownership/filing status, escalation/misuse/takedown process, permitted
+  nominative use, and that trademark rights need registration/licensing to be enforceable
+  (legal review T2; no agreement text is binding without owner/legal review).
+
 ### Website legal page updates (`playos-foundation/site/`)
 
 - `terms.html`: controller/entity legal name, registered address/registration/VAT where
@@ -332,7 +358,7 @@ cloud API behavior; no payment code.
 |---|---|---|---|
 | S155-T1 | **Operator/legal:** incorporate a Cyprus private limited company (name availability, registered office, director/secretary, bank account, accountant/auditor); obtain tax/VAT/OSS and social-insurance advice; record exact legal name, registration number, public registered address, VAT status, accountant/lawyer contacts; approve company as copyright holder/trademark owner | operator (Cyprus company/accountant/lawyer) | not started |
 | S155-T2 | **Operator/legal:** sign IP assignment (founders/existing contributors → company for code, brand assets, domains), transfer/assign domain/accounts ownership plan, file PlayOS word + logo trademarks (EUIPO and/or Cyprus; attorney-advised classes), obtain legal review of terms/privacy/publisher/CLA/commercial-license templates; record redacted evidence and review status | operator (lawyer/trademark attorney) | not started |
-| S155-T3 | Create `playos-foundation/docs/legal/` register and runbooks: `README`, `entity`, `ip-and-trademarks`, `accounts-ownership`, `store-payouts`, `publisher-agreement`/`store-terms`, `commercial-license`, `foundation-later`, `privacy-gdpr`; no secrets/sensitive docs; add `TRADEMARKS.md`/brand register entries when filings exist | `playos-foundation` | not started |
+| S155-T3 | Create `playos-foundation/docs/legal/` register and runbooks: `README`, `entity`, `ip-and-trademarks`, `accounts-ownership`, `store-payouts`, `publisher-agreement`/`store-terms`, `commercial-license`, `foundation-later`, `privacy-gdpr`; include the free-install/no-agreement vs agreement boundary and trademark enforcement/OEM/Store/signing agreement plan; no secrets/sensitive docs; add `TRADEMARKS.md`/brand register entries when filings exist | `playos-foundation` | not started |
 | S155-T4 | After T1/T2: update copyright holder across all repos' `LICENSE`/`NOTICE`/README/`CLA.md`/`playos-spec/src/licensing.md` to `<Company> and contributors`; add consistency check; update `versions.lock` pins at close-out (coordinate S154 layout; keep MIT grants/third-party notices intact) | all repos, `playos-spec` | not started |
 | S155-T5 | Website legal pages: update `terms.html` (entity, registered details where public, Cyprus governing law, consumer rights, Store/publisher terms links), `privacy.html` (controller entity, privacy contact, processors, retention/deletion), `brand.html` (ownership/trademark status/contact), `governance.html` (entity/roles/legal register links), `licenses.html`/`publishers.html` links; update `check_site.py`/sitemap/links/visual baselines; run site/auth/token/web-verify checks (after S149/S150/S153 edits; approved legal text only) | `playos-foundation` | not started |
 | S155-T6 | Store/PlayOSUniverse monetization and tax readiness docs: commission/payout and subscription model decision record (merchant vs agent), pricing/VAT/OSS/invoice/refund/chargeback/consumer-rights notes (accountant-reviewed), publisher onboarding/KYC fields, payment-provider checklist, DPA/records-of-processing/retention checklist; park payment code implementation with handoff list | `playos-foundation`, `playos-cloud` docs | not started |
@@ -359,7 +385,10 @@ cloud API behavior; no payment code.
    `privacy.html` (controller entity, `privacy@playos.dev`, processors, retention/deletion),
    `brand.html` (ownership, ™/® status, permission contact), `governance.html` (entity/
    roles/legal register links), `licenses.html` (copyright holder/commercial exception
-   contact); approved legal text only; `check-site.sh`, `check-web-tokens.sh`, links and
+   contact); publish/link the free-install vs agreement boundary (unofficial redistribution
+   under MIT/AGPL with notices/no marks/no official services; agreements for PlayOS
+   logo/name, Verified/Certified, official Store/cloud, PlayOS signing, official support);
+   approved legal text only; `check-site.sh`, `check-web-tokens.sh`, links and
    web-verify/visual/axe/Lighthouse pass; pages live if deploy authorized.
 5. `docs/legal/` contains reviewed entity/IP/trademark/accounts/Store-payouts-VAT/publisher
    agreement/commercial-license/foundation-later/privacy-GDPR runbooks; every document

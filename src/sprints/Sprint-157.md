@@ -281,6 +281,34 @@ is missing and record the blocker instead of inventing terms.
 
 ## Design
 
+### No-agreement vs agreement boundary (clarification 2027-01-02)
+
+- **Users install free:** downloading, building or installing PlayOS on a personal ROG
+  Ally, handheld or custom PC costs nothing and needs no agreement or account (optional
+  donations [S156](Sprint-156.md) or future paid cloud tiers never change free install).
+- **Community ports/profiles:** free; listed as community-supported with no PlayOS marks,
+  badge, official Store/cloud keys or official-support claims.
+- **Unofficial distribution without an agreement:** the MIT/AGPL code licenses allow anyone
+  to redistribute or preinstall PlayOS on hardware without a PlayOS agreement, provided
+  they (a) keep PlayOS MIT/NOTICE/third-party license notices and satisfy the GPL/LGPL/
+  Buildroot source-offer obligations for Linux/OS components, (b) remove or rebrand the
+  PlayOS name/logo/boot branding and do not claim “PlayOS official”, “PlayOS
+  Verified/Certified” or endorsement, and (c) do not use the official PlayOS Store
+  catalog/PlayOSUniverse services or PlayOS production signing keys without a separate
+  Store/cloud/partner agreement.
+- **Agreement required:** using the PlayOS name/logo or `PlayOS on <device>` official
+  marketing, the PlayOS Verified/Certified marks/badges, preloading the official PlayOS
+  Store/PlayOSUniverse accounts/cloud, using PlayOS-signed production images/Secure Boot
+  keys, or claiming official support/compliance requires a trademark/brand license plus an
+  OEM certification/partner/Store agreement (S155/S157 T1/T7); a closed hosted fork of
+  AGPL server code requires a commercial license exception.
+- **ASUS/ROG example:** ASUS may let PlayOS run on ROG hardware, publish compatibility
+  profiles/drivers and even ship a device with an unmodified community PlayOS image without
+  a PlayOS agreement (subject to license notices/no-marks/no-official-services rules), but
+  “PlayOS Certified on ROG”, PlayOS logo/branding, the official Store/cloud, PlayOS
+  signing and official support require an OEM + certification/trademark agreement. The
+  registry/devices page states this boundary and the tier legend links it.
+
 ### Spec contract (`playos-spec/src/device-compatibility.md`)
 
 Source of truth for: tiers and definitions; device classes; capability/requirement
@@ -421,7 +449,7 @@ at close-out; no OS rebuild.
 | S157-T4 | Implement `playos device check` in `playos-tools` (offline profile validation + optional live devd/SSH probe using existing ops, deterministic `playos-device-conformance-v1`, `--report`/`--json`/`--require-live`, honest pass/fail/parked/not_run, exit codes), module/tests/fixtures, docs/`codes.py`/`context`/MCP/checker/CLI count audits, `docs/{sdk,agent-api,ci,troubleshooting}.md`; run SDK tests + `check-sdk-docs.sh` | `playos-tools` | not started |
 | S157-T5 | Run conformance evidence: offline checks for all reference profiles, live Ally run if authorized/available, generic-desktop/QEMU-emulated scope run, record evidence files/hashes in `playos-reference-devices` and promote tiers only with real evidence (Ally `verified` if passed; generic-desktop emulated caveat; asus-ultrabook community unless evidenced); record what is parked (hardware/checks without probes) | `playos-reference-devices` | not started |
 | S157-T6 | Website compatibility page: registry snapshot generator + drift check, `site/devices.html` (tier legend/restricted-mark notice, table/cards, porting/certification links, contacts), footer/nav/sitemap/FULL_PAGES/JSON-LD/OG/visual/axe/Lighthouse/checker/link updates; run check-site/check-public-auth/check-web-tokens/web-verify | `playos-foundation` | not started |
-| S157-T7 | Certification legal/brand docs: `docs/legal/device-certification.md` (tiers/requirement matrix, Verified review workflow, Certified OEM agreement/logo-mark license/SLA/security/secure-boot roadmap/audit/renewal/termination/fees, no code-license change, badge usage guide, contact emails, `™`/registration status, legal review fields) + agreement/requirements templates; update `brand.html`/`TRADEMARKS.md`/`licenses.html`/`publishers.html`/legal index; ensure website mark notice matches (coordinate S154/S155/S156 shared legal pages) | `playos-foundation` | not started |
+| S157-T7 | Certification legal/brand docs: `docs/legal/device-certification.md` (tiers/requirement matrix, Verified review workflow, Certified OEM agreement/logo-mark license/SLA/security/secure-boot roadmap/audit/renewal/termination/fees, no code-license change, badge usage guide, contact emails, `™`/registration status, legal review fields, and the Design “No-agreement vs agreement boundary”: free user install, unofficial redistribution allowed with notices/no marks/no official services, agreements for logo/Verified/Certified/official Store/cloud/signing/support) + agreement/requirements templates; update `brand.html`/`TRADEMARKS.md`/`licenses.html`/`publishers.html`/terms/legal index and the devices page legend; ensure website mark notice matches (coordinate S154/S155/S156 shared legal pages) | `playos-foundation` | not started |
 | S157-T8 | Close-out: Result with evidence (registry/tier changes, conformance report hashes/runs, website/live checks, T1 mark/legal status, parked items: secure boot/production signing, universal x86_64 image, automated hardware probes, certified devices), spec/roadmap/SUMMARY status, `versions.lock` pins for tools/reference-devices, memorymap STATUS/pin, root AGENTS; commit/push each repo | `playos-spec`, `playos-memorymap` | not started |
 
 ---
@@ -459,7 +487,11 @@ at close-out; no OS rebuild.
    registration status recorded after T1; certification framework (requirements matrix,
    Verified review, Certified agreement/logo license/SLA/security/secure-boot roadmap/
    audit/renewal/termination/fees, legal review fields) is drafted/reviewed as recorded;
-   no restricted badge/logo assets are published for unrestricted use.
+   no restricted badge/logo assets are published for unrestricted use; docs/brand/terms/
+   licenses/publishers/devices publish the no-agreement vs agreement boundary (free user
+   install, unofficial redistribution allowed under MIT/AGPL with notices/no marks/no
+   official services, agreements required for logo/Verified/Certified/official Store/
+   cloud/PlayOS signing/support claims).
 7. Legal/operator T1 evidence is recorded (tier/mark approval, trademark filing/status,
    agreement/fee/SLA approval, reviewer status) or explicitly marked blocker/parked; no
    invented registration numbers/terms.

@@ -257,6 +257,23 @@ where touched), `tools/check-sprints.sh` + `mdbook build` in playos-spec at clos
   lists the stack, links to repo LICENSEs, source offer/third-party notices, trademark
   policy, and the AGPL commercial-exception contact.
 
+### Brand, distribution and agreement boundary
+
+The license files/`licensing.md`/brand policy must state the boundary explicitly:
+- **Users install/build PlayOS free** (no agreement/charge for personal devices).
+- **Code licenses (MIT/AGPL) do not grant trademark/brand/Store rights, and do not stop
+  anyone from porting, redistributing or preinstalling PlayOS on hardware** — subject to
+  keeping PlayOS MIT/NOTICE/third-party notices, satisfying GPL/LGPL/Buildroot source-offer
+  obligations, removing/rebranding PlayOS name/logo/boot marks, not claiming “PlayOS
+  official/Verified/Certified/endorsed”, and not using the official PlayOS Store/
+  PlayOSUniverse services or PlayOS production signing keys without a separate agreement.
+- **Agreements are required for** PlayOS logo/name official marketing, PlayOS Verified/
+  Certified marks/badges, official Store/cloud preload/integration, PlayOS production
+  signing/Secure Boot keys, official support/compliance claims, or a closed hosted fork of
+  AGPL server code (commercial license exception). Detail/templates live in S155 legal docs
+  and S157 `device-certification.md`; `licensing.md`/`brand.html`/`TRADEMARKS.md`/`terms.html`
+  link the boundary and the contact (`hello@playos.dev`/`publishers@playos.dev`).
+
 ### Contribution and CI checks
 
 - Shared template (`playos-foundation/docs/contributing.md` or per-repo `CONTRIBUTING.md`
@@ -353,7 +370,10 @@ All 15 repos get a coordinated commit; no behavior code changes.
    DCO/CLA, brand/trademark, publisher metadata, source offer) and is linked from
    SUMMARY/site; `terms.html` now links real licenses and no longer claims a non-existent
    per-repo license; `brand.html`/`TRADEMARKS.md` state brand/trademark is not granted by
-   the code/doc licenses; `licenses.html` live on `playos.dev` with the stack/links and
+   the code/doc licenses and publish the distribution/agreement boundary (free user
+   install; unofficial redistribution permitted under MIT/AGPL with notices/no marks/no
+   official services; agreements for logo/Verified/Certified/official Store/cloud/PlayOS
+   signing/support); `licenses.html` live on `playos.dev` with the stack/links and
    check-site/web-verify/visual baselines green.
 6. Publisher license metadata: optional SPDX `license` accepted/validated in the game
    manifest (both schema copies + pin/golden vectors + tests green), sample/template
