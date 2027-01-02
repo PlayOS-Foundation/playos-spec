@@ -22,7 +22,11 @@ crypto).
 Operator/legal-gated on S156-T1 (funding route choice, platform account/KYC/2FA,
 accountant tax/VAT/social-insurance treatment in Cyprus, approved policy/sponsorship
 wording, bank/ledger setup). Agent tasks need the T1 platform handle/URL and approved
-wording; do not publish placeholder/unofficial links.
+wording; do not publish placeholder/unofficial links. **Task order is optimized for
+fastest live donations:** T1 operator account → T2 support page + minimal policy → T3
+`.github/FUNDING.yml` Sponsor buttons → T4 funding/accounting/transparency docs → T5
+corporate sponsorship/fiscal-host/brand → T6 close-out (corporate sponsorship/fiscal-host
+work follows the first live donation link).
 
 **Sequencing:** Lane T, after [S155](Sprint-155.md) records the Cyprus company/IP owner and
 legal register, [S153](Sprint-153.md) provides official contacts/mail DNS, and
@@ -192,6 +196,11 @@ tools/check-sprints.sh + mdbook build at close-out.
    (c) **fiscal host** (Open Collective via an approved host) if the owner chooses
    transparent community funding / possible donor tax treatment. Exactly one primary route
    is chosen by T1 and recorded in `docs/legal/funding.md`; secondary links optional.
+   **Fastest live path before S155:** personal GitHub Sponsors (one simple no-perk tier,
+   separate bank/ledger, personal-income accounting) with explicit disclosure, then
+   transition future donations to the company/org/fiscal host after incorporation; wait
+   for the company route if the goal is corporate sponsors/OEM funding or official brand
+   alignment from day one.
    No crypto; no Ko-fi/Patreon-style paid memberships/perks in v1 (parked).
 2. **No perks, merch, early access, private builds or paid membership tiers in v1.**
    Support is pure community donation/sponsorship; corporate sponsorship may include
@@ -242,6 +251,34 @@ tools/check-sprints.sh + mdbook build at close-out.
 ---
 
 ## Design
+
+### Personal vs corporate recipient (clarification 2027-01-02)
+
+The practical difference is **who legally receives the money and carries the tax,
+liability and brand obligations** — not which button is clicked on GitHub.
+
+| Aspect | Personal (you / sole trader) | Corporate (Cyprus Ltd, company Sponsors/Stripe, or fiscal host) |
+|---|---|---|
+| Recipient | You personally | The legal company (bank/tax details from S155) or the fiscal host |
+| Tax | Personal income (Cyprus income tax, self-employed/social-insurance rules, VAT if turnover/perks trigger it; accountant confirms); typically not tax-deductible for donors | Company income (Cyprus corporate rate ~12.5% — accountant confirms; VAT on sponsorship/advertising/rewards; annual accounts/audit); not tax-deductible for donors unless a registered non-profit/fiscal host states so |
+| Liability | Unlimited personal liability | Limited to the company |
+| Contracts/invoices | Sole-trader invoicing possible but weaker for OEM/publisher/commercial-license deals | Company invoices with legal name/registration/VAT; signs publisher/OEM/certification/commercial-AGPL/sponsorship agreements |
+| IP/brand fit | Mismatch after S155 (IP/trademarks held by the company; you'd collect for company-brand work personally unless agreed) | Matches the IP/trademark/brand owner and legal register |
+| Donor perception | Fine for small community tips; ad-hoc for larger sponsors | More official/credible for sponsors; invoices/receipts, sponsor recognition, VAT where applicable |
+| GitHub Sponsors | Personal Sponsors — Stripe Connect/bank/W-8BEN, fastest; `github: [username]` | Organization Sponsors (`github.com/sponsors/PlayOS-Foundation`) — requires verified GitHub org + org bank/Stripe Connect/tax info. **A GitHub org is not a legal company:** the income/tax belongs to the entity/person behind onboarding; use the company's bank/tax details to be truly corporate |
+| Setup effort | ~15–30 minutes if bank/Stripe ready | Days/weeks: S155 incorporation, company bank account, KYC, org verification |
+| Accounting | Separate account + ledger; personal income; transition later | Company bookkeeping/accounting/audit, invoices, sponsor agreements |
+| Best use | Quick community tips before incorporation | Corporate sponsorships, OEM/partner funding, official brand/Store funding, larger/ongoing donations |
+
+**Transition (personal → company after S155):** keep personal-route donations in a
+separate bank/ledger and report them as personal income (historical donations stay
+personal); after the company/IP assignment, create the company Sponsors/payment link
+(company bank/tax details) or fiscal-host budget, update `support.html`, `.github/FUNDING.yml`
+and policy/transparency docs to the company route, announce the change, and route all new
+corporate sponsorships/commercial-license money to the company or host — never mix
+company/brand IP income into a personal account. Tax-deductibility: neither personal nor a
+Cyprus Ltd gives donors a deduction; only a registered non-profit/fiscal host that says so
+in writing.
 
 ### Funding policy and docs (`playos-foundation/docs/legal/`)
 
@@ -327,11 +364,11 @@ no `playos-init`/shell/runtime/platform-api/tools/samples/refdistro code changes
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S156-T1 | **Operator/accountant/legal:** decide funding route (company vs personal vs fiscal host) and get Cyprus accountant advice on income/tax/VAT/social insurance/OSS, receipts and bookkeeping for donations/sponsorships; create/verify funding platform account(s) (GitHub Sponsors org/personal eligibility + Stripe Connect/KYC/W-8BEN, Liberapay or Open Collective host application if chosen), company bank/payment link (company route), 2FA; approve policy/sponsorship wording; set up dedicated bank/ledger; record live handles/URLs and review status | operator (platform/accountant/lawyer) | not started |
-| S156-T2 | Author `playos-foundation/docs/legal/funding.md` (chosen route, policy wording, no-perks/no-tax-deductibility, refunds/privacy, fees/reconciliation, contacts, change/disable), `funding-sponsorship.md` + sponsor agreement template (company invoice/recognition/no-endorsement/no-license), `funding-ledger.csv` + quarterly transparency template; link from legal index/accounts/ownership/foundation-later; mark review status | `playos-foundation` | not started |
-| S156-T3 | Build `site/support.html` (PlayOS theme, full page meta/canonical/sitemap/FULL_PAGES, sections: what funds/ways to support/corporate sponsors/what it is not/transparency/privacy+refunds/FAQ, live T1 links, `hello@`/`privacy@` contacts, no payment JS), footer/nav Support link, update `check_site.py`/`links.py`/visual baselines, run check-site/check-web-tokens/web-verify; verify live URL if deploy authorized | `playos-foundation` | not started |
-| S156-T4 | Add `.github/FUNDING.yml` to every public repo using only T1-verified values (`github` only if org Sponsors active, `custom: https://playos.dev/support.html`, optional `liberapay`/`open_collective`), optional README Support section; validate YAML/syntax + record repo list; no license/code changes | all public repos | not started |
-| S156-T5 | Corporate sponsorship/fiscal-host/brand: finalize sponsor recognition rules (`brand.html`/`TRADEMARKS` opt-in/no-endorsement, logo expiry/removal, sponsor agreement), document fiscal host/non-profit options/donor deductibility if applicable (host name/fees/rules/budget link), commercial-license separation note, quarterly transparency process; update docs/legal index/links | `playos-foundation`, `playos-spec` docs | not started |
+| S156-T1 | **Operator/accountant/legal — fastest live account:** decide the fastest route (default personal GitHub Sponsors if S155 company is not ready; company Sponsors/payment link or fiscal host only if ready/chosen); get Cyprus accountant's basic written treatment for donations (income/tax/VAT/social insurance, no tax-deductible unless host/non-profit confirms) and approve minimal wording; complete GitHub Sponsors onboarding (Stripe Connect/bank, KYC/2FA, W-8BEN as applicable), one simple no-perk Support tier (monthly/one-time), dedicated bank/ledger; record live sponsor URL/handle + review status | operator (platform/accountant/legal) | not started |
+| S156-T2 | **Fastest public donation surface:** author minimal approved `docs/legal/funding.md` (chosen route, live T1 link, policy/no-perks/no-tax-deductible/refunds/privacy/contacts, fees/reconciliation, change/disable) and build `site/support.html` (PlayOS theme, full page meta/canonical/sitemap/FULL_PAGES, what funds/ways to support/corporate sponsors/what it is not/transparency/privacy+refunds/FAQ, live T1 link, `hello@`/`privacy@` contacts, no payment JS), footer/nav Support link, update `check_site.py`/`links.py`/visual baselines, run check-site/check-web-tokens/web-verify; verify live URL if deploy authorized | `playos-foundation` | not started |
+| S156-T3 | **Sponsor buttons in repos:** add `.github/FUNDING.yml` to every public repo using only T1-verified live values (`github: [<handle/org>]` only when that Sponsors profile is active, `custom: ["https://playos.dev/support.html"]`, optional `liberapay`/`open_collective`), optional README `Support PlayOS` section; validate YAML/syntax + record repo list; no license/code changes | all public repos | not started |
+| S156-T4 | **Funding/accounting/transparency docs:** complete `funding.md` (ledger/reconciliation, platform fees, statements, refunds/chargebacks, change/disable, transition personal→company), `funding-ledger.csv` + quarterly transparency report template, legal index/accounts/ownership links; mark review status; ensure accounting process confirmed with T1 owner/accountant | `playos-foundation` | not started |
+| S156-T5 | **Corporate sponsorship / fiscal host / brand (follows first donation link):** author `funding-sponsorship.md` + sponsor agreement template (company invoice/VAT details from S155, opt-in name/logo recognition, no endorsement/no license, term/removal, governing law), recognition rules (`brand.html`/`TRADEMARKS` opt-in/logo expiry-removal), fiscal host/non-profit options/donor deductibility (host name/fees/rules/budget link if chosen), commercial-license separation note, quarterly transparency process; update docs/legal index/links | `playos-foundation`, `playos-spec` docs | not started |
 | S156-T6 | Close-out: Result with redacted evidence (chosen route, live platform URLs/handles, accountant/legal review status, platform onboarding test, ledger setup, no amounts/donor PII), spec/roadmap/SUMMARY status, memorymap STATUS/pin, root AGENTS note, commit/push each repo; list parked (perks/merch, crypto, payment integration, fiscal host/nonprofit if not chosen) | `playos-spec`, `playos-memorymap` | not started |
 
 ---
