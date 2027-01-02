@@ -593,8 +593,10 @@ Non-canonical slugs are labelled by replacing `-` with spaces and capitalizing t
 letter. The Store publisher filter (`?publisher=`) and the detail "By <publisher>" link
 use the display name, and the publisher console Profile tab edits the publisher display
 name, app-level categories (canonical picker plus extra slugs) and the existing app-level
-fields. Demo / SDK Sample are categories, not a manifest `type`: GPK v1 `type` stays
-`"game"`.
+fields. Category labels (`category.<slug>`) and the new UI strings are localized through
+the S150 locale files (`playos-foundation/site/i18n`, `playos-marketplace/web/i18n`) with
+the canonical English table as fallback. Demo / SDK Sample are categories, not a manifest
+`type`: GPK v1 `type` stays `"game"`.
 
 **Signed-out front page:** a visitor without an authenticated PlayOSUniverse session sees a
 PlayOS-themed front page with Sign in / Create account calls to action (routed to the

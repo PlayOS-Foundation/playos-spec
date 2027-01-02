@@ -18,6 +18,9 @@ Store portal renders human category labels and its Publisher filter lists the di
 display names; the signed `catalog-v1` bytes stay unchanged.
 
 **Status:** 🟡 Specified (2027-01-02) — implementation not started; implementation-ready.
+Readiness review 2027-01-02 verified the handler/line references, pins and rehearsal hooks
+against the tree and added the S150 i18n keys/parity, console override-vs-fallback prefill
+and pin-refresh requirements.
 
 **Sequencing:** Lane R follow-up (R11). Depends on [S145](S145.md) (app metadata table,
 `meta.json`, extended `apps/{id}`, `PUT /apps/{id}/meta`), [S146](S146.md) (rich detail,
@@ -83,26 +86,41 @@ site/assets/publisher.js` (Profile tab ~line 1020+, package metadata editor ~lin
   `copy` semantics: `categories` is per version; the app-level view is the union across
   published versions. The console Packages → Metadata editor edits one version at a time
   (release notes + categories); the Profile tab edits app-level metadata only.
+- **Localization (S150) is the immediate predecessor:** S150 externalizes every
+  user-visible string into `playos-foundation/site/i18n/{en,de}.json` (+ `site/assets/
+  i18n.js`, `data-i18n`/`data-i18n-attr` annotations incl. `publisher.js`) and
+  `playos-marketplace/web/i18n/{en,de}.json` (+ portal loader), checked by
+  `tools/i18n-check.py` and `web/tools/i18n-check.py` (baseline presence, key parity,
+  placeholder equality, scanned `data-i18n` keys present in `en.json`). At review time
+  S150 is still specified/not implemented — confirm it is done before starting; S158 adds
+  its new strings/keys to those locale files rather than hardcoding English.
 - **Store portal (S142/S146/S149 + publisher filter follow-up):** `portal.js` loads
   `meta.json` before first paint, renders catalog category chips
   (`#category-chips`, `?category=<slug>`), a Publisher `<select id="publisher-filter">`
   (`?publisher=<value>`, enabled at ≥2 distinct publishers), detail category chips, and
   the "By \<publisher\>" link into the filtered catalog. Chips currently show the raw
-  slug. `CATEGORY_RE = /^[a-z0-9][a-z0-9-]{0,23}$/`. Asset pins are
-  `portal.css?v=8`/`portal.js?v=8`, SW `playos-store-v9` (precache names versioned assets),
-  pinned in `internal/httpapi/portal_test.go`/`portal_ssr_test.go` and
-  `web/README.md`/`AGENTS.md`.
+  slug. `CATEGORY_RE = /^[a-z0-9][a-z0-9-]{0,23}$/`. Asset pins change whenever the portal
+  changes (S150/S154 touch the same files): re-read `web/index.html`/`web/app.html`,
+  `web/sw.js` (`VERSION` + precache), `internal/httpapi/portal_test.go`/
+  `portal_ssr_test.go` and `web/README.md`/`AGENTS.md` at start and bump from the current
+  values (reviewed 2027-01-02 with S154 licensing work in the tree: `portal.css?v=9`,
+  `portal.js?v=9`, SW `playos-store-v9`).
 - **Publisher console (S147 + S149):** `playos-foundation/site/assets/publisher.js`
   Profile tab has an App selector (`#pub-profile-app`) and inputs for long description,
   homepage, license, screenshots, saved via
   `PUT /publisher/api/marketplace/apps/{app}/meta` (BFF proxies `PUT …/meta` already;
-  no new route needed). Pins `publisher.js?v=4`/`publish.css?v=4` (S150 may bump these;
-  re-read the current pins before editing). Tests: `tools/web/tests/publisher.spec.js`
-  with `serveAuthHost` mocked `auth.playos.dev`.
+  no new route needed). Pins change with S150/S154: re-read `site/publish.html` (reviewed
+  2027-01-02 with S154 licensing work in the tree: `publisher.js?v=4`, `publish.css?v=3`;
+  bump the versioned asset you change, and keep the S154 `licenses.html` footer link and
+  license fallback in `publisher.js`). Tests: `tools/web/tests/publisher.spec.js`
+  (14 tests) with `serveAuthHost` mocked `auth.playos.dev`.
 - **Cloud BFF:** `internal/web/marketplace.go` forwards `PUT /apps/{app}/meta` body
-  unchanged with session/role/CSRF guards; `test-public-local.sh` has a `PYMKT` publisher
-  block (S147/S149) that can carry a new S158 rehearsal section (jq/envsubst available,
-  ~4.5 min).
+  unchanged with session/role/CSRF guards; `internal/web/marketplace_test.go` already
+  asserts that body passes through unchanged (`/api/v1/marketplace/apps/com.example.a/meta`)
+  — extend that payload with `publisher`/`categories`. `identity/scripts/
+  test-public-local.sh` has a `PYMKT` publisher block (S147/S149, app
+  `com.example.rehearsal`) that already PUTs app metadata (valid + invalid) and checks the
+  public app view — extend it with S158 assertions (jq/envsubst available, ~4.5 min).
 
 ### Gotchas that will cost hours
 
@@ -140,6 +158,19 @@ site/assets/publisher.js` (Profile tab ~line 1020+, package metadata editor ~lin
   keep `tools/web/tests/publisher.spec.js` mock API shapes in sync (`serveAuthHost`), and
   update `playos-spec/src/SUMMARY.md`/roadmap only for this sprint — do not sweep other
   sessions' WIP files in `playos-spec`.
+- **Every new string goes through S150's i18n files.** Add keys for the publisher label
+  and hint, the canonical category labels (`category.<slug>` for all 19 slugs),
+  validation messages and any new portal/console text to `en.json` and the `de.json` draft
+  in the surface that renders them (foundation for the console, marketplace for the
+  portal), annotate console elements with `data-i18n`/`data-i18n-attr`, keep keys sorted
+  and placeholder sets identical, and run both `i18n-check.py` parity checkers. Keep the
+  canonical English labels as a code fallback so offline/no-i18n rendering still works;
+  the service worker caches locale JSON per S150 — verify `offline.spec.js` still passes.
+- **Pin/env churn from S150/S154.** Both neighbours edit `portal.js`/`publisher.js` and
+  bump asset versions; rebase onto their current state, keep the S154 license fallback /
+  `licenses.html` link and SPDX headers, bump the changed versioned asset in every page
+  that references it (`web/index.html`, `web/app.html`, `site/publish.html`) and update
+  `sw.js` `VERSION`/precache + Go pins together.
 - **`type` stays `"game"`.** GPK v1 rejects other manifest types (`unsupported_type` in
   `internal/gpk/gpk.go` and the Python tooling); Demo / SDK Sample / Tool are
   **categories** (`demo`, `sdk-sample`, `tool`), not a new type enum. A real kind/type
@@ -296,12 +327,16 @@ Request body adds two optional fields (partial update preserved):
 
 Add to the app-level metadata block (`#pub-profile-app` form):
 
-- **Publisher display name** input (`#pub-app-publisher`, `maxlength=80`,
-  placeholder = current package `publisher_name`), prefilled from
-  `GET /publisher/api/marketplace/apps/{app}`'s `metadata.publisher`; hint: shown on the
-  Store app page and Publisher filter; empty falls back to the account's publisher name.
+- **Publisher display name** input (`#pub-app-publisher`, `maxlength=80`; placeholder =
+  the app's package `publisher_name`, available as `versions[].publisher_name` in the same
+  `GET /publisher/api/marketplace/apps/{app}` response). Prefill the value only when the
+  metadata override differs from that fallback (leave it empty when the resolved
+  `metadata.publisher` equals the package name, so an untouched save does not freeze the
+  current account name into an override). Hint: shown on the Store app page and Publisher
+  filter; empty falls back to the account's publisher name.
 - **Categories** picker (`#pub-app-categories`): the 19 canonical slugs as toggle chips /
-  checkboxes with labels (max 8 selected; disabled/unchecked state when 8 reached) plus
+  checkboxes with localized labels (`category.<slug>`) (max 8 selected; disabled/unchecked
+  state when 8 reached) plus
   an "Additional categories" text input (`#pub-app-cat-extra`, comma-separated slugs) for
   non-canonical slugs; merge + dedupe before save; show a validation message on >8 or a
   bad slug instead of sending.
@@ -315,6 +350,10 @@ Add to the app-level metadata block (`#pub-profile-app` form):
 - Add `CANONICAL_CATEGORIES` (slug → label map matching the spec table) and
   `categoryLabel(slug)` (canonical label, else prettified slug) in `portal.js`; export
   both helpers for `portal_logic_test.js`.
+- Labels come from the S150 i18n files (`category.<slug>` keys, en + de draft) when the
+  loader is present and fall back to the embedded English canonical table; unknown slugs
+  stay prettified in code. `categoryLabel(slug)` resolves the localized label with that
+  fallback so logic tests cover both.
 - Catalog `#category-chips` and detail `.detail-chips` show `categoryLabel(slug)` while
   `data-category`, `?category=`, and filtering remain slug-based; `availableCategories`
   and `sortItems` unchanged.
@@ -330,9 +369,9 @@ Add to the app-level metadata block (`#pub-profile-app` form):
 
 | Repo | Work |
 |---|---|
-| `playos-marketplace` | Migration `0007_app_metadata_display.sql`; `AppMetadata` fields + Postgres/memory repository read/write/diff; `PUT /apps/{id}/meta` accepts `publisher`/`categories` with validation; `appMetadataView`/`meta.json` override + union; OpenAPI schemas; portal `CANONICAL_CATEGORIES`/`categoryLabel` chip rendering; version pins + `sw.js`; Go/Node/Playwright tests + baselines; README/AGENTS/docs |
-| `playos-foundation` | Publisher console Profile tab: publisher display name + canonical category picker + extra slugs + client validation; `publisher.js`/`publish.css`/`publish.html` version bumps; `publisher.spec.js` tests + README |
-| `playos-cloud` | No product route change; pass-through test for the new `PUT …/meta` body if needed; `identity/scripts/test-public-local.sh` S158 rehearsal block (publisher sets publisher/categories via BFF → public `meta.json`/detail reflect override+union, invalid rejected); docs |
+| `playos-marketplace` | Migration `0007_app_metadata_display.sql`; `AppMetadata` fields + Postgres/memory repository read/write/diff; `PUT /apps/{id}/meta` accepts `publisher`/`categories` with validation; `appMetadataView`/`meta.json` override + union; OpenAPI schemas; portal `CANONICAL_CATEGORIES`/`categoryLabel` chip rendering + `web/i18n/{en,de}.json` `category.<slug>` keys; version pins + `sw.js`; Go/Node/Playwright tests + baselines; README/AGENTS/docs |
+| `playos-foundation` | Publisher console Profile tab: publisher display name + canonical category picker + extra slugs + client validation + override-vs-fallback prefill; `site/i18n/{en,de}.json` keys (`data-i18n`/`data-i18n-attr`); `publisher.js`/`publish.css`/`publish.html` version bumps; `publisher.spec.js` tests + README |
+| `playos-cloud` | No product route change; extend the `PUT …/meta` pass-through test payload with `publisher`/`categories`; extend the `identity/scripts/test-public-local.sh` `PYMKT` block (publisher sets publisher/categories via BFF → public `meta.json`/detail reflect override+union, invalid rejected, audit recorded); docs |
 | `playos-spec` | `marketplace.md` S158 contract subsection (fields, validation, fallback/union rules, canonical vocabulary + labels, console/portal behavior); this Sprint 158; `SUMMARY.md` + `sprints/roadmap.md` registration |
 | `playos-memorymap` | `STATUS.md` S158 done/next/parked note at close-out (optional live backfill of the 24 seeded apps recorded as operator step) |
 
@@ -348,9 +387,9 @@ No `playos-init`/`playos-compositor`/`playos-shell`/`playos-runtime`/
 | S158-T1 | Migration `0007_app_metadata_display.sql` + `market.AppMetadata` `Publisher`/`Categories` + Postgres/memory `Get/Upsert/ListAppMetadata` read/write/diff-audit; repository tests incl. Postgres integration parity | `playos-marketplace` | not started |
 | S158-T2 | API: `PUT /apps/{id}/meta` accepts/validates `publisher` (≤80 short text) and `categories` (≤8 slugs); `appMetadataView`/`meta.json` publisher override + category union; clear semantics; audit only on change; OpenAPI; Go tests (limits, invalid, clear, fallback, union, ETag, golden `catalog-v1` unchanged) | `playos-marketplace` | not started |
 | S158-T3 | Category vocabulary contract: canonical list + label rule in `marketplace.md`, label constants + `categoryLabel` helper in `portal.js`, parity assertions in `portal_logic_test.js`; publish/console list kept identical | `playos-spec`, `playos-marketplace` | not started |
-| S158-T4 | Store portal: catalog/detail chips render `categoryLabel` (URL/filter stays slug); verify Publisher filter/display-name flow; bump `portal.js`/`sw.js` pins; update `portal_test.go`/`portal_ssr_test.go`, `web-test` detail/publisher specs and visual baselines; run LHCI | `playos-marketplace` | not started |
-| S158-T5 | Publisher console Profile tab: publisher display name input + canonical category picker + extra slugs + client validation, prefill/save via existing BFF meta route; version bumps; `publisher.spec.js` tests (save, reload, limits, labels) | `playos-foundation` | not started |
-| S158-T6 | Cloud BFF pass-through coverage + `test-public-local.sh` S158 rehearsal block (publisher updates publisher/categories, public `meta.json` + `/apps/{app}` show override + union, invalid metadata rejected, audit `app_metadata_update`); cloud/selfhost docs | `playos-cloud` | not started |
+| S158-T4 | Store portal: catalog/detail chips render `categoryLabel` (URL/filter stays slug) with `category.<slug>` keys in `web/i18n/{en,de}.json`; verify Publisher filter/display-name flow; bump `portal.js`/`sw.js` pins from current values; update `portal_test.go`/`portal_ssr_test.go`, `web-test` detail/publisher/offline specs and visual baselines; run `web/tools/i18n-check.py` + LHCI | `playos-marketplace` | not started |
+| S158-T5 | Publisher console Profile tab: publisher display name input + canonical category picker + extra slugs + client validation + override-vs-fallback prefill, save via existing BFF meta route; `site/i18n/{en,de}.json` + `data-i18n` annotations + `tools/i18n-check.py`; version bumps; `publisher.spec.js` tests (save, reload, limits, labels, prefill) | `playos-foundation` | not started |
+| S158-T6 | Cloud BFF pass-through payload + `test-public-local.sh` `PYMKT` S158 assertions (publisher updates publisher/categories, public `meta.json` + `/apps/{app}` show override + union, invalid metadata rejected, audit `app_metadata_update`); cloud/selfhost docs | `playos-cloud` | not started |
 | S158-T7 | Docs + backfill notes: `marketplace.md` §12 S158, `playos-marketplace` AGENTS/`web/README.md`, `playos-foundation/README.md`, `playos-cloud` docs; document the admin backfill for the 24 live seeded apps (no code mapping) | `playos-spec`, `playos-marketplace`, `playos-foundation`, `playos-cloud` | not started |
 | S158-T8 | Close-out: result write-up, pins, roadmap status, `STATUS.md` (S158 done / remaining), record optional live deploy + backfill as operator steps | `playos-spec`, `playos-memorymap` | not started |
 
@@ -377,14 +416,20 @@ No `playos-init`/`playos-compositor`/`playos-shell`/`playos-runtime`/
    filters; tests + visual baselines updated and passing (`web-test` + LHCI budgets).
 5. Publisher console Profile tab lets an owner/admin edit and save the publisher display
    name and app-level categories (canonical picker + extra slugs, ≤8 validation) through
-   the BFF and shows the stored values after reload; `publisher.spec.js` passes.
+   the BFF and shows the stored values after reload; the publisher input is empty with the
+   package name as placeholder when no override exists and prefilled when an override is
+   set; `publisher.spec.js` passes.
 6. `playos-spec/src/marketplace.md` documents the fields, validation, fallback/union
    rules, canonical vocabulary + label rule and console/portal behavior; OpenAPI schemas
    match; canonical list/labels are identical in spec, portal test and console test.
-7. `test-public-local.sh` S158 block PASS (publisher updates publisher/categories via the
-   BFF; public `meta.json`/`apps/{app}` show override+union; invalid rejected; audit
-   recorded); cloud checks pass.
-8. Close-out Result filled with commits + evidence; `SUMMARY.md`/roadmap updated;
+7. New UI strings and all `category.<slug>` labels exist in the S150 locale files
+   (`playos-foundation/site/i18n/{en,de}.json`, `playos-marketplace/web/i18n/{en,de}.json`)
+   with the canonical English table as code fallback; `tools/i18n-check.py` and
+   `web/tools/i18n-check.py` pass, and the portal offline spec still passes.
+8. `test-public-local.sh` S158 assertions PASS (publisher updates publisher/categories via
+   the BFF; public `meta.json`/`apps/{app}` show override+union; invalid rejected; audit
+   recorded) and `marketplace_test.go` passes with the extended PUT-metadata payload.
+9. Close-out Result filled with commits + evidence; `SUMMARY.md`/roadmap updated;
    optional live deploy/backfill noted as parked operator steps.
 
 ---
@@ -394,10 +439,11 @@ No `playos-init`/`playos-compositor`/`playos-shell`/`playos-runtime`/
 - **Host (Go):** repository unit + Postgres integration tests (`0007` migration,
   read/write/diff/audit parity), handler tests for validation limits/clear/fallback/union
   /ETag, golden `catalog-v1` byte equality. No QEMU or device layer applies (web/API only).
-- **Browser (Playwright):** `web-test` publisher/detail/portal/visual suites (labels,
-  filter, slug URLs, baselines) and `playos-foundation/tools/web` `publisher.spec.js`
-  (console save/reload/limits) with mocked `auth.playos.dev`; `node web/tests/
-  portal_logic_test.js` for `categoryLabel`/canonical parity.
+- **Browser (Playwright):** `web-test` publisher/detail/portal/visual/offline suites
+  (labels, filter, slug URLs, baselines, offline i18n) and `playos-foundation/tools/web`
+  `publisher.spec.js` (console save/reload/limits/prefill) with mocked `auth.playos.dev`;
+  `node web/tests/portal_logic_test.js` for `categoryLabel`/canonical parity and
+  `tools/i18n-check.py` + `web/tools/i18n-check.py` for locale key parity.
 - **Local stack rehearsal:** `playos-cloud/identity/scripts/test-public-local.sh` S158
   block (BFF → marketplaced → public meta/detail, negative validation, audit) plus the
   existing marketplace smoke/LHCI checks.
@@ -414,7 +460,8 @@ No `playos-init`/`playos-compositor`/`playos-shell`/`playos-runtime`/
 | `AppMetadata` view vs stored row confusion causes double-counting/audit noise | Distinct stored columns; union helper in views only; repository tests cover change-detection and partial updates |
 | Canonical vocabulary drifts between portal and console bundles | Spec table is the source of truth; both test suites assert the exact list/labels; unknown slugs still prettify safely |
 | Publisher display-name spoofing | Display-only, owner/admin-guarded, audited (`app_metadata_update`); admin can override; operator moderates via audit/console |
-| Portal/console version pins and visual baselines break S150 | Run after S150; bump pins in HTML/SW/Go tests together; regenerate baselines intentionally with evidence |
+| Portal/console version pins and visual baselines break S150/S154 | Run after S150; rebase on S154 licensing; re-read current pins, bump the changed asset in HTML/SW/Go tests together; regenerate baselines intentionally with evidence |
+| New strings bypass S150 i18n or break locale parity/offline | Add `en`/`de` keys (`category.<slug>` included), `data-i18n` annotations, run both parity checkers and `offline.spec.js` |
 | Live applications remain unattributed/uncategorized after deploy | Document the admin backfill (`PUT /apps/{app}/meta`) in docs + close-out; no hardcoded seed mapping |
 
 ---
