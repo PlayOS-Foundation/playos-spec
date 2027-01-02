@@ -203,6 +203,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [153](Sprint-153.md) | Official playos.dev Email Addresses, Mail DNS and Website Contacts | Cloudflare Email Routing aliases (`hello@`, `support@`, `publishers@`, `press@`, `privacy@`, `security@`, `abuse@`, `postmaster@`, `dmarc@`), SES Send-as replies, Cloudflare DNS cutover preserving Pages/VPS/SES records, `check-mail-dns.sh`, website contacts + `/.well-known/security.txt` — **specified 2027-01-01; implementation-ready (operator-gated on Cloudflare/SES credentials + DNS)** |
 | [154](Sprint-154.md) | Licensing, Contribution Terms and Third-Party Compliance | Coherent license stack (MIT code; AGPL-3.0-only servers with MIT daemon/worker; CC BY 4.0 docs/spec; reserved brand), per-repo LICENSE/NOTICE + SPDX, DCO/CLA contribution terms, third-party/SDK/image compliance, publisher license metadata, website licenses/terms/brand — **specified 2027-01-01; implementation-ready (operator-gated on legal/entity/CLA approval)** |
 | [155](Sprint-155.md) | Legal Entity, IP and Trademark Ownership, and Monetization Readiness | Cyprus Ltd incorporation, IP assignment/domains/accounts ownership, PlayOS trademark filings, company copyright holder across LICENSE/CLA/licensing, legal register + terms/privacy/brand/governance/licenses pages, Store/payout/VAT/publisher/commercial-license readiness — **specified 2027-01-01; implementation-ready (operator/legal-gated)** |
+| [156](Sprint-156.md) | Donations, Sponsorships and Community Funding | Operator-chosen funding route (GitHub Sponsors/company/fiscal host), approved donation & corporate-sponsorship policy, `playos.dev/support.html` + footer link, `.github/FUNDING.yml` across public repos, ledger/transparency templates, no-perks/no-tax-deductibility wording, accounting setup — **specified 2027-01-02; implementation-ready (operator/legal-gated)** |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -577,9 +578,9 @@ local/read-only rehearsals so code can land before credentials exist.
 | S2 | [152](Sprint-152.md) — Facebook and Instagram Presence and Content Pipeline | **specified** (2027-01-01; implementation-ready; operator-gated on Meta assets/token and first approval) | S141/S143/S144 site assets + S148 media tooling (after S149/S150 for shared-file edits; S148 media tooling is in place); touches `playos-foundation`, `playos-spec`, `playos-memorymap` |
 | S3 | [153](Sprint-153.md) — Official playos.dev Email Addresses, Mail DNS and Website Contacts | **specified** (2027-01-01; implementation-ready; operator-gated on Cloudflare/SES credentials + DNS) | S151 (SES DKIM/MAIL FROM/DMARC + SMTP); S141/S144 site trust/footer pages (after S149/S150 for shared-page edits; parallel-safe with S152 once Lane R settles); touches `playos-cloud`, `playos-foundation`, `playos-spec`, `playos-memorymap` |
 
-### Lane T — Licensing, legal entity and third-party compliance (S154–S155)
+### Lane T — Licensing, legal entity and third-party compliance (S154–S156)
 
-Two coordinated sprints specified 2027-01-01: S154 puts a real, coherent license stack on
+Three coordinated sprints specified 2027-01-01: S154 puts a real, coherent license stack on
 the repositories (MIT for OS/runtime/SDK/tools/samples/skills/site code; AGPL-3.0-only for
 the `playos-cloud`/`playos-marketplace` servers with MIT `daemon/`/`worker/` client
 exceptions; CC BY 4.0 for spec/memory-map/device-notes/site prose; reserved brand/trademark
@@ -592,6 +593,7 @@ stack approval, DCO/CLA, legal review). Website-page edits should follow S149–
 |---|---|---|---|
 | T1 | [154](Sprint-154.md) — Licensing, Contribution Terms and Third-Party Compliance | **specified** (2027-01-01; implementation-ready; operator-gated on legal/entity/CLA approval) | S144/S153 site trust/footer pages (after Lane R/S153 shared-page edits), S151–S153 repos stable; touches all 15 repos + `playos-spec`, `playos-memorymap` |
 | T2 | [155](Sprint-155.md) — Legal Entity, IP and Trademark Ownership, and Monetization Readiness | **specified** (2027-01-01; implementation-ready; operator/legal-gated on Cyprus company/IP assignment/trademark/legal review) | S154 (license stack/CLA to hold), S153 (contacts), S149/S150 site legal-page edits; incorporation can start immediately; touches all 15 repos + `playos-foundation` docs/legal/site + `playos-spec`, `playos-memorymap` |
+| T3 | [156](Sprint-156.md) — Donations, Sponsorships and Community Funding | **specified** (2027-01-02; implementation-ready; operator/legal-gated on funding route/platform KYC/accountant/legal wording) | S155 (entity/legal register), S153 (contacts), S154 (licensing/brand), S150 site edits; touches `playos-foundation` docs/legal/site + all public repos `.github/FUNDING.yml` + `playos-spec`, `playos-memorymap` |
 
 ### Remaining implementation order (revised 2026-12-28)
 
@@ -620,7 +622,7 @@ All three are operator-gated and web/identity-only; they do not change the OS im
 signed catalog. Recommended order: S151 (code tasks) → S153 (code tasks after S151) → S152
 (code tasks) → operator credentials/approval → live enablement in each.
 
-**Licensing, legal entity and contribution track (S154–S155, Lane T, specified 2027-01-01):** S154 adds a
+**Licensing, legal entity and contribution track (S154–S156, Lane T, specified 2027-01-01):** S154 adds a
 coherent license stack and compliance pass across all repositories — MIT for PlayOS
 OS/runtime/SDK/tools/samples/skills/site code, AGPL-3.0-only for `playos-cloud` and
 `playos-marketplace` servers with MIT `daemon/`/`worker/` client exceptions, CC BY 4.0 for
@@ -632,7 +634,11 @@ Lane R/S153 shared-page edits settle. S155 then incorporates the Cyprus limited 
 assigns IP/domains/accounts and files the PlayOS trademark, updates the company copyright
 holder across the license stack, and documents Store/payout/VAT/publisher/commercial-license
 readiness plus the legal register and website legal pages (payment code and foundation
-formation parked).
+formation parked). S156 then sets up transparent community donations/sponsorships: an
+owner-chosen platform route (GitHub Sponsors/company payment link/Liberapay/Open
+Collective fiscal host), approved no-perks/no-tax-deductibility policy and sponsorship
+agreement, `playos.dev/support.html`, `.github/FUNDING.yml` across public repos, and
+dedicated ledger/transparency templates (no payment code; perks/crypto parked).
 
 **Strict order (single owner, sequential):**
 
