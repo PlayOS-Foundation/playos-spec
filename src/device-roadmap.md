@@ -22,7 +22,8 @@ answers three questions:
 **Out of scope / not supported:** ARM/Android handhelds (Snapdragon G-series, Dimensity,
 Ayaneo Pocket/KONKR, AYN Odin/Thor, Retroid, Razer Edge, Logitech G Cloud), phones,
 dedicated consoles (Switch, PS5, Xbox consoles) and VR hardware (Valve Steam Frame).
-PlayOS is x86_64 only and boots from its own UEFI payload.
+PlayOS is x86_64 only and boots from its own UEFI payload. The ARM market was evaluated
+on 2027-01-02 — see §2.3 for the facts, the porting cost and the re-open triggers.
 
 ---
 
@@ -84,6 +85,59 @@ PlayOS is x86_64 only and boots from its own UEFI payload.
    PlayOS on any device for free; an OEM agreement and the Verified/Certified marks are
    what official vendor support buys. Start conversations with the vendors whose hardware
    is closest to certified (ASUS, Lenovo, MSI, Acer, Valve) once S155/S157 are approved.
+
+### 2.3 ARM handhelds and Windows-on-Arm — evaluated, not a 2027 target
+
+**Question:** is there a substantial established ARM market PlayOS could support?
+**Answer: yes in units, no in addressable terms today** — ARM handheld volume is real,
+but it is an Android/embedded market with no PC boot path, and the ARM-Linux-console
+segment is only emerging (driven by Valve, not by open hardware).
+
+**What exists (Jan 2027):**
+
+- **Android retro/emulation handhelds — large volume, low price.** Anbernic, Retroid
+  (Pocket 6, Pocket Flip 3 at $289, dual-screen Pocket Duo), AYN (Odin 3, Thor dual-screen),
+  Powkiddy, TrimUI, Miyoo, Ayaneo Pocket S2 and Konkr FIT, ARC X1 (Snapdragon G2 Gen 2 at
+  $307) — Snapdragon G2/G3 Gen 2/3, Dimensity/Helio SoCs. Ships Android with locked
+  bootloaders, vendor Android firmware and proprietary Adreno/Mali GPU blobs; no
+  UEFI/ACPI PC boot path and no free OS replacement path. The segment is also under
+  piracy/regulatory pressure (ESA flagged Anbernic in Oct 2026).
+- **SteamOS on Arm — new in 2026, Valve-driven.** Valve's Steam Frame (VR, shipped Sep
+  2026) runs **SteamOS on Arm**; within days modders booted SteamOS ARM on Snapdragon
+  Android handhelds (AYANEO Pocket S2, Konkr FIT — SteamOS 3.8.28 added gamepad support,
+  explicitly "not full OS compatibility"), and **Armada OS** (Dec 2026) brings a
+  SteamOS-like experience to Android handhelds. Proton's ARM64 work (Wine Mono ARM64, Dec
+  2026) is starting. This proves ARM Linux handhelds are coming — but as a Valve/SteamOS
+  ecosystem, on locked Android hardware, not an open PC platform.
+- **Windows-on-Arm PCs — real platform, wrong form factor.** Snapdragon X2 Elite laptops
+  and Nvidia's **RTX Spark** (Oct–Dec 2026) make ARM Windows laptops credible, but x86
+  compatibility gaps remain, there is no ARM handheld PC in volume, and Qualcomm has only
+  said it is not ruling out a Snapdragon X2 handheld (Sep 2026).
+- **ARM SBCs/mini-PCs** (Raspberry Pi 5, RK3588 boards) run Linux and UEFI/U-Boot but are
+  not gaming-class console hardware.
+
+**What PlayOS would need for an ARM64 port:** an aarch64 port of the whole stack (kernel,
+static `playos-init`, compositor/wlroots, Raylib, Mesa, SDL3, `libplayos`), an ARM boot
+path (arm64 UEFI/device-tree; most Android handhelds have neither), mainline GPU support
+for Adreno/Mali/Qualcomm X2, per-arch Store packages and SDK toolchain (the manifest
+`architecture` field already allows `aarch64`, but `package-format.md` pins `x86_64`), an
+x86_64→ARM translation story for the existing PC gamer catalog (FEX/Box64/Proton-ARM, with
+compatibility/perf caveats), and OEM bootloader-unlock cooperation. That is a multi-quarter
+platform project larger than the entire x86 device programme (rough order 15–25+ sprints
+before a credible ARM64 release), with a much thinner Store/SDK catalog.
+
+**Decision (2027-01-02):** keep ARM out of the 2027 roadmap and spend the device budget on
+x86 waves W0–W5. Re-open the question only if one of these triggers fires:
+
+1. an **ARM handheld PC with open UEFI/ACPI boot and mainline GPU support** ships in volume;
+2. the **SteamOS-on-Arm / Armada ecosystem** stabilises enough that an ARM64 PlayOS
+   (shell + Store + SDK) could reuse its kernel/GPU enablement;
+3. a **Store/SDK business case** for ARM emerges (e.g. PlayOS games/SDK demanded on ARMs
+   by publishers or an OEM offers an ARM handheld partnership — S157 Certified).
+
+A cheap first step, if the owner wants signal before a commitment, is a **1–2 sprint
+feasibility spike** (arm64 build of the shell/SDK samples on an SBC or an ARM handheld
+running an unlocked mainline kernel, no Store/translation) — not a device-support wave.
 
 ---
 
@@ -402,6 +456,9 @@ Halo), **OneXPlayer X1 Pro / F1 Pro / OneXFly Apex**, **AOKZOE A1X/A2**, **Zotac
 - **ASUS ROG Flow Z13 / Strix Halo tablets and premium handhelds** — desktop/tablet path.
 - **New 2027 Intel Arc and AMD Z-series refreshes** — re-score with the quarterly review.
 - **Steam Frame (VR)** — out of scope.
+- **ARM/Android handhelds and Windows-on-Arm** — evaluated §2.3; re-open only on the
+  triggers listed there (open-boot ARM handheld PC, mature SteamOS-on-Arm enablement, or
+  an OEM/Store case).
 
 ## 7. What each device bring-up costs (checklist)
 
