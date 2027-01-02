@@ -23,8 +23,14 @@ One identity system, three consumers:
 
 - Single realm: **`playos`** (the reference deployment; realm-per-tenant is the
   documented scaling path).
-- Realm roles: **`admin`**, **`player`**, **`publisher`**.
-  - `player` — default for every self-registration and social login.
+- Realm roles: **`admin`**, **`player`**, **`publisher`**, **`earlybird`**.
+  - `player` — base role for every self-registration and social login.
+  - `earlybird` — default for every self-registration and social login (part of
+    the `default-roles-<realm>` composite, Sprint 176): while PlayOSUniverse is
+    not open, Early Bird accounts are parked on the `/welcome` coming-soon page
+    and refused by the BFF/account services (`403 earlybird`); `admin` and
+    `publisher` are capability roles and bypass the gate. Removing `earlybird`
+    from the user (or the composite) opens the account.
   - `publisher` — granted only after admin approval of a publisher
     application (Sprint 126, §9); never self-assigned.
   - `admin` — bootstrapped out-of-band; never self-assignable.
@@ -33,9 +39,11 @@ One identity system, three consumers:
 
 ## 3. Registration policy
 
-- **Self-registration creates `player` only.** No path from a public form to
-  `admin` or `publisher`.
-- **Social login auto-provisions `player`** on first sign-in.
+- **Self-registration creates `player` + `earlybird` only.** No path from a
+  public form to `admin` or `publisher`. Early Bird accounts have no account
+  features until the role is removed (Sprint 176); they see the welcome /
+  coming-soon page after sign-in.
+- **Social login auto-provisions `player` + `earlybird`** on first sign-in.
 - **Account linking by email:** signing in with a second IdP that asserts the
   same verified email merges into the existing account (reference: Keycloak
   identity-provider linking). Unverified-email IdPs must not auto-merge.
