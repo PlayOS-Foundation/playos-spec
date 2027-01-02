@@ -222,6 +222,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [172](Sprint-172.md) | Multi-Platform Social Footprint, Cross-Posting Pipeline and Community Channels | Official-accounts registry + `playos.dev/channels.html`, owned News page + Atom feed, multi-platform extension of the S152 pipeline (Bluesky custom-domain handle, Mastodon, X pay-per-use budget guard, Threads, YouTube, TikTok audit gate, Discord webhook), clip/thumbnail renderer, Discord/GitHub Discussions/Reddit community runbook, pillars + seeded launch calendar — **specified 2027-01-02; implementation-ready (Lane S; operator-gated on account claiming/credentials/audits and first approval; extends S152)** |
 | [173](Sprint-173.md) | Community Device Porting Programme and Contributor Pipeline | Roadmap-derived `device-requests.json` wishlist + validator/drift check, `playos.dev/porting` page with generated wishlist/credits, GitHub issue templates + adopt-a-device issues + Discussions category, contributor quickstart (live-boot test, offline `playos device check`, DCO profile/quirks PR), recognition, device-loan/micro-grant policy, community outreach kit — **specified 2027-01-02; implementation-ready (Lane U; operator-gated on S156 fund/S155 loan wording/GitHub-Discord settings; builds on S157 + S172)** |
 | [174](Sprint-174.md) | Sandboxed glibc Guest Runtime (runtime package, compat root, SDK profile) | Signed distribution glibc runtime (`gpk` type `runtime` in `/data/runtimes/`), per-app compat root in a mount namespace built by `playos-init`, SDK `device-glibc` profile, `PT_INTERP` libc validation in `playos validate/publish`, Store runtime provisioning + shell badge, PlayOS compositor/overlay/OSK/reserved-buttons/lifecycle/sandbox preserved — system stays musl-only (ADR-0028) — **specified 2027-01-02; implementation-ready (Lane X; operator-gated on ADR/signing scope; touches init/refdistro/platform-api/tools/marketplace/shell/samples)** |
+| [175](Sprint-175.md) | Marketplace Storefront Maturity: Live Metadata Rollout, App-Kind Taxonomy and Extended Metadata | Live S149/S150/S158/S175 deploy + 24-app metadata backfill runbook/tool, app-kind taxonomy decision (kinds stay categories; v1 `type` `game` + S174 `runtime`; `theme` reserved/rejected; no `catalog-v1` change), bounded display-only `tags`/`age_rating`/`requirements`, portal/publisher-console updates — **specified 2027-01-02; implementation-ready** (live rollout operator-gated) |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -745,6 +746,28 @@ decisions list D1–D9. **Full document: [Emulation and Simulation Support Roadm
 No sprint ID is allocated and no implementation starts before the **G-E0** gate
 (policy approved + feasibility spike + D1/D2 decisions).
 
+### Lane Z — Marketplace storefront maturity: live metadata rollout, taxonomy and extended metadata (S175)
+
+One implementation-ready sprint specified 2027-01-02 that closes the follow-up gaps left by
+Lane R (S141–S150, S158): land the committed-but-undeployed S149/S150/S158 changes on the
+live VPS with a reproducible, idempotent backfill of display publisher names/categories for
+the 24 seeded apps (dry-run script + committed mapping + `docs/vps-deploy.md` runbook +
+extended smoke/rehearsal), settle the app-kind taxonomy (kinds remain canonical
+**categories**; GPK v1 app packages stay `type: "game"`, S174 adds distribution-only
+`runtime`, `theme` is documented as reserved/rejected with schema+verifier parity; no
+catalog-v1 change; first-class types/catalog-v2 deferred), and add bounded display-only
+metadata (`tags` ≤10 slugs, `age_rating` enum, `requirements` controllers/network/
+min_storage_mb) across `app_metadata` (migration `0008`), `PUT /apps/{id}/meta`, `meta.json`/
+`apps/{id}`, the Store portal (badges, tag search, kind-first chips, single-type filter
+hidden) and the publisher console (Kind/Genre pickers, tags/rating/requirements fields).
+Coordinates with S174 (start after S174-T2/T6 land). Touches `playos-spec`,
+`playos-marketplace`, `playos-foundation`, `playos-cloud`, `playos-tools`,
+`playos-runtime` (type-validator parity only), `playos-memorymap`.
+
+| Order | Sprint | Status | Depends on |
+|---|---|---|---|
+| Z1 | [175](Sprint-175.md) — Marketplace Storefront Maturity: Live Metadata Rollout, App-Kind Taxonomy and Extended Metadata | **specified** (2027-01-02; implementation-ready; live rollout T8 operator-gated) | after S174-T2/T6 (runtime type/metadata); Lane R (S141–S150, S158) complete; no `catalog-v1`/OS change |
+
 ### Remaining implementation order (revised 2027-01-02)
 
 Everything shipped through 2027-01-02 is done; the lane tables above remain the dependency
@@ -753,9 +776,10 @@ contract. **Lane R is complete** (S141–S150, S158 done 2027-01-02), **Lane W d
 ROG Ally hardware evidence parked, and only optional **S131** (crash diagnostics, implementation-
 ready) remains in the SDK follow-ups alongside optional **S65→S66** (profiling image → HUD);
 **S20** (native media/browser) is parked. What remains is the operator/legal-gated growth and
-governance work in Lanes S, T and U, plus the new **Lane V OS maturity track (S159–S170,
-specified 2027-01-02, implementation-ready)** and **Lane X guest glibc runtime (S174,
-specified 2027-01-02, implementation-ready)**. Recommended next implementation wave is Lane V
+governance work in Lanes S, T and U, plus the **Lane V OS maturity track (S159–S170,
+specified 2027-01-02, implementation-ready)**, **Lane X guest glibc runtime (S174,
+specified 2027-01-02, implementation-ready)** and **Lane Z marketplace storefront maturity
+(S175, specified 2027-01-02, implementation-ready; live rollout operator-gated)**. Recommended next implementation wave is Lane V
 Phase 1–3 (S131 → S159 → S160 → S161 → S162 → S163 → S164 → S165 → S166 → S167 → S168 with
 S169/S170 optional); the operator/legal-gated Lane S/T/U sprints can run in parallel as
 credentials/legal steps arrive.
@@ -772,10 +796,12 @@ credentials/legal steps arrive.
 | 8 | [172](Sprint-172.md) — Multi-Platform Social Footprint, Cross-Posting Pipeline and Community Channels | Lane S (social/community) | **specified, implementation-ready**; operator-gated on account claiming/credentials/audits + first approval | after S152-T2..T5 (pipeline core; then adapters, registry, News feed, community runbook); shared site files free after S150 — add `en`/`de` i18n keys; S153 contacts used in bios/reporting |
 | 9 | [174](Sprint-174.md) — Sandboxed glibc Guest Runtime (runtime package, compat root, SDK profile) | Lane X (guest runtime) | **specified, implementation-ready**; operator-gated on ADR-0028/signing policy/scope (T1); code with dev keys | after S12 sandbox/S56 window contract/S135 glibc builds, S24/S119/S121/S132 store, S145/S158 metadata, S154 licensing; system stays musl-only; `catalog-v1` unchanged; Xwayland/Qt/Steam out of scope |
 | 10 | Emulation and simulation support — **roadmap only, no sprint yet** (Lane Y) | Lane Y (emulation) | roadmap 2027-01-02; **G-E0** gate (policy + E0 spike + D1/D2 decisions) before any sprint | [Emulation and Simulation Support Roadmap](../emulation-roadmap.md); needs S174 glibc runtime (+ G6 Qt/GTK runtime) for E2/E3, S154/S155 legal, S172/S173 adoption/community |
+| 11 | [175](Sprint-175.md) — Marketplace Storefront Maturity: Live Metadata Rollout, App-Kind Taxonomy and Extended Metadata | Lane Z (marketplace storefront) | **specified, implementation-ready**; live rollout S175-T8 operator-gated on VPS access | after S174-T2/T6 (runtime type/metadata), Lane R complete (S149/S150/S158 code undeployed); code tasks can land before live rollout; no `catalog-v1`/OS change |
 
 **Strict single-owner order (from 2027-01-02):** **Lane V:** S131 → S159 → S160 → S161 → S162
 → S163 → S164 → S165 → S166 → S167 → S168 → *(optional S169 → S170)*; **Lane W housekeeping:**
-S171 is done (2027-01-02); **operator/legal-gated
+S171 is done (2027-01-02); **Lane X runtime:** S174 (operator-gated on ADR-0028 T1); **Lane Z
+storefront:** S175 after S174-T2/T6 (code parallel-safe, T8 live rollout operator-gated); **operator/legal-gated
 Lane S/T/U:** S151 → S153 → S152 → S172 → S155 → S156 → S157 (runs in parallel with Lane V where
 owners/credentials/legal steps allow).
 
@@ -798,6 +824,12 @@ owners/credentials/legal steps allow).
 - **Wave F — documentation health (Lane W, docs-only, done 2027-01-02):** S171 split the
   over-budget memory-map pages, fixed headers/links/MkDocs warnings, refreshed pins and costs,
   and added `map-check.yml` CI running `check-map.sh`, `token-audit.sh` and the MkDocs build.
+
+- **Wave G — marketplace storefront metadata (Lane Z, implementation-ready):** S175 after
+  S174-T2/T6 merge; code tasks (migration/API, portal, console, backfill tool, local
+  rehearsal) can run in parallel with Lane V; live rollout T8 waits on operator VPS access
+  and authorization. Shared `playos-marketplace`/`playos-foundation` files coordinate with
+  S174's marketplace edits (do not re-edit concurrently).
 
 **Operator-gated sprints (S151–S153, S155–S157):** all are implementation-ready; code and
 local/read-only rehearsals can land before credentials exist, while live enablement waits on
