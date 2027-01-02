@@ -549,7 +549,7 @@ console for `publisher`/`admin` roles, Sign out). Sign out uses
 `https://playos.dev`; the `playos-web` client's post-logout redirect URIs are rendered from
 `PLAYOS_WEB_ORIGIN` and `PLAYOS_SITE_ORIGIN`), so signing out returns to the site signed out.
 
-**App display metadata: publisher names, app-level categories and vocabulary (Sprint 158):**
+**App display metadata: publisher names, app-level categories and vocabulary (Sprint 158, done 2027-01-02):**
 app-level metadata gains a display `publisher` (≤ 80 characters, trimmed single line, no
 control characters; empty clears and falls back to the latest published package
 `publisher_name`) and app-level `categories` (≤ 8 unique slugs matching

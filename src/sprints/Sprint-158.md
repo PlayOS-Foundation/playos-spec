@@ -17,11 +17,7 @@ console Profile tab); `GET /api/v1/marketplace/meta.json` and
 Store portal renders human category labels and its Publisher filter lists the distinct
 display names; the signed `catalog-v1` bytes stay unchanged.
 
-**Status:** 🟡 Specified (2027-01-02) — implementation not started; implementation-ready.
-Readiness review 2027-01-02 verified the handler/line references, pins and rehearsal hooks
-against the tree and added the S150 i18n keys/parity, console override-vs-fallback prefill
-and pin-refresh requirements. **S150 landed 2027-01-02** — the i18n files/loaders/checkers and
-`docs/web-i18n.md` (reserving `category.<slug>`) now exist; S158 adds its keys to both locales.
+**Status:** ✅ Done (2027-01-02) — implemented and verified (see Result).
 
 **Sequencing:** Lane R follow-up (R11). Depends on [S145](S145.md) (app metadata table,
 `meta.json`, extended `apps/{id}`, `PUT /apps/{id}/meta`), [S146](S146.md) (rich detail,
@@ -388,14 +384,14 @@ No `playos-init`/`playos-compositor`/`playos-shell`/`playos-runtime`/
 
 | Task ID | Task | Primary repo | Status |
 |---|---|---|---|
-| S158-T1 | Migration `0007_app_metadata_display.sql` + `market.AppMetadata` `Publisher`/`Categories` + Postgres/memory `Get/Upsert/ListAppMetadata` read/write/diff-audit; repository tests incl. Postgres integration parity | `playos-marketplace` | not started |
-| S158-T2 | API: `PUT /apps/{id}/meta` accepts/validates `publisher` (≤80 short text) and `categories` (≤8 slugs); `appMetadataView`/`meta.json` publisher override + category union; clear semantics; audit only on change; OpenAPI; Go tests (limits, invalid, clear, fallback, union, ETag, golden `catalog-v1` unchanged) | `playos-marketplace` | not started |
-| S158-T3 | Category vocabulary contract: canonical list + label rule in `marketplace.md`, label constants + `categoryLabel` helper in `portal.js`, parity assertions in `portal_logic_test.js`; publish/console list kept identical | `playos-spec`, `playos-marketplace` | not started |
-| S158-T4 | Store portal: catalog/detail chips render `categoryLabel` (URL/filter stays slug) with `category.<slug>` keys in `web/i18n/{en,de}.json`; verify Publisher filter/display-name flow; bump `portal.js`/`sw.js` pins from current values; update `portal_test.go`/`portal_ssr_test.go`, `web-test` detail/publisher/offline specs and visual baselines; run `web/tools/i18n-check.py` + LHCI | `playos-marketplace` | not started |
-| S158-T5 | Publisher console Profile tab: publisher display name input + canonical category picker + extra slugs + client validation + override-vs-fallback prefill, save via existing BFF meta route; `site/i18n/{en,de}.json` + `data-i18n` annotations + `tools/i18n-check.py`; version bumps; `publisher.spec.js` tests (save, reload, limits, labels, prefill) | `playos-foundation` | not started |
-| S158-T6 | Cloud BFF pass-through payload + `test-public-local.sh` `PYMKT` S158 assertions (publisher updates publisher/categories, public `meta.json` + `/apps/{app}` show override + union, invalid metadata rejected, audit `app_metadata_update`); cloud/selfhost docs | `playos-cloud` | not started |
-| S158-T7 | Docs + backfill notes: `marketplace.md` §12 S158, `playos-marketplace` AGENTS/`web/README.md`, `playos-foundation/README.md`, `playos-cloud` docs; document the admin backfill for the 24 live seeded apps (no code mapping) | `playos-spec`, `playos-marketplace`, `playos-foundation`, `playos-cloud` | not started |
-| S158-T8 | Close-out: result write-up, pins, roadmap status, `STATUS.md` (S158 done / remaining), record optional live deploy + backfill as operator steps | `playos-spec`, `playos-memorymap` | not started |
+| S158-T1 | Migration `0007_app_metadata_display.sql` + `market.AppMetadata` `Publisher`/`Categories` + Postgres/memory `Get/Upsert/ListAppMetadata` read/write/diff-audit; repository tests incl. Postgres integration parity | `playos-marketplace` | done |
+| S158-T2 | API: `PUT /apps/{id}/meta` accepts/validates `publisher` (≤80 short text) and `categories` (≤8 slugs); `appMetadataView`/`meta.json` publisher override + category union; clear semantics; audit only on change; OpenAPI; Go tests (limits, invalid, clear, fallback, union, ETag, golden `catalog-v1` unchanged) | `playos-marketplace` | done |
+| S158-T3 | Category vocabulary contract: canonical list + label rule in `marketplace.md`, label constants + `categoryLabel` helper in `portal.js`, parity assertions in `portal_logic_test.js`; publish/console list kept identical | `playos-spec`, `playos-marketplace` | done |
+| S158-T4 | Store portal: catalog/detail chips render `categoryLabel` (URL/filter stays slug) with `category.<slug>` keys in `web/i18n/{en,de}.json`; verify Publisher filter/display-name flow; bump `portal.js`/`sw.js` pins from current values; update `portal_test.go`/`portal_ssr_test.go`, `web-test` detail/publisher/offline specs and visual baselines; run `web/tools/i18n-check.py` + LHCI | `playos-marketplace` | done |
+| S158-T5 | Publisher console Profile tab: publisher display name input + canonical category picker + extra slugs + client validation + override-vs-fallback prefill, save via existing BFF meta route; `site/i18n/{en,de}.json` + `data-i18n` annotations + `tools/i18n-check.py`; version bumps; `publisher.spec.js` tests (save, reload, limits, labels, prefill) | `playos-foundation` | done |
+| S158-T6 | Cloud BFF pass-through payload + `test-public-local.sh` `PYMKT` S158 assertions (publisher updates publisher/categories, public `meta.json` + `/apps/{app}` show override + union, invalid metadata rejected, audit `app_metadata_update`); cloud/selfhost docs | `playos-cloud` | done |
+| S158-T7 | Docs + backfill notes: `marketplace.md` §12 S158, `playos-marketplace` AGENTS/`web/README.md`, `playos-foundation/README.md`, `playos-cloud` docs; document the admin backfill for the 24 live seeded apps (no code mapping) | `playos-spec`, `playos-marketplace`, `playos-foundation`, `playos-cloud` | done |
+| S158-T8 | Close-out: result write-up, pins, roadmap status, `STATUS.md` (S158 done / remaining), record optional live deploy + backfill as operator steps | `playos-spec`, `playos-memorymap` | done |
 
 ---
 
@@ -472,6 +468,85 @@ No `playos-init`/`playos-compositor`/`playos-shell`/`playos-runtime`/
 
 ## Result
 
-<!-- Filled at close-out, never before. -->
+**Closed:** 2027-01-02 (working tree).
 
-**Closed:** YYYY-MM-DD on <commit(s)>.
+### Delivered
+- **Data/API (`playos-marketplace`):** migration `0007_app_metadata_display.sql`
+  (`app_metadata.publisher TEXT NOT NULL DEFAULT ''`, `categories TEXT[] NOT NULL
+  DEFAULT '{}'`); `market.AppMetadata` gains `Publisher`/`Categories`; Postgres
+  (pq.StringArray scan, upsert columns + diff-audit incl. new fields) and memory
+  repositories updated; `PUT /api/v1/marketplace/apps/{app_id}/meta` accepts
+  `publisher` (`normalizeShortText` ≤80, empty clears) and `categories`
+  (`normalizeCategories` ≤8 valid slugs, sorted, empty clears) with partial
+  update/unknown-field rejection intact; `appMetadataView` and `meta.json` return
+  the display override or package `publisher_name` fallback and the sorted dedup
+  union of app-level + published-version categories; audit `app_metadata_update`
+  only on change; OpenAPI `AppMetadata`/`AppMetadataUpdate` updated; tests
+  `TestAppMetadataPublisherAndCategories`, validation negatives, `TestMetaJSONEndpoint`
+  override/union, Postgres integration round-trip/diff-audit; golden `catalog-v1`
+  unchanged.
+- **Store portal:** `CANONICAL_CATEGORIES` (19 slugs, kind/genre) +
+  `categoryLabel(slug)` in `portal.js` (labels from `category.<slug>` i18n keys
+  with English table fallback; unknown slugs prettified); catalog `#category-chips`
+  and detail `.detail-chips` show labels while `data-category`/`?category=` stay
+  slugs; `#publisher-filter` and "By <publisher>" use display names; `web/i18n`
+  en/de now 113 keys (`category.<slug>` + `js.portal.all-categories`); `portal.js?v=11`,
+  SW `playos-store-v11` (precache updated); logic tests 19 groups; detail Playwright
+  expectations + visual baselines green.
+- **Publisher console (`playos-foundation`):** Profile tab adds Publisher display
+  name (`#pub-app-publisher`, placeholder = package fallback from
+  `versions[].publisher_name`, prefilled only when override differs) and canonical
+  category picker (`#pub-app-categories` checkboxes with `category.<slug>` labels)
+  plus `#pub-app-cat-extra` slugs, client validation (≤8, `^[a-z0-9][a-z0-9-]{0,23}$`)
+  with inline error, save sends `publisher`/`categories` with the existing fields;
+  `site/i18n` en/de 687 keys (`category.<slug>` + `js.publisher.*` new strings,
+  German translations); `publisher.js?v=6`, `publish.css?v=4` (+ picker styles),
+  `publish.html` pins; `publisher.spec.js` 15 tests (fallback prefill, override +
+  categories save, >8 validation).
+- **Cloud (`playos-cloud`):** BFF `PUT /publisher/api/marketplace/apps/{app}/meta`
+  pass-through payload extended with `publisher`/`categories`;
+  `identity/scripts/test-public-local.sh` `PYMKT` block adds S158 assertions
+  (proxy override/union round-trip, public `meta.json` + `/apps/{app}`, invalid
+  publisher/category 400 `invalid_metadata`, audit `app_metadata_update`).
+- **Spec/docs:** `marketplace.md` S158 contract (done), this Result,
+  `playos-foundation/docs/web-i18n.md` (`category.<slug>` now used by S158),
+  marketplace/AGENTS/README and foundation README updated; roadmap/STATUS updated.
+
+### Verification evidence
+- `playos-marketplace`: `go vet ./...`, `go build ./...`, `go test ./...` pass;
+  `TEST_DATABASE_URL=… go test ./internal/market -run TestPostgres` PASS; golden
+  `catalog-v1` unchanged in tests; `node --check web/assets/portal.js`;
+  `portal_logic_test.js` 19 groups; `web/tools/i18n-check.py` 113 keys 0/0;
+  `check-license.sh` + `check-web-tokens.sh` pass; `web-test` Playwright
+  **43 passed**; LHCI mobile + desktop assertions pass (exit 0).
+- `playos-foundation`: `check-site.sh`, `check-public-auth.sh`, `check-license.sh`,
+  `check-web-tokens.sh`, `tools/i18n-check.py` (687 keys 0/0), `links.py` pass;
+  Playwright `tools/web` **87 passed / 2 skipped** (incl. 15 publisher tests).
+- `playos-cloud`: `go test ./internal/web/...` pass (extended PUT meta payload);
+  `bash -n identity/scripts/test-public-local.sh` OK; local public-stack rehearsal
+  **PASS** (S158 assertions included; see Rehearsal below).
+
+### Decisions taken
+- Vocabulary is an open canonical list: server accepts any valid slug; portal and
+  console label canonical slugs via `category.<slug>` i18n keys, prettify unknown
+  slugs, and fall back to the canonical English table without i18n.
+- `publisher` is display-only in `app_metadata`; package `publisher_name` and the
+  signed catalog stay unchanged. Console leaves the input empty (placeholder =
+  package name) when no override exists so an untouched save cannot freeze the
+  account name.
+- `category.<slug>` and the new console keys are added to both surfaces' `en`/`de`
+  files (duplicated per-surface by design); `de` draft flags remain community-draft.
+
+### Remaining / parked
+- Live VPS deploy (migration `0007` runs automatically on `marketplaced` start) and
+  the admin backfill of display names/categories for the 24 seeded live apps remain
+  operator steps.
+- `type` stays `"game"` in GPK v1 (Demo / SDK Sample are categories).
+
+### Rehearsal
+- `bash identity/scripts/test-public-local.sh` **PASS** (exit 0, 4m39s): the S158
+  `PYMKT` assertions pass — display publisher + app-level categories round-trip
+  through the proxy and public `meta.json`/`apps/{id}` (package category `arcade`
+  unioned with app-level `game`/`sdk-sample`), invalid publisher (81 chars) and
+  bad category slug return `400 invalid_metadata`, and the change is audited as
+  `app_metadata_update`; all pre-existing S147/S149/S150 blocks stay green.
