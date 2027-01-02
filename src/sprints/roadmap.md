@@ -727,6 +727,24 @@ tasks can proceed with dev keys. Touches `playos-spec`, `playos-init`, `playos-r
 |---|---|---|---|
 | X1 | [174](Sprint-174.md) — Sandboxed glibc Guest Runtime (runtime package, compat root, SDK profile) | **specified** (2027-01-02; implementation-ready; operator-gated on ADR-0028/signing policy/scope confirmation) | S12 sandbox + S56 game-window contract + S135 desktop-session glibc builds; S24/S119/S121 store/worker, S132 deltas, S145/S158 meta/apps metadata, S154 licensing; touches `playos-spec`, `playos-init`, `playos-refdistro`, `playos-platform-api`, `playos-tools`, `playos-marketplace`, `playos-shell`, `playos-samples`, `playos-memorymap` |
 
+### Lane Y — Emulation and simulation support (roadmap only, 2027-01-02)
+
+A **roadmap, not a sprint yet** — written 2027-01-02 after the owner asked for a
+roadmap for emulator/simulator support and adoption, with the integration model
+deliberately left open (dedicated emulator UIs vs Shell-launched per-game entries vs a
+hybrid; decision D1 after the E0 gate). It covers the legal/content-policy prerequisites
+(no ROMs/BIOS/firmware/keys, no Switch/current-gen, allowlist + Store rules, trademark
+attribution, GPL/source-offer compliance, S155 counsel review), the technical enablers
+(RetroArch/PPSSPP musl-native vs S174 glibc runtime + G6 Qt/GTK runtime, controller/hotkey
+layer, ROM library + scoped sandbox allowlist, saves/cloud, dual-screen decision,
+performance profiles), target-system waves **E0 policy+spike → E1 retro/PS1/PSP → E2
+PS2/GC/Wii/NDS/computers → E3 PS3/Vita (bring-your-own firmware, advanced)**,
+distribution/adoption (opt-in Store “Emulation” packages, no image bundling), effort
+(E0+E1 ≈ 8–12 sprints after S174; E2 +8–12 incl. Qt runtime; E3 +4–8), risks and the
+decisions list D1–D9. **Full document: [Emulation and Simulation Support Roadmap](../emulation-roadmap.md).**
+No sprint ID is allocated and no implementation starts before the **G-E0** gate
+(policy approved + feasibility spike + D1/D2 decisions).
+
 ### Remaining implementation order (revised 2027-01-02)
 
 Everything shipped through 2027-01-02 is done; the lane tables above remain the dependency
@@ -753,6 +771,7 @@ credentials/legal steps arrive.
 | 7 | [157](Sprint-157.md) — Device Compatibility Registry, Porting Kit and Certification Framework | Lane U (devices) | **specified, implementation-ready**; operator/legal/brand-gated on tier/mark approval, trademark filing, agreement/legal review | after S155 (trademark/entity/legal policy), S154–S156, S153 contacts; registry/porting kit/`playos device check` code can start early, final Verified/Certified marks after S155 |
 | 8 | [172](Sprint-172.md) — Multi-Platform Social Footprint, Cross-Posting Pipeline and Community Channels | Lane S (social/community) | **specified, implementation-ready**; operator-gated on account claiming/credentials/audits + first approval | after S152-T2..T5 (pipeline core; then adapters, registry, News feed, community runbook); shared site files free after S150 — add `en`/`de` i18n keys; S153 contacts used in bios/reporting |
 | 9 | [174](Sprint-174.md) — Sandboxed glibc Guest Runtime (runtime package, compat root, SDK profile) | Lane X (guest runtime) | **specified, implementation-ready**; operator-gated on ADR-0028/signing policy/scope (T1); code with dev keys | after S12 sandbox/S56 window contract/S135 glibc builds, S24/S119/S121/S132 store, S145/S158 metadata, S154 licensing; system stays musl-only; `catalog-v1` unchanged; Xwayland/Qt/Steam out of scope |
+| 10 | Emulation and simulation support — **roadmap only, no sprint yet** (Lane Y) | Lane Y (emulation) | roadmap 2027-01-02; **G-E0** gate (policy + E0 spike + D1/D2 decisions) before any sprint | [Emulation and Simulation Support Roadmap](../emulation-roadmap.md); needs S174 glibc runtime (+ G6 Qt/GTK runtime) for E2/E3, S154/S155 legal, S172/S173 adoption/community |
 
 **Strict single-owner order (from 2027-01-02):** **Lane V:** S131 → S159 → S160 → S161 → S162
 → S163 → S164 → S165 → S166 → S167 → S168 → *(optional S169 → S170)*; **Lane W housekeeping:**

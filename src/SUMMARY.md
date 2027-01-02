@@ -15,6 +15,7 @@
 - [Supported Hardware Matrix](hardware-matrix.md)
 - [Device Profiles](device-profiles.md)
 - [Device Market and Support Roadmap](device-roadmap.md)
+- [Emulation and Simulation Support Roadmap](emulation-roadmap.md)
 - [Backend Portability](backend-portability.md)
 
 ---
