@@ -184,13 +184,13 @@ tools/check-sprints.sh + mdbook build at close-out.
    `device-report.yml` (owner reports hardware/boot/evidence from a template),
    `device-port.yml` (contributor submits a port/profile), `device-request.yml` (request a
    device/wishlist update); `config.yml` gains links to the porting page/Discussions.
-   Labels documented in `docs/porting-programme.md`: `device-port`, `needs-device`,
+   Labels documented in `PORTING-PROGRAMME.md`: `device-port`, `needs-device`,
    `needs-evidence`, `good-first-issue`, `device-verified`. One **adopt-a-device issue per
    wishlist device/family** (checklist: profile, quirks, evidence, PR) to act as the public
    call; Discussions category **"Device porting"** (repo Discussions on
    `playos-reference-devices` + `playos-spec`; operator enables) and Discord
    `#device-porting` channel (S172 blueprint).
-5. **Contributor quickstart.** `playos-reference-devices/docs/porting-programme.md` (programme
+5. **Contributor quickstart.** `playos-reference-devices/PORTING-PROGRAMME.md` (programme
    runbook: eligibility, live-boot test without installing, `playos device check` offline
    report, profile + quirks PR with DCO, evidence expectations, review SLA — first response
    ≤5 business days, one review round, escalation, `needs-evidence`/`blocked` statuses,
@@ -216,7 +216,7 @@ tools/check-sprints.sh + mdbook build at close-out.
    rollback/recovery links; Community tier is unverified by PlayOS; Verified requires S157
    evidence; Certified is OEM-only; `needs-evidence`/`blocked` are honest states.
 9. **Outreach and recruiting (community-led, not spam).** Community list + etiquette in
-   `docs/porting-programme.md`: r/ROGAlly, r/LegionGo, r/SteamDeck, r/SBCGaming,
+   `PORTING-PROGRAMME.md`: r/ROGAlly, r/LegionGo, r/SteamDeck, r/SBCGaming,
    r/handhelds, GamingOnLinux forums, Bazzite / ChimeraOS / CachyOS / Handheld Daemon (HHD)
    communities and repos, Retro Handhelds/Retro Dodo, handheld YouTubers; invite known
    device-enablement modders (HHD, Bazzite, Steam Deck modders) as founding porters; ask
@@ -261,13 +261,200 @@ tools/check-sprints.sh + mdbook build at close-out.
    validates offline and the status stays honest;
    a device is never called supported without evidence.
 
-### First cohort (seed order)
+### First cohort and seed ids
 
-From the roadmap value ranking, the first adopt issues and welcome asks: **ROG Ally X**,
-**ROG Xbox Ally / Ally X**, **ROG Xbox Ally X20**, **Legion Go S**, **Legion Go 2**,
-**Legion Go**, **MSI Claw A8**, **Acer Nitro Blaze 8**, **Steam Deck OLED/LCD** (community
-favourite), **Ayaneo 3 / GPD Win 5** (boutique testers). W4 Intel devices list as
-`needs-contributor` with the upstream-readiness caveat.
+Seed `device-requests.json` with these ids (the id is shared: it becomes
+`playos-reference-devices/<id>/`, the `device-profile.toml` `[device] id` and the S157
+registry entry id; must match `^[a-z0-9][a-z0-9-]{1,31}$`):
+
+| Wave | Ids (priority) |
+|---|---|
+| W0 | `rog-ally-x` (high), `rog-xbox-ally` (high), `rog-xbox-ally-x` (high), `rog-xbox-ally-x20` (high) |
+| W1 | `legion-go-s` (high), `legion-go-2` (high), `legion-go` (medium) |
+| W2 | `msi-claw-a8` (high), `acer-nitro-blaze-8` (medium), `acer-nitro-blaze-11` (low), `acer-nitro-blaze-7` (low), `amd-desktop` (medium, generic) |
+| W3 | `steam-deck-oled` (high), `steam-deck-lcd` (medium) |
+| W4 | `msi-claw-8-ai-plus` (medium), `msi-claw-7-ai-plus` (low), `msi-claw-8-ex-ai-plus` (medium), `acer-predator-atlas-8` (medium), `onexplayer-3` (low), `msi-claw-a1m` (low) |
+| W5 | `steam-machine` (low, only after W2 desktop) |
+| W-P | `ayaneo-3` (medium), `gpd-win-5` (medium), `gpd-win-mini` (low), `onexplayer-x1-pro` (low), `onexplayer-f1-pro` (low), `aokzoe-a1x` (low), `zotac-zone` (low), `gpd-win-4` (low), `ayaneo-2` (low) |
+
+The existing `rog-ally`, `generic-desktop`, `asus-ultrabook` are reference entries and are
+**not** wishlist rows (drift check exempts reference ids). W4 rows carry the
+upstream-readiness caveat in `notes`; W5/W-P rows are `low` and do not block anything.
+
+### Implementation details (schemas, page, issue, review, credits, loans, outreach, metrics)
+
+**Wishlist schema (`device-requests-v1`)** — one example entry:
+
+```json
+{
+  "version": 1,
+  "requests": [
+    {
+      "id": "legion-go-s",
+      "device": "Lenovo Legion Go S",
+      "vendor": "Lenovo",
+      "class": "handheld",
+      "wave": "W1",
+      "priority": "high",
+      "status": "needs-contributor",
+      "owner_handle": null,
+      "owner_public": false,
+      "tester_on_request": false,
+      "notes": "SteamOS SKU (Z2 Go) and Z1 Extreme Windows SKU; 8\" 1200p 120 Hz; needs Lenovo WMI/EC quirk pass.",
+      "reference": "device-roadmap.md §4.2 / W1"
+    }
+  ]
+}
+```
+
+- Required fields: `id`, `device`, `vendor`, `class`, `wave`, `priority`, `status`,
+  `reference`. Optional: `owner_handle` (GitHub handle, `^[A-Za-z0-9][A-Za-z0-9-]{0,38}$`),
+  `owner_public` (bool, default `false` — the handle is never rendered unless `true`),
+  `tester_on_request` (bool, default `false`), `notes` (≤240 chars).
+- `status` transitions (any transition is a PR; `device-request.yml` issue → maintainer
+  applies if the reporter cannot open a PR):
+  `needs-contributor` → `volunteer-found` (owner comments/assigned) → `in-progress`
+  (PR open) → `needs-evidence` (profile merged, hardware evidence pending) → `supported`
+  (registry entry exists with tier community or verified); `blocked` (upstream/boot
+  blocker — reason in `notes`) from any state; back to `needs-contributor` if
+  `volunteer-found`/`in-progress` sees no activity for 30 days (maintainer note).
+- `provided` vs `required`: `needs-evidence` cannot become `supported` without a registry
+  entry (drift check); `supported` without a registry entry fails CI.
+- Validator `tools/validate-device-requests.py` runs with `--requests FILE --registry FILE`
+  (registry optional if S157-T3 has not landed; the workflow runs both when present) and
+  `--self-test` (valid/invalid fixtures: duplicate id, unknown wave/status/class, bad
+  handle, over-long notes, `supported` without registry entry, registry entry missing from
+  requests, reference ids exempt).
+
+**`/porting` page (`site/porting.html`) — outline:**
+
+1. Hero: "Help bring PlayOS to the device you already own" + three anchors (Find your
+   device / Try it without installing / How review works).
+2. Three ways to help cards: **Test** (~30 min), **Port** (a weekend), **Maintain**
+   (ongoing), each with the concrete deliverable and a link.
+3. **"Devices that need a contributor"** — table generated from `site/data/porting.json`
+   (device, wave, priority, status chip, notes, link to the adopt issue when present,
+   otherwise the `device-port.yml` issue link); no-JS renders as a static table; ≤27 rows.
+4. **Try it without installing** — live boot (kernel token `playos.live=1`, USB/SD), run
+   `playos device check --profile <file> --json --report report.json`, what to attach
+   (report + redacted subsystem lines: no serials, MAC addresses, SSIDs, hostnames, account
+   emails), install warning (repartitions internal disk) + recovery/A-B rollback link.
+5. **How review works** — 5 business-day first response, one review round, statuses,
+   Community vs Verified vs Certified (plain words, no marks claimed).
+6. **Credits** — deterministic list generated from `registry.json` `contributors[]` /
+   `CREDITS.md` (nothing if empty; the section hides when empty).
+7. **Help another way** — donate/loan a device (`docs/device-loans.md` contact), spread the
+   word; FAQ (warranty, data safety, no proprietary firmware, "my device does not boot",
+   what you get).
+- `site/data/porting.json` is a committed snapshot generated by
+  `playos-foundation/tools/gen-porting.py --source ../playos-reference-devices
+  [--registry ../playos-reference-devices/registry.json]` (or `--source-url` from a
+  local checkout in CI) and `--check` fails on drift; `check_site.py` adds `porting.html`
+  to `FULL_PAGES` and the sitemap; footer link "Porting"; i18n keys `page.porting.*` in
+  `en`/`de`; Playwright smoke + axe + no-JS + visual baseline (update snapshots
+  intentionally).
+
+**Adopt-a-device issues** — convention: title `Adopt: <device name> (<id>)`, labels
+`device-port` + `needs-device`, body = device/wave/priority, "What we need" checklist
+(live-boot report · `device-profile.toml` · quirks notes/PR · evidence report), links
+(`PORTING.md`, `/porting`, `#device-porting`), and an "I have this device" comment
+template (which a maintainer mirrors into `owner_handle` + `volunteer-found`). Generate
+the issue list with `playos-reference-devices/tools/make-adopt-issues.sh` (prints
+`gh issue create` commands or a paste-ready markdown file; never runs automatically).
+The first cohort issue set is the W0–W2 ids plus `steam-deck-oled` (≈15 issues); W3–W5/W-P
+rows are visible in the wishlist table and can be adopted via `device-port.yml` without an
+issue.
+
+**Definition of done for a Community port** — checklist in `PORTING-PROGRAMME.md`:
+folder `playos-reference-devices/<id>/` with `device-profile.toml` (validates; id matches
+folder/wishlist; capabilities honest — profile is metadata, probe is authoritative) and
+`README.md` (hardware notes, quirks, what works/does not, tested image/version); registry
+entry `tier: community` (S157); `device-requests.json` status `supported` (or
+`needs-evidence` while hardware evidence is pending); DCO sign-off; no proprietary
+material. Verified adds the S157 conformance evidence + review; nothing in S173 promises
+Certified.
+
+**Review workflow and SLA** (in `PORTING-PROGRAMME.md`): label lifecycle
+`device-port` → `needs-evidence` (missing hardware evidence) → `device-verified` (S157
+evidence accepted) or `blocked` (with reason); maintainer checklist: CI green (profile
+validator + requests drift + site/generator check), id/folder match, honest capabilities,
+quirks documented, DCO on every commit, no proprietary material, evidence attached and
+hash recorded, credit added only with consent; first substantive response ≤5 business days,
+one review round (approve or concrete change list), 30-day inactivity returns status to
+`needs-contributor`.
+
+**Credits mechanism** — extend S157 `device-registry-v1` schema with optional
+`contributors` (array of `{ "name": "string", "handle": "string?" }`; additive, default
+empty; if S157-T2 has landed, make the additive schema edit in S173-T2 with pin/hash update
+and note it in the Result). `playos-reference-devices/tools/gen-credits.py` writes a
+deterministic `CREDITS.md` (sorted by device id then name; header "PlayOS device porters and
+contributors"; generated-from note) checked by `--check` in CI and rendered on
+`/porting`. `owner_handle` in the wishlist is private unless `owner_public: true`.
+
+**Loans and micro-grants (`playos-foundation/docs/device-loans.md`)** — concrete
+contents:
+- Priority list = `device-requests.json` high-priority rows without an owner (generated
+  table; refresh note).
+- Private intake fields (email/form, never in repo): device + wishlist id, option
+  (loan / donation / micro-grant), country, shipping estimate, device condition, loan
+  expected return date, contact email, consent for public credit (handle or "private").
+- Loan agreement template sections: parties, device description (no serial in repo),
+  purpose (dev/test images only), loan period, shipping and insurance, damage/loss
+  responsibility, data wipe, return address handling (private), no resale/rebranding,
+  liability limits, governing law (Cyprus once S155 lands). Mark **legal review required:
+  S155**.
+- Micro-grant rules: reimbursement of hardware + shipping cost only; default caps
+  **≤ €500 per device and ≤ €1,500 per rolling year** unless the owner overrides in
+  writing; eligibility = approved device-requests high-priority row + a named contributor
+  who will produce the profile/evidence; approval = owner in writing; receipts private;
+  no payment for Verified claims.
+- Public ledger template (`playos-foundation/docs/device-loans.md` table): `date | kind
+  (loan/donation/grant) | wishlist id | recipient (handle or "private") | amount | fund
+  source (S156) | receipt ref (private) | status | return date`.
+- Process steps: contributor applies → owner approves → shipping/insurance arranged →
+  device received (dev image) → evidence run → device returned (loan) → ledger row
+  published → Result records totals. No purchase without owner approval.
+
+**Outreach kit (`playos-foundation/docs/porting-outreach.md`)** — deliverables:
+- Three message drafts ready to send (operator approves before sending): (a) short
+  Discord/GitHub Discussion post (~80 words), (b) one subreddit post (~200 words, title +
+  body, links `/porting`, mentions "we cannot buy every device — here is how to port the
+  one you own"), (c) a personal invite to a known device-enablement modder (~120 words,
+  asks for feedback on the porting kit first, not unpaid labour).
+- Community table (the 10 venues from decision 9): venue | link | rules check (self-promo
+  allowed? ask mods first) | who asked | date posted | response/volunteers.
+- Mod-first sequence: read rules → message mods/modmail for permission → post once →
+  answer replies for 24–48 h → never repost; no scraping/unsolicited DMs; invite list of
+  real handles compiled at implementation time (criteria: public device-enablement
+  contributions in HHD/Bazzite/ChimeraOS/Steam Deck mods/kernel device drivers).
+- S172 integration: two **unapproved** `social/calendar.json` entries (Bluesky/Mastodon/
+  X/Discord) + one `social/news.json` draft (all `approved:false`); wired to
+  `playos.dev/porting` with UTM.
+
+**Metrics and report** — `playos-reference-devices/tools/porting-report.py` (offline:
+reads `device-requests.json`, `registry.json`, optional `--json`/`--markdown`) prints:
+`as_of`, `requests_total`, `by_status`, `by_wave`, `by_priority`, `volunteers`
+(`owner_handle` non-null), `supported_community`, `supported_verified`, `needs_evidence`,
+`blocked`; manual monthly additions in `PORTING-PROGRAMME.md`: open adopt issues,
+median days to first response, merged this period. First-90-day targets: ≥10 volunteers
+registered, ≥3 community contributions in review/merged, ≥2 devices moved to `in-progress`,
+≥1 loan/micro-grant if the fund is live.
+
+**Task effort and order** (agent-facing; rough, not a commitment):
+
+| Order | Task | Effort | Notes |
+|---:|---|---|---|
+| 1 | S173-T2 wishlist schema + seed + validator | 1.5–2 days | blocks T3/T4/T6 snapshot |
+| 2 | S173-T3 issue templates + adopt issue script/list | 0.5–1 day | after T2 |
+| 3 | S173-T4 `/porting` page + snapshot generator + site checks | 1.5–2 days | after T2; coordinate S157-T6 |
+| 4 | S173-T5 contributor docs (`PORTING-PROGRAMME.md` + quickstart) | 1 day | parallel-safe |
+| 5 | S173-T6 credits (`contributors[]` + `CREDITS.md`) + role/thanks templates | 0.5–1 day | registry schema coordination |
+| 6 | S173-T7 loans/micro-grants doc + templates | 1 day (+ S155 legal) | parallel-safe; operator approval |
+| 7 | S173-T8 outreach kit + calendar/News drafts | 0.5 day (+ operator posting) | after T1 |
+| 8 | S173-T9 close-out | 0.5–1 day | after all |
+
+Total agent work ≈ **6–8 days**; T1 operator can start immediately and blocks only T8
+posting and the loans budget/legal step.
 
 ---
 
@@ -275,9 +462,9 @@ favourite), **Ayaneo 3 / GPD Win 5** (boutique testers). W4 Intel devices list a
 
 | Repo | Work |
 |---|---|
-| `playos-reference-devices` | `device-requests.json` + `tools/validate-device-requests.py` + fixtures/tests + workflow update (registry drift); `.github/ISSUE_TEMPLATE/{device-report,device-port,device-request}.yml` + `config.yml` links; `docs/porting-programme.md` (funnel, quickstart, review SLA, etiquette, recognition, metrics); `CREDITS.md` generator/registry `contributors[]` support; `AGENTS.md`/`README`/`ROADMAP.md` pointers; adopt-issue seed list |
-| `playos-foundation` | `site/porting.html` (FULL_PAGES/i18n en+de/sitemap/footer/no-JS/visual/axe/Lighthouse) + generated wishlist/contributors (snapshot + drift check), link from devices page + `install.html` live-boot note; `docs/device-loans.md` (policy, form fields, loan agreement template, micro-grant rules/ledger); `tools/check_site.py`, links, Playwright updates |
-| `playos-spec` | `schemas/device-requests-v1.json` (+ pin), this sprint, Result, roadmap Lane U/SUMMARY status; device-roadmap §? link to the programme |
+| `playos-reference-devices` | `device-requests.json` (seeded ids, statuses) + `tools/validate-device-requests.py` (+ fixtures/`--self-test`, registry drift) + `.github/workflows/device-profiles.yml` update; `tools/make-adopt-issues.sh`, `tools/gen-credits.py`, `tools/porting-report.py` (+ tests); `.github/ISSUE_TEMPLATE/{device-report,device-port,device-request}.yml` + `config.yml` links; `PORTING-PROGRAMME.md` (funnel, quickstart, DoD, review-SLA checklist, labels, credit/ownership, metrics, FAQ, outreach etiquette); generated `CREDITS.md`; `AGENTS.md`/`README`/`ROADMAP.md` pointers |
+| `playos-foundation` | `site/porting.html` (outline in Design; `FULL_PAGES`/sitemap/footer/no-JS/axe/Lighthouse/visual baseline) + committed snapshot `site/data/porting.json` and `tools/gen-porting.py` (`--source`/`--check` drift); i18n `page.porting.*` in `en`/`de`; links from `devices.html` + `install.html` live-boot note; `docs/device-loans.md` (policy, intake fields, loan agreement template, micro-grant caps/rules/ledger), `docs/porting-outreach.md` (3 drafts, community table, mod-first sequence, invite criteria), `tools/web` Playwright spec + snapshot updates |
+| `playos-spec` | `schemas/device-requests-v1.json` (+ schema pin/hash tests) + additive `contributors` field in `device-registry-v1.json`, this sprint, Result, roadmap Lane U/SUMMARY status; link from `device-roadmap.md` to the programme |
 | `playos-memorymap` | `STATUS.md` row/next-up for S173, notes/recipe if needed |
 | **No other repo changes** | `playos-cloud`, `playos-marketplace`, `playos-refdistro`, `playos-init`, `playos-runtime`, `playos-platform-api`, `playos-shell`, `playos-tools` unchanged (S157 owns `playos device check`); GitHub labels/Discussions category and Discord channel are operator UI steps |
 
@@ -285,54 +472,69 @@ favourite), **Ayaneo 3 / GPD Win 5** (boutique testers). W4 Intel devices list a
 
 ## Agent Task Breakdown
 
-| Task ID | Task | Primary repo | Status |
-|---|---|---|---|
-| S173-T1 | **Operator (human):** decide programme budget/loan wording with S155/S156 (per-device cap, total cap, loan agreement legal review), approve the public launch call; enable GitHub labels (`device-port`, `needs-device`, `needs-evidence`, `good-first-issue`, `device-verified`) and repo Discussions + "Device porting" category; create Discord `#device-porting` and `PlayOS Porter`/`Device Maintainer` roles (S172 blueprint); open/confirm the loan/donation intake route (`hello@playos.dev` until S153) | operator (GitHub/Discord/legal) | not started |
-| S173-T2 | `playos-spec/schemas/device-requests-v1.json` + `playos-reference-devices/device-requests.json` seeded from the roadmap inventory (≈20–30 devices, W0–W2 first) + `tools/validate-device-requests.py` (schema, enums, unique ids, handle format) + drift check against `registry.json` + fixtures/tests + CI workflow update | `playos-spec`, `playos-reference-devices` | not started |
-| S173-T3 | GitHub issue templates `device-report.yml`, `device-port.yml`, `device-request.yml` + `config.yml` links; labels/docs; adopt-a-device issue seed list/script (one per wishlist device/family with checklist linking `PORTING.md`, `playos device check`, evidence); Discussions category guidance (S172 `docs/community.md` link) | `playos-reference-devices` | not started |
-| S173-T4 | `site/porting.html` programme page: three ways to help, live-boot safety note, review SLA, generated wishlist table (from `device-requests.json`) + contributors section (from registry/`CREDITS`), links to `PORTING.md`/issues/Discussions/`mailto`; footer + sitemap + `FULL_PAGES` + i18n en/de + no-JS + Playwright axe/visual/snapshot + devices-page/`install.html` link; generators/snapshot drift check | `playos-foundation` | not started |
-| S173-T5 | Contributor docs: `docs/porting-programme.md` (funnel, live-boot test, offline `playos device check` report, profile + quirks PR with DCO, evidence expectations, review SLA, honest statuses, credit/ownership, FAQ); `PORTING.md` cross-links (S157); `install.html` live-boot note | `playos-reference-devices`, `playos-foundation` | not started |
-| S173-T6 | Recognition and channels: optional `contributors[]` on registry entries (additive, S157 schema/docs) + deterministic `CREDITS.md` generated from registry; Discord role/release-note/News thanks templates (S172); metrics note recipe (statuses, volunteers, merges, time-to-merge) added to `docs/porting-programme.md` | `playos-reference-devices`, `playos-foundation` | not started |
-| S173-T7 | Device loans and micro-grants: `playos-foundation/docs/device-loans.md` (priority list from `device-requests.json`, private intake form fields, loan agreement template — legal review flagged S155, insurance/damage/return/wipe/data privacy, micro-grant caps/eligibility, public ledger template, receipts, no addresses in repo); link from porting page; operator approval recorded | `playos-foundation` | not started |
-| S173-T8 | Outreach and first cohort: community list + moderator-first etiquette + post kit (r/ROGAlly, r/LegionGo, r/SteamDeck, r/SBCGaming, r/handhelds, GamingOnLinux, Bazzite/ChimeraOS/CachyOS/HHD discords, Retro Handhelds, YouTubers); invite list of known device-enablement modders; unapproved S172 calendar entries + News draft for the call; record responses/volunteers honestly (≥10 volunteers / ≥3 profiles in review or merged, or the real number) | `playos-foundation`, `playos-reference-devices` (operator-approved posting/sending) | not started |
-| S173-T9 | Close-out: Result with evidence (wishlist/registry drift check, page live, templates/issues created, first contributors/PRs, loan/micro-grant status, parked items), roadmap/SUMMARY/STATUS updates, memorymap, commit/push each repo | `playos-spec`, `playos-memorymap` | not started |
+| Task ID | Task | Primary repo | Effort | Status |
+|---|---|---|---|---|
+| S173-T1 | **Operator (human):** (a) approve the programme budget: default micro-grant caps ≤ €500/device and ≤ €1,500/rolling year (or override), loan-agreement legal review with S155, name the intake route (`hello@playos.dev` until S153); (b) in GitHub: create labels `device-port` (porting work), `needs-device` (waiting for a device owner), `needs-evidence` (profile merged, evidence pending), `good-first-issue`, `device-verified`; enable repo Discussions on `playos-reference-devices` + `playos-spec` with a "Device porting" category (description: "Help port PlayOS to a device you own"); (c) in Discord: create `#device-porting` under Developers (topic: "Porting help — wishlist at playos.dev/porting") and roles `PlayOS Porter`/`Device Maintainer`; (d) approve the launch post and the outreach messages | operator (GitHub/Discord/legal) | 0.5 day | not started |
+| S173-T2 | `playos-spec/schemas/device-requests-v1.json` (fields/enums/handle regex per Design) + `playos-reference-devices/device-requests.json` seeded with the Design ids/priorities/statuses + `tools/validate-device-requests.py` (`--requests/--registry/--self-test`, drift rule, reference ids exempt) + valid/invalid fixtures + `device-profiles.yml` workflow update (requests validation + registry drift when registry exists) + additive `contributors` field in `device-registry-v1.json` (if S157-T2 landed; pin/hash update) | `playos-spec`, `playos-reference-devices` | 1.5–2 days | not started |
+| S173-T3 | GitHub issue templates `device-report.yml`, `device-port.yml`, `device-request.yml` (device id/name, model, image/version, what works/fails, report attached, DCO/consent checkbox) + `config.yml` links (`/porting`, Discussions, `PORTING.md`); `tools/make-adopt-issues.sh` (prints `gh issue create` commands + paste-ready `adopt-issues.md`; adopt-issue body per Design convention; never auto-runs); first-cohort adopt-issue list (W0–W2 + `steam-deck-oled`, ≈15); label list + Discussion category text in `PORTING-PROGRAMME.md` and cross-link from S172 `docs/community.md` | `playos-reference-devices`, `playos-foundation` | 0.5–1 day | not started |
+| S173-T4 | `site/porting.html` per Design outline (hero, three ways, generated wishlist table from `site/data/porting.json`, live-boot/offline-check + redaction, review/SLA, credits from `registry.json`/`CREDITS.md`, donate/loan + FAQ); `tools/gen-porting.py` (`--source ../playos-reference-devices`, `--registry`, `--check` drift, deterministic snapshot); `check_site.py` `FULL_PAGES`/sitemap, footer link, i18n `page.porting.*` `en`/`de`, no-JS fallback, Playwright smoke/axe/visual/no-JS (PORT=18099), links from `devices.html` + `install.html` live-boot note | `playos-foundation` | 1.5–2 days | not started |
+| S173-T5 | `playos-reference-devices/PORTING-PROGRAMME.md`: contributor funnel, live-boot test (`playos.live=1`, USB/SD; no internal-disk change), offline `playos device check --profile ... --json --report` + what to attach + redaction list, profile/quirks PR with DCO, definition of done, review checklist/SLA/labels, 30-day stale rule, credit/ownership (`owner_public`, `contributors[]`), FAQ, no-proprietary-material rule; cross-link S157 `PORTING.md`; `install.html` live-boot note | `playos-reference-devices`, `playos-foundation` | 1 day | not started |
+| S173-T6 | Credits + channels: `tools/gen-credits.py` (deterministic `CREDITS.md` from registry `contributors[]`; sorted; header; `--check`) + tests; `playos-foundation` credits section driven by snapshot (hidden when empty); S172 templates for contributor thanks (release-note line, News item) and Discord role assignment note; `tools/porting-report.py` (counts per Design) + monthly note table in `PORTING-PROGRAMME.md` | `playos-reference-devices`, `playos-foundation` | 0.5–1 day | not started |
+| S173-T7 | `playos-foundation/docs/device-loans.md` per Design: priority list from `device-requests.json`, private intake fields, loan agreement template (S155 legal-review flag), insurance/damage/return/wipe/data privacy, micro-grant eligibility + default caps + approval + public ledger columns + receipts; link from `/porting`; operator approval recorded (open or parked) | `playos-foundation` | 1 day (+ legal) | not started |
+| S173-T8 | Outreach + first cohort: `playos-foundation/docs/porting-outreach.md` (3 message drafts, community table for the 10 venues, mod-first sequence, invite criteria) ; compose real invite list of known device-enablement modders at implementation time; add two **unapproved** S172 `social/calendar.json` entries + one `social/news.json` draft linking `/porting` with UTM; after operator approval, post/send and record responses honestly (target ≥10 volunteers / ≥3 profiles in review or merged — report the real number) | `playos-foundation`, `playos-reference-devices` (operator posting/sending) | 0.5 day (+ operator) | not started |
+| S173-T9 | Close-out: Result with evidence (requests/registry drift, `/porting` live + snapshot check, issue templates/adopt issues/labels/Discussions/Discord status, contributors/PRs with handles, loan/micro-grant status, parked items, honest metrics), roadmap/SUMMARY/STATUS updates, memorymap, `check-sprints.sh`/`mdbook`, commits + pushes per repo | `playos-spec`, `playos-memorymap` | 0.5–1 day | not started |
 
 ---
 
 ## Acceptance Criteria (exit)
 
-1. `device-requests.json` validates (`device-requests-v1` schema + validator tests) and is in
-   sync with `registry.json` (drift check passes in CI); seeded from the roadmap with ≥20
-   target devices (W0–W2 prioritised) and honest statuses.
-2. `playos.dev/porting` is live (HTTP 200), in `FULL_PAGES`/sitemap/footer, i18n `en`/`de`,
-   no-JS fallback, Playwright axe/visual/links pass; shows the generated wishlist and
-   contributors; `playos.dev/devices` and `install.html` link to it; the live-boot safety
-   note (no internal-disk changes) and install warning are present.
-3. GitHub: the three issue templates render and link correctly; labels and a "Device
-   porting" Discussions category exist (operator-confirmed); adopt-a-device issues exist
-   for the first-cohort devices with checklists (or the seed script produces them); Discord
-   `#device-porting` + roles exist (or are recorded as S172-dependent and documented).
-4. Contributor documentation is complete: `docs/porting-programme.md` covers the funnel,
-   live-boot/offline-check quickstart, profile/quirks PR with DCO, evidence/review SLA,
-   honest statuses (`needs-evidence`/`blocked`), credit/ownership and FAQ; `PORTING.md`
-   (S157) is cross-linked; `site/install.html` gains the live-boot note.
-5. Recognition works: `CREDITS.md`/contributors is deterministically generated from the
-   registry `contributors[]` (or documented fallback), shown on the porting page, and S172
-   templates thank contributors in release notes/News (human-approved).
-6. Device loans/micro-grants are documented: `docs/device-loans.md` has policy, priority
-   list, private intake fields, loan agreement template (flagging S155 legal review),
-   insurance/return/wipe rules, micro-grant caps + public ledger + receipts; no addresses or
-   personal data in the repo; operator budget status recorded (open or parked).
-7. Outreach and first cohort: community list/etiquette/post kit exists, first-cohort adopt
-   issues exist, S172 calendar/News drafts are unapproved pending human approval, and actual
-   responses are recorded honestly (≥10 volunteers registered and ≥3 community
-   profiles/evidence reports in review or merged, or the real number with blockers).
-8. Metrics defined and measured once: statuses per device, volunteers, profiles/evidence
-   merged, time-to-first-response/time-to-merge; targets for the first 90 days recorded; no
-   fabricated numbers.
-9. No OS/ABI/runtime/image change; no proprietary material accepted; community tier never
-   gated behind heavy legal paperwork; Verified/Certified claims remain S157-gated.
-10. `check-sprints.sh`/`mdbook build` pass; Result, roadmap, SUMMARY and memorymap STATUS
+1. `playos-spec/schemas/device-requests-v1.json` exists and `device-requests.json`
+   validates (`--self-test` passes: duplicate id, bad wave/status/class/handle, over-long
+   notes, `supported` without registry entry, registry entry missing from requests all
+   fail; reference ids exempt); the file contains ≥25 rows including the Design seed ids
+   with honest statuses and is in sync with `registry.json` (drift check in CI).
+2. `device-registry-v1.json` accepts optional `contributors[]` (additive; schema pin/hash
+   updated and tested) and `tools/gen-credits.py --check` passes producing a deterministic
+   `CREDITS.md` (sorted, header, handles as consented).
+3. GitHub templates: `device-report.yml`, `device-port.yml`, `device-request.yml` render
+   and link to `/porting`, `PORTING.md`, Discussions and `#device-porting`; `config.yml`
+   links updated; `tools/make-adopt-issues.sh` prints the adopt-issue commands/markdown
+   using the `Adopt: <device> (<id>)` convention with `device-port`+`needs-device` labels
+   and the "What we need" checklist; the first-cohort list (W0–W2 + `steam-deck-oled`,
+   ≈15) is generated and (operator) issues created or the script output committed.
+4. `playos.dev/porting` is live (HTTP 200), in `FULL_PAGES`/sitemap/footer, i18n
+   `page.porting.*` in `en`/`de`, no-JS static table renders, Playwright smoke/axe/visual/
+   no-JS pass, `links.py` passes; it contains the Design sections (three ways, wishlist
+   from `site/data/porting.json`, live-boot/redaction, review/SLA, credits hidden-when-
+   empty, donate/loan, FAQ); `tools/gen-porting.py --check` passes (snapshot in sync);
+   `devices.html` and `install.html` (live-boot note) link to it; the live-boot safety note
+   and install warning are present.
+5. Contributor documentation `PORTING-PROGRAMME.md` covers: funnel, live-boot/offline-check
+   quickstart (`playos device check --profile ... --json --report`), what-to-attach +
+   redaction list, profile/quirks PR with DCO, Community-port definition of done, review
+   checklist/labels/5-day SLA/30-day stale rule, honest statuses, `owner_public`/credit
+   rules, no-proprietary-material rule, FAQ, outreach etiquette; S157 `PORTING.md` is
+   cross-linked.
+6. Loans/micro-grants: `docs/device-loans.md` has the priority list, private intake fields,
+   loan agreement template sections with the S155 legal-review flag, insurance/damage/
+   return/wipe/data-privacy rules, micro-grant eligibility + default caps (€500/device,
+   €1,500/year unless overridden) + approval + public ledger columns + receipts; no
+   addresses or personal data in repo; operator budget/legal status recorded (open/parked).
+7. Outreach: `docs/porting-outreach.md` has the 3 message drafts, the 10-venue community
+   table, the moderator-first sequence and invite criteria; two **unapproved** S172
+   calendar entries + one News draft exist; after operator approval, posts/sends are made
+   and responses recorded honestly (target ≥10 volunteers and ≥3 profiles/evidence reports
+   in review or merged, or the real number with blockers).
+8. Metrics: `tools/porting-report.py` runs offline and outputs the Design fields
+   (`requests_total`, `by_status`, `by_wave`, `by_priority`, `volunteers`,
+   `supported_community`, `supported_verified`, `needs_evidence`, `blocked`); the monthly
+   note table exists in `PORTING-PROGRAMME.md` with one real row; no fabricated numbers.
+9. Operator settings recorded in the Result: labels (5), Discussions + "Device porting"
+   category, Discord `#device-porting` + roles, budget/caps and loan legal status; if
+   blocked, the blocker is stated (not assumed).
+10. No OS/ABI/runtime/image change; no proprietary material accepted; community tier not
+    gated behind heavy legal paperwork; Verified/Certified remain S157-gated;
+    `check-sprints.sh`/`mdbook build` pass; Result, roadmap, SUMMARY and memorymap STATUS
     updated; repo CI (`device-profiles`, site checks, i18n, Playwright) green; commits
     pushed per repo.
 
@@ -340,20 +542,27 @@ favourite), **Ayaneo 3 / GPD Win 5** (boutique testers). W4 Intel devices list a
 
 ## Test Strategy
 
-- **Unit tests:** `validate-device-requests.py` (valid/invalid schema, enums, unique ids,
-  handle format, drift vs `registry.json` fixtures); site generator determinism
-  (`device-requests.json` → wishlist snapshot/HTML, `registry.json` → CREDITS, drift
-  checks); JSON schema pin tests in `playos-spec/schemas`.
-- **Static/CI checks:** `playos-reference-devices` workflow (profiles + requests/registry
-  drift), `playos-foundation` `tools/check_site.sh`, `tools/i18n-check.py`,
-  `tools/web/links.py`, Playwright smoke/axe/visual/no-JS (use `PORT=18099` for the local
-  server); `playos-spec` `tools/check-sprints.sh` + `mdbook build`.
-- **Ops/manual verification:** issue templates render on GitHub; labels/Discussions category
-  and Discord channel/roles exist; adopt issues created; porting page links live
-  (`curl -I` 200); loan/micro-grant policy reviewed; outreach posts made only with operator
-  approval; recorded evidence (links/handles, no addresses).
-- **Outcome evidence (honest):** count real volunteers/profiles/PRs and record blockers if
-  low; no QEMU/device testing required by this sprint (S157 covers conformance runs).
+- **Unit tests (stdlib `unittest`):**
+  `playos-reference-devices/tools/test_validate_device_requests.py` (valid/invalid schema
+  fixtures per the list in AC1, drift fixtures with a fake `registry.json`, `--self-test`);
+  `test_gen_credits.py` (deterministic output, sorting, empty registry, handle consent
+  rules, `--check` drift); `test_porting_report.py` (counts from fixture requests/registry);
+  `playos-foundation/tools/test_gen_porting.py` (`--check` drift, deterministic snapshot,
+  empty-registry credits hiding); JSON schema pin/hash tests in `playos-spec/schemas`.
+- **Static/CI checks:** `playos-reference-devices` `.github/workflows/device-profiles.yml`
+  (profiles + requests validation + registry drift + credits `--check`); `playos-foundation`
+  `tools/check_site.sh`, `tools/i18n-check.py`, `tools/web/links.py`, Playwright
+  `porting.spec.js` (smoke, axe 0 serious/critical, no-JS table, visual baseline;
+  `PORT=18099` local server); `playos-spec` `tools/check-sprints.sh` + `mdbook build`;
+  shellcheck/lint on `make-adopt-issues.sh` (syntax `bash -n`).
+- **Ops/manual verification:** issue templates render on GitHub (preview in UI);
+  labels/Discussions category/Discord channel/roles exist (operator confirmation recorded);
+  adopt issues created or the script output reviewed; `/porting` and linked pages return
+  200 (`curl -I`); `gh issue list`/labels checked; loan/micro-grant doc reviewed by operator
+  (legal flag noted); outreach posts only with operator approval; evidence stored as
+  links/handles only (no addresses/serials).
+- **Outcome evidence (honest):** run `porting-report.py`, record real volunteers/PRs and
+  blockers; no QEMU/device testing required by this sprint (S157 covers conformance runs).
 
 ---
 
