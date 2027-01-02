@@ -205,7 +205,19 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [155](Sprint-155.md) | Legal Entity, IP and Trademark Ownership, and Monetization Readiness | Cyprus Ltd incorporation, IP assignment/domains/accounts ownership, PlayOS trademark filings, company copyright holder across LICENSE/CLA/licensing, legal register + terms/privacy/brand/governance/licenses pages, Store/payout/VAT/publisher/commercial-license readiness — **specified 2027-01-01; implementation-ready (operator/legal-gated)** |
 | [156](Sprint-156.md) | Donations, Sponsorships and Community Funding | Operator-chosen funding route (GitHub Sponsors/company/fiscal host), approved donation & corporate-sponsorship policy, `playos.dev/support.html` + footer link, `.github/FUNDING.yml` across public repos, ledger/transparency templates, no-perks/no-tax-deductibility wording, accounting setup — **specified 2027-01-02; implementation-ready (operator/legal-gated)** |
 | [157](Sprint-157.md) | Device Compatibility Registry, Porting Kit and Certification Framework | Committed `device-registry-v1` compatibility registry + porting kit (`PORTING.md`, profile/entry templates), `playos device check` deterministic `playos-device-conformance-v1` evidence, generated `playos.dev/devices` page, tiered **Community / PlayOS Verified / PlayOS Certified** program with restricted trademark/badge/logo licensing and OEM agreement framework — **specified 2027-01-02; implementation-ready (operator/legal/brand-gated on tier/mark approval, trademark filing, agreement/legal review)** |
-| [158](Sprint-158.md) | Store App Display Metadata: Publisher Names, App-Level Categories and Category Vocabulary | Editable app-level display `publisher` + `categories` in `app_metadata` (migration `0007`), publisher override/fallback and category union in `meta.json`/`apps/{id}`, canonical category vocabulary with human labels in console/portal, portal chips/Publisher filter — **specified 2027-01-02; implementation-ready (S150 done 2027-01-02 — S158 next)** |
+| [158](Sprint-158.md) | Store App Display Metadata: Publisher Names, App-Level Categories and Category Vocabulary | Editable app-level display `publisher` + `categories` in `app_metadata` (migration `0007`), publisher override/fallback and category union in `meta.json`/`apps/{id}`, canonical category vocabulary with human labels in console/portal, portal chips/Publisher filter — **done 2027-01-02** (`playos-marketplace`: `0007_app_metadata_display.sql`, `AppMetadata` publisher/categories + Postgres/memory diff-audit, `PUT /apps/{id}/meta` validation, `meta.json`/`apps/{id}` override + union, OpenAPI, `portal.js` `CANONICAL_CATEGORIES`/`categoryLabel` + `category.<slug>` i18n keys, `portal.js?v=11`/SW `playos-store-v11`; `playos-foundation`: Profile tab publisher display name + canonical category picker + extra slugs + validation + override/fallback prefill, `publisher.js?v=6`/`publish.css?v=4`, i18n keys, tests; `playos-cloud`: BFF meta payload + `test-public-local.sh` S158 rehearsal assertions; verification: Go + Postgres integration, 43 portal + 87 foundation Playwright, i18n checkers 0/0, LHCI mobile+desktop, local public-stack rehearsal PASS; see Result) |
+| [159](Sprint-159.md) | Boot, Update and Rollback Integrity | — ****specified 2027-01-02; implementation-ready** (Lane V Phase 1, V1; Ally flash evidence gated)** |
+| [160](Sprint-160.md) | Installer and Recovery UX Maturity | — ****specified 2027-01-02; implementation-ready** (Lane V Phase 1, V2)** |
+| [161](Sprint-161.md) | Device QA, CI and Validation Automation | — ****specified 2027-01-02; implementation-ready** (Lane V Phase 1, V3)** |
+| [162](Sprint-162.md) | Diagnostics, Logging and Support Maturity | — ****specified 2027-01-02; implementation-ready** (Lane V Phase 1, V4; **prerequisite S131**)** |
+| [163](Sprint-163.md) | Security and Release Operations Maturity | — ****specified 2027-01-02; implementation-ready** (Lane V Phase 2, V5; mixed operator/legal gated)** |
+| [164](Sprint-164.md) | Storage and Data Lifecycle | — ****specified 2027-01-02; implementation-ready** (Lane V Phase 2, V6; Ally SD evidence gated)** |
+| [165](Sprint-165.md) | Power, Thermal, Display and Audio Maturity | — ****specified 2027-01-02; implementation-ready** (Lane V Phase 3, V7; hardware evidence gated)** |
+| [166](Sprint-166.md) | Device Localization and Accessibility Polish | — ****specified 2027-01-02; implementation-ready** (Lane V Phase 3, V8)** |
+| [167](Sprint-167.md) | Store and Library Experience Maturity | — ****specified 2027-01-02; implementation-ready** (Lane V Phase 3, V9)** |
+| [168](Sprint-168.md) | Networking and Bluetooth Maturity | — ****specified 2027-01-02; implementation-ready** (Lane V Phase 3, V10; device evidence gated)** |
+| [169](Sprint-169.md) | Dedicated Audio Service (optional) | — ****specified 2027-01-02; implementation-ready** (Lane V Phase 4, V11; optional/feature bet, ADR-first)** |
+| [170](Sprint-170.md) | Input Service (remapping, rear buttons, gyro, multi-controller) (optional) | — ****specified 2027-01-02; implementation-ready** (Lane V Phase 4, V12; optional/feature bet, ADR-first)** |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -537,7 +549,7 @@ dynamic).
 |---|---|---|---|
 | Q1 | [140](Sprint-140.md) — MicroSD Card Support (Removable Storage) | **specified** (2027-01-01) | S83/S84 kernel 7.4, S97 tick/resume, S98 IPC convention, S119 shell patterns, S124 Landlock optional rule, S135 path roots; hardware acceptance on the Ally |
 
-### Lane R — Public web experience (playos.dev, store.playos.dev, auth/publisher pages; S141–S150, S158)
+### Lane R — Public web experience (playos.dev, store.playos.dev, auth/publisher pages; S141–S150, S158) — **complete**
 
 Eleven sprints derived from `playos-foundation/docs/web-experience-propositions.md` mature the public
 web surfaces: the Foundation site (`playos.dev`, also served by the BFF), the embedded Store player
@@ -563,36 +575,36 @@ no OS/kernel/ABI/image change, and the signed `catalog-v1` stays byte-identical
 | R8 | [148](Sprint-148.md) — Controller Navigation, Interactive Demo and Media Tour | **done** (2027-01-01) | **R1 + R3** (R4 tooling for tests); touches `playos-foundation`, `playos-cloud` (`/activate` `style.css?v=6` pin) |
 | R9 | [149](Sprint-149.md) — Community Store Identity, Offline Store, Merchandising and Publisher Stats | **done** (2027-01-01) | **R5 + R6 + R7**; touches `playos-marketplace`, `playos-cloud` (+ store Caddy `/sw.js`), `playos-foundation` |
 | R10 | [150](Sprint-150.md) — Web Localization and Internationalization | **done** (2027-01-02; realigned 2027-01-02 after S149/S154 and S158) | **R1–R4, R6–R9** + S154 licenses/license strings + storefront publisher-filter/account-menu follow-up; touches `playos-foundation`, `playos-marketplace`, `playos-cloud` |
-| R11 | [158](Sprint-158.md) — Store App Display Metadata: Publisher Names, App-Level Categories and Category Vocabulary | **specified** (2027-01-02; implementation-ready — R10/S150 done 2027-01-02; S158 next) | **R5 + R6 + R7 + R9** + storefront publisher-filter/account-menu follow-up (2027-01-02) and **R10/S150** (shared portal/console strings and pins); touches `playos-marketplace`, `playos-foundation`, `playos-cloud` (rehearsal/tests), `playos-spec`, `playos-memorymap` |
+| R11 | [158](Sprint-158.md) — Store App Display Metadata: Publisher Names, App-Level Categories and Category Vocabulary | **done** (2027-01-02; after R10/S150) | **R5 + R6 + R7 + R9** + storefront publisher-filter/account-menu follow-up (2027-01-02) and **R10/S150** (shared portal/console strings and pins); touches `playos-marketplace`, `playos-foundation`, `playos-cloud` (rehearsal/tests), `playos-spec`, `playos-memorymap` |
 
 ### Lane S — PlayOSUniverse email delivery, official addresses and social presence (S151–S153)
 
 Three operator-gated growth sprints specified 2027-01-01. None changes the OS image,
 kernel, ABI or the signed `catalog-v1`: S151 is identity infrastructure, S152 is website
-tooling/content and S153 is official mail addresses/DNS plus website contacts. They can run
-in parallel with Lane R and the optional SDK tracks with one dependency: S153 follows S151
-(SES domain/DKIM/MAIL FROM/DMARC records must exist before the DNS move); S151/S153 touch
-`playos-cloud`; S152/S153 add paths in `playos-foundation` and touch shared site/checker
-files only after S150 lands. Each sprint has human owner steps (AWS SES/DNS; Meta
-Business portfolio/Pages/App Review/token; Cloudflare nameservers/routing + Send-as) and
+tooling/content and S153 is official mail addresses/DNS plus website contacts. They can run in parallel
+with the optional SDK track with one dependency: S153 follows S151 (SES domain/DKIM/MAIL
+FROM/DMARC records must exist before the DNS move); S151/S153 touch `playos-cloud`; S152/S153
+add paths in `playos-foundation`. **Lane R and S150 are complete (2027-01-02), so shared
+site/checker/i18n files are free** — S152/S153 must add `en`/`de` keys to the S150 locale
+files and pass both `i18n-check.py` checkers. Each sprint has human owner steps (AWS SES/DNS;
+Meta Business portfolio/Pages/App Review/token; Cloudflare nameservers/routing + Send-as) and
 local/read-only rehearsals so code can land before credentials exist.
 
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
 | S1 | [151](Sprint-151.md) — Amazon SES Email Delivery, Verification and Password Reset | **specified** (2027-01-01; implementation-ready; operator-gated on AWS SES/DNS/SMTP credentials) | S103/S120 identity stack + S141/S144 auth pages; touches `playos-cloud`, `playos-spec`, `playos-memorymap` |
-| S2 | [152](Sprint-152.md) — Facebook and Instagram Presence and Content Pipeline | **specified** (2027-01-01; implementation-ready; operator-gated on Meta assets/token and first approval) | S141/S143/S144 site assets + S148 media tooling (after S150 for shared-file edits; S148 media tooling is in place); touches `playos-foundation`, `playos-spec`, `playos-memorymap` |
-| S3 | [153](Sprint-153.md) — Official playos.dev Email Addresses, Mail DNS and Website Contacts | **specified** (2027-01-01; implementation-ready; operator-gated on Cloudflare/SES credentials + DNS) | S151 (SES DKIM/MAIL FROM/DMARC + SMTP); S141/S144 site trust/footer pages (after S149/S150 for shared-page edits; parallel-safe with S152 once Lane R settles); touches `playos-cloud`, `playos-foundation`, `playos-spec`, `playos-memorymap` |
+| S2 | [152](Sprint-152.md) — Facebook and Instagram Presence and Content Pipeline | **specified** (2027-01-01; implementation-ready; operator-gated on Meta assets/token and first approval) | S141/S143/S144 site assets + S148 media tooling + S150 i18n (all done/available); touches `playos-foundation`, `playos-spec`, `playos-memorymap` |
+| S3 | [153](Sprint-153.md) — Official playos.dev Email Addresses, Mail DNS and Website Contacts | **specified** (2027-01-01; implementation-ready; operator-gated on Cloudflare/SES credentials + DNS) | S151 (SES DKIM/MAIL FROM/DMARC + SMTP); S141/S144 site trust/footer pages + S150 i18n (done); parallel-safe with S152; touches `playos-cloud`, `playos-foundation`, `playos-spec`, `playos-memorymap` |
 
 ### Lane T — Licensing, legal entity and third-party compliance (S154–S156)
 
-Three coordinated sprints specified 2027-01-01: S154 puts a real, coherent license stack on
-the repositories (MIT for OS/runtime/SDK/tools/samples/skills/site code; AGPL-3.0-only for
-the `playos-cloud`/`playos-marketplace` servers with MIT `daemon/`/`worker/` client
-exceptions; CC BY 4.0 for spec/memory-map/device-notes/site prose; reserved brand/trademark
-policy), adds DCO/CLA terms, publisher license metadata, third-party/SDK/image compliance
-and a correct website licensing page. No runtime behavior change; it touches all repos and
-should be run as one coordinated pass. Operator-gated on S154-T1 (copyright holder/entity,
-stack approval, DCO/CLA, legal review). Website-page edits should follow S150/S153.
+Three coordinated sprints: **S154 (licensing stack) is done 2027-01-02** — MIT code,
+AGPL-3.0-only servers with MIT `daemon/`/`worker/` exceptions, CC BY 4.0 docs/site prose,
+reserved brand, LICENSE/NOTICE/SPDX + DCO/CLA, publisher license metadata and the website
+licenses page are in all 15 repositories. Two remain: **S155** (legal entity/IP/trademark/
+monetization readiness) and **S156** (donations/sponsorships), both operator/legal-gated.
+S150 is done, so website legal-page edits are unblocked; S153 contacts feed S155/S156 when it
+lands. S155 can start its incorporation/IP/trademark steps immediately.
 
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
@@ -612,192 +624,103 @@ still permits anyone to port or sell a PlayOS device; the PlayOS name, logo and
 Verified/Certified marks are restricted under the S154/S155 brand/trademark policy —
 the lever that makes the OEM program meaningful. No OS/runtime/image change (uses existing
 device-profile/devd/SSH ops, with hardware checks honestly parked when not probed).
-Operator/legal/brand-gated on S157-T1; website pages wait for Lane R/S153–S156 shared-page
-edits.
+Operator/legal/brand-gated on S157-T1; Lane R is complete, while S153 contacts and the S155
+legal entity/trademark policy and S156 funding pages remain — registry, porting kit and
+`playos device check` code can start early (honest Community-supported entries), final
+Verified/Certified marks and agreement terms follow S155.
 
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
 | U1 | [157](Sprint-157.md) — Device Compatibility Registry, Porting Kit and Certification Framework | **specified** (2027-01-02; implementation-ready; operator/legal/brand-gated on tier/mark approval, trademark filing, agreement/legal review) | S86–S89 device-profile contract/exporter/loader/quirks, S137/S139 CLI/report/doc patterns, S154–S156 licensing/brand/legal/funding; touches `playos-spec` (contract+schemas), `playos-reference-devices` (registry/porting/validator), `playos-tools` (`playos device check`), `playos-foundation` (devices page/brand/legal docs), `playos-memorymap` |
 
-### Remaining implementation order (revised 2026-12-28)
+### Lane V — PlayOS OS maturity and polish (S159–S170, specified 2027-01-02)
 
-The lane tables above remain the dependency contract. Everything outside this list is done
-or parked. **S140 (MicroSD card support, Lane Q) is specified 2027-01-01** and is independent
-of the agent-native SDK track. **S134 (S127 cloud-saves rollout/verification) and S135 (Desktop-Hosted PlayOS Session) are done (2026-12-31)**; S130, S137, S138 and S139 are done (2027-01-01); the only remaining optional SDK follow-up is **S131 (implementation-ready reviewed 2027-01-01)** plus optional S65→S66/S20 parked; **S127 is done (2026-12-31)**, **S124 is done (2026-12-31)**, **S125 and S126 are done (2026-12-30)** and S129, S122, S123 and S128 are **done** (2026-12-28) after S95 (done 2026-12-28), and S117, S118, S120, S24 P2, S119 and S121 are **done**. This is the recommended best
-order, chosen by user value (users download/install on the Ally from the live store),
-dependency fan-out, and parallel safety.
+Twelve implementation-ready polish/maturity sprints derived from the OS maturity review
+(`playos-memorymap/playos-maturity.md` / `playos-roadmap.md`). They close the reliability,
+verification, support, data-lifecycle, security-ops and device-experience gaps left after the
+web/cloud/Store/SDK sprints, without changing the frozen SDK ABI except through additive,
+ADR-backed APIs. Every sprint is web/image-neutral where possible; hardware/operator evidence
+(Ally flash/hardware checks, production keys, platform support) is recorded honestly or parked.
+Four phases:
 
-**Public web experience track (S141–S150 + S158, Lane R; S141–S150 done 2027-01-02; S158 implementation-ready and next):** independent of the agent-native SDK track, [Sprint 140](Sprint-140.md) and the
-hardware lanes; web-only (`playos-foundation`, `playos-marketplace/web` + API, `playos-cloud`
-BFF/web templates/Keycloak theme). Recommended order: **S141 (done 2027-01-01) → S142 (done 2027-01-01) → S143 (done 2027-01-01) →
-S144 (done 2027-01-01) → S145 (done 2027-01-01) → S146 (done 2027-01-01) → S147 (done 2027-01-01) → S148 (done 2027-01-01) → S149 (done 2027-01-02) → S150 (done 2027-01-02) → S158 (next)**; S146/S147 gate on S145 (satisfied); S150 is done, so S158 (which adds `category.<slug>` + console keys to the now-existing i18n files and theme) is next. No sprint in the track changes the OS
-image, kernel, ABI or the signed `catalog-v1` (device verifiers enforce a strict catalog key
-allowlist).
-
-**Email and social presence track (S151–S153, Lane S, specified 2027-01-01):** S151 wires
-Amazon SES into the live identity stack (verification + password reset, accountd
-`VERIFY_EMAIL` action, local Mailpit rehearsal); S152 creates the official Facebook Page
-and Instagram account plus the PlayOS social content pipeline (calendar, branded renderer,
-Graph API publisher, VPS scheduler, insights); S153 adds official `playos.dev` addresses
-with Cloudflare Email Routing + SES Send-as, a Cloudflare DNS cutover that preserves all
-existing records, a DNS check script, website contacts and `/.well-known/security.txt`.
-All three are operator-gated and web/identity-only; they do not change the OS image, ABI or
-signed catalog. Recommended order: S151 (code tasks) → S153 (code tasks after S151) → S152
-(code tasks) → operator credentials/approval → live enablement in each.
-
-**Licensing, legal entity and contribution track (S154–S156, Lane T, specified 2027-01-01):** S154 adds a
-coherent license stack and compliance pass across all repositories — MIT for PlayOS
-OS/runtime/SDK/tools/samples/skills/site code, AGPL-3.0-only for `playos-cloud` and
-`playos-marketplace` servers with MIT `daemon/`/`worker/` client exceptions, CC BY 4.0 for
-spec/memory-map/device docs and site prose, reserved brand/trademark policy; per-repo
-LICENSE/NOTICE/SPDX, DCO/CLA, third-party/SDK/image compliance, publisher license
-metadata, and corrected website licenses/terms/brand pages. No runtime behavior change;
-operator-gated on legal/entity/CLA approval (S154-T1); run as one coordinated pass after
-Lane R/S153 shared-page edits settle. S155 then incorporates the Cyprus limited company,
-assigns IP/domains/accounts and files the PlayOS trademark, updates the company copyright
-holder across the license stack, and documents Store/payout/VAT/publisher/commercial-license
-readiness plus the legal register and website legal pages (payment code and foundation
-formation parked). S156 then sets up transparent community donations/sponsorships: an
-owner-chosen platform route (GitHub Sponsors/company payment link/Liberapay/Open
-Collective fiscal host), approved no-perks/no-tax-deductibility policy and sponsorship
-agreement, `playos.dev/support.html`, `.github/FUNDING.yml` across public repos, and
-dedicated ledger/transparency templates (no payment code; perks/crypto parked).
-
-**Device compatibility and certification track (S157, Lane U, specified 2027-01-02):** S157
-adds the device compatibility registry, porting kit and `playos device check` conformance
-tooling, a generated `playos.dev/devices` compatibility page, and the three-tier
-Community / PlayOS Verified / PlayOS Certified framework with restricted trademark/logo/
-badge licensing and OEM agreement framework. Code licenses remain MIT/AGPL (anyone may
-port or sell a device); the Verified/Certified marks and PlayOS logo are the controlled
-brand lever. No OS/image change; operator/legal/brand-gated (S157-T1); website page edits
-after Lane R/S153–S156 shared-page edits settle.
-
-**Strict order (single owner, sequential):**
-
-| Order | Sprint | Track | Gate / depends on | Why here / notes |
+| Order | Sprint | Phase | Status | Depends on |
 |---|---|---|---|---|
-| 1 | [117](Sprint-117.md) — API-First Marketplace Publishing Service | C (marketplace) | **done** (2026-12-27; commits `33dea1e`/`6cb1037`/`c0be5ac`; CI `52121360505`/`52121363547`) | `marketplaced` upload/verify/store + store-key-signed catalog + `playos publish --store <url> --token`; unblocks S118 and device E2E |
-| 2 | [118](Sprint-118.md) — Marketplace Storage Provisioning and Public VPS Deployment | C (marketplace/VPS) | **done** (2026-12-27; live `https://store.playos.dev`, volume, publish/download E2E, restic/restore; audit 0 failures/4 operator warnings) | 100 GB `/srv/marketplace` (65532), hardened `marketplaced`, signed catalog + package downloads, negatives, backups; unblocks S24-T9/T10 + S119-T8 |
-| 3 | [120](Sprint-120.md) — VPS and Keycloak Security Hardening | B/VPS (security ops) | **done** (2026-12-27, executed before S118; live VPS audit 0 failures/4 operator warnings; SMTP/TOTP/offsite operator-gated) | Patched pins (Keycloak 26.8.4/Caddy 2.11.9/Postgres 16.16), reboot/kernel, SSH/cloud-init, Caddy headers snippet, hardened non-root containers/limits/logging, restic backups+restore drill, automation client/TOTP action, `security-audit.sh`; S118 rebases on it |
-| 4 | [24](Sprint-24.md) — Marketplace v1 P2: Device Store Client (worker, `playos_verify_*`, `playos_store.h`, default store, device E2E) | C (device client) | **done** (2026-12-27; spec `2d68b36`/close-out, runtime `ecd53c7`, marketplace `16bf22c`, platform-api `a997d57`, init `258fbfc`, dev 0.3.42/0.3.43) | Verify/worker/API/list-items/entitlements seeded and validated on the Ally against `store.playos.dev` + LAN store; shell UI is S119 |
-| 5 | [119](Sprint-119.md) — PlayOS Store Shell Screens, Navigation and Download/Install UX | C (shell UX) | **done** (2026-12-28; `playos-shell` `d678ec6`..`c55ea4e`, init `e272920`; Ally 0.3.43 E2E) | Real Store catalog/detail/sources/downloads screens, controller+touch navigation, Download & Install/Update/Play/Uninstall, QUEUED single-worker queue, real Library provider (T7), six Lucide icons, docs; parked touch/OSK-typed/LAN UI error device checks |
-| 6 | [121](Sprint-121.md) — Store Catalog Icons and Device Icon Cache | C (Store UX) | **done** (2026-12-28; worker icon cache + libplayos 0.9.0 `playos_store_icon_path` + shell Store icons/fallbacks/tests; Ally 0.3.50 E2E, 23/26 valid icons cached, 3 legacy 1×1 rejected fail-open) | Worker caches validated `icon_url` icons (bounded/offline/pruned), additive libplayos icon path API, Store list/Detail real icons with installed→Lucide fallback, `sdk-reference` icon + republish |
-| 7 | [95](Sprint-95.md) — SDK Developer Content, API Cookbook and Agent Integration | M (SDK content) | **done** (2026-12-28; `playos-tools` `b6c3951`, `playos-samples` `1a63d43`, `playos-skills` `6393a66`; 95/95 SDK tests, 396 doc/API checks, 11 template builds, smoke + C++ check + emulator sdk-reference run) | Rich `raylib-2d-starter`, updated quickstart + cookbook/API reference/porting/CI/troubleshooting docs, C++ header check, refreshed sample evidence, consolidated skill/agent-path fixture; hosted publish/store docs included |
-| 8 | [65](Sprint-65.md) → [66](Sprint-66.md) — Opt-in profiling image → optional on-device performance HUD | D (optional) | optional / after the SDK developer-platform track or to fill a gap | Separate defconfig only; HUD after S65 (user value lower than SDK follow-ups) |
-| 9 | [133](Sprint-133.md) — PlayOS Store Web Portal (Player Storefront) | E (Store web) | **done 2026-12-29** (`playos-marketplace` `21488d0`, `playos-cloud` `f5baaff`, `playos-foundation` `2afe9f4`; live `store.playos.dev`); after S118/S120/S103/S119/S121; independent of S125–S132 | PlayOS-themed storefront embedded in `marketplaced` (same-origin catalog/packages), signed-out front page, PlayOSUniverse sign-in via the `auth.playos.dev` BFF (allowlisted `next` + exact-origin CORS), playos.dev session-aware Store link, VPS deploy + smoke/audit green; live real-account browser walkthrough parked; no device/image changes, publisher self-service stays S126 |
-| — | [20](Sprint-20.md) — Native media & native browser client strategy | — | **parked 2027-01-01** (assessment refreshed + partial host-only spike 2026-12-31: native-browser foundation BF-1…BF-8, WPE WebKit embed model, 237 MB deps delta, TLS verified, keyboard/mouse + sandbox + packaging gaps; remaining spike steps parked) | No implementation work approved |
+| V1 | [159](Sprint-159.md) — Boot, Update and Rollback Integrity | 1 · Reliability & verification | **specified 2027-01-02; implementation-ready** | S11/S23 A/B, S46 boot manager, S83/S84 stack, S14 installer |
+| V2 | [160](Sprint-160.md) — Installer and Recovery UX Maturity | 1 · Reliability & verification | **specified 2027-01-02; implementation-ready** | S159 payload rules, S14/S14.5, S34; S161 for input automation |
+| V3 | [161](Sprint-161.md) — Device QA, CI and Validation Automation | 1 · Reliability & verification | **specified 2027-01-02; implementation-ready** | S131/S135/S137/S139 tooling, devd input, existing QEMU scripts/workflows |
+| V4 | [162](Sprint-162.md) — Diagnostics, Logging and Support Maturity | 1 · Reliability & verification | **specified 2027-01-02; implementation-ready**; **prerequisite S131** | S131 (must land first or as S162-T1), S100 panic, S123/S135/S137/S139, testing P5–P7 |
+| V5 | [163](Sprint-163.md) — Security and Release Operations Maturity | 2 · Security, data & storage | **specified 2027-01-02; implementation-ready**; mixed operator/legal gate | S154 (done), S120 hardening, S162 diagnostics/audit, cloud ops scripts |
+| V6 | [164](Sprint-164.md) — Storage and Data Lifecycle | 2 · Security, data & storage | **specified 2027-01-02; implementation-ready** | S140 removable storage, S127/S134 cloud saves, S38 gallery, S119/S121 worker; Ally SD evidence gated |
+| V7 | [165](Sprint-165.md) — Power, Thermal, Display and Audio Maturity | 3 · Device experience polish | **specified 2027-01-02; implementation-ready** | S97/S98/S125/S96/S9.5/S124, S161 harness; hardware evidence gated |
+| V8 | [166](Sprint-166.md) — Device Localization and Accessibility Polish | 3 · Device experience polish | **specified 2027-01-02; implementation-ready** | S150/S130 locale conventions, S60/S115/S116/S124, S160/S164/S165 strings |
+| V9 | [167](Sprint-167.md) — Store and Library Experience Maturity | 3 · Device experience polish | **specified 2027-01-02; implementation-ready** | S119/S121/S149/S158, S132 deltas, S35/S38, S161 input harness, S164 cleanup |
+| V10 | [168](Sprint-168.md) — Networking and Bluetooth Maturity | 3 · Device experience polish | **specified 2027-01-02; implementation-ready**; device evidence gated | S16/S114 Wi-Fi, S99/S115 Bluetooth, S159 reconnect, S161 harness |
+| V11 | [169](Sprint-169.md) — Dedicated Audio Service *(optional)* | 4 · Optional feature bets | **specified 2027-01-02; implementation-ready** (ADR-first) | S165 audio decision, S8 audio, S99 Bluetooth |
+| V12 | [170](Sprint-170.md) — Input Service (remapping, rear buttons, gyro, multi-controller) *(optional)* | 4 · Optional feature bets | **specified 2027-01-02; implementation-ready** (ADR-first) | S166 input/accessibility polish, S13.6/S124/S17/S99, S161 harness |
 
-**Store web portal (S133, done 2026-12-29):** the PlayOS-themed player storefront at
-`store.playos.dev` is live (embedded in `marketplaced`, signed-out front page, sign-in via
-`auth.playos.dev` with allowlisted `next`/CORS, playos.dev session-aware Store link). It
-was independent of the SDK follow-up lane below and touched only `playos-marketplace`,
-`playos-cloud`, `playos-foundation` and `playos-spec` — no image or device changes.
+**Phases:** Phase 1 is the reliability/verification foundation (S159–S162; S162 needs S131 first);
+Phase 2 hardens security/release operations and storage/data lifecycle (S163–S164); Phase 3
+polishes the device experience (S165–S168); Phase 4 holds optional feature bets (S169–S170).
+S159–S168 are the recommended next implementation wave; S169/S170 only if prioritized/funded.
 
-**SDK developer platform follow-up track (S122–S132, specified 2026-12-28):**
+### Remaining implementation order (revised 2027-01-02)
 
-These sprints extend the SDK beyond the S95 documentation/content baseline. They are
-independent of the completed marketplace/hardware image lanes above. **Recommended strict
-single-owner order is below**, chosen by dependency and repo-collision safety: quality and
-iteration tooling first (same CLI/tests), then SDK distribution and accessibility, then
-hardware runtime APIs (same `platform-api`/device-profile files), then ecosystem/cloud,
-with optional authoring/diagnostics last. **S130, S137, S138 and S139 are done 2027-01-01**;
-only optional S131 (crash/diagnostics) remains in the agent-native follow-up track
-(implementation-ready reviewed 2027-01-01).
+Everything shipped through 2027-01-02 is done; the lane tables above remain the dependency
+contract. **Lane R is complete** (S141–S150, S158 done 2027-01-02), **S154 licensing is done
+(2027-01-02)**, **S140 microSD card support is implemented and host/QEMU verified** with the
+ROG Ally hardware evidence parked, and only optional **S131** (crash diagnostics, implementation-
+ready) remains in the SDK follow-ups alongside optional **S65→S66** (profiling image → HUD);
+**S20** (native media/browser) is parked. What remains is the operator/legal-gated growth and
+governance work in Lanes S, T and U, plus the new **Lane V OS maturity track (S159–S170,
+specified 2027-01-02, implementation-ready)**. Recommended next implementation wave is Lane V
+Phase 1–3 (S131 → S159 → S160 → S161 → S162 → S163 → S164 → S165 → S166 → S167 → S168 with
+S169/S170 optional); the operator/legal-gated Lane S/T/U sprints can run in parallel as
+credentials/legal steps arrive.
 
-| Order | Sprint | Track | Depends on / why this position |
-|---|---|---|---|
-| — | [95](Sprint-95.md) — SDK Developer Content, API Cookbook and Agent Integration | SDK content | **done 2026-12-28** (docs/starter/API/C++/skills/agent path); unblocks S122 |
-| — | [122](Sprint-122.md) — PlayOS Game Contract Test Kit and CI Automation | SDK quality (agents/humans) | **done 2026-12-28** (`playos-tools` `ad83334`, `playos-samples` `a76fc41`, `playos-skills` `9dae75d`); executable contract checks/report/CI test every later sprint |
-| — | [123](Sprint-123.md) — Developer Workbench and Remote Iteration Loop | SDK workflow | **done 2026-12-28** (`playos-tools` `5cbdd03`, `playos-skills` `2e7d379`, `playos-refdistro` `a6bd45d`); `playos dev` watch loop, profile/bench/crash wrappers, MCP parity, emulator fetch/cache |
-| — | [128](Sprint-128.md) — SDK Versioning, Lockfile and Cross-Platform Hosts | SDK distribution | **done 2026-12-28** (`playos-tools` `fef63fe`, `playos-skills` `b2100ee`, `playos-refdistro` `2c772c5`); lockfile/compat, SDK manager/cache, Linux/WSL2 matrix, ADR-0026 |
-| — | [129](Sprint-129.md) — Raylib and SDL Starter Expansion | SDK accessibility | **done 2026-12-28** (`playos-tools` `04f3974`, `playos-samples` `b023712`, `playos-refdistro` `53b2218`, `playos-skills` `e049fc9`); SDL3 desktop host framework/Meson profile, eight templates incl. cpp-game/rust-game/zig-game, `check-ffi-starters.sh`; no engine kits/runtimes |
-| 1 | [125](Sprint-125.md) — Power, Thermal and Display-Aware Game Runtime | SDK hardware | **done 2026-12-30** (`c47ecc1`/`8c6fe2b`/`d6a843f`; host 10/10, device+desktop builds, Ally profile transitions; emulator re-run + AC/DC unplug parked) |
-| 2 | [124](Sprint-124.md) — Gamepad Haptics, Hotplug and Input Capabilities | SDK hardware | **done 2026-12-31** (`620b44e`/`244a07e`/`32fc341`/`7ef179b`; libplayos 0.11.0/minor 11, Landlock `/dev/input` RW, 18 capabilities, Ally `haptics=1` + bounded pulse/stop/info/terminate; physical sensation + hotplug/background parked) |
-| 3 | [126](Sprint-126.md) — Publisher Self-Service and Release Channels | Ecosystem/dev onboarding | **done 2026-12-30** (`playos-marketplace` `5b7b863`, `playos-cloud` `e4564f0`/`20f0dd5`, `playos-foundation` `b9400ea`, `playos-tools` `57d3a9c`); local public-stack rehearsal + live VPS smoke/drift/audit green; live real-account walkthrough parked |
-| 4 | [127](Sprint-127.md) — Cloud Saves and PlayOSUniverse SDK Expansion | Cloud/SDK | **done 2026-12-31** (`playos-cloud` `ef0b6cf`, `playos-platform-api` `0281208`, `playos-samples` `673a0c8`, `playos-tools` `7e6e825`, `playos-skills` `f659132`; local Compose ticket→saves round-trip, Go/Postgres tests, sample builds; live VPS + Ally device run parked) |
-| — | [132](Sprint-132.md) — Delta and Patch-Based App Updates | Store delivery/SDK tooling | **done 2026-12-28** (`playos-tools` `23468e0`, `playos-runtime` `53fc9e1`, `playos-marketplace` `dff3d52`, `playos-cloud` `22a84ee`, `playos-skills` `abe9d4b`); host/Go/C + local Docker E2E verified; VPS deploy + ROG Ally image E2E parked |
-| 5 | [130](Sprint-130.md) — Asset, Audio and Localization Pipeline *(optional)* | SDK content tooling | **done 2027-01-01** (`playos-tools` `1da1fa8`, `playos-samples` `f703fd3`, `playos-skills` `1c07d46`); `playos-asset-check-v1`, locked IDs/caps/locale convention, template/sample fixtures; S137 catalogue/MCP, S138 generators, S139 acceptance consume it |
-| 6 | [137](Sprint-137.md) — Agent-Native SDK Surface | SDK agents/tooling | **done 2027-01-01** (`playos-tools` `244c8db`, `playos-skills` `5e36b1b`); `playos-sdk-context-v1` (28,152 B), 126-code `explain` catalogue, project `AGENTS.md`, 17-tool stdio `playos mcp`, `session --screenshot`; 194 SDK tests, 694 doc checks; real headless-Weston `--launch --screenshot` + Claude Code MCP client + 17-tool MCP agent loop verified; external model-in-loop parked |
-| 7 | [138](Sprint-138.md) — Game Recipes and Procedural Content Kit | SDK content generation | **done 2027-01-01** (`playos-tools` `7c6746b`, `playos-skills` `b8a5140`, `playos-refdistro` `412fbd8`): `game-recipe-v1` + `recipe.valid` (9th check), `raylib-recipe` template + 3 packs, `playos new --recipe`, deterministic `playos asset generate` (golden hashes), `data/` staging, 9 templates / 131 codes / 16 docs / 18 MCP tools; 207 SDK tests, 797 doc checks, validate-templates + 3-pack headless-Weston screenshots verified; SDL3 runtime/gamepad/Ally parked |
-| 8 | [131](Sprint-131.md) — Crash Reporting, Diagnostics and Support Bundles *(optional)* | SDK diagnostics | **specified 2026-12-28; implementation-ready (reviewed 2027-01-01)**; local-only `playos report` + additive `playos crash` + `run --profile device` crash summary, deterministic redacted `.tar.gz` + `playos-crash-report-v1`, S137 MCP 20 tools + S139 report hint activation; optional cloud upload parked; see Sprint-131 readiness notes |
-| 9 | [139](Sprint-139.md) — Generated-Game Acceptance Kit | SDK verification | **done 2027-01-01** (`playos-tools` `7c38800`, `playos-skills` `5e9cdd3`): `playos test --acceptance` (`playos-acceptance-v1`, single session screenshot run, private headless Weston, parked/`--require-session` semantics, fixtures), screenshot/package validation, MCP `sdk_test` options (18 tools); 221 SDK tests, 841 doc checks, real Weston good/broken fixtures verified; pixel-baseline/host-profile/device acceptance parked |
-| — | [135](Sprint-135.md) — Desktop-Hosted PlayOS Session | SDK host/session experience | **done 2026-12-31** (`playos-compositor` `09e883f`, `playos-runtime` `9fa5641`, `playos-platform-api` `7841412`, `playos-shell` `29ddaa7`, `playos-init` `9c5fdcd`, `playos-refdistro` `36ee3ad`, `playos-tools` `b3dd211`, `playos-skills` `9c3c011`, `playos-samples` `770e3d4`); headless Weston + `sdk-reference` launch/screenshot verified; real desktop/WSL2 validation and uinput helper parked | Real compositor+shell+overlay in a nested Wayland window on a Linux desktop or WSL2/WSLg; host `playos-session` init subset; `PLAYOS_RUNTIME_DIR`/`PLAYOS_DATA_DIR`; SDK `session` profile; `playos session` |
+| Order | Sprint | Track | Status / gate | Depends on / why here |
+|---:|---|---|---|---|
+| 1 | [131](Sprint-131.md) — Crash Reporting, Diagnostics and Support Bundles *(optional)* | SDK diagnostics | **specified, implementation-ready** (local-only; cloud upload parked) | no operator gate; independent of the lanes below, safe in parallel |
+| 2 | [151](Sprint-151.md) — Amazon SES Email Delivery, Verification and Password Reset | Lane S (identity) | **specified, implementation-ready**; operator-gated on AWS SES/DNS/SMTP credentials | first identity item; code tasks (accountd `VERIFY_EMAIL`, Mailpit rehearsal) can land now; unblocks S153 |
+| 3 | [153](Sprint-153.md) — Official playos.dev Email Addresses, Mail DNS and Website Contacts | Lane S (identity/website) | **specified, implementation-ready**; operator-gated on Cloudflare/SES credentials + DNS | after S151 (SES DKIM/MAIL FROM/DMARC + SMTP); shared site files free after S150 — add `en`/`de` i18n keys |
+| 4 | [152](Sprint-152.md) — Facebook and Instagram Presence and Content Pipeline | Lane S (site/content) | **specified, implementation-ready**; operator-gated on Meta assets/token + first approval | independent code tasks (content calendar, renderer, publisher, scheduler); shared site edits freed by S150; live enablement waits on Meta |
+| 5 | [155](Sprint-155.md) — Legal Entity, IP and Trademark Ownership, and Monetization Readiness | Lane T (legal) | **specified, implementation-ready**; operator/legal-gated on Cyprus company, IP assignment, trademark filing, legal review | S154 license stack landed; incorporation can start immediately; gates S156/S157; legal-page edits unblocked after S150 |
+| 6 | [156](Sprint-156.md) — Donations, Sponsorships and Community Funding | Lane T (funding) | **specified, implementation-ready**; operator/legal-gated on funding route/platform KYC/accountant/legal wording | after S155 (entity/legal register) + S154 (licensing/brand) + S153 contacts; adds `support.html`, `.github/FUNDING.yml`, policies |
+| 7 | [157](Sprint-157.md) — Device Compatibility Registry, Porting Kit and Certification Framework | Lane U (devices) | **specified, implementation-ready**; operator/legal/brand-gated on tier/mark approval, trademark filing, agreement/legal review | after S155 (trademark/entity/legal policy), S154–S156, S153 contacts; registry/porting kit/`playos device check` code can start early, final Verified/Certified marks after S155 |
 
-**Recommended SDK follow-up waves (single owner = strict order above; multiple owners can
-parallelize only where repos/files do not collide):**
+**Strict single-owner order (from 2027-01-02):** **Lane V:** S131 → S159 → S160 → S161 → S162
+→ S163 → S164 → S165 → S166 → S167 → S168 → *(optional S169 → S170)*; **operator/legal-gated
+Lane S/T/U:** S151 → S153 → S152 → S155 → S156 → S157 (runs in parallel with Lane V where
+owners/credentials/legal steps allow).
 
-- **Wave A (S95/S122/S123/S128/S129 done 2026-12-28):** SDK distribution and
-  starter/accessibility surface complete (S129 landed SDL3 desktop + C++/Rust/Zig
-  starters).
-- **Wave B (done 2026-12-31):** S124 (haptics/input) and S125 (power/thermal/display-aware
-  runtime, done 2026-12-30) are complete; hardware track is clear for S127.
-- **Wave C (done 2026-12-31):** S126 (done 2026-12-30) → S127 (cloud saves; ecosystem/cloud; shared playos-cloud/identity files).
-- **Wave D:** S132 (delta/patch-based app updates; after S127 or parallel with the hardware
-  waves; `playos-tools` + `playos-marketplace` + `playos-runtime` + docs).
-- **Optional Wave E (agent-native content track, specified 2027-01-01):** S130 (assets/
-  localization) **done 2027-01-01** → S137 (agent surface) **done 2027-01-01** → S138
-  (recipes + procedural content kit) **done 2027-01-01** → S139 (generated-game
-  acceptance) **done 2027-01-01**; optional S131 (crash/diagnostics) remains
-  implementation-ready (reviewed 2027-01-01).
+**Parallel-safe waves (multiple owners/sessions):**
 
-**Critical path (from 2026-12-28):** S122 (done 2026-12-28) → S123 (done 2026-12-28) →
-S128 (done 2026-12-28) → S129 (done 2026-12-28) → S125 (done 2026-12-30) → S124 (done
-2026-12-31) → S127 (done 2026-12-31; S126 done 2026-12-30) → S134 (done 2026-12-31) → S136 (done 2026-12-31) → S135 (done 2026-12-31); S130, S137, S138 and S139 done 2027-01-01; only optional S131 remains (implementation-ready reviewed 2027-01-01).
+- **Wave A — identity/site code (no blocker for code tasks):** S151 → S153 code, S152 code,
+  optional S131. Shared `playos-foundation`/`playos-cloud` edits coordinate with the S150
+  i18n checkers (`tools/i18n-check.py`, `web/tools/i18n-check.py`); live enablement waits on
+  AWS SES/DNS, Cloudflare DNS and Meta approval.
+- **Wave B — legal/entity (operator/legal steps start immediately):** S155 incorporation, IP
+  assignment, domain/account ownership and trademark filings can run in parallel with Wave A;
+  its website/legal-register tasks wait only for the legal inputs and S154 (done).
+- **Wave C — funding:** S156 after S155 lands the entity/legal register and S153 contacts.
+- **Wave D — device program:** S157 after S155 trademark/legal policy and S153 contacts; its
+  registry/porting kit/`playos device check` code and honest Community-supported entries can
+  start earlier, while Verified/Certified marks await the S155/S157-T1 agreement.
+- **Wave E — OS maturity (Lane V, implementation-ready):** Phase 1 S159–S162 (S131 first for
+  S162) → Phase 2 S163–S164 → Phase 3 S165–S168 → optional Phase 4 S169–S170. Hardware evidence
+  gates (Ally flash/SD/BT/thermal, production keys) are recorded honestly or parked.
 
-**Parallel execution plan (multiple owners/sessions):**
+**Operator-gated sprints (S151–S153, S155–S157):** all are implementation-ready; code and
+local/read-only rehearsals can land before credentials exist, while live enablement waits on
+operator steps (AWS SES/DNS, Meta approval, Cloudflare DNS, Cyprus company/bank/trademark,
+funding platform KYC). Track progress in `playos-memorymap/STATUS.md` §Next up.
 
-- **Wave 1–3 (done 2026-12-27):** S117, S118, S120 and **S24 P2** are complete
-  (verify lib, C worker, `playos_store.h` 0.8.0, init seed/dirs, default store, Ally
-  official + LAN E2E on dev 0.3.42/0.3.43).
-- **Wave 1–4 (done):** S117, S118, S120, S24 P2 and **S119** Store shell screens/navigation/
-  downloads UX are complete (Ally 0.3.43 E2E; see Sprint 119 Result).
-- **Latest wave (done 2026-12-31):** **S134** cloud saves rollout/release/verification (S127 follow-ups) and
-  **S135** desktop-hosted PlayOS session are **done 2026-12-31**; remaining work is the
-  agent-native track **S130 (done 2027-01-01) → S137 (done 2027-01-01) → S138 (done 2027-01-01) → S139 (done 2027-01-01)** (optional S131 **implementation-ready reviewed 2027-01-01**)
-  plus optional **S65 → S66** (**S20** parked 2027-01-01); S132 delta updates are **done 2026-12-28**. S122 (contract test
-  kit/CI), S123 (developer workbench/MCP/emulator fetch), S128 (lockfile/SDK manager/host
-  matrix), S129 (Raylib/SDL starter expansion), S95 (SDK content/starter/docs), S121
-  Store catalog icons, S124, S125/S126, S127, S134 and S136 are **done**.
-- **Wave 5 (S141–S150 done 2027-01-02; S158 specified 2027-01-02, implementation-ready, parallel to the
-  optional/agent-native lanes):** public web experience track **S141 → S142 → S143 → S144 → S145 → S146 → S147 (done 2027-01-01) → S148 (done 2027-01-01) →
-  S149 (done 2027-01-02) → S150 (done 2027-01-02) → S158** (Lane R; S158 next) — `playos-foundation`, `playos-marketplace/web` + metadata API,
-  `playos-cloud` BFF publisher console/Keycloak; web-only, no image/ABI change, signed catalog
-  unchanged.
-
-**Critical path:** S24 (done) → S119 (done) → S121 (done) → S95 (done 2026-12-28) → S122 (done 2026-12-28) → S123 (done 2026-12-28) → S128 (done 2026-12-28) → S129 (done 2026-12-28) → S125 (done 2026-12-30) → S124 (done 2026-12-31) → S127 (done 2026-12-31; S126 done 2026-12-30) → S134 (done 2026-12-31) → S136 (done 2026-12-31) → S132 (done 2026-12-28); S135 done 2026-12-31; S130, S137, S138 and S139 done 2027-01-01; only optional S131 remains (implementation-ready reviewed 2027-01-01).
-
-**Recommended execution notes:**
-
-- **Marketplace track (C/M):** the API-first marketplace chain above is the only product
-  track with remaining implementation work; S90–S94 (SDK truth/CLI/bundle/`.gpk`/device
-  deploy) are done, and the Ally hardware/cloud-service lanes are complete apart from parked
-  hardware checks.
-- **Public VPS hardening (S120) and marketplace deployment (S118) are done (2026-12-27):**
-  `store.playos.dev` is live on the hardened Compose stack with `/srv/marketplace`
-  owned 65532, store key `iowa/PpxkcHy9mxvqGNwrDw4ca5Wix7wTx24vnLsyqo=`, signed catalog
-  and publish/download smoke verified. Remaining operator actions: Hetzner volume
-  snapshot schedule/restore verification, offsite restic destination, `playos-admin`
-  TOTP enrollment, real SMTP credentials, Hetzner firewall console confirmation.
-  S24 P2 (device store client), S119 (Store shell screens), S121 (Store catalog icons), S95
-  (SDK content/starter/docs), S122 (game contract test kit/CI), S123 (developer
-  workbench/MCP/emulator fetch), S128 (lockfile/SDK manager/host matrix) and S129 (Raylib
-  and SDL starter expansion), S126 (publisher self-service/channels), S125 (power/thermal/
-  display-aware game runtime), S124 (gamepad haptics, hotplug and input capabilities) and
-  S133 (Store web portal), S127 (cloud saves and PlayOSUniverse SDK expansion) are done;
-  S134 (cloud saves rollout/release/verification) is done 2026-12-31; S136 cloud
-  definitions provisioning is done 2026-12-31; S130, S137, S138 and S139 landed 2027-01-01;
-  only optional S131 remains (implementation-ready reviewed 2027-01-01).
-- **Optional/assessment:** S65 → S66, then S20 assessment only; do these only after the
-  critical path or to fill a gap.
-- **Done and not in the queue:** S0–S103 (except parked checks), Lane L (S86–S89), Lane O
-  (S104–S108), S96–S100, S115, S116 and S90–S94 (2026-12-26); S114/S115/S116 shell follow-ups, S117/S118/S119, S120, S121 (Store catalog icons), S95 (SDK content/starter/docs), S122 (game contract test kit/CI), S125 (power/thermal/display-aware runtime), S126 (publisher self-service/channels) and S133 (Store web portal) are done.
-
-**Reverted 2026-12-23:** [S81](Sprint-81.md) and [S82](Sprint-82.md) (screen transitions)
-were implemented and then reverted after UX feedback — the shell uses instant screen cuts.
-
-Parked verification and follow-ups (not new sprints: Ally live-USB flash, S64 baseline
-refresh/workflow dispatch, on-device 3-strike rollback, older device/human checks) stay in
-`playos-memorymap/STATUS.md` §Parked.
+**Parked (not implementation work):** S140 ROG Ally microSD hardware evidence; S9.5 brightness
+and other old device checks; S65/S66 optional; S20 parked; manual live browser walkthroughs and
+other parked checks live in `playos-memorymap/STATUS.md` §Parked checks. **Done and not in the
+queue:** S0–S103 (except parked checks), Lanes L (S86–S89), O (S104–S108), P (S109–S113), Q,
+R (S141–S150, S158), S154 and the SDK/marketplace/hardware tracks through S141.
+**Reverted 2026-12-23:** S81/S82 (screen transitions) — the shell uses instant screen cuts;
+`playos-refdistro` pins remain the release contract.
 
 ### Housekeeping / later
 
