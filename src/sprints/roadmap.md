@@ -636,9 +636,17 @@ legal entity/trademark policy and S156 funding pages remain — registry, portin
 `playos device check` code can start early (honest Community-supported entries), final
 Verified/Certified marks and agreement terms follow S155.
 
+**Which devices and in what order:** the 2027 market research and the phased device waves
+(W0 ASUS ROG/Xbox Ally family → W1 SteamOS-class AMD → W2 boutique AMD community → W3
+Intel/AMD desktop track → W4 Intel handhelds → W5 Steam Deck/console PCs) live in
+[Device Market and Support Roadmap](../device-roadmap.md). S157 is the delivery vehicle;
+the roadmap feeds its registry entries and device-lab priorities.
+
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
 | U1 | [157](Sprint-157.md) — Device Compatibility Registry, Porting Kit and Certification Framework | **specified** (2027-01-02; implementation-ready; operator/legal/brand-gated on tier/mark approval, trademark filing, agreement/legal review) | S86–S89 device-profile contract/exporter/loader/quirks, S137/S139 CLI/report/doc patterns, S154–S156 licensing/brand/legal/funding; touches `playos-spec` (contract+schemas), `playos-reference-devices` (registry/porting/validator), `playos-tools` (`playos device check`), `playos-foundation` (devices page/brand/legal docs), `playos-memorymap` |
+
+*Device targets and wave order: [Device Market and Support Roadmap](../device-roadmap.md) (2027-01-02 research; W0–W5, hardware lab list, OEM targets).*
 
 ### Lane V — PlayOS OS maturity and polish (S159–S170, specified 2027-01-02)
 

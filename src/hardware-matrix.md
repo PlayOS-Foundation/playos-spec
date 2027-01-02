@@ -1,6 +1,7 @@
 # Supported Hardware Matrix
 
-> Last updated: 2026-08-24. Sprint 13 in progress.
+> Last updated: 2026-08-24. Sprint 13 in progress. Future device targets, market research
+> and the phased support waves (W0–W5) are in [Device Market and Support Roadmap](device-roadmap.md).
 
 | Target | Class | GPU | Audio | Power | Input | Status |
 |---|---|---|---|---|---|---|
