@@ -25,12 +25,13 @@ One identity system, three consumers:
   documented scaling path).
 - Realm roles: **`admin`**, **`player`**, **`publisher`**, **`earlybird`**.
   - `player` — base role for every self-registration and social login.
-  - `earlybird` — default for every self-registration and social login (part of
-    the `default-roles-<realm>` composite, Sprint 176): while PlayOSUniverse is
-    not open, Early Bird accounts are parked on the `/welcome` coming-soon page
-    and refused by the BFF/account services (`403 earlybird`); `admin` and
-    `publisher` are capability roles and bypass the gate. Removing `earlybird`
-    from the user (or the composite) opens the account.
+  - `earlybird` — default for every new self-registration and social login via
+    the realm default group `earlybird` (which maps the realm role `earlybird`,
+    Sprint 176): while PlayOSUniverse is not open, Early Bird accounts are parked
+    on the `/welcome` coming-soon page and refused by the BFF/account services
+    (`403 earlybird`) and the Store pre-launch gate; `admin` and `publisher` are
+    capability roles and bypass the gate. Removing `earlybird` from the user
+    (or removing them from the default group) opens the account.
   - `publisher` — granted only after admin approval of a publisher
     application (Sprint 126, §9); never self-assigned.
   - `admin` — bootstrapped out-of-band; never self-assignable.
