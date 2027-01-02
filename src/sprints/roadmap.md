@@ -221,6 +221,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [171](Sprint-171.md) | Memory-Map Housekeeping and Documentation Health | Split/trim oversized memory-map docs (`STATUS.md`, `08-gotchas.md`, `MODULES/sdk.md`), add `CONTRIBUTING.md` freshness header, fix MkDocs warnings, refresh pins/status/next-up/costs, and add docs-health CI (`check-map.sh`, `token-audit.sh`, `serve-map.sh build`) — **specified 2027-01-02; implementation-ready (Lane W; docs-only, run immediately/in parallel)** |
 | [172](Sprint-172.md) | Multi-Platform Social Footprint, Cross-Posting Pipeline and Community Channels | Official-accounts registry + `playos.dev/channels.html`, owned News page + Atom feed, multi-platform extension of the S152 pipeline (Bluesky custom-domain handle, Mastodon, X pay-per-use budget guard, Threads, YouTube, TikTok audit gate, Discord webhook), clip/thumbnail renderer, Discord/GitHub Discussions/Reddit community runbook, pillars + seeded launch calendar — **specified 2027-01-02; implementation-ready (Lane S; operator-gated on account claiming/credentials/audits and first approval; extends S152)** |
 | [173](Sprint-173.md) | Community Device Porting Programme and Contributor Pipeline | Roadmap-derived `device-requests.json` wishlist + validator/drift check, `playos.dev/porting` page with generated wishlist/credits, GitHub issue templates + adopt-a-device issues + Discussions category, contributor quickstart (live-boot test, offline `playos device check`, DCO profile/quirks PR), recognition, device-loan/micro-grant policy, community outreach kit — **specified 2027-01-02; implementation-ready (Lane U; operator-gated on S156 fund/S155 loan wording/GitHub-Discord settings; builds on S157 + S172)** |
+| [174](Sprint-174.md) | Sandboxed glibc Guest Runtime (runtime package, compat root, SDK profile) | Signed distribution glibc runtime (`gpk` type `runtime` in `/data/runtimes/`), per-app compat root in a mount namespace built by `playos-init`, SDK `device-glibc` profile, `PT_INTERP` libc validation in `playos validate/publish`, Store runtime provisioning + shell badge, PlayOS compositor/overlay/OSK/reserved-buttons/lifecycle/sandbox preserved — system stays musl-only (ADR-0028) — **specified 2027-01-02; implementation-ready (Lane X; operator-gated on ADR/signing scope; touches init/refdistro/platform-api/tools/marketplace/shell/samples)** |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -703,6 +704,29 @@ Independent of Lane V and the operator-gated lanes; touched `playos-memorymap` +
 |---|---|---|---|
 | W1 | [171](Sprint-171.md) — Memory-Map Housekeeping and Documentation Health | **done** (2027-01-02; docs/tooling-only; `check-map.sh` 0 failures/0 warnings) | S150/S158/Lane V docs present; parallel P3-S* files untouched; touched `playos-memorymap`, `playos-spec` |
 
+### Lane X — Guest glibc compatibility runtime (S174)
+
+One implementation-ready sprint specified 2027-01-02 that lets PlayOS run dynamically
+linked **glibc x86_64 games/apps** as sandboxed guests while the system stays **musl-only**:
+a signed distribution glibc runtime package (`gpk` type `runtime`, root-owned under
+`/data/runtimes/`, built in a separate glibc Buildroot output), a per-app **compat root**
+in a private mount namespace built by `playos-init` before the existing Landlock/seccomp/
+credential sandbox, an SDK `device-glibc` profile + `PT_INTERP` libc validation in
+`playos validate/publish`, Store runtime provisioning + shell badge, and the existing
+PlayOS session preserved end to end (compositor xdg-shell/EGL/Vulkan, overlay, OSK,
+SYSTEM/QUICK reserved buttons, first-frame rule, background/SUSPEND/TERMINATE, sandbox).
+ADR-0028 defines the exception to ADR-0003; glibc is never linked by a PlayOS component
+and no glibc enters the rootfs; `catalog-v1` stays unchanged. **Out of scope (V1):**
+X11/Xwayland, Qt/GTK runtimes, AppImage/FUSE, Flatpak/Snap, Steam/Proton, 32-bit multilib
+(recorded as G6 follow-ups). Operator-gated on S174-T1 (ADR/signing policy/scope); code
+tasks can proceed with dev keys. Touches `playos-spec`, `playos-init`, `playos-refdistro`,
+`playos-platform-api`, `playos-tools`, `playos-marketplace`, `playos-shell`,
+`playos-samples`, `playos-memorymap`; **no compositor/runtime-protocol/cloud change**.
+
+| Order | Sprint | Status | Depends on |
+|---|---|---|---|
+| X1 | [174](Sprint-174.md) — Sandboxed glibc Guest Runtime (runtime package, compat root, SDK profile) | **specified** (2027-01-02; implementation-ready; operator-gated on ADR-0028/signing policy/scope confirmation) | S12 sandbox + S56 game-window contract + S135 desktop-session glibc builds; S24/S119/S121 store/worker, S132 deltas, S145/S158 meta/apps metadata, S154 licensing; touches `playos-spec`, `playos-init`, `playos-refdistro`, `playos-platform-api`, `playos-tools`, `playos-marketplace`, `playos-shell`, `playos-samples`, `playos-memorymap` |
+
 ### Remaining implementation order (revised 2027-01-02)
 
 Everything shipped through 2027-01-02 is done; the lane tables above remain the dependency
@@ -712,6 +736,7 @@ ROG Ally hardware evidence parked, and only optional **S131** (crash diagnostics
 ready) remains in the SDK follow-ups alongside optional **S65→S66** (profiling image → HUD);
 **S20** (native media/browser) is parked. What remains is the operator/legal-gated growth and
 governance work in Lanes S, T and U, plus the new **Lane V OS maturity track (S159–S170,
+specified 2027-01-02, implementation-ready)** and **Lane X guest glibc runtime (S174,
 specified 2027-01-02, implementation-ready)**. Recommended next implementation wave is Lane V
 Phase 1–3 (S131 → S159 → S160 → S161 → S162 → S163 → S164 → S165 → S166 → S167 → S168 with
 S169/S170 optional); the operator/legal-gated Lane S/T/U sprints can run in parallel as
@@ -727,6 +752,7 @@ credentials/legal steps arrive.
 | 6 | [156](Sprint-156.md) — Donations, Sponsorships and Community Funding | Lane T (funding) | **specified, implementation-ready**; operator/legal-gated on funding route/platform KYC/accountant/legal wording | after S155 (entity/legal register) + S154 (licensing/brand) + S153 contacts; adds `support.html`, `.github/FUNDING.yml`, policies |
 | 7 | [157](Sprint-157.md) — Device Compatibility Registry, Porting Kit and Certification Framework | Lane U (devices) | **specified, implementation-ready**; operator/legal/brand-gated on tier/mark approval, trademark filing, agreement/legal review | after S155 (trademark/entity/legal policy), S154–S156, S153 contacts; registry/porting kit/`playos device check` code can start early, final Verified/Certified marks after S155 |
 | 8 | [172](Sprint-172.md) — Multi-Platform Social Footprint, Cross-Posting Pipeline and Community Channels | Lane S (social/community) | **specified, implementation-ready**; operator-gated on account claiming/credentials/audits + first approval | after S152-T2..T5 (pipeline core; then adapters, registry, News feed, community runbook); shared site files free after S150 — add `en`/`de` i18n keys; S153 contacts used in bios/reporting |
+| 9 | [174](Sprint-174.md) — Sandboxed glibc Guest Runtime (runtime package, compat root, SDK profile) | Lane X (guest runtime) | **specified, implementation-ready**; operator-gated on ADR-0028/signing policy/scope (T1); code with dev keys | after S12 sandbox/S56 window contract/S135 glibc builds, S24/S119/S121/S132 store, S145/S158 metadata, S154 licensing; system stays musl-only; `catalog-v1` unchanged; Xwayland/Qt/Steam out of scope |
 
 **Strict single-owner order (from 2027-01-02):** **Lane V:** S131 → S159 → S160 → S161 → S162
 → S163 → S164 → S165 → S166 → S167 → S168 → *(optional S169 → S170)*; **Lane W housekeeping:**

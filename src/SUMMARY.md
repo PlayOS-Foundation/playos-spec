@@ -255,6 +255,7 @@
 - [Sprint 171 — Memory-Map Housekeeping and Documentation Health](sprints/Sprint-171.md)
 - [Sprint 172 — Multi-Platform Social Footprint, Cross-Posting Pipeline and Community Channels](sprints/Sprint-172.md)
 - [Sprint 173 — Community Device Porting Programme and Contributor Pipeline](sprints/Sprint-173.md)
+- [Sprint 174 — Sandboxed glibc Guest Runtime (runtime package, compat root, SDK profile)](sprints/Sprint-174.md)
 - [Post-MVP Features](post-mvp.md)
 - [Networking Options — Wi-Fi & Bluetooth](sprints/network-options.md)
 - [ROG Ally Input Handling](sprints/input-handling.md)
