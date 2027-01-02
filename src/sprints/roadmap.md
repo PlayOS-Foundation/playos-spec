@@ -204,6 +204,7 @@ The first meaningful PlayOS MVP is complete when all of the following are true o
 | [154](Sprint-154.md) | Licensing, Contribution Terms and Third-Party Compliance | Coherent license stack (MIT code; AGPL-3.0-only servers with MIT daemon/worker; CC BY 4.0 docs/spec; reserved brand), per-repo LICENSE/NOTICE + SPDX, DCO/CLA contribution terms, third-party/SDK/image compliance, publisher license metadata, website licenses/terms/brand — **specified 2027-01-01; implementation-ready (operator-gated on legal/entity/CLA approval)** |
 | [155](Sprint-155.md) | Legal Entity, IP and Trademark Ownership, and Monetization Readiness | Cyprus Ltd incorporation, IP assignment/domains/accounts ownership, PlayOS trademark filings, company copyright holder across LICENSE/CLA/licensing, legal register + terms/privacy/brand/governance/licenses pages, Store/payout/VAT/publisher/commercial-license readiness — **specified 2027-01-01; implementation-ready (operator/legal-gated)** |
 | [156](Sprint-156.md) | Donations, Sponsorships and Community Funding | Operator-chosen funding route (GitHub Sponsors/company/fiscal host), approved donation & corporate-sponsorship policy, `playos.dev/support.html` + footer link, `.github/FUNDING.yml` across public repos, ledger/transparency templates, no-perks/no-tax-deductibility wording, accounting setup — **specified 2027-01-02; implementation-ready (operator/legal-gated)** |
+| [157](Sprint-157.md) | Device Compatibility Registry, Porting Kit and Certification Framework | Committed `device-registry-v1` compatibility registry + porting kit (`PORTING.md`, profile/entry templates), `playos device check` deterministic `playos-device-conformance-v1` evidence, generated `playos.dev/devices` page, tiered **Community / PlayOS Verified / PlayOS Certified** program with restricted trademark/badge/logo licensing and OEM agreement framework — **specified 2027-01-02; implementation-ready (operator/legal/brand-gated on tier/mark approval, trademark filing, agreement/legal review)** |
 | [23.1](Sprint-23.1.md)–[23.4](Sprint-23.4.md) | Internet Update Delivery (split) | v3 bundle + key → release manifest → HTTPS fetch/staging → shell flow and E2E |
 
 ---
@@ -595,6 +596,25 @@ stack approval, DCO/CLA, legal review). Website-page edits should follow S150/S1
 | T2 | [155](Sprint-155.md) — Legal Entity, IP and Trademark Ownership, and Monetization Readiness | **specified** (2027-01-01; implementation-ready; operator/legal-gated on Cyprus company/IP assignment/trademark/legal review) | S154 (license stack/CLA to hold), S153 (contacts), S149/S150 site legal-page edits; incorporation can start immediately; touches all 15 repos + `playos-foundation` docs/legal/site + `playos-spec`, `playos-memorymap` |
 | T3 | [156](Sprint-156.md) — Donations, Sponsorships and Community Funding | **specified** (2027-01-02; implementation-ready; operator/legal-gated on funding route/platform KYC/accountant/legal wording) | S155 (entity/legal register), S153 (contacts), S154 (licensing/brand), S150 site edits; touches `playos-foundation` docs/legal/site + all public repos `.github/FUNDING.yml` + `playos-spec`, `playos-memorymap` |
 
+### Lane U — Device compatibility, porting and certification (S157)
+
+One host-tooling/registry/docs sprint specified 2027-01-02. It makes “PlayOS works on this
+device” verifiable without gating community ports: a committed compatibility registry and
+porting kit, `playos device check` conformance evidence (`playos-device-conformance-v1`),
+a generated `playos.dev/devices` page, and a trademark-backed three-tier program —
+**Community-supported** (no mark), **PlayOS Verified** (free, evidence-based) and
+**PlayOS Certified** (OEM agreement + logo/certification-mark license). MIT/AGPL code
+still permits anyone to port or sell a PlayOS device; the PlayOS name, logo and
+Verified/Certified marks are restricted under the S154/S155 brand/trademark policy —
+the lever that makes the OEM program meaningful. No OS/runtime/image change (uses existing
+device-profile/devd/SSH ops, with hardware checks honestly parked when not probed).
+Operator/legal/brand-gated on S157-T1; website pages wait for Lane R/S153–S156 shared-page
+edits.
+
+| Order | Sprint | Status | Depends on |
+|---|---|---|---|
+| U1 | [157](Sprint-157.md) — Device Compatibility Registry, Porting Kit and Certification Framework | **specified** (2027-01-02; implementation-ready; operator/legal/brand-gated on tier/mark approval, trademark filing, agreement/legal review) | S86–S89 device-profile contract/exporter/loader/quirks, S137/S139 CLI/report/doc patterns, S154–S156 licensing/brand/legal/funding; touches `playos-spec` (contract+schemas), `playos-reference-devices` (registry/porting/validator), `playos-tools` (`playos device check`), `playos-foundation` (devices page/brand/legal docs), `playos-memorymap` |
+
 ### Remaining implementation order (revised 2026-12-28)
 
 The lane tables above remain the dependency contract. Everything outside this list is done
@@ -639,6 +659,15 @@ owner-chosen platform route (GitHub Sponsors/company payment link/Liberapay/Open
 Collective fiscal host), approved no-perks/no-tax-deductibility policy and sponsorship
 agreement, `playos.dev/support.html`, `.github/FUNDING.yml` across public repos, and
 dedicated ledger/transparency templates (no payment code; perks/crypto parked).
+
+**Device compatibility and certification track (S157, Lane U, specified 2027-01-02):** S157
+adds the device compatibility registry, porting kit and `playos device check` conformance
+tooling, a generated `playos.dev/devices` compatibility page, and the three-tier
+Community / PlayOS Verified / PlayOS Certified framework with restricted trademark/logo/
+badge licensing and OEM agreement framework. Code licenses remain MIT/AGPL (anyone may
+port or sell a device); the Verified/Certified marks and PlayOS logo are the controlled
+brand lever. No OS/image change; operator/legal/brand-gated (S157-T1); website page edits
+after Lane R/S153–S156 shared-page edits settle.
 
 **Strict order (single owner, sequential):**
 

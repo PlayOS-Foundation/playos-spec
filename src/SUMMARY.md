@@ -236,6 +236,7 @@
 - [Sprint 154 — Licensing, Contribution Terms and Third-Party Compliance](sprints/Sprint-154.md)
 - [Sprint 155 — Legal Entity, IP and Trademark Ownership, and Monetization Readiness](sprints/Sprint-155.md)
 - [Sprint 156 — Donations, Sponsorships and Community Funding](sprints/Sprint-156.md)
+- [Sprint 157 — Device Compatibility Registry, Porting Kit and Certification Framework](sprints/Sprint-157.md)
 - [Post-MVP Features](post-mvp.md)
 - [Networking Options — Wi-Fi & Bluetooth](sprints/network-options.md)
 - [ROG Ally Input Handling](sprints/input-handling.md)
