@@ -76,7 +76,9 @@ recipes), and `playos-foundation/tools/{check_site.py,check-site.sh,web/links.py
   commission, pricing, invoice, tax/VAT or refund implementation/terms exist**; no EU
   VAT/OSS registration; no merchant-of-record/agent decision. Store packages have
   publisher-chosen licenses/metadata (S154 adds manifest license field).
-- **Accounts are owner-held personal/small-project accounts** (domain at GoDaddy,
+- **Accounts are owner-held personal/small-project accounts** (domains at GoDaddy — `playos.dev`
+  plus defensive `playosfoundation.com` and `playosfoundation.org` registered 2027-01-02, both
+  redirected to `playos.dev` —
   GitHub org `PlayOS-Foundation`, Hetzner VPS `2.31.11.15`, Cloudflare planned S153, AWS
   SES planned S151, Meta planned S152, Keycloak/VPS secrets and store signing key in
   `playos-refdistro/keys/`/identity env). No ownership transfer, 2FA/billing/ownership
@@ -247,7 +249,9 @@ Suggested files (all markdown, no sensitive documents/secrets):
   status, renewal), brand permission summary; links to `TRADEMARKS.md`.
 - `accounts-ownership.md` — inventory table: service, purpose, current owner/billing,
   2FA/recovery holder, transfer plan, secret location (name only, e.g. "owner vault"),
-  break-glass; domains (GoDaddy), GitHub org, Cloudflare, AWS SES (eu-central-1), Meta
+  break-glass; domains (GoDaddy: `playos.dev`, `playosfoundation.com`,
+  `playosfoundation.org` — the latter two redirect to `playos.dev`, noting `playos.org` is
+  held by an unrelated registrant), GitHub org, Cloudflare, AWS SES (eu-central-1), Meta
   Business/Pages/IG, Hetzner VPS/backups/restic, Keycloak/admin, store signing key, email
   provider (S153), payment provider (when chosen).
 - `store-payouts.md` — merchant-of-record vs agent decision, commission/payout model,
