@@ -18,7 +18,7 @@ exceptions), the SDK bundle and website licensing page/terms/brand policy reflec
 real setup, and CI checks fail if a repo's license files/headers drift. No behavior
 change to the OS, SDK, Store or cloud services.
 
-**Status:** 🟡 Specified (2027-01-01) — implementation not started; implementation-ready; **all-repo licensing audit 2027-01-02 (below) aligned the sprint to every repository**.
+**Status:** 🟡 Specified (2027-01-01) — implementation not started; implementation-ready; **all-repo licensing audit 2027-01-02 (below) aligned the sprint to every repository; website, Store portal and publisher-console content alignment added 2027-01-02**.
 Operator-gated on S154-T1 (copyright holder / legal entity confirmation, approval of the
 MIT + AGPL + CC BY + reserved-brand stack, DCO/CLA choice, legal review). Code/license
 file tasks can start once T1 records the decision; legal advice for entity/trademark
@@ -292,10 +292,17 @@ where touched), `tools/check-sprints.sh` + `mdbook build` in playos-spec at clos
    and verifies them; `playos-refdistro` documents Buildroot `make legal-info`/source
    offer (full run/archival parked if build artifacts unavailable); no third-party
    license is changed or omitted.
-7. **Publisher license metadata is additive:** add an optional SPDX `license` string to
-   `game-manifest-v1.json` + validator + docs + sample manifests (existing games remain
-   valid); publish carries it to app metadata; Store detail shows it when present (with a
-   "not specified" fallback). Schema SHA pin/golden vectors updated, tests green.
+7. **Publisher license metadata and content are additive:** add an optional SPDX `license`
+   string to `game-manifest-v1.json` + validator + docs + sample manifests (existing games
+   remain valid); publish carries it to app metadata; **the Store portal detail shows the
+   publisher's license (SPDX/string, escaped, fallback "License not specified") with a link
+   to `playos.dev/licenses.html`/terms; the publisher console Profile/Upload lets
+   publishers view/edit the app `license` metadata with SPDX guidance/validation and
+   prefills from manifest; `publishers.html`/`developers.html`/`licenses.html`/`terms.html`
+   and publisher docs explain that games keep the publisher's chosen license, the PlayOS
+   code license does not cover games, and link terms/publisher agreement**; OpenAPI/
+   `marketplace.md` descriptions + tests updated. Schema SHA pin/golden vectors updated,
+   tests green.
 8. **No behavior change:** no runtime source logic changes; only license/notice/CI/docs/
    metadata/tests and schema additions. `versions.lock` pins are bumped at close-out for
    the repos whose commits changed; an image/SDK rebuild is needed only to carry the new
@@ -402,6 +409,48 @@ The license files/`licensing.md`/brand policy must state the boundary explicitly
 - `playos-marketplace`/`playos-cloud` README/AGENTS/deploy docs mention AGPL boundary and
   commercial exception contact.
 
+### Website, Store portal and publisher content (clarification 2027-01-02)
+
+User-visible surfaces to update in addition to repo license files:
+
+- **playos.dev website (`playos-foundation/site/`):** `licenses.html` (new/extended trust
+  page: repo license stack, per-repo links, third-party notices/source offer, commercial
+  AGPL exception contact, publisher-game licensing explanation, boundary links), linked
+  from `terms.html`, `brand.html`, `publishers.html`, `developers.html` and the
+  `.footer-legal` trust row where appropriate; `terms.html` (replace the stale "license
+  that ships with each repository" claim with real license links; clarify Store/game
+  content is governed by the publisher's license/terms; link `licenses.html` and S155
+  legal entity terms); `brand.html`/`TRADEMARKS.md` (code/doc licenses do not grant
+  PlayOS/logo/Verified/Certified marks; badge/distribution boundary + contact);
+  `governance.html` (code/content licenses, DCO/CLA, legal register link);
+  `publishers.html` (publisher-owned license/SPDX requirement, Store displays it, PlayOS
+  code license does not apply to games, publisher agreement/terms links, `publishers@`
+  contact); `developers.html` (SDK/templates MIT, games choose their own license, link
+  `licenses.html`); footer/nav/sitemap/FULL_PAGES/links/JSON-LD/OG/axe/Lighthouse/visual
+  baseline/check-site updates; approved legal text (S155).
+- **Store portal (`store.playos.dev`, `playos-marketplace/web/`):** app detail renders the
+  publisher's `license` metadata (text-escaped SPDX/string; fallback "License not
+  specified"; optional link to `https://playos.dev/licenses.html`/terms), does not
+  overwrite or validate it away when catalog wins; add a compact legal/license footer or
+  info note linking PlayOS licenses/terms/source (repo AGPL/portal attribution); update
+  `web/README.md`, `marketplace.md`/OpenAPI `license` field docs; bump
+  `portal.css`/`portal.js` `?v=` and `internal/httpapi/portal_test.go` pins; update
+  Playwright detail/storefront/a11y/visual tests + LHCI; verify live page.
+- **Publisher console (`auth.playos.dev/publisher`, `playos-foundation/publish.html` +
+  `site/assets/publisher.js`, BFF proxy):** expose the app `license` metadata field in the
+  Profile/Upload tabs (prefill from package manifest when available, edit/save through the
+  existing metadata PUT, SPDX/200-char hint + validation/error mapping), show the current
+  value in overview; update `publisher.js?v=`/`publish.css?v=` pins + `publisher.spec.js`/
+  Go tests; BFF/API docs mention the existing metadata `license` field; no new API endpoint
+  needed. Publisher docs/`publishers.html` explain the field and terms.
+- **Publisher/SDK docs (`playos-tools/docs/`):** `docs/{packaging,sdk,quickstart}.md`
+  document manifest `license` (SPDX) and Store metadata override/fallback; link
+  `licenses.html`/publisher terms; `check-sdk-docs.sh` updated for license guidance.
+- **Legal/terms link consistency:** `licenses.html`, `terms.html`, `brand.html`,
+  `publishers.html`, `developers.html`, Store portal footer and publisher console link
+  each other; `check_site.py`/links.py check new links; S155 legal entity/terms and S156
+  funding pages stay aligned (coordinate shared-page edits after Lane R/S153/S156).
+
 ### Publisher license metadata (T8)
 
 - `game-manifest-v1.json` (`playos-tools/sdk/schemas` + `playos-spec/schemas` mirror) adds
@@ -419,17 +468,17 @@ The license files/`licensing.md`/brand policy must state the boundary explicitly
 | Repo | Work |
 |---|---|
 | `playos-spec` | `src/licensing.md` contract + audit matrix/exceptions (map, copyright, SPDX, DCO/CLA, brand, publisher metadata, third-party/source offer, CI checks); CC BY 4.0 `LICENSE`/`LICENSE-CC-BY-4.0` + `NOTICE` (prose CC BY, schemas/snippets MIT); MIT/SPDX `tools/check-sprints.sh`; SUMMARY/AGENTS; this sprint + Result/roadmap/STATUS |
-| `playos-foundation` | `LICENSE` (MIT code) + `LICENSE-CONTENT` (CC BY 4.0 docs/site prose/screenshots/og/tour media) + `TRADEMARKS.md` (name/logo/wordmark/boot logo reserved) + `NOTICE`; SPDX on 45 missing tools/site JS/scripts; keep font license files (OFL); `site/licenses.html` + `terms.html`/`brand.html`/`governance.html`, checker/sitemap/footer/links/visual baselines; CONTRIBUTING/docs |
+| `playos-foundation` | `LICENSE` (MIT code) + `LICENSE-CONTENT` (CC BY 4.0 docs/site prose/screenshots/og/tour media) + `TRADEMARKS.md` (name/logo/wordmark/boot logo reserved) + `NOTICE`; SPDX on 45 missing tools/site JS/scripts; fonts OFL license files present; screenshots/og/tour media statement; **content updates:** `site/licenses.html` (new), `terms.html`, `brand.html`, `governance.html`, `publishers.html` (publisher license/SPDX + Store display + terms/agreement links), `developers.html`, footer/trust link; **Publisher console** `publish.html`/`publisher.js` (app `license` field view/edit + validation + `?v=` pins) + `publisher.spec.js`/Go tests; `check_site.py`/sitemap/footer/links/visual baselines; CONTRIBUTING/docs; run site/web checks |
 | `playos-init` | MIT `LICENSE`/`NOTICE`; replace README `## License` placeholder; SPDX on 90 missing authored files (7/97 present); CI license check |
 | `playos-compositor` | MIT `LICENSE`/`NOTICE`; SPDX on 33 missing files (3/36); README/AGENTS license section; CI check |
 | `playos-shell` | MIT `LICENSE`/`NOTICE` + third-party carve-out & `THIRD_PARTY_NOTICES.md` (external lvgl/raylib/plutovg/plutosvg, fonts, Lucide/Feather/XMB icons); add/remove missing licenses for `assets/PressStart2P-Regular.ttf`/`assets/VT323-Regular.ttf`; replace/remove commercial covers `assets/xmb/library/*.png`, confirm `assets/bg-concept.png`; brand carve-out `assets/xmb/boot/playos-logo.svg`; SPDX on 30 missing files (152/182); CMake install license paths verified; CI check |
 | `playos-runtime` | MIT `LICENSE`/`NOTICE`; SPDX on 11 missing files (8/19); protocol XML copyright consistency; README; CI check |
 | `playos-platform-api` | MIT `LICENSE`/`NOTICE`; SPDX on 19 missing files incl. `examples/*.c` (47/66); README; CI check |
-| `playos-tools` | MIT `LICENSE`/`NOTICE`; `THIRD_PARTY_NOTICES.md` updated (remove unsupported Foundation claim; cglm MIT, SDL3/raylib, `ports/taisei` upstream MIT/CC-BY/icon, Buildroot/toolchain closure, templates generated assets); SPDX on 76 missing files (19/95: `sdk/py`, scripts, perf, ports); SDK export/bundle stages PlayOS LICENSE/NOTICE + raylib/SDL3/cglm/closure licenses with check; publisher `license` schema/pin/golden/docs (T8); CI `check-sdk-docs` |
+| `playos-tools` | MIT `LICENSE`/`NOTICE`; SDK/publisher docs `docs/{packaging,sdk,quickstart}.md` license/manifest guidance (SPDX, metadata override/fallback, links); `THIRD_PARTY_NOTICES.md` updated (remove unsupported Foundation claim; cglm MIT, SDL3/raylib, `ports/taisei` upstream MIT/CC-BY/icon, Buildroot/toolchain closure, templates generated assets); SPDX on 76 missing files (19/95: `sdk/py`, scripts, perf, ports); SDK export/bundle stages PlayOS LICENSE/NOTICE + raylib/SDL3/cglm/closure licenses with check; publisher `license` schema/pin/golden/docs (T8); CI `check-sdk-docs` |
 | `playos-samples` | MIT `LICENSE`/`NOTICE` with documented exceptions/third-party notices: metracker `GPL-2.0-or-later` decision (keep GPL with notice + manifest license or owner-approved relicense), `jar_mod.h` CC0/public-domain, `jar_xm.h` WTFPL, `cel-shading/fog rlights.h` raylib zlib; audit/attribute or remove/replace `mini1111.xm`, `axelf.mod`, `the_cure_for_sanity.mod` (Mod Archive), `raybunny.png`, `cyberpunk_street_*.png`, `old_car_new.glb`, `raysan.png`, `texel_checker.png`; credit raylib-example ports; icons PlayOS-generated; SPDX on 7 missing files (17/24); `galaga-psp` excluded/local-only; sample manifests `license` (T8) |
 | `playos-refdistro` | MIT `LICENSE`/`NOTICE` for PlayOS source + carve-outs: cjson MIT (`third_party/cjson/LICENSE` present), stb headers (stb license notice), `src/playos-raylib/external/raylib` symlink/notice, Cirrus firmware blobs `br2-external/board/common/rootfs-overlay/lib/firmware/cirrus/*` (linux-firmware proprietary redistributable terms/license notice/source offer), `keys/dev` dev-only documentation, upstream Buildroot/toolchain/kernel/Mesa/SDL3/raylib legal-info/source offer docs + `scripts/check-legal-info.sh`; untrack `src/playos-net/build-host/` artifacts; SPDX on 63 missing files (31/94); README/AGENTS; ADR/pins at close-out |
 | `playos-cloud` | Root `LICENSE` (AGPL-3.0-only) + `NOTICE` (AGPL vs MIT `daemon/` override) + `daemon/LICENSE` (MIT) + SPDX on all 90 authored files (0/90), CLA.md/README/AGENTS, CI license/CLA check; `THIRD_PARTY_NOTICES.md`: monocypher BSD-2/CC0 (`LICENCE.md`), jsmn MIT, Go `github.com/lib/pq v1.12.3` license/source, Alpine runtime (`alpine:3.20`, BusyBox GPL-2.0/musl/ca-certificates) notices/source links, Keycloak theme derived from keycloak.v2/Apache-2.0 attribution, fonts OFL/license files present, `playos-logo.svg` brand carve-out, compose third-party images (Keycloak/Postgres/Caddy/Mailpit) docs pointers; no runtime behavior change; `go test` |
-| `playos-marketplace` | Root `LICENSE` (AGPL-3.0-only) + `NOTICE` (AGPL vs MIT `worker/` override) + `worker/LICENSE` (MIT) + SPDX on 55 missing authored files (6/61; worker already MIT), CLA.md/README/AGENTS, CI license/CLA check; `THIRD_PARTY_NOTICES.md`: Go `github.com/lib/pq v1.12.3`, Alpine runtime notices/source links, fonts OFL license files present, `web-test` npm dev-only (not distributed); publisher license display (T8); `go test`/web checks |
+| `playos-marketplace` | Root `LICENSE` (AGPL-3.0-only) + `NOTICE` (AGPL vs MIT `worker/` override) + `worker/LICENSE` (MIT) + SPDX on 55 missing authored files (6/61; worker already MIT), CLA.md/README/AGENTS, CI license/CLA check; `THIRD_PARTY_NOTICES.md`: Go `github.com/lib/pq v1.12.3`, Alpine runtime notices/source links, fonts OFL license files present, `web-test` npm dev-only (not distributed); **Store portal content:** `web/app.html`/`portal.js` license row + fallback + link, footer/info legal/license/source links, `portal.css`/`portal.js` `?v=` + `portal_test.go`, Playwright/LHCI/visual/a11y tests; `web/README.md` + `marketplace.md`/OpenAPI `license` field docs; `go test`/web checks |
 | `playos-skills` | MIT `LICENSE`/`NOTICE`; SPDX on 3 scripts; README license note; templates/skill content note |
 | `playos-memorymap` | Docs CC BY 4.0 + tools/scripts MIT split (`LICENSE`/`LICENSE-CC-BY-4.0`/`NOTICE`); SPDX on 3 tools scripts; README/recipe/STATUS note; external `mkdocs-material` build tool not vendored |
 | `playos-reference-devices` | Docs CC BY 4.0 + device-profile/fixtures/scripts MIT split (`LICENSE`/`LICENSE-CC-BY-4.0`/`NOTICE`); SPDX on 4 scripts; README/AGENTS |
@@ -449,7 +498,7 @@ All 15 repos get a coordinated commit; no behavior code changes.
 | S154-T5 | Docs/foundation licensing: CC BY 4.0 + MIT schema/profile/script split for `playos-spec`, `playos-memorymap`, `playos-reference-devices` (`LICENSE`/`LICENSE-CC-BY-4.0`/`NOTICE`, SPDX scripts, README); `playos-foundation` code MIT + content CC BY + brand reserved (`LICENSE`, `LICENSE-CONTENT`, `TRADEMARKS.md`, `NOTICE`), SPDX on 45 tools/site files, fonts OFL already present, screenshots/og/tour media statement, `site/licenses.html`, `terms.html`/`brand.html`/`governance.html` updates, `check_site.py`/sitemap/footer/links/visual baselines; run site/web checks | `playos-spec`, `playos-memorymap`, `playos-reference-devices`, `playos-foundation` | not started |
 | S154-T6 | Governance/contributor terms: CONTRIBUTING/DCO instructions for MIT repos, CLA terms/process for AGPL repos, security/contribution links, DCO/CLA/license CI checks; update governance.html; `playos-skills`/`playos-foundation` templates if applicable | `playos-foundation`, code repos | not started |
 | S154-T7 | **Third-party assets, vendored code, SDK/image/container compliance (all repos):** shell external/font/icon notices + replace/remove `assets/xmb/library/*.png` commercial covers + missing `PressStart2P`/`VT323` licenses + `bg-concept.png` provenance + brand carve-out; samples asset/module provenance (Mod Archive/mini1111/raybunny/cyberpunk/old_car/raysan/texel_checker), raylib-example credit, `metracker` GPL exception/manifest, `jar_mod`/`jar_xm`/`rlights` notices, exclude `galaga-psp`; refdistro cjson/stb/raylib-symlink/Cirrus firmware license+source offer/`keys/dev` dev-only/legal-info/untrack build-host; tools cglm/`ports/taisei`/templates/SDK bundle PlayOS LICENSE+third-party license staging + check; cloud/marketplace lib/pq/Alpine/Keycloak-theme/fonts/logo notices and compose images; foundation fonts/screenshots/media; publish `THIRD_PARTY_NOTICES.md` in every repo and verify every vendored/asset path is covered; no external license changes | all repos (`playos-tools`, `playos-refdistro`, `playos-shell`, `playos-samples`, `playos-cloud`, `playos-marketplace`, `playos-foundation` primary) | not started |
-| S154-T8 | Publisher/game license metadata: additive optional SPDX `license` in manifest schema (both schema copies + SHA pin + golden vectors) + validator/tests/docs + sample/template manifests (metracker GPL value or resolved license; other samples MIT; template assets note); publish → marketplace app metadata; Store detail display + tests (fallback when absent) | `playos-tools`, `playos-samples`, `playos-marketplace`, `playos-foundation` | not started |
+| S154-T8 | **Publisher/game license metadata + user-visible content:** additive optional SPDX `license` in manifest schema (both schema copies + SHA pin + golden vectors) + validator/tests/docs + sample/template manifests (metracker GPL value or resolved license; other samples MIT; template assets note); publish → marketplace app metadata (prefill/override); **Store portal** app detail license row/fallback/link + footer legal/license/source links + `portal.css`/`portal.js` `?v=`/`portal_test.go` + Playwright/visual/a11y/LHCI; **publisher console** `publish.html`/`publisher.js` license field view/edit/prefill/validation + `?v=` pins + `publisher.spec.js`/Go tests; **website** `licenses.html`/`terms.html`/`publishers.html`/`developers.html`/`brand.html`/`governance.html` content + footer/trust links + check_site/links/sitemap/visual updates; `marketplace.md`/OpenAPI/`web/README.md`/SDK docs license-field text; tests across tools/samples/marketplace/foundation/cloud | `playos-tools`, `playos-samples`, `playos-marketplace`, `playos-foundation`, `playos-cloud` | not started |
 | S154-T9 | Close-out: Result evidence including all-repo audit resolution table (counts before/after, asset/firmware/container/theme decisions, remaining parked), repo/license checks summary, spec/roadmap/SUMMARY status, `versions.lock` pin bumps for committed component repos, memorymap STATUS/pins/new-file policy note, root AGENTS license note; commit/push each repo | `playos-spec`, `playos-refdistro`, `playos-memorymap` | not started |
 
 ---
@@ -494,10 +543,16 @@ All 15 repos get a coordinated commit; no behavior code changes.
    official services; agreements for logo/Verified/Certified/official Store/cloud/PlayOS
    signing/support); `licenses.html` live on `playos.dev` with the stack/links and
    check-site/web-verify/visual baselines green.
-6. Publisher license metadata: optional SPDX `license` accepted/validated in the game
-   manifest (both schema copies + pin/golden vectors + tests green), sample/template
-   manifests updated, publish carries it into app metadata, Store detail shows it with a
-   fallback; existing manifests remain valid.
+6. Publisher license metadata + content: optional SPDX `license` accepted/validated in the
+   game manifest (both schema copies + pin/golden vectors + tests green), sample/template
+   manifests updated, publish carries it into app metadata; **Store portal** app detail
+   renders the publisher license with fallback and links licenses/terms (+ footer legal/
+   source note, version pins/tests/visual/LHCI); **publisher console** exposes the app
+   `license` field in Profile/Upload with prefill/validation/save and tests; **website**
+   `licenses.html`, `terms.html`, `brand.html`, `governance.html`, `publishers.html`,
+   `developers.html` + footer/trust links are updated and checked; SDK/publisher docs
+   explain manifest `license`, metadata override/fallback and that games keep the
+   publisher's license; existing manifests remain valid.
 7. No runtime behavior change: repo test suites (`go test`, `ctest`, SDK tests,
    `check-site.sh`, `check-web-tokens.sh`, checker) pass as before; `versions.lock` pins
    updated for the committed component repos; `check-sprints.sh`/`mdbook build` pass; spec
@@ -509,6 +564,12 @@ All 15 repos get a coordinated commit; no behavior code changes.
    `check-secrets`/static checks across all repos pass; no third-party asset/code is left
    without a license/notice or a documented removal/replacement; firmware/container/SDK/
    legal-info/source-offer evidence recorded.
+10. Website/marketplace/publisher content verified live-or-local: `playos.dev/licenses.html`
+    (or extended licenses/terms) linked and consistent with `terms.html`, `brand.html`,
+    `publishers.html`, `developers.html`, `governance.html`; `store.playos.dev` app detail
+    shows publisher license/fallback + legal/license links; publisher console license field
+    works/persists and is covered by Playwright/Go/visual tests; no broken links; check-site/
+    check-web-tokens/links/web-verify/axe/Lighthouse/visual baselines green.
 
 ---
 
@@ -527,8 +588,11 @@ All 15 repos get a coordinated commit; no behavior code changes.
   `check-web-tokens.sh`, `web-verify`, `playos-spec` `check-sprints.sh`/`mdbook build`.
 - **SDK bundle check:** local export/bundle check confirms PlayOS LICENSE/NOTICE + third-party
   licenses staged; CI bundle run may be parked honestly.
-- **Metadata/schema:** JSON schema validation, validator tests, golden package vectors,
-  publish→metadata→portal display tests.
+- **Metadata/schema + content:** JSON schema validation, validator tests, golden package
+  vectors, publish→metadata→portal display tests, publisher-console Playwright/Go tests,
+  website license/terms/publisher/developer page checks (`check_site.py`, links, sitemap,
+  visual/axe/Lighthouse), live-or-local HTTP/link checks for `licenses.html`, Store portal
+  detail/footer and publisher console.
 - **No QEMU/device/ROG Ally testing** — no runtime/OS code path changes; `legal-info`
   run/archive is documented/parked per build availability.
 
@@ -548,6 +612,7 @@ All 15 repos get a coordinated commit; no behavior code changes.
 | Publisher schema change breaks games/CI | Optional additive field, schema pin/golden vector updates, backwards-compatible validation/tests; publish fallback |
 | Cross-repo coordination/pins drift | Single coordinated pass; per-repo commits with consistent message; bump `versions.lock` at close-out; verify no unrelated changes |
 | Legal advice not provided | State clearly that implementation follows owner-approved policy and recommend qualified legal review for entity/trademark/CLA texts |
+| Website/Store/publisher content drift or missing legal links | `licenses.html` as single link target from terms/brand/publishers/developers/Store footer/publisher console; check_site/links/Playwright/visual/axe/Lighthouse tests; coordinate shared Lane R/S153/S156 page edits |
 | Unlicensed/commercial third-party assets shipped (shell game covers, sample mods/textures/models, missing font licenses) | Audit inventory + T1 decision; remove/replace or obtain/licence-document before distribution; keep local-only assets untracked; acceptance audit table + static checks |
 | GPL/metracker or vendored code mislabeled MIT | Explicit per-file exception in LICENSE/NOTICE/manifest; owner decision to keep GPL or relicense if copyright allows; never blanket MIT |
 | Firmware/container/Go deps notices missed | Third-party notices for Cirrus firmware/linux-firmware terms, Alpine/BusyBox/musl/ca-certificates, lib/pq, Keycloak theme Apache-2.0; source links/legal-info evidence; acceptance item 4/9 |
