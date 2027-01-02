@@ -662,30 +662,30 @@ Four phases:
 **Phases:** Phase 1 is the reliability/verification foundation (S159–S162; S162 needs S131 first);
 Phase 2 hardens security/release operations and storage/data lifecycle (S163–S164); Phase 3
 polishes the device experience (S165–S168); Phase 4 holds optional feature bets (S169–S170).
-S159–S168 are the recommended next implementation wave; S169/S170 only if prioritized/funded. **Lane W (S171, docs-only, specified 2027-01-02) can run immediately in parallel** to
-restore memory-map health: `tools/check-map.sh` currently fails 4 checks/2 warnings until
-S171 splits STATUS/gotchas/sdk, fixes CONTRIBUTING/MkDocs warnings and adds docs-health CI.
+S159–S168 are the recommended next implementation wave; S169/S170 only if prioritized/funded. **Lane W (S171, docs-only, done 2027-01-02)** restored memory-map health:
+`tools/check-map.sh` reports 0 failures/0 warnings, STATUS/gotchas/sdk are split under budget,
+MkDocs builds warning-free and docs-health CI (`map-check.yml`) runs on every push/PR.
 
-### Lane W — Memory-map housekeeping and documentation health (S171, specified 2027-01-02)
+### Lane W — Memory-map housekeeping and documentation health (S171, done 2027-01-02)
 
 One docs/tooling-only sprint that restores the memory map to a healthy state after rapid
 sprint growth: split the over-budget `STATUS.md` (concise dashboard + archive) and
 `08-gotchas.md` (index + detail pages), trim/split `MODULES/sdk.md`, give `CONTRIBUTING.md`
 its freshness header, fix MkDocs build warnings, refresh pins/costs/next-up/last-verified,
-and add a docs-health CI workflow. Currently `tools/check-map.sh` reports 4 failures / 2
-warnings (STATUS ~49.9k tokens, 08-gotchas ~20.6k tokens over the 14k cap; CONTRIBUTING
-header; MODULES/sdk heavy). Independent of Lane V and the operator-gated lanes — can run
-immediately in parallel; touches `playos-memorymap` + `playos-spec` (sprint/roadmap/Result).
+and add a docs-health CI workflow. Delivered 2027-01-02: `STATUS.md` dashboard + 5 archive
+parts, `08-gotchas.md` index + 6 `GOTCHAS/` pages, `MODULES/sdk/` 3 pages, `CONTRIBUTING.md`
+header, MkDocs warning-free, `check-map.sh` 0 failures/0 warnings, `map-check.yml` CI.
+Independent of Lane V and the operator-gated lanes; touched `playos-memorymap` + `playos-spec`.
 
 | Order | Sprint | Status | Depends on |
 |---|---|---|---|
-| W1 | [171](Sprint-171.md) — Memory-Map Housekeeping and Documentation Health | **specified** (2027-01-02; implementation-ready; docs-only, run immediately/in parallel) | S150/S158/Lane V docs present; parallel P3-S* files untouched; touches `playos-memorymap`, `playos-spec`, `playos-memorymap` |
+| W1 | [171](Sprint-171.md) — Memory-Map Housekeeping and Documentation Health | **done** (2027-01-02; docs/tooling-only; `check-map.sh` 0 failures/0 warnings) | S150/S158/Lane V docs present; parallel P3-S* files untouched; touched `playos-memorymap`, `playos-spec` |
 
 ### Remaining implementation order (revised 2027-01-02)
 
 Everything shipped through 2027-01-02 is done; the lane tables above remain the dependency
-contract. **Lane R is complete** (S141–S150, S158 done 2027-01-02), **S154 licensing is done
-(2027-01-02)**, **S140 microSD card support is implemented and host/QEMU verified** with the
+contract. **Lane R is complete** (S141–S150, S158 done 2027-01-02), **Lane W docs health S171 is done
+(2027-01-02)**, **S154 licensing is done (2027-01-02)**, **S140 microSD card support is implemented and host/QEMU verified** with the
 ROG Ally hardware evidence parked, and only optional **S131** (crash diagnostics, implementation-
 ready) remains in the SDK follow-ups alongside optional **S65→S66** (profiling image → HUD);
 **S20** (native media/browser) is parked. What remains is the operator/legal-gated growth and
@@ -707,7 +707,7 @@ credentials/legal steps arrive.
 
 **Strict single-owner order (from 2027-01-02):** **Lane V:** S131 → S159 → S160 → S161 → S162
 → S163 → S164 → S165 → S166 → S167 → S168 → *(optional S169 → S170)*; **Lane W housekeeping:**
-S171 can run at any point (docs-only; recommended first/parallel); **operator/legal-gated
+S171 is done (2027-01-02); **operator/legal-gated
 Lane S/T/U:** S151 → S153 → S152 → S155 → S156 → S157 (runs in parallel with Lane V where
 owners/credentials/legal steps allow).
 
@@ -727,9 +727,9 @@ owners/credentials/legal steps allow).
 - **Wave E — OS maturity (Lane V, implementation-ready):** Phase 1 S159–S162 (S131 first for
   S162) → Phase 2 S163–S164 → Phase 3 S165–S168 → optional Phase 4 S169–S170. Hardware evidence
   gates (Ally flash/SD/BT/thermal, production keys) are recorded honestly or parked.
-- **Wave F — documentation health (Lane W, docs-only, run immediately/in parallel):** S171
-  splits over-budget memory-map pages, fixes headers/links/MkDocs warnings, refreshes pins and
-  costs, and adds `map-check.yml` CI running `check-map.sh`, `token-audit.sh` and the MkDocs build.
+- **Wave F — documentation health (Lane W, docs-only, done 2027-01-02):** S171 split the
+  over-budget memory-map pages, fixed headers/links/MkDocs warnings, refreshed pins and costs,
+  and added `map-check.yml` CI running `check-map.sh`, `token-audit.sh` and the MkDocs build.
 
 **Operator-gated sprints (S151–S153, S155–S157):** all are implementation-ready; code and
 local/read-only rehearsals can land before credentials exist, while live enablement waits on
